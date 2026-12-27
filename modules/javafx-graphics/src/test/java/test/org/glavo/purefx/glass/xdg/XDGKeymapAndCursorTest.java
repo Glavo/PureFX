@@ -70,6 +70,12 @@ final class XDGKeymapAndCursorTest {
         assertNull(XDGKeymap.x11Key(38, 'a', 4, true).text());
     }
 
+    @Test void glassKeyEvents() {
+        assertEquals(javafx.scene.input.KeyCode.ENTER.getCode(), XDGKeymap.x11Key(36, 0xff0d, 0, true).virtualKeyCode());
+        assertEquals(javafx.scene.input.KeyCode.DELETE.getCode(), XDGKeymap.x11Key(119, 0, 0, false).virtualKeyCode());
+        assertEquals(javafx.scene.input.KeyCode.INSERT.getCode(), XDGKeymap.x11Key(118, 0xff63, 0, true).virtualKeyCode());
+    }
+
     /// Evdev and X keysyms address the same host commands.
     @Test void specialKeysAndButtons() {
         int @Unmodifiable [] codes = {1, 14, 15, 28, 29, 42, 56, 57, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 125, 126};

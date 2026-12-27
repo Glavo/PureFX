@@ -174,7 +174,7 @@ public final class XDGKeyboard implements AutoCloseable {
             }
         }
         return new HostKeyEvent(down ? HostKeyAction.DOWN : HostKeyAction.UP,
-                vk != 0 ? vk : XDGKeymap.evdev(evdev), evdev, text, modifiers, System.nanoTime());
+                XDGKeymap.glassKey(vk != 0 ? vk : XDGKeymap.evdev(evdev)), evdev, text, modifiers, System.nanoTime());
     }
 
     /// Retires a previous layout before a replacement.

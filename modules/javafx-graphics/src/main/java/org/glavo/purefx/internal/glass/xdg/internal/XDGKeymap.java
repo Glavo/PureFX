@@ -21,6 +21,7 @@
 package org.glavo.purefx.internal.glass.xdg.internal;
 
 import org.glavo.purefx.internal.glass.spi.surface.HostKeyAction;
+import com.sun.glass.events.KeyEvent;
 import org.glavo.purefx.internal.glass.spi.surface.HostKeyEvent;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
@@ -121,6 +122,17 @@ public final class XDGKeymap {
         };
     }
 
+    /// Converts the XDG host key namespace to Glass key codes at the event boundary.
+    static int glassKey(int key) {
+        return switch (key) {
+            case 13 -> KeyEvent.VK_ENTER;
+            case 45 -> KeyEvent.VK_INSERT;
+            case 46 -> KeyEvent.VK_DELETE;
+            case 91, 92 -> KeyEvent.VK_WINDOWS;
+            default -> key;
+        };
+    }
+
     /// Converts X keycodes and a state-selected keysym, or zero for the US fallback.
     public static HostKeyEvent x11Key(int code, int sym, int state, boolean down) {
         int scan = code - 8;
@@ -134,7 +146,7 @@ public final class XDGKeymap {
                     && (cp < 0xd800 || cp > 0xdfff)) text = Character.toString(cp);
         }
         return new HostKeyEvent(down ? HostKeyAction.DOWN : HostKeyAction.UP,
-                vk == 0 ? evdev(scan) : vk, scan, text, mask, System.nanoTime());
+                glassKey(vk == 0 ? evdev(scan) : vk), scan, text, mask, System.nanoTime());
     }
 
     /// Applies Shift and Caps Lock only to printable keys.
