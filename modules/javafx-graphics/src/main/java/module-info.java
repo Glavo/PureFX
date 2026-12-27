@@ -36,6 +36,7 @@
 module javafx.graphics {
     requires static java.desktop;
     requires java.xml;
+    requires static org.jetbrains.annotations;
 
     requires transitive javafx.base;
 

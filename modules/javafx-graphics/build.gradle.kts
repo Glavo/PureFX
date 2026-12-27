@@ -15,6 +15,8 @@ val prism = sourceSets.create("prism") {
 
 dependencies {
     api(project(":javafx-base"))
+    compileOnly(libs.jetbrains.annotations)
+    testCompileOnly(libs.jetbrains.annotations)
     for (compiler in listOf(decora, prism)) {
         add(compiler.implementationConfigurationName, project(":purefx-jslc"))
         add(compiler.implementationConfigurationName, libs.antlr4)
@@ -53,4 +55,8 @@ sourceSets.main {
 configureCssMetadataTest()
 tasks.test {
     systemProperty("javafx.toolkit", "test.com.sun.javafx.pgstub.StubToolkit")
+}
+
+tasks.jar {
+    from("src/main/legal") { into("META-INF/legal") }
 }

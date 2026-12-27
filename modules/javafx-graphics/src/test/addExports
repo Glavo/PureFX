@@ -72,3 +72,12 @@
 --add-exports=javafx.graphics/com.sun.javafx.cursor=ALL-UNNAMED
 --add-exports=javafx.graphics/com.sun.javafx.text=ALL-UNNAMED
 --add-exports=javafx.graphics/com.sun.prism.shape=ALL-UNNAMED
+--add-exports javafx.graphics/org.glavo.purefx.internal.geom=ALL-UNNAMED
+--add-exports javafx.graphics/org.glavo.purefx.internal.font=ALL-UNNAMED
+--add-exports javafx.graphics/org.glavo.purefx.internal.font.model=ALL-UNNAMED
+--add-exports javafx.graphics/org.glavo.purefx.internal.font.fx=ALL-UNNAMED
+--add-exports javafx.graphics/org.glavo.purefx.internal.font.table=ALL-UNNAMED
+--add-exports javafx.graphics/org.glavo.purefx.internal.font.color=ALL-UNNAMED
+--add-exports javafx.graphics/org.glavo.purefx.internal.font.internal=ALL-UNNAMED
+--add-exports javafx.graphics/org.glavo.purefx.internal.text=ALL-UNNAMED
+--add-exports javafx.graphics/org.glavo.purefx.internal.text.unicode=ALL-UNNAMED
