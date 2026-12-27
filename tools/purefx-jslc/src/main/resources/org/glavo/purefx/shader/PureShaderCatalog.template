@@ -25,6 +25,11 @@ import java.util.List;
 public final class PureShaderCatalog {
     private PureShaderCatalog() {}
 
+    public static List<String> names() {
+        return List.of(
+            $names);
+    }
+
     public static PureShaderLayout get(String name) {
         return switch (name) {
 $cases            default -> throw new IllegalArgumentException("Unknown shader " + name);

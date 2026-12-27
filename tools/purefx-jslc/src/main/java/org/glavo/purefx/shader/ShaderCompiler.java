@@ -103,6 +103,8 @@ public final class ShaderCompiler {
     }
 
     private void finish() throws IOException {
+        String names = layouts.keySet().stream().map(n -> "\"" + n + "\"")
+                .collect(Collectors.joining(",\n            "));
         StringBuilder cases = new StringBuilder();
         layouts.forEach((name, code) -> cases.append("            case \"").append(name).append("\" -> ")
                 .append(code).append(";\n"));
@@ -117,7 +119,7 @@ public final class ShaderCompiler {
             try (var stream = ShaderCompiler.class.getResourceAsStream(name + ".template")) {
                 String text = new String(Objects.requireNonNull(stream).readAllBytes(), UTF_8);
                 Files.writeString(java.resolve(name + ".java"), text.replace("$cases", cases)
-                        .replace("$ids", identifiers).replace("$keys", keys));
+                        .replace("$names", names).replace("$ids", identifiers).replace("$keys", keys));
             }
         }
     }
