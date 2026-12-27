@@ -30,6 +30,7 @@ import org.glavo.purefx.internal.glass.xdg.internal.portal.PortalFileDialog;
 import org.glavo.purefx.internal.glass.spi.dialog.FileDialogCapability;
 import java.io.IOException;
 import org.glavo.purefx.internal.glass.spi.clipboard.ClipboardCapability;
+import org.glavo.purefx.internal.glass.spi.clipboard.DataTransfer;
 import org.glavo.purefx.internal.glass.spi.host.*;
 import org.glavo.purefx.internal.glass.spi.surface.WindowSurface;
 import java.util.Objects;
@@ -142,6 +143,13 @@ public final class XdgPlatformHost implements PlatformHost {
                 throw x11;
             }
         }
+    }
+
+    /// Returns the performed action after native drag completion or cancellation.
+    public int startDrag(DataTransfer data, int actions) {
+        loop.check();
+        if (closed || data.mimeTypes().isEmpty() || (actions & 7) == 0) return 0;
+        return display.startDrag(data, actions);
     }
 
     /// The connected protocol, never AUTO.

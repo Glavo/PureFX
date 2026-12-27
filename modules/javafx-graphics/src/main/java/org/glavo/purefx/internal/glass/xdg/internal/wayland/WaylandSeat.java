@@ -62,6 +62,13 @@ final class WaylandSeat implements AutoCloseable {
     private int buttons, enter;
     /// Most recent user interaction serial.
     int serial;
+    int pressSerial;
+    @Nullable WaylandSurface origin;
+
+    void endDrag() {
+        origin = null;
+        buttons = 0;
+    }
     /// One contact per touch id.
     private final Map<Integer, Contact> contacts = new HashMap<>();
 
@@ -98,7 +105,7 @@ final class WaylandSeat implements AutoCloseable {
                 pointer = shape = NULL;
                 scroll.reset();
                 hover = null;
-                buttons = 0;
+                endDrag();
             }
             if ((mask & 2) == 0 && keys.address() != 0) {
                 host.destroy(keys, 0);
@@ -158,6 +165,10 @@ final class WaylandSeat implements AutoCloseable {
                 action = number(a, 3) == 1 ? DOWN : UP;
                 if (action == DOWN && hover instanceof WaylandWindowSurface w && w.caption(serial, x, y, button)) return;
                 buttons = action == DOWN ? buttons | button : buttons & ~button;
+                if (action == DOWN) {
+                    pressSerial = serial;
+                    origin = hover;
+                } else if (buttons == 0) origin = null;
             }
             case 4 -> {
                 scroll.axis(number(a, 1), fixed(a, 2));

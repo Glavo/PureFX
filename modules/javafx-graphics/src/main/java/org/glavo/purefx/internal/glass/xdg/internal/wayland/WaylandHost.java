@@ -306,6 +306,10 @@ public final class WaylandHost implements XdgDisplay {
         check(client.i("wl_display_dispatch_pending", display));
     }
 
+    @Override public int startDrag(DataTransfer value, int actions) {
+        return data.startDrag(value, actions);
+    }
+
     /// Publishes the current selection.
     @Override public void write(DataTransfer value) { data.write(value); }
     /// Receives asynchronous selection data.

@@ -26,6 +26,7 @@ import com.sun.glass.ui.SystemClipboard;
 import org.glavo.purefx.internal.glass.spi.clipboard.*;
 import org.glavo.purefx.internal.glass.win32.Win32PlatformHost;
 import org.glavo.purefx.internal.glass.macos.MacosPlatformHost;
+import org.glavo.purefx.internal.glass.xdg.XdgPlatformHost;
 
 import java.net.URI;
 import java.nio.ByteBuffer;
@@ -95,6 +96,7 @@ final class DesktopClipboard extends SystemClipboard {
             int effect = switch (app.host()) {
                 case Win32PlatformHost win -> win.startDrag(local, mask);
                 case MacosPlatformHost mac -> mac.startDrag(local, mask);
+                case XdgPlatformHost xdg -> xdg.startDrag(local, mask);
                 default -> 0;
             };
             actionPerformed(effect == 4 ? ACTION_REFERENCE : effect);
@@ -138,7 +140,7 @@ final class DesktopClipboard extends SystemClipboard {
         var snapshot = read();
         var types = new HashSet<>(snapshot.mimeTypes());
         if (snapshot.hasMime(DataTransfer.IMAGE_PNG)) types.add(RAW_IMAGE_TYPE);
-        if (files(snapshot).length > 0) types.add(FILE_LIST_TYPE);
+        if (files(snapshot).length > 0 || drag && snapshot.hasMime(URI_TYPE)) types.add(FILE_LIST_TYPE);
         return types.toArray(String[]::new);
     }
 

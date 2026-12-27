@@ -21,6 +21,7 @@
 package org.glavo.purefx.internal.glass.xdg.internal;
 
 import org.glavo.purefx.internal.glass.spi.clipboard.ClipboardCapability;
+import org.glavo.purefx.internal.glass.spi.clipboard.DataTransfer;
 import org.glavo.purefx.internal.glass.spi.host.WindowDescriptor;
 import org.glavo.purefx.internal.glass.spi.surface.WindowSurface;
 import org.jetbrains.annotations.NotNullByDefault;
@@ -33,6 +34,7 @@ public interface XdgDisplay extends ClipboardCapability, AutoCloseable {
 
     /// Creates a hidden native window.
     WindowSurface createWindow(WindowDescriptor descriptor);
+    int startDrag(DataTransfer data, int actions);
     /// Display descriptor watched by poll.
     int fd();
     /// Drains buffered events, prepares a read and reports whether output needs polling.

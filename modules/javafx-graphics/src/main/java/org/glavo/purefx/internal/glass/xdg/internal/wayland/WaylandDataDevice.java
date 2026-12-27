@@ -60,6 +60,8 @@ final class WaylandDataDevice implements ClipboardCapability {
     private @Nullable String accepted;
     /// Negotiated Wayland drag-and-drop action bitmask from wl_data_offer.action.
     private int dndAction;
+    private boolean dragging;
+    private DataTransfer preview = DataTransfer.empty();
     /// Most recent publication before the compositor reports new ownership.
     private @Nullable DataTransfer local;
 
@@ -90,6 +92,9 @@ final class WaylandDataDevice implements ClipboardCapability {
                 serial = number(args, 0);
                 drag = object(args, 4);
                 dndAction = 0;
+                accepted = null;
+                preview = XdgDropFormats.preview(mime(drag, DataTransfer.TEXT_PLAIN) != null,
+                        mime(drag, DataTransfer.TEXT_URI_LIST) != null);
                 move(args, DropAction.ENTER);
             }
             case 2 -> {
@@ -124,11 +129,15 @@ final class WaylandDataDevice implements ClipboardCapability {
         if (drag.address() == 0 || target == null) return;
         accepted = mime(drag, DataTransfer.TEXT_URI_LIST);
         if (accepted == null) accepted = mime(drag, DataTransfer.TEXT_PLAIN);
-        DropEffect effect = deliver(target, action, x, y, DataTransfer.empty());
-        if (effect == DropEffect.NONE) accepted = null;
+        DropEffect effect = deliver(target, action, x, y, preview);
+        if (action == DropAction.ENTER && target != null) effect = deliver(target, DropAction.OVER, x, y, preview);
+        if (effect == DropEffect.NONE || effect == DropEffect.LINK) accepted = null;
         if (host.version(device) >= 3) {
             if (accepted == null) host.request(drag, 4, 0, 0);
-            else host.request(drag, 4, 3, effect == DropEffect.MOVE ? 2 : 1);
+            else {
+                int mask = effect == DropEffect.MOVE ? 2 : 1;
+                host.request(drag, 4, mask, mask);
+            }
         }
         host.request(drag, 0, serial, accepted == null ? NULL : accepted);
     }
@@ -151,8 +160,9 @@ final class WaylandDataDevice implements ClipboardCapability {
         read(offer, accepted).whenComplete((value, failure) -> host.loop.post(() -> {
             try {
                 if (failure == null && !host.closing) {
-                    deliver(dest, DropAction.DROP, px, py, value);
-                    if (host.version(device) >= 3 && negotiated != 0) host.request(offer, 3);
+                    var result = deliver(dest, DropAction.DROP, px, py, value);
+                    if (host.version(device) >= 3 && negotiated != 0 && result != DropEffect.NONE)
+                        host.request(offer, 3);
                 }
             } finally {
                 if (!host.closing) release(offer);
@@ -247,7 +257,55 @@ final class WaylandDataDevice implements ClipboardCapability {
         }
     }
 
-    /// Publishes a source backed by the immutable transfer.
+    int startDrag(DataTransfer value, int actions) {
+        var origin = host.seat.origin;
+        // Version 3 adds completion notifications.
+        int allowed = XdgDropFormats.waylandActions(actions);
+        if (dragging || origin == null || origin.isClosed() || device.address() == 0
+                || host.version(device) < 3 || allowed == 0) return 0;
+        var source = host.create(host.global("wl_data_device_manager"), 0, "wl_data_source");
+        var result = new CompletableFuture<Integer>();
+        dragging = true;
+        Runnable cancel = host.loop.scheduleAt(System.nanoTime() + 120_000_000_000L, () -> result.complete(0));
+        try {
+            int[] action = {0};
+            host.listen(source, (op, args) -> {
+                switch (op) {
+                    case 1 -> writeOffer(value, args);
+                    case 2 -> result.complete(0);
+                    case 4 -> result.complete(action[0] & allowed);
+                    case 5 -> action[0] = number(args, 0);
+                }
+            });
+            advertise(source, value);
+            host.request(source, 2, allowed);
+            host.request(device, 0, source, origin.surface, NULL, host.seat.pressSerial);
+            host.loop.runNestedLoop(() -> !result.isDone() && !origin.isClosed());
+            return result.getNow(0);
+        } finally {
+            cancel.run();
+            dragging = false;
+            host.seat.endDrag();
+            host.destroy(source, 1);
+        }
+    }
+
+    private void advertise(MemorySegment source, DataTransfer value) {
+        for (String type : value.mimeTypes()) host.request(source, 0, type);
+        if (value.hasMime(DataTransfer.TEXT_PLAIN) && !value.hasMime(UTF8)) host.request(source, 0, UTF8);
+    }
+
+    private void writeOffer(DataTransfer value, MemorySegment args) {
+        String type = string(args, 0);
+        int fd = number(args, 1);
+        try {
+            host.transfers.execute(() -> send(value, type, fd));
+        } catch (RuntimeException failure) {
+            host.libc.i("close", fd);
+            throw failure;
+        }
+    }
+
     @Override public void write(DataTransfer value) {
         local = value;
         if (device.address() == 0 || host.seat.serial == 0) {
@@ -257,14 +315,9 @@ final class WaylandDataDevice implements ClipboardCapability {
         var source = host.create(host.global("wl_data_device_manager"), 0, "wl_data_source");
         host.listen(source, (op, a) -> {
             if (op == 2) host.destroy(source, 1);
-            if (op == 1) {
-                String type = string(a, 0);
-                int fd = number(a, 1);
-                host.transfers.execute(() -> send(value, type, fd));
-            }
+            if (op == 1) writeOffer(value, a);
         });
-        for (String type : value.mimeTypes()) host.request(source, 0, type);
-        if (value.hasMime(DataTransfer.TEXT_PLAIN)) host.request(source, 0, UTF8);
+        advertise(source, value);
         host.request(device, 1, source, host.seat.serial);
         if (change != null) change.run();
     }

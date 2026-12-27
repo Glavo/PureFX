@@ -54,6 +54,7 @@ abstract class XcbSurface extends XdgSurface {
     }
     /// Mouse buttons currently held.
     private int buttons;
+    void releaseButtons() { buttons = 0; }
     /// Logical input clipping reapplied after a resize.
     private @Nullable @Unmodifiable List<Rect> regions;
 

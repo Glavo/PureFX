@@ -62,6 +62,20 @@ public final class XcbHost implements XdgDisplay {
     final Map<Integer, XcbSurface> windows = new HashMap<>();
     /// Selection owner independent of visible windows.
     final XcbSelection selection;
+    @Nullable XcbDrag drag;
+    private @Nullable XcbSurface pointerSource;
+    private @Nullable MemorySegment pointerEvent;
+
+    @Override public int startDrag(DataTransfer data, int actions) {
+        loop.check();
+        if (drag != null || pointerSource == null || pointerEvent == null || pointerSource.isClosed()) return 0;
+        drag = new XcbDrag(pointerSource, data, actions);
+        try {
+            return drag.run(pointerEvent);
+        } finally {
+            drag = null;
+        }
+    }
     /// Cursor font shared across windows.
     private final int font;
     /// Allocated cursor handles.
@@ -224,6 +238,7 @@ public final class XcbHost implements XdgDisplay {
             resizeRoot(u16(event,20),u16(event,22));
             return;
         }
+        if (drag != null && drag.event(type, event)) return;
         if (selection.notification(type, event)) return;
         if (type == 28) selection.propertyChanged(event);
         if (type == 34) {
@@ -243,6 +258,16 @@ public final class XcbHost implements XdgDisplay {
             if (window.ime == null) window.events().onKeyEvent(key);
             else window.ime.filter(symbol, code, state, type == 3, event.get(JAVA_INT, 4),
                     () -> window.events().onKeyEvent(key));
+        } else if (type == 6) {
+            var previousSource = pointerSource;
+            var previousEvent = pointerEvent;
+            pointerSource = window;
+            pointerEvent = event;
+            try { window.event(type, event); }
+            finally {
+                pointerSource = previousSource;
+                pointerEvent = previousEvent;
+            }
         } else window.event(type, event);
     }
 

@@ -69,11 +69,13 @@ final class XcbSelection implements ClipboardCapability {
         clipboard = api.atom("CLIPBOARD");
         utf8 = api.atom("UTF8_STRING");
         targets = api.atom("TARGETS");
-        formats.put(utf8,DataTransfer.TEXT_PLAIN);
+        formats.put(utf8, DataTransfer.TEXT_PLAIN);
+        formats.put(api.atom(DataTransfer.TEXT_PLAIN), DataTransfer.TEXT_PLAIN);
+        formats.put(api.atom(DataTransfer.TEXT_URI_LIST), DataTransfer.TEXT_URI_LIST);
         formats.put(api.atom("text/plain;charset=utf-8"),DataTransfer.TEXT_PLAIN);
         formats.put(api.atom(DataTransfer.TEXT_HTML),DataTransfer.TEXT_HTML);
         formats.put(api.atom(DataTransfer.IMAGE_PNG),DataTransfer.IMAGE_PNG);
-        property = api.atom("_ORUTO_CLIPBOARD");
+        property = api.atom("_PUREFX_CLIPBOARD");
     }
 
     /// Claims ownership with CurrentTime.
@@ -124,8 +126,12 @@ final class XcbSelection implements ClipboardCapability {
         api.request("flush");
     }
 
-    /// Serves advertised MIME representations, declining unsupported formats and oversized requests.
-    private void serve(MemorySegment event) {
+    int[] targets(DataTransfer value) {
+        return formats.entrySet().stream().filter(e -> value.hasMime(e.getValue()))
+                .mapToInt(Map.Entry::getKey).toArray();
+    }
+
+    private void serve(MemorySegment event, DataTransfer data) {
         int dest = event.get(JAVA_INT, 12), target = event.get(JAVA_INT, 20), prop = event.get(JAVA_INT, 24);
         if (prop == 0) prop = target;
         try (var a = Arena.ofConfined()) {
@@ -135,8 +141,7 @@ final class XcbSelection implements ClipboardCapability {
             MemorySegment.copy(event, 12, notice, 8, 12);
             try {
                 if (target == targets) {
-                    var atoms = formats.entrySet().stream().filter(e -> data.hasMime(e.getValue()))
-                            .mapToInt(Map.Entry::getKey).toArray();
+                    var atoms = targets(data);
                     var values = a.allocateFrom(JAVA_INT,java.util.stream.IntStream.concat(
                             java.util.stream.IntStream.of(targets),Arrays.stream(atoms)).toArray());
                     api.request("change_property", 0, dest, prop, 4, 32, values.byteSize() / 4, values);
@@ -166,7 +171,9 @@ final class XcbSelection implements ClipboardCapability {
                 if (change != null && firstEvent == 0) change.run();
             }
         } else if (type == 30) {
-            if (e.get(JAVA_INT, 8) == window && e.get(JAVA_INT, 16) == clipboard) serve(e);
+            if (e.get(JAVA_INT, 8) == window && e.get(JAVA_INT, 16) == clipboard) serve(e, data);
+            else if (host.drag != null && e.get(JAVA_INT, 8) == host.drag.source.id
+                    && e.get(JAVA_INT, 16) == api.atom("XdndSelection")) serve(e, host.drag.data);
         } else {
             int dest = e.get(JAVA_INT, 8), prop = e.get(JAVA_INT, 20);
             if (dest == window && e.get(JAVA_INT, 12) == clipboard && pending != null) {
