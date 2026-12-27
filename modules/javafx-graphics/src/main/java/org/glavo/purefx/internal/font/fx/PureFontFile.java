@@ -91,6 +91,16 @@ public final class PureFontFile extends PrismFontFile {
     }
 
     @Override
+    public short getIndexToLocFormat() {
+        return (short) s16(face.tableData(TableTag.HEAD), 50);
+    }
+
+    @Override
+    public int getNumHMetrics() {
+        return u16(face.tableData(TableTag.HHEA), 34);
+    }
+
+    @Override
     public CharToGlyphMapper getGlyphMapper() {
         return mapper;
     }

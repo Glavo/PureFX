@@ -164,6 +164,25 @@ public abstract class PrismFontFactory implements FontFactory {
 
     public abstract GlyphLayout createGlyphLayout();
 
+    protected static PGFont embeddedFont(PrismFontFile file, float size) {
+        return new PrismFont(file, file.getFullName(), size > 0 ? size : getSystemFontSize());
+    }
+
+    protected static FontResource compositeFont(PrismFontFile file) {
+        return new PrismCompositeFontResource(file, null);
+    }
+
+    protected static ArrayList<String> logicalNames(boolean families) {
+        var names = new ArrayList<String>();
+        if (families) LogicalFont.addFamilies(names);
+        else LogicalFont.addFullNames(names);
+        return names;
+    }
+
+    protected static String[] logicalFaces(String family) {
+        return LogicalFont.getFontsInFamily(family);
+    }
+
     // For an caller who has recognised a TTC file and wants to create
     // the instances one at a time so as to have visibility into the
     // contents of the TTC. Onus is on caller to enumerate all the fonts.
@@ -726,7 +745,7 @@ public abstract class PrismFontFactory implements FontFactory {
         return fontResource;
     }
 
-    FontResource getDefaultFontResource(boolean wantComp) {
+    protected FontResource getDefaultFontResource(boolean wantComp) {
         FontResource fontResource = lookupResource(jreDefaultFontLC, wantComp);
         if (fontResource == null) {
             fontResource = createFontResource(jreDefaultFont,

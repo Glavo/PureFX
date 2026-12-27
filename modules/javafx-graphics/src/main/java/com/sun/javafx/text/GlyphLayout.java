@@ -66,6 +66,7 @@ import static com.sun.javafx.scene.text.TextLayout.FLAGS_RTL_BASE;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.text.Bidi;
+import java.util.BitSet;
 import com.sun.javafx.font.FontResource;
 import com.sun.javafx.font.FontStrike;
 import com.sun.javafx.font.PGFont;
@@ -355,6 +356,11 @@ public abstract class GlyphLayout {
         }
         flags |= FLAGS_ANALYSIS_VALID;
         return flags;
+    }
+
+    /// Legal UTF-16 wrap offsets, or null to use the default line iterator.
+    protected BitSet lineBreaks(char[] chars) {
+        return null;
     }
 
     public abstract void layout(TextRun run, PGFont font,

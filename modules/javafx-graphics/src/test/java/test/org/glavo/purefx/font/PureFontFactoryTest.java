@@ -1,0 +1,153 @@
+/*
+ * Copyright (c) 2026 Glavo
+ *
+ * This code is free software; you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License version 2 only, as
+ * published by the Free Software Foundation. Glavo designates this
+ * particular file as subject to the "Classpath" exception as provided
+ * in the LICENSE file that accompanied this code.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT
+ * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+ * FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License
+ * version 2 for more details (a copy is included in the LICENSE file that
+ * accompanied this code).
+ *
+ * You should have received a copy of the GNU General Public License version
+ * 2 along with this work; if not, write to the Free Software Foundation,
+ * Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA.
+ */
+
+package test.org.glavo.purefx.font;
+
+import com.sun.javafx.font.FontResource;
+import org.glavo.purefx.internal.font.FontCollection;
+import org.glavo.purefx.internal.font.FontDirectoryScanner;
+import org.glavo.purefx.internal.font.FontException;
+import org.glavo.purefx.internal.font.fx.PureFontFactory;
+import org.glavo.purefx.internal.font.fx.PureFontFile;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.lang.foreign.MemorySegment;
+import java.nio.ByteBuffer;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+
+import static java.lang.foreign.ValueLayout.JAVA_BYTE;
+import static org.junit.jupiter.api.Assertions.*;
+import static test.org.glavo.purefx.font.WebFontDecoderTest.*;
+
+class PureFontFactoryTest {
+    private final PureFontFactory factory = new PureFontFactory(List.of());
+
+    @Test
+    void embeddedContainers(@TempDir Path directory) throws IOException {
+        var ttf = new TestFontBuilder();
+        var otf = compact();
+        for (byte[] bytes : List.of(ttf.build().toArray(JAVA_BYTE), otf.build().toArray(JAVA_BYTE),
+                packWoff1(ttf), fixture("slice.woff2"), fixture("stored.woff2"))) {
+            var font = factory.loadEmbeddedFont(null, new ByteArrayInputStream(bytes), 20, false, true);
+            assertNotNull(font);
+            assertEquals(1, font.length);
+            assertTrue(font[0].getFontResource().getFileName().startsWith("memory:"));
+            assertEquals(20, font[0].getSize());
+            var file = Files.write(directory.resolve("font"), bytes);
+            var pathFont = factory.loadEmbeddedFont(null, file.toString(), 20, false, true);
+            assertEquals(font[0].getFullName(), pathFont[0].getFullName());
+            Files.delete(file);
+        }
+        for (byte[] bytes : List.of(TestFontBuilder.collection(false, ttf, ttf).toArray(JAVA_BYTE),
+                TestFontBuilder.collection(true, otf, otf).toArray(JAVA_BYTE), fixture("collection.woff2"))) {
+            var fonts = factory.loadEmbeddedFont(null, new ByteArrayInputStream(bytes), 20, false, true);
+            assertNotNull(fonts);
+            assertEquals(2, fonts.length);
+            assertEquals(1, ((PureFontFile) fonts[1].getFontResource()).face().faceIndex());
+            assertEquals(1, factory.loadEmbeddedFont(null, new ByteArrayInputStream(bytes), 20, false, false).length);
+        }
+        assertEquals(0, factory.test_getNumEmbeddedFonts());
+    }
+
+    @Test
+    void registerAfterEmptyScan() {
+        for (String family : List.of("System", "SansSerif", "Serif", "Monospaced", "Dialog", "DialogInput")) {
+            var empty = (PureFontFile) factory.getFontResource(family, false, false, false);
+            assertEquals(0, empty.getGlyphMapper().getGlyphCode('A'));
+            assertEquals(0, empty.getAdvance(0, 20));
+            assertEquals(20, empty.getFontMetrics(20).getLineHeight());
+            assertEquals(0, factory.getFallbacks(empty).getFonts().length);
+        }
+        assertNull(factory.loadEmbeddedFont(null, new ByteArrayInputStream(new byte[128]), 0, true, true));
+        assertEquals(0, factory.test_getNumEmbeddedFonts());
+        var data = new TestFontBuilder().build().toArray(JAVA_BYTE);
+        var font = factory.loadEmbeddedFont("Alias", new ByteArrayInputStream(data), 20, true, false)[0];
+        FontResource file = font.getFontResource();
+        assertEquals(1, factory.test_getNumEmbeddedFonts());
+        assertSame(file, factory.getFontResource("System", false, false, false));
+        assertSame(file, factory.getFontResource("legacy", false, false, false));
+        assertSame(file, factory.getFontResource("alias", null, false));
+        assertSame(file, factory.getFontResource("Family-Regular", null, false));
+        assertTrue(List.of(factory.getFontFamilyNames()).contains("Family"));
+        assertArrayEquals(new String[]{"Full Name"}, factory.getFontFullNames("Family"));
+        var physical = (PureFontFile) file;
+        assertTrue(physical.getNumHMetrics() > 0);
+        assertEquals(0, physical.getIndexToLocFormat());
+        var metrics = physical.getFontMetrics(20);
+        assertEquals(-16, metrics.getAscent());
+        assertEquals(4, metrics.getDescent());
+        assertEquals(9.6, metrics.getXHeight(), 0.001);
+        assertEquals(13.6, metrics.getCapHeight(), 0.001);
+        assertEquals(-6, metrics.getStrikethroughOffset());
+        assertEquals(0.8, metrics.getStrikethroughThickness(), 0.001);
+        assertEquals(1.6, metrics.getUnderLineOffset(), 0.001);
+        assertEquals(1, metrics.getUnderLineThickness());
+    }
+
+    @Test
+    void resourceFork(@TempDir Path directory) throws IOException {
+        byte[] ttf = new TestFontBuilder().build().toArray(JAVA_BYTE);
+        byte[] otf = compact().build().toArray(JAVA_BYTE);
+        int map = 256 + ttf.length + otf.length + 8;
+        var file = ByteBuffer.allocate(map + 62);
+        file.putInt(256).putInt(map).putInt(map - 256).putInt(62);
+        file.position(256).putInt(ttf.length).put(ttf).putInt(otf.length).put(otf);
+        file.position(map + 24).putShort((short) 28).putShort((short) 62);
+        file.putShort((short) 0).putInt(0x73666e74).putShort((short) 1).putShort((short) 10);
+        file.putInt(map + 38 + 12 + 4, 4 + ttf.length);
+        Path path = Files.write(directory.resolve("fork.dfont"), file.array());
+        assertEquals(2, FontDirectoryScanner.scan(directory).size());
+        var fonts = factory.loadEmbeddedFont(null, path.toString(), 20, false, true);
+        assertEquals(2, fonts.length);
+        assertTrue(((PureFontFile) fonts[0].getFontResource()).face().hasTrueTypeOutlines());
+        assertTrue(((PureFontFile) fonts[1].getFontResource()).face().hasCffOutlines());
+        file.putInt(map + 42, 0xffffff);
+        assertThrows(FontException.class, () -> FontCollection.parse(MemorySegment.ofArray(file.array())));
+    }
+
+    @Test
+    void linkedFontCanDisappearAfterDiscovery(@TempDir Path directory) throws IOException {
+        Path file = Files.write(directory.resolve("linked.ttf"), new TestFontBuilder().build().toArray(JAVA_BYTE));
+        var isolated = new PureFontFactory(List.of(directory));
+        var linked = isolated.getFallbacks(null);
+        assertArrayEquals(new String[]{"Full Name"}, linked.getFontNames());
+        assertNull(linked.getFonts()[0]);
+        Files.delete(file);
+        var missing = isolated.getFontResource(linked.getFontNames()[0], linked.getFontFiles()[0], false);
+        assertEquals(0, missing.getAdvance(0, 20));
+        assertEquals(0, isolated.getFallbacks(null).getFonts().length);
+    }
+
+    @Test
+    void systemFamiliesAndFallbacks() {
+        var system = new PureFontFactory();
+        assertFalse(system.getSystemFontDir().isEmpty());
+        var primary = (PureFontFile) system.getFontResource("System", false, false, false);
+        var fallbacks = system.getFallbacks(primary);
+        assertFalse(fallbacks.containsName(primary.getFullName()));
+        assertTrue(fallbacks.getFonts().length <= 125);
+        assertTrue(List.of(system.getFontFullNames()).contains("System Regular"));
+    }
+}

@@ -21,9 +21,11 @@
 package org.glavo.purefx.internal.text;
 
 import org.glavo.purefx.internal.text.unicode.UnicodeProperties;
+import java.util.AbstractList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.IntFunction;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -58,6 +60,26 @@ public final class FontFallbackChain {
     /// Copies the caller's priority list.
     public FontFallbackChain(List<FontEntry> fonts) {
         this(fonts, null);
+    }
+
+    /// Preserves composite slot order while opening only the faces examined during fallback.
+    public FontFallbackChain(int count, IntFunction<FontEntry> load) {
+        if (count <= 0) throw new IllegalArgumentException("Empty font chain");
+        preferred = dynamic = null;
+        entries = new AbstractList<>() {
+            private final FontEntry[] slots = new FontEntry[count];
+
+            @Override
+            public synchronized FontEntry get(int index) {
+                if (slots[index] == null) slots[index] = Objects.requireNonNull(load.apply(index));
+                return slots[index];
+            }
+
+            @Override
+            public int size() {
+                return slots.length;
+            }
+        };
     }
 
     /// Consults the provider only when no fixed entry covers the character.

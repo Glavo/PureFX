@@ -29,6 +29,7 @@ import java.text.Bidi;
 import java.text.BreakIterator;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.BitSet;
 import java.util.Hashtable;
 import java.util.concurrent.atomic.AtomicBoolean;
 import javafx.scene.layout.Region;
@@ -458,7 +459,11 @@ public class PrismTextLayout implements TextLayout {
                 leading = !trailing.get();
 
                 insertionIndex = charIndex;
-                if (getText() != null && insertionIndex < getText().length) {
+                if (run.hasCaretStops()) {
+                    if (!leading) {
+                        insertionIndex = run.getStart() + run.nextCaretOffset(charIndex - run.getStart());
+                    }
+                } else if (getText() != null && insertionIndex < getText().length) {
                     if (!leading) {
                         BreakIterator charIterator = BreakIterator.getCharacterInstance();
                         charIterator.setText(new String(getText()));
@@ -1215,9 +1220,11 @@ public class PrismTextLayout implements TextLayout {
             }
         }
 
+        BitSet lineBreaks = null;
         BreakIterator boundary = null;
         if (wrapWidth > 0) {
-            if ((flags & (FLAGS_HAS_COMPLEX | FLAGS_HAS_CJK)) != 0) {
+            if (layout != null) lineBreaks = layout.lineBreaks(chars);
+            if (lineBreaks == null && (flags & (FLAGS_HAS_COMPLEX | FLAGS_HAS_CJK)) != 0) {
                 boundary = BreakIterator.getLineInstance();
                 boundary.setText(new CharArrayIterator(chars));
             }
@@ -1285,7 +1292,9 @@ public class PrismTextLayout implements TextLayout {
 
                 /* Find the break opportunity */
                 int breakOffset = offset;
-                if (boundary != null) {
+                if (lineBreaks != null) {
+                    breakOffset = chars[offset] == '\t' ? offset : lineBreaks.previousSetBit(offset);
+                } else if (boundary != null) {
                     /* Use Java BreakIterator when complex script are present */
                     breakOffset = boundary.isBoundary(offset) || chars[offset] == '\t' ? offset : boundary.preceding(offset);
                 } else {
@@ -1334,7 +1343,7 @@ public class PrismTextLayout implements TextLayout {
                      * to show the first character for the line.
                      */
                     if (breakOffsetInRun == 0) {
-                        breakOffsetInRun++;
+                        breakOffsetInRun = breakRun.nextCaretOffset(0);
                     }
                     if (breakOffsetInRun < breakRun.getLength()) {
                         if (runCount >= runs.length) {
