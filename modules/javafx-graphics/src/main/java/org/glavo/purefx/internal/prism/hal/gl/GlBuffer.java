@@ -1,0 +1,87 @@
+/*
+ * Copyright (c) 2026 Glavo
+ *
+ * This code is free software; you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License version 2 only, as
+ * published by the Free Software Foundation. Glavo designates this
+ * particular file as subject to the "Classpath" exception as provided
+ * in the LICENSE file that accompanied this code.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT
+ * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+ * FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License
+ * version 2 for more details (a copy is included in the LICENSE file that
+ * accompanied this code).
+ *
+ * You should have received a copy of the GNU General Public License version
+ * 2 along with this work; if not, write to the Free Software Foundation,
+ * Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA.
+ */
+
+package org.glavo.purefx.internal.prism.hal.gl;
+
+import org.glavo.purefx.internal.prism.hal.PureGpuBuffer;
+
+import java.lang.foreign.MemorySegment;
+import java.nio.ByteBuffer;
+
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static org.glavo.purefx.internal.prism.hal.gl.GlBindings.*;
+
+final class GlBuffer extends GlResource implements PureGpuBuffer {
+    private final Kind kind;
+    private final int[] names;
+    private final int capacity;
+    private int slot;
+    int size;
+
+    GlBuffer(GlDevice device, Kind kind, int capacity) {
+        super(device);
+        if (capacity <= 0) throw new IllegalArgumentException("Empty GL buffer");
+        this.capacity = capacity;
+        this.kind = kind;
+        names = new int[kind == Kind.UNIFORM ? 3 : 1];
+        try {
+            for (int i = 0; i < names.length; i++) {
+                gl.genBuffers(1, device.scratch);
+                int id = names[i] = device.scratch.get(JAVA_INT, 0);
+                gl.bindBuffer(GL_COPY_WRITE_BUFFER, id);
+                gl.bufferData(GL_COPY_WRITE_BUFFER, capacity, MemorySegment.NULL, GL_STREAM_DRAW);
+            }
+            device.checkError("Create GL buffer");
+        } catch (RuntimeException | Error failure) {
+            destroy();
+            throw failure;
+        }
+    }
+
+    @Override public Kind kind() { return kind; }
+    @Override public int capacity() { return capacity; }
+
+    int handle(GlDevice owner, Kind expected) {
+        require(owner);
+        if (kind != expected) throw new IllegalArgumentException("Expected " + expected + " buffer");
+        return names[slot];
+    }
+
+    @Override public void upload(ByteBuffer data) {
+        require(device);
+        int bytes = data.remaining();
+        if (bytes > capacity) throw new IllegalArgumentException("GL buffer upload exceeds capacity");
+        var source = MemorySegment.ofBuffer(data);
+        if (!source.isNative()) {
+            var staging = device.stage(bytes);
+            staging.copyFrom(source);
+            source = staging;
+        }
+        slot = (slot + 1) % names.length;
+        gl.bindBuffer(GL_COPY_WRITE_BUFFER, names[slot]);
+        if (bytes == capacity) gl.bufferData(GL_COPY_WRITE_BUFFER, bytes, source, GL_STREAM_DRAW);
+        else if (bytes != 0) gl.bufferSubData(GL_COPY_WRITE_BUFFER, 0, bytes, source);
+        size = bytes;
+    }
+
+    @Override void destroy() {
+        for (int name : names) if (name != 0) gl.deleteBuffers(1, device.id(name));
+    }
+}

@@ -120,7 +120,13 @@ final class BytecodeChecks {
             "macos/internal/MacosObjc$Bootstrap.link",
             "macos/internal/MacosObjc$Native.<clinit>",
             "macos/internal/MacosObjc$Native.lambda$static",
-            "xdg/internal/XdgCall.link");
+            "xdg/internal/XdgCall.link",
+            "gl/GlBindings.bind",
+            "gl/WglPlatform.bind",
+            "gl/WglPlatform.bindWglExt",
+            "gl/EglPlatform.bind",
+            "gl/EglPlatform.lambda$bindOptional",
+            "gl/GlxPlatform.extension");
 
     private static final Map<String, String> CALLBACKS = Map.of(
             "win32/internal/Win32Displays", "monitor",
@@ -131,8 +137,8 @@ final class BytecodeChecks {
             "xdg/internal/wayland/WaylandHost", "route");
 
     private void checkDesktopBindings(ClassModel model) {
-        String prefix = INTERNAL + "glass/";
         String name = model.thisClass().asInternalName();
+        String prefix = name.startsWith(INTERNAL + "prism/hal/") ? INTERNAL + "prism/hal/" : INTERNAL + "glass/";
         if (!name.startsWith(prefix)) return;
         String owner = name.substring(prefix.length());
         String callback = CALLBACKS.get(owner);
