@@ -31,16 +31,16 @@ import static java.lang.foreign.ValueLayout.*;
 public final class WebViewSystemMetadata {
     /// Registered function signatures.
     private static final List<String> DOWN = List.of(
-            "ipd", "vpd", "vppd", "ii", "iqp", "ipip", "ipppii", "ipipipiippp", "ippiilp", "ippiil", "ippiiip", "ipiiil", "vppi",
+            "l", "plipp", "i", "ipd", "vpd", "vppd", "ii", "iqp", "ipip", "ipppii", "ipipipiippp", "ippiilp", "ippiil", "ippiiip", "ipiiil", "vppi",
             "bpp", "bppp", "bpppp", "ibippp", "ip", "ipi", "ipl", "ipllii",
             "ipp", "ippi", "ippiip", "ippippp", "ippp", "ipppp", "ipppppp", "ipr", "lp",
             "lpppppi", "p", "pi", "pp", "ppi", "ppiipp", "ppl", "ppp",
             "pppRp", "pppb", "pppl", "pppp", "ppppl", "pppplb", "pppplp", "pppplpp", "ppppp",
-            "v", "vp", "vpi", "vpii", "vpip", "vpp", "vppR", "vppb", "vppl",
+            "v", "vp", "vpb", "vpi", "vpii", "vpip", "vpp", "vppR", "vppb", "vppl",
             "vpplp", "vpplppppp", "vppp", "vpppp", "vppppp");
     /// Registered callback signatures.
     private static final List<String> UP = List.of(
-            "ip", "ipip", "ippp", "pppp", "ppppppp", "vpip", "vpp", "vppp", "vpppp", "vppppp");
+            "ip", "ipip", "ippp", "pppp", "ppppppp", "vpip", "vpp", "vppp", "vpppp", "vppppp", "vpppppp", "vppppppp");
     /// Constant-time membership lookup sets matching {@link #DOWN} and {@link #UP}.
     private static final Set<String> DOWN_SET = Set.copyOf(DOWN);
     /// Constant-time callback membership lookup set.

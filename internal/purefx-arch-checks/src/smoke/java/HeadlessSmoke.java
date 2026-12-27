@@ -57,6 +57,14 @@ public final class HeadlessSmoke {
                 if (!Platform.isFxApplicationThread()) {
                     throw new AssertionError("Wrong event thread");
                 }
+                if (javafx.scene.web.WebEngine.class.getModule().isNamed()) {
+                    try {
+                        new javafx.scene.web.WebView();
+                        throw new AssertionError("Unexpected headless browser");
+                    } catch (UnsupportedOperationException expected) {
+                        if (!expected.getMessage().contains("WebView")) throw expected;
+                    }
+                }
                 checkText();
                 checkControls();
                 checkImage();

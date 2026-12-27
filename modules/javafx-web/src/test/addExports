@@ -1,1 +1,2 @@
 --add-exports=javafx.web/org.glavo.purefx.internal.web=ALL-UNNAMED
+--add-exports=javafx.web/org.glavo.purefx.internal.web.system=ALL-UNNAMED

@@ -54,7 +54,8 @@ public final class WebSmoke {
                 clip.setArcHeight(60);
                 view.setClip(clip);
                 var root = new StackPane(view, overlay);
-                stage.setScene(new Scene(root, 320, 240));
+                root.setMaxSize(320, 240);
+                stage.setScene(new Scene(new StackPane(root), 320, 240));
                 stage.setTitle("PureFX Web smoke");
                 engine.setOnError(e -> result.completeExceptionally(e.getException()));
                 engine.getLoadWorker().stateProperty().addListener((obs, old, state) -> {

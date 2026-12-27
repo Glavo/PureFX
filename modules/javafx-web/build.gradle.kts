@@ -1,3 +1,5 @@
+import java.time.Duration
+
 plugins {
     id("purefx.java-module")
     id("purefx.publish")
@@ -39,4 +41,24 @@ tasks.test {
     systemProperty("glass.platform", "headless")
     systemProperty("prism.order", "sw")
     systemProperty("purefx.web.backend", "mock")
+}
+
+tasks.register<JavaExec>("webSmoke") {
+    group = "verification"
+    description = "Exercise a desktop browser using an inline HTML document."
+    dependsOn(":createSDK")
+    val modules = rootProject.layout.buildDirectory.dir("sdk/lib")
+    inputs.dir(modules)
+    javaLauncher.set(javaToolchains.launcherFor(java.toolchain))
+    val backend = providers.gradleProperty("purefx.web.backend").getOrElse("auto")
+    jvmArgs("--module-path", modules.get().asFile.absolutePath, "--add-modules=javafx.web",
+        "--enable-native-access=javafx.graphics,javafx.web")
+    systemProperty("purefx.web.backend", backend)
+    systemProperty("purefx.test.osr", backend == "webview2-osr" || backend == "jcef")
+    systemProperty("purefx.test.dialogs", "true")
+    systemProperty("prism.order", providers.gradleProperty("purefx.gpu.backend").getOrElse("sw"))
+    val source = layout.projectDirectory.file("src/smoke/java/WebSmoke.java")
+    inputs.file(source)
+    mainClass.set(source.asFile.absolutePath)
+    timeout.set(Duration.ofSeconds(60))
 }

@@ -42,13 +42,14 @@ import javafx.css.converter.ColorConverter;
 import javafx.geometry.NodeOrientation;
 import javafx.scene.Node;
 import javafx.scene.Parent;
-import javafx.scene.input.InputMethodEvent;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.input.ScrollEvent;
 import javafx.scene.paint.Color;
 import javafx.scene.text.FontSmoothingType;
 import javafx.stage.Window;
+import javafx.stage.WindowEvent;
+import javafx.event.EventHandler;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -100,6 +101,12 @@ final public class WebView extends Parent {
     private PixelBuffer<ByteBuffer> pixels;
     private final TKPulseListener pulse = this::sync;
     private Window window;
+    private final EventHandler<WindowEvent> hiding = this::beforeHide;
+
+    private void beforeHide(WindowEvent event) {
+        window = null;
+        engine.detach();
+    }
 
     /**
      * Returns the {@code WebEngine} object.
@@ -239,11 +246,13 @@ final public class WebView extends Parent {
                 .flatMap(w -> w.showingProperty().map(showing -> showing ? w : null))
                 .addListener((obs, old, current) -> {
                     if (old != null) {
+                        old.removeEventFilter(WindowEvent.WINDOW_HIDING, hiding);
                         Toolkit.getToolkit().removeStageTkPulseListener(pulse);
                         engine.detach();
                     }
                     window = current;
                     if (current != null) {
+                        current.addEventFilter(WindowEvent.WINDOW_HIDING, hiding);
                         Toolkit.getToolkit().addStageTkPulseListener(pulse);
                         sync();
                     }
@@ -272,7 +281,7 @@ final public class WebView extends Parent {
     void paint(int w, int h, ByteBuffer frame, Rectangle2D dirty) {
         showShared(false);
         if (pixels == null || pixels.getWidth() != w || pixels.getHeight() != h) {
-            pixels = new PixelBuffer<>(w, h, ByteBuffer.allocateDirect(Math.multiplyExact(w * 4, h)),
+            pixels = new PixelBuffer<>(w, h, ByteBuffer.allocateDirect(Math.multiplyExact(Math.multiplyExact(w, h), 4)),
                     PixelFormat.getByteBgraPreInstance());
             dirty = null;
             image.setImage(new WritableImage(pixels));

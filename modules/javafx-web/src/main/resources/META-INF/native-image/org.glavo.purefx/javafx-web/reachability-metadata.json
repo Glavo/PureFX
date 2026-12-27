@@ -1,6 +1,9 @@
 {
   "foreign": {
     "downcalls": [
+      {"returnType": "long long", "parameterTypes": []},
+      {"returnType": "void*", "parameterTypes": ["long long", "int", "void*", "void*"]},
+      {"returnType": "int", "parameterTypes": []},
       {"returnType": "int", "parameterTypes": ["void*", "double"]},
       {"returnType": "void", "parameterTypes": ["void*", "double"]},
       {"returnType": "void", "parameterTypes": ["void*", "void*", "double"]},
@@ -50,6 +53,7 @@
       {"returnType": "void*", "parameterTypes": ["void*", "void*", "void*", "void*"]},
       {"returnType": "void", "parameterTypes": []},
       {"returnType": "void", "parameterTypes": ["void*"]},
+      {"returnType": "void", "parameterTypes": ["void*", "char"]},
       {"returnType": "void", "parameterTypes": ["void*", "int"]},
       {"returnType": "void", "parameterTypes": ["void*", "int", "int"]},
       {"returnType": "void", "parameterTypes": ["void*", "int", "void*"]},
@@ -73,7 +77,9 @@
       {"returnType": "void", "parameterTypes": ["void*", "void*"]},
       {"returnType": "void", "parameterTypes": ["void*", "void*", "void*"]},
       {"returnType": "void", "parameterTypes": ["void*", "void*", "void*", "void*"]},
-      {"returnType": "void", "parameterTypes": ["void*", "void*", "void*", "void*", "void*"]}
+      {"returnType": "void", "parameterTypes": ["void*", "void*", "void*", "void*", "void*"]},
+      {"returnType": "void", "parameterTypes": ["void*", "void*", "void*", "void*", "void*", "void*"]},
+      {"returnType": "void", "parameterTypes": ["void*", "void*", "void*", "void*", "void*", "void*", "void*"]}
     ]
   }
 }

@@ -183,10 +183,52 @@ public final class WkWebViewEngine implements WebViewEngine {
                 method(cls, method, failed, "v@:@@@");
             method(cls, "webView:createWebViewWithConfiguration:forNavigationAction:windowFeatures:",
                     stub("ppppppp", MethodHandles.lookup(), "popup", Arena.global()), "@@:@@@@");
+            var dialog = stub("vpppppp", MethodHandles.lookup(), "dialog", Arena.global());
+            method(cls, "webView:runJavaScriptAlertPanelWithMessage:initiatedByFrame:completionHandler:",
+                    dialog, "v@:@@@@?");
+            method(cls, "webView:runJavaScriptConfirmPanelWithMessage:initiatedByFrame:completionHandler:",
+                    dialog, "v@:@@@@?");
+            method(cls, "webView:runJavaScriptTextInputPanelWithPrompt:defaultText:initiatedByFrame:completionHandler:",
+                    stub("vppppppp", MethodHandles.lookup(), "prompt", Arena.global()), "v@:@@@@@?");
             call("vp", symbol(LIB, "objc_registerClassPair"), cls);
             return cls;
         }
     }
+    private static String answer(MemorySegment self, String kind, MemorySegment message, MemorySegment initial) {
+        try {
+            var owner = LIVE.get(self.address());
+            if (owner != null && !owner.closed) {
+                return owner.host.dialog(kind, text(message), initial.address() == 0 ? "" : text(initial));
+            }
+        } catch (Throwable error) {
+            System.getLogger("javafx.web").log(System.Logger.Level.WARNING, "WebKit dialog", error);
+        }
+        return null;
+    }
+
+    private static void dialog(MemorySegment self, MemorySegment cmd, MemorySegment view,
+                               MemorySegment message, MemorySegment frame, MemorySegment block) {
+        try {
+            boolean confirm = cmd.equals(sel("webView:runJavaScriptConfirmPanelWithMessage:initiatedByFrame:completionHandler:"));
+            String value = answer(self, confirm ? "CONFIRM" : "ALERT", message, NULL);
+            var invoke = block.reinterpret(24).get(ADDRESS, 16);
+            if (confirm) call("vpb", invoke, block, (byte) (value == null ? 0 : 1));
+            else call("vp", invoke, block);
+        } catch (Throwable error) {
+            System.getLogger("javafx.web").log(System.Logger.Level.WARNING, "WebKit dialog completion", error);
+        }
+    }
+
+    private static void prompt(MemorySegment self, MemorySegment cmd, MemorySegment view, MemorySegment message,
+                               MemorySegment initial, MemorySegment frame, MemorySegment block) {
+        try {
+            String value = answer(self, "PROMPT", message, initial);
+            call("vpp", block.reinterpret(24).get(ADDRESS, 16), block, value == null ? NULL : str(value));
+        } catch (Throwable error) {
+            System.getLogger("javafx.web").log(System.Logger.Level.WARNING, "WebKit prompt completion", error);
+        }
+    }
+
     /// Suppresses unmanaged windows and delegates popup policy.
     private static MemorySegment popup(MemorySegment self, MemorySegment cmd, MemorySegment view,
                                        MemorySegment config, MemorySegment action, MemorySegment features) {
@@ -311,7 +353,6 @@ public final class WkWebViewEngine implements WebViewEngine {
         if (closed || web.address() == 0) return;
         call("ppppp", SEND, web, sel("loadHTMLString:baseURL:"), str(html), base == null ? NULL : url(base));
     }
-    /// Reloads the document.
     @Override public void configure(boolean js, String agent, boolean menu, double zoom) {
         if (web.address() == 0 || closed) return;
         if (responds(web, "setPageZoom:") && zoom > 0) call("vppd", SEND, web, sel("setPageZoom:"), zoom);

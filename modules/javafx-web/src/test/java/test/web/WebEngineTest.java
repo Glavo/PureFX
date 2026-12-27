@@ -27,6 +27,7 @@ import javafx.application.Platform;
 import javafx.concurrent.Worker.State;
 import javafx.scene.web.*;
 import netscape.javascript.JSException;
+import org.glavo.purefx.internal.web.system.WebViewSystemMetadata;
 import org.junit.jupiter.api.*;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -38,6 +39,14 @@ class WebEngineTest {
         var task = new FutureTask<>(action);
         Platform.runLater(task);
         return task.get(10, TimeUnit.SECONDS);
+    }
+
+    @Test void foreignMetadataMatchesRegisteredSignatures() throws Exception {
+        String path = "/META-INF/native-image/org.glavo.purefx/javafx-web/reachability-metadata.json";
+        try (var stream = WebEngine.class.getResourceAsStream(path)) {
+            assertNotNull(stream);
+            assertEquals(WebViewSystemMetadata.metadata(), new String(stream.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8));
+        }
     }
 
     @Test void navigationAndCancellation() throws Exception {

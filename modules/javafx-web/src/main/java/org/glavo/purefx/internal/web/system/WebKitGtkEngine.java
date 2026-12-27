@@ -33,7 +33,7 @@ import static org.glavo.purefx.internal.web.system.WebViewSystemMetadata.*;
 
 import java.util.concurrent.atomic.AtomicLong;
 
-/// GTK3 popup reparented into the application's XCB child.
+/// GTK window reparented into the application's XCB child.
 @SuppressWarnings("restricted")
 public final class WebKitGtkEngine implements WebViewEngine {
     /// Libraries loaded only on the X11 path.
@@ -55,6 +55,7 @@ public final class WebKitGtkEngine implements WebViewEngine {
     /// Native callback entry points live beyond asynchronous teardown.
     private static final class Hooks {
         /// Signal dispatch.
+        static final MemorySegment DIALOG = stub("ippp", MethodHandles.lookup().in(WebKitGtkEngine.class), "dialog", Arena.global());
         static final MemorySegment MESSAGE = stub("vppp", MethodHandles.lookup().in(WebKitGtkEngine.class), "message", Arena.global());
         /// Load state.
         static final MemorySegment LOAD = stub("vpip", MethodHandles.lookup().in(WebKitGtkEngine.class), "load", Arena.global());
@@ -77,9 +78,12 @@ public final class WebKitGtkEngine implements WebViewEngine {
     private MemorySegment window = NULL, web = NULL, context = NULL;
     /// Child slot.
     private NativeViewHost slot;
+    private MemorySegment display = NULL;
+    private boolean polling;
     /// GLib scheduling lifetime.
     private volatile boolean closed;
     /// GTK startup runs once on the UI thread.
+    private static boolean gtk4;
     private static boolean initialized;
 
     /// Captures the owner's event loop.
@@ -93,11 +97,17 @@ public final class WebKitGtkEngine implements WebViewEngine {
     public static synchronized boolean available() {
         if (libraries != null) return true;
         try {
-            SymbolLookup lookup = name -> Optional.empty();
-            for (String name : List.of("libwebkit2gtk-4.1.so.0", "libgtk-3.so.0", "libgdk-3.so.0",
-                    "libglib-2.0.so.0", "libX11.so.6"))
-                lookup = lookup.or(SymbolLookup.libraryLookup(name, Arena.global()));
-            if (lookup.find("webkit_web_view_evaluate_javascript").isEmpty()) return false;
+            SymbolLookup lookup;
+            try {
+                lookup = SymbolLookup.libraryLookup("libwebkit2gtk-4.1.so.0", Arena.global());
+                gtk4 = false;
+            } catch (IllegalArgumentException | UnsatisfiedLinkError missing) {
+                lookup = SymbolLookup.libraryLookup("libwebkitgtk-6.0.so.4", Arena.global());
+                gtk4 = true;
+            }
+            lookup = lookup.or(SymbolLookup.libraryLookup("libX11.so.6", Arena.global()));
+            if (lookup.find("webkit_web_view_evaluate_javascript").isEmpty()
+                    || lookup.find(gtk4 ? "gdk_x11_surface_get_xid" : "gdk_x11_window_get_xid").isEmpty()) return false;
             libraries = lookup;
             return true;
         } catch (IllegalArgumentException | UnsatisfiedLinkError unavailable) { return false; }
@@ -122,18 +132,25 @@ public final class WebKitGtkEngine implements WebViewEngine {
         try (var a = Arena.ofConfined()) {
             if (!initialized) {
                 call("vp", fn("gdk_set_allowed_backends"), a.allocateFrom("x11"));
-                if ((int)call("ipp", fn("gtk_init_check"), NULL, NULL) == 0)
+                if ((gtk4 ? (int) call("i", fn("gtk_init_check")) : (int) call("ipp", fn("gtk_init_check"), NULL, NULL)) == 0)
                     throw new IllegalStateException("Cannot initialize GTK");
                 initialized = true;
             }
-            context = (MemorySegment)call("p", fn(config.incognito() ? "webkit_web_context_new_ephemeral" : "webkit_web_context_new"));
-            var schemes = new HashSet<>(host.registeredSchemes());
-            schemes.add("purefx");
-            for (var scheme : schemes)
-                call("vppppp", fn("webkit_web_context_register_uri_scheme"), context, a.allocateFrom(scheme),
-                        Hooks.RESOURCE, token, NULL);
-            window = (MemorySegment)call("pi", fn("gtk_window_new"), 1);
-            web = ptr("webkit_web_view_new_with_context", context);
+            if (gtk4) {
+                window = (MemorySegment) call("p", fn("gtk_window_new"));
+                context = (MemorySegment) call("p", fn("webkit_web_context_new"));
+                web = createView(a);
+                call("vpi", fn("gtk_window_set_decorated"), window, 0);
+            } else {
+                context = (MemorySegment) call("p", fn(config.incognito()
+                        ? "webkit_web_context_new_ephemeral" : "webkit_web_context_new"));
+                for (var scheme : host.registeredSchemes()) {
+                    call("vppppp", fn("webkit_web_context_register_uri_scheme"), context, a.allocateFrom(scheme),
+                            Hooks.RESOURCE, token, NULL);
+                }
+                window = (MemorySegment) call("pi", fn("gtk_window_new"), 1);
+                web = ptr("webkit_web_view_new_with_context", context);
+            }
             var settings = ptr("webkit_web_view_get_settings", web);
             call("vpi", fn("webkit_settings_set_enable_developer_extras"), settings, config.devToolsEnabled() ? 1 : 0);
             if (config.userAgent() != null) call("vpp", fn("webkit_settings_set_user_agent"), settings, a.allocateFrom(config.userAgent()));
@@ -143,23 +160,53 @@ public final class WebKitGtkEngine implements WebViewEngine {
             connect(a, web, "load-changed", Hooks.LOAD);
             connect(a, web, "notify::title", Hooks.TITLE);
             connect(a, web, "create", Hooks.CREATE);
-            call("ipp", fn("webkit_user_content_manager_register_script_message_handler"), manager, a.allocateFrom("purefx"));
+            connect(a, web, "script-dialog", Hooks.DIALOG);
+            var register = fn("webkit_user_content_manager_register_script_message_handler");
+            if (gtk4) call("ippp", register, manager, a.allocateFrom("purefx"), NULL);
+            else call("ipp", register, manager, a.allocateFrom("purefx"));
             var script = (MemorySegment)call("ppiipp", fn("webkit_user_script_new"),
                     a.allocateFrom(WebViewBridgeScripts.WEBKITGTK_SHIM), 1, 0, NULL, NULL);
             call("vpp", fn("webkit_user_content_manager_add_script"), manager, script);
             invoke("webkit_user_script_unref", script);
-            call("vpp", fn("gtk_container_add"), window, web);
+            call("vpp", fn(gtk4 ? "gtk_window_set_child" : "gtk_container_add"), window, web);
             invoke("gtk_widget_realize", window);
-            var gdk = ptr("gtk_widget_get_window", window);
-            var display = ptr("gdk_x11_display_get_xdisplay", ptr("gdk_window_get_display", gdk));
-            long xid = (long)call("lp", fn("gdk_x11_window_get_xid"), gdk);
+            var gdk = ptr(gtk4 ? "gtk_native_get_surface" : "gtk_widget_get_window", window);
+            display = ptr("gdk_x11_display_get_xdisplay", ptr("gtk_widget_get_display", window));
+            long xid = (long)call("lp", fn(gtk4 ? "gdk_x11_surface_get_xid" : "gdk_x11_window_get_xid"), gdk);
             call("ipllii", fn("XReparentWindow"), display, xid, handle.nativeHandle(), 0, 0);
-            invoke("gtk_widget_show_all", window);
+            if (gtk4) call("vpi", fn("gtk_widget_set_visible"), window, 1);
+            else invoke("gtk_widget_show_all", window);
+            polling = true;
             if (POLL_COUNTS.computeIfAbsent(loop, key -> new java.util.concurrent.atomic.AtomicInteger())
                     .getAndIncrement() == 0) {
                 schedule(loop);
             }
         } catch (RuntimeException | Error failure) { close(); throw failure; }
+    }
+
+    /// Keep the context and network session scoped to the application thread.
+    /// WebKit's default singletons can otherwise be torn down by the JVM exit thread.
+    private MemorySegment createView(Arena a) {
+        var session = config.incognito()
+                ? (MemorySegment) call("p", fn("webkit_network_session_new_ephemeral"))
+                : (MemorySegment) call("ppp", fn("webkit_network_session_new"), NULL, NULL);
+        var names = a.allocate(ADDRESS, 2);
+        names.setAtIndex(ADDRESS, 0, a.allocateFrom("web-context"));
+        names.setAtIndex(ADDRESS, 1, a.allocateFrom("network-session"));
+        var values = a.allocate(48, 8);
+        var second = values.asSlice(24);
+        try {
+            call("ppl", fn("g_value_init"), values, call("l", fn("webkit_web_context_get_type")));
+            call("ppl", fn("g_value_init"), second, call("l", fn("webkit_network_session_get_type")));
+            call("vpp", fn("g_value_set_object"), values, context);
+            call("vpp", fn("g_value_set_object"), second, session);
+            return (MemorySegment) call("plipp", fn("g_object_new_with_properties"),
+                    call("l", fn("webkit_web_view_get_type")), 2, names, values);
+        } finally {
+            invoke("g_value_unset", second);
+            invoke("g_value_unset", values);
+            invoke("g_object_unref", session);
+        }
     }
 
     /// At most one shared polling turn per active host event loop.
@@ -184,7 +231,7 @@ public final class WebKitGtkEngine implements WebViewEngine {
         try {
             var owner = LIVE.get(id.address());
             if (owner == null || owner.closed || data.address() == 0) return;
-            var js = ptr("webkit_javascript_result_get_js_value", data);
+            var js = gtk4 ? data : ptr("webkit_javascript_result_get_js_value", data);
             if (js.address() == 0) return;
             var text = ptr("jsc_value_to_string", js);
             if (text.address() == 0) return;
@@ -208,6 +255,25 @@ public final class WebKitGtkEngine implements WebViewEngine {
         } catch (Throwable ignored) { }
         return NULL;
     }
+    private static int dialog(MemorySegment view, MemorySegment dialog, MemorySegment id) {
+        try (var a = Arena.ofConfined()) {
+            var owner = LIVE.get(id.address());
+            if (owner == null || owner.closed) return 0;
+            int kind = (int) call("ip", fn("webkit_script_dialog_get_dialog_type"), dialog);
+            String message = utf8(ptr("webkit_script_dialog_get_message", dialog));
+            String initial = kind == 2 ? utf8(ptr("webkit_script_dialog_prompt_get_default_text", dialog)) : "";
+            String answer = owner.host.dialog(kind == 0 ? "ALERT" : kind == 2 ? "PROMPT" : "CONFIRM", message, initial);
+            if (kind == 2 && answer != null) {
+                call("vpp", fn("webkit_script_dialog_prompt_set_text"), dialog, a.allocateFrom(answer));
+            } else if (kind == 1 || kind == 3) {
+                call("vpi", fn("webkit_script_dialog_confirm_set_confirmed"), dialog, answer != null ? 1 : 0);
+            }
+        } catch (Throwable error) {
+            System.getLogger("javafx.web").log(System.Logger.Level.WARNING, "WebKitGTK dialog", error);
+        }
+        return 1;
+    }
+
     /// Publishes navigation state.
     private static void load(MemorySegment view, int event, MemorySegment id) {
         try {
@@ -302,7 +368,6 @@ public final class WebKitGtkEngine implements WebViewEngine {
             call("vppp", fn("webkit_web_view_load_html"), web, a.allocateFrom(html), base == null ? NULL : a.allocateFrom(base));
         }
     }
-    /// Reloads the current page.
     @Override public void configure(boolean js, String agent, boolean menu, double zoom) {
         if (closed || web.address() == 0) return;
         var settings = ptr("webkit_web_view_get_settings", web);
@@ -344,7 +409,7 @@ public final class WebKitGtkEngine implements WebViewEngine {
     @Override public void resize(float w, float h, float scale) {
         if (closed || window.address() == 0) return;
         int factor = Math.max(1, (int)call("ip", fn("gtk_widget_get_scale_factor"), window));
-        call("vpii", fn("gtk_window_resize"), window, Math.max(1, Math.round(w*scale/factor)), Math.max(1, Math.round(h*scale/factor)));
+        call("vpii", fn(gtk4 ? "gtk_window_set_default_size" : "gtk_window_resize"), window, Math.max(1, Math.round(w*scale/factor)), Math.max(1, Math.round(h*scale/factor)));
     }
     /// Stops scheduling turns and retires pending completions.
     @Override public void close() {
@@ -352,7 +417,7 @@ public final class WebKitGtkEngine implements WebViewEngine {
         closed = true;
         LIVE.remove(token.address());
         var count = POLL_COUNTS.get(loop);
-        if (count != null && count.decrementAndGet() <= 0) {
+        if (polling && count != null && count.decrementAndGet() <= 0) {
             POLL_COUNTS.remove(loop, count);
         }
         slot = null;
@@ -362,7 +427,9 @@ public final class WebKitGtkEngine implements WebViewEngine {
         }
         scripts.clear();
         if (window.address() != 0) {
-            invoke("gtk_widget_destroy", window);
+            invoke(gtk4 ? "gtk_window_destroy" : "gtk_widget_destroy", window);
+            // Glass owns the parent on a separate XCB connection.
+            if (display.address() != 0) call("ipi", fn("XSync"), display, 0);
             window = NULL;
             web = NULL;
         }
