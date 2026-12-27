@@ -42,6 +42,7 @@ final class XCBWindowSurface extends XCBSurface implements WindowSurface, Window
     }
 
     private boolean mappedOnce;
+    private int positionHint;
     private boolean resizable;
     private int minW, minH, maxW, maxH;
 
@@ -101,7 +102,7 @@ final class XCBWindowSurface extends XCBSurface implements WindowSurface, Window
     private void constrain(int w, int h) {
         int maxWidth = maxW <= 0 ? Integer.MAX_VALUE : maxW;
         int maxHeight = maxH <= 0 ? Integer.MAX_VALUE : maxH;
-        api.words(id, "WM_NORMAL_HINTS", 41, 48, 0, 0, 0, 0,
+        api.words(id, "WM_NORMAL_HINTS", 41, 48 | positionHint, 0, 0, w, h,
                 resizable ? minW : w, resizable ? minH : h,
                 resizable ? maxWidth : w, resizable ? maxHeight : h,
                 0, 0, 0, 0, 0, 0, 0, 0, 0);
@@ -109,7 +110,10 @@ final class XCBWindowSurface extends XCBSurface implements WindowSurface, Window
 
     @Override public void setScreenBounds(Rect bounds) {
         float s = metrics().scaleFactor();
-        if (!resizable) constrain(Math.max(1, Math.round(bounds.width() * s)), Math.max(1, Math.round(bounds.height() * s)));
+        if (!mappedOnce) positionHint = 1; // USPosition
+        if (!mappedOnce || !resizable) {
+            constrain(Math.max(1, Math.round(bounds.width() * s)), Math.max(1, Math.round(bounds.height() * s)));
+        }
         try (var a = java.lang.foreign.Arena.ofConfined()) {
             api.request("configure_window",id,15,a.allocateFrom(java.lang.foreign.ValueLayout.JAVA_INT,
                     Math.round(bounds.x()*s),Math.round(bounds.y()*s),Math.max(1,Math.round(bounds.width()*s)),
@@ -176,6 +180,7 @@ final class XCBWindowSurface extends XCBSurface implements WindowSurface, Window
             }
         }
         if (place) {
+            positionHint = flags & 5;
             try (var a = Arena.ofConfined()) {
                 api.request("configure_window", id, 0x03, a.allocateFrom(ValueLayout.JAVA_INT, x, y));
             }
