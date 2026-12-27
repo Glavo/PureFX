@@ -159,6 +159,10 @@ abstract class WaylandSurface extends XDGSurface {
     /// Uses a compositor-owned copy only after wl_buffer.release.
     @Override protected long presentPixels(MemorySegment pixels, int width, int height, IntDamageRegion damage) {
         if (!configured) return 0;
+        // A render worker may have queued this frame before the latest xdg_surface.configure.
+        // Committing the old extent after acknowledging a maximize can disconnect the client.
+        var extent = metrics().physicalSize();
+        if (width != extent.width() || height != extent.height()) return 0;
         boolean integerScale = viewport.address() == 0 && host.version(surface) >= 3;
         int scale = integerScale ? Math.max(1, Math.round(metrics().scaleFactor())) : 1;
         if (integerScale && (width % scale != 0 || height % scale != 0)) return 0;
