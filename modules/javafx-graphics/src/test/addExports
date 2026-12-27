@@ -104,3 +104,4 @@
 --add-exports javafx.graphics/org.glavo.purefx.internal.glass.xdg.internal.a11y=ALL-UNNAMED
 --add-exports javafx.graphics/org.glavo.purefx.internal.glass.spi.a11y=ALL-UNNAMED
 --add-exports javafx.graphics/org.glavo.purefx.internal.glass.spi.clipboard=ALL-UNNAMED
+--add-exports javafx.graphics/org.glavo.purefx.internal.glass.spi.tray=ALL-UNNAMED

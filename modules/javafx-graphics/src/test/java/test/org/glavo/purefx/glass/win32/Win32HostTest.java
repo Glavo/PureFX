@@ -107,6 +107,9 @@ class Win32HostTest {
             window.setEnabled(true);
             window.setResizable(false);
             window.setResizable(true);
+            var cursor = window.queryCapability(CursorCapability.class);
+            cursor.setCursor(new org.glavo.purefx.internal.glass.spi.tray.TrayIconImage(16, 16, new byte[1024]), 3, 4);
+            cursor.setCursor(CursorShape.DEFAULT);
             assertTrue(window.clientX() >= 0);
             assertTrue(window.clientY() >= 0);
             var size = window.metrics().physicalSize();

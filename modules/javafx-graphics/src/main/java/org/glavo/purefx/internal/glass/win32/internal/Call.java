@@ -263,6 +263,7 @@ enum Call {
     timeEndPeriod(JAVA_INT, JAVA_INT),
     /// Sets the cursor for the active input queue.
     SetCursor(ADDRESS, ADDRESS),
+    GetCursor(ADDRESS),
     /// Gets the mouse position on the desktop.
     GetCursorPos(JAVA_INT, ADDRESS),
     /// Monochrome icon mask.

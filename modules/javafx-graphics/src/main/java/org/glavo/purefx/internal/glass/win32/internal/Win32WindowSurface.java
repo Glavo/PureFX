@@ -142,7 +142,7 @@ final class Win32WindowSurface extends Win32Surface implements WindowSurface, Wi
     }
 
     @SuppressWarnings("restricted")
-    private static MemorySegment createIcon(TrayIconImage image) {
+    static MemorySegment createIcon(TrayIconImage image, boolean icon, int x, int y) {
         try (var a = Arena.ofConfined()) {
             int w = image.width(), h = image.height();
             var info = a.allocate(40, 4);
@@ -166,7 +166,9 @@ final class Win32WindowSurface extends Win32Surface implements WindowSurface, Wi
                 mask = CreateBitmap.handle(w, h, 1, 1, a.allocate(((w + 15L) / 16) * 2 * h));
                 var layout = Win32Abi.CURRENT.icon;
                 var spec = a.allocate(layout);
-                spec.set(JAVA_INT, 0, 1);
+                spec.set(JAVA_INT, 0, icon ? 1 : 0);
+                spec.set(JAVA_INT, Win32Abi.offset(layout, "xHotspot"), x);
+                spec.set(JAVA_INT, Win32Abi.offset(layout, "yHotspot"), y);
                 spec.set(ADDRESS, Win32Abi.offset(layout, "hbmMask"), mask);
                 spec.set(ADDRESS, Win32Abi.offset(layout, "hbmColor"), bitmap);
                 return CreateIconIndirect.handle(spec);
@@ -183,7 +185,7 @@ final class Win32WindowSurface extends Win32Surface implements WindowSurface, Wi
     /// Updates both WM_SETICON slots before releasing the previously installed icon.
     @Override public void setWindowIcon(TrayIconImage image) {
         requireLive();
-        installIcon(createIcon(image));
+        installIcon(createIcon(image, true, 0, 0));
     }
 
     /// Never destroys borrowed class icons returned by the window procedure.

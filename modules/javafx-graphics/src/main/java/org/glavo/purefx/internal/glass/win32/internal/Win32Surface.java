@@ -519,7 +519,7 @@ abstract class Win32Surface implements Surface, NativeHandleCapability, Hibernat
         } catch (Throwable failure) {
             loop.report(failure);
         }
-        desktop.detach();
+        desktop.close();
         presenter.close();
         loop.detach(this);
         state = SurfaceLifecycleState.CLOSED;

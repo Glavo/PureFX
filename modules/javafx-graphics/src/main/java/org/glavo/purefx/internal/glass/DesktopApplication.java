@@ -51,6 +51,7 @@ final class DesktopApplication extends HeadlessApplication {
     private final ArrayDeque<ModalLoop> loops = new ArrayDeque<>();
     private SystemAppearanceCapability appearance;
     private DisplayTopologyCapability topology;
+    boolean cursorVisible = true;
     PureGlassWindow grabbed;
     org.glavo.purefx.internal.glass.spi.clipboard.DataTransfer dropData;
 
@@ -269,8 +270,12 @@ final class DesktopApplication extends HeadlessApplication {
         return upper >= 'A' && upper <= 'Z' || upper >= '0' && upper <= '9' ? upper : hint;
     }
 
-    @Override public Cursor createCursor(int x, int y, Pixels pixels) { return createCursor(Cursor.CURSOR_DEFAULT); }
+    @Override public Cursor createCursor(int x, int y, Pixels pixels) { return new DesktopCursor(x, y, pixels); }
+    @Override protected Size staticCursor_getBestSize(int width, int height) {
+        return new Size(Math.clamp(width, 1, 256), Math.clamp(height, 1, 256));
+    }
     @Override protected void staticCursor_setVisible(boolean visible) {
+        cursorVisible = visible;
         for (Window window : Window.getWindows()) {
             if (window instanceof PureGlassWindow w) w.showCursor(visible);
         }

@@ -38,6 +38,7 @@ public final class PureGlassWindow extends Window implements SurfaceEventListene
     private WindowPlacementCapability placement;
     private NativeHandleCapability handles;
     private DesktopView client;
+    private DesktopCursor imageCursor;
     private CursorShape cursor = CursorShape.DEFAULT;
     private boolean focusable = true;
     private boolean updating;
@@ -189,7 +190,7 @@ public final class PureGlassWindow extends Window implements SurfaceEventListene
         surface.setVisible(visible);
         if (surface instanceof DesktopPopup) {
             handles = surface.queryCapability(NativeHandleCapability.class);
-            if (visible) showCursor(true);
+            if (visible) showCursor(DesktopApplication.current().cursorVisible);
         }
         if (visible) updateGeometry(surface.metrics());
         return visible;
@@ -281,6 +282,7 @@ public final class PureGlassWindow extends Window implements SurfaceEventListene
     }
 
     @Override protected void _setCursor(long ptr, Cursor value) {
+        imageCursor = value instanceof DesktopCursor image ? image : null;
         cursor = switch (value.getType()) {
             case CURSOR_NONE -> CursorShape.NONE;
             case CURSOR_TEXT -> CursorShape.TEXT;
@@ -296,11 +298,13 @@ public final class PureGlassWindow extends Window implements SurfaceEventListene
             case CURSOR_RESIZE_NORTHWEST, CURSOR_RESIZE_SOUTHEAST -> CursorShape.RESIZE_NWSE;
             default -> CursorShape.DEFAULT;
         };
-        showCursor(true);
+        showCursor(DesktopApplication.current().cursorVisible);
     }
     void showCursor(boolean show) {
         var service = surface.queryCapability(CursorCapability.class);
-        if (service != null) service.setCursor(show ? cursor : CursorShape.NONE);
+        if (service == null) return;
+        if (show && imageCursor != null) service.setCursor(imageCursor.image, imageCursor.x, imageCursor.y);
+        else service.setCursor(show ? cursor : CursorShape.NONE);
     }
 
     @Override protected void _requestInput(long ptr, String text, int type, double width, double height,

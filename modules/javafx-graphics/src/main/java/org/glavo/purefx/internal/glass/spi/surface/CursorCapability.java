@@ -27,4 +27,8 @@ import org.jetbrains.annotations.NotNullByDefault;
 public interface CursorCapability {
     /// Selects the cursor for the client area.
     void setCursor(CursorShape shape);
+
+    default void setCursor(org.glavo.purefx.internal.glass.spi.tray.TrayIconImage image, int x, int y) {
+        setCursor(CursorShape.DEFAULT);
+    }
 }

@@ -46,6 +46,7 @@ public final class WindowDesktop implements CursorCapability, DropTargetCapabili
     private final EnumMap<CursorShape, MemorySegment> cursors = new EnumMap<>(CursorShape.class);
     /// Desired client shape.
     private CursorShape current = CursorShape.DEFAULT;
+    private MemorySegment custom = NULL;
     /// Null disables WM_DROPFILES.
     private @Nullable DropTargetHandler handler;
 
@@ -81,6 +82,31 @@ public final class WindowDesktop implements CursorCapability, DropTargetCapabili
     public void setCursor(CursorShape shape) {
         window.requireLive();
         current = java.util.Objects.requireNonNull(shape);
+        replaceCursor(NULL);
+        updateCursor();
+    }
+
+    @Override public void setCursor(org.glavo.purefx.internal.glass.spi.tray.TrayIconImage image, int x, int y) {
+        window.requireLive();
+        replaceCursor(Win32WindowSurface.createIcon(image, false, x, y));
+        updateCursor();
+    }
+
+    private void replaceCursor(MemorySegment value) {
+        var old = custom;
+        custom = value;
+        if (old.address() != 0) {
+            if (GetCursor.pointer().address() == old.address()) SetCursor.invoke(value);
+            DestroyIcon.number(old);
+        }
+    }
+
+    void close() {
+        detach();
+        replaceCursor(NULL);
+    }
+
+    private void updateCursor() {
         try (var arena = Arena.ofConfined()) {
             var point = arena.allocate(Win32Abi.POINT_LAYOUT);
             if (GetCursorPos.exactInt(point) == 0) return;
@@ -99,7 +125,7 @@ public final class WindowDesktop implements CursorCapability, DropTargetCapabili
     /// Non-client hit codes always delegate to DefWindowProcW.
     public long setCursorMessage(long lParam) {
         if ((lParam & 0xffff) != 1) return Long.MIN_VALUE;
-        SetCursor.invoke(cursors.computeIfAbsent(current, WindowDesktop::load));
+        SetCursor.invoke(custom.address() != 0 ? custom : cursors.computeIfAbsent(current, WindowDesktop::load));
         return 1;
     }
 
