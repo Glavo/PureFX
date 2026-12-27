@@ -41,7 +41,7 @@ val smoke = sourceSets.create("smoke") {
     resources.srcDir(rootProject.layout.projectDirectory.dir("modules/javafx-graphics/src/test/resources"))
     resources.include("test/org/glavo/purefx/font/slice.ttf", "test/com/sun/javafx/iio/jpeg/prog.jpg")
 }
-val smokeModules = listOf("javafx.base", "javafx.graphics", "javafx.controls", "javafx.fxml")
+val smokeModules = listOf("javafx.base", "javafx.graphics", "javafx.controls", "javafx.fxml", "javafx.web")
 dependencies {
     for (module in smokeModules) {
         add(smoke.implementationConfigurationName, project(":" + module.replace('.', '-')))
@@ -59,7 +59,7 @@ val linkHeadless = tasks.register<Exec>("linkHeadless") {
     outputs.dir(runtime)
     val destination = runtime.get().asFile
     commandLine(jdk.file("bin/jlink$suffix").asFile,
-        "--module-path", jdk.dir("jmods").asFile.path + File.pathSeparator + jmods.get().asFile,
+        "--module-path", jmods.get().asFile.path + File.pathSeparator + jdk.dir("jmods").asFile,
         "--add-modules", smokeModules.joinToString(","), "--output", destination)
     doFirst { destination.deleteRecursively() }
 }

@@ -37,6 +37,9 @@ import javafx.scene.text.TextFlow;
 
 public final class HeadlessSmoke {
     public static void main(String[] args) throws Exception {
+        if (ModuleLayer.boot().findModule("javafx.media").isPresent()) {
+            throw new AssertionError("Unexpected javafx.media module");
+        }
         if (ModuleLayer.boot().findModule("java.desktop").isPresent()) {
             throw new AssertionError("Unexpected java.desktop module");
         }

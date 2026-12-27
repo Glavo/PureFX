@@ -71,7 +71,7 @@ class ArchitectureTest {
                 assertTrue(modules.add(module), "Duplicate module in " + path);
             }
         }
-        assertEquals(Set.of("javafx.base", "javafx.graphics", "javafx.controls", "javafx.fxml", "javafx.swing",
+        assertEquals(Set.of("javafx.base", "javafx.graphics", "javafx.controls", "javafx.fxml", "javafx.swing", "javafx.web", "jdk.jsobject",
                 "javafx.swt", "jfx.incubator.input", "jfx.incubator.richtext"), modules);
         assertTrue(failures.isEmpty(), () -> String.join("\n", failures));
     }

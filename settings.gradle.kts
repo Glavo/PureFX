@@ -29,6 +29,7 @@ rootProject.name = "PureFX"
 
 for (module in listOf(
     "javafx-base", "javafx-graphics", "javafx-controls", "javafx-fxml", "javafx-swing", "javafx-swt",
+    "javafx-web", "jdk-jsobject",
     "jfx-incubator-input", "jfx-incubator-richtext", "purefx-bom"
 )) {
     include(":$module")

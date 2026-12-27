@@ -72,7 +72,7 @@ final class BytecodeChecks {
     private void scan(ClassModel model) {
         model.findAttribute(Attributes.module()).ifPresent(module -> {
             var name = module.moduleName().name().stringValue();
-            if ((name.equals("javafx.base") || name.equals("javafx.graphics"))
+            if ((name.equals("javafx.base") || name.equals("javafx.graphics") || name.equals("javafx.web"))
                     && module.requires().stream().noneMatch(req -> req.requires().name().equalsString("java.desktop")
                     && (req.requiresFlagsMask() & ClassFile.ACC_STATIC_PHASE) != 0)) {
                 violations.add(name + " must require java.desktop statically");
