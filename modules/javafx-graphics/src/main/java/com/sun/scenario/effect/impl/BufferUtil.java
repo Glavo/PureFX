@@ -25,7 +25,7 @@
 
 package com.sun.scenario.effect.impl;
 
-import java.lang.reflect.Method;
+import java.nio.ByteOrder;
 import java.nio.ByteBuffer;
 import java.nio.DoubleBuffer;
 import java.nio.FloatBuffer;
@@ -43,39 +43,11 @@ public class BufferUtil {
     public static final int SIZEOF_FLOAT = 4;
     public static final int SIZEOF_DOUBLE = 8;
 
-    // NOTE that this work must be done reflectively at the present time
-    // because this code must compile and run correctly on both CDC/FP
-    // and Java SE.  The ByteOrder class and order() methods are not supported
-    // on CDC; on that platform the initial byte order is the native byte order.
-    private static boolean isCDCFP;
-    private static Class byteOrderClass;
-    private static Object nativeOrderObject;
-    private static Method orderMethod;
-
     private BufferUtil() {
     }
 
     public static void nativeOrder(ByteBuffer buf) {
-        if (!isCDCFP) {
-            try {
-                if (byteOrderClass == null) {
-                    byteOrderClass = Class.forName("java.nio.ByteOrder", true, null);
-                    orderMethod = ByteBuffer.class.getMethod("order", new Class[]{byteOrderClass});
-                    Method nativeOrderMethod = byteOrderClass.getMethod("nativeOrder", (Class[])null);
-                    nativeOrderObject = nativeOrderMethod.invoke(null, (Object[])null);
-                }
-            } catch (Throwable t) {
-                // Must be running on CDC / FP
-                isCDCFP = true;
-            }
-
-            if (!isCDCFP) {
-                try {
-                    orderMethod.invoke(buf, new Object[]{nativeOrderObject});
-                } catch (Throwable t) {
-                }
-            }
-        }
+        buf.order(ByteOrder.nativeOrder());
     }
 
     /**

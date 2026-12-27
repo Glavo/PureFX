@@ -25,6 +25,7 @@
 
 package com.sun.scenario.effect.impl.state;
 
+import org.glavo.purefx.internal.prism.GeneratedEffectPeers;
 import com.sun.javafx.PlatformUtil;
 import com.sun.javafx.geom.Rectangle;
 import com.sun.scenario.effect.Color4f;
@@ -55,7 +56,7 @@ import java.nio.FloatBuffer;
  * the final resulting {@code ImageData} of the last pass.
  */
 public abstract class LinearConvolveRenderState implements RenderState {
-    public static final int MAX_COMPILED_KERNEL_SIZE = 128;
+    public static final int MAX_COMPILED_KERNEL_SIZE = GeneratedEffectPeers.MAX_COMPILED_KERNEL_SIZE;
     public static final int MAX_KERNEL_SIZE;
 
     static final float MIN_EFFECT_RADIUS = 1.0f / 256.0f;

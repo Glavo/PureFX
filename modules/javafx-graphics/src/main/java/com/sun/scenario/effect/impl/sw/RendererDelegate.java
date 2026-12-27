@@ -26,9 +26,12 @@
 package com.sun.scenario.effect.impl.sw;
 
 import com.sun.scenario.effect.Effect.AccelType;
+import com.sun.scenario.effect.FilterContext;
+import com.sun.scenario.effect.impl.EffectPeer;
+import com.sun.scenario.effect.impl.Renderer;
 
 public interface RendererDelegate {
 
     public AccelType getAccelType();
-    public String getPlatformPeerName(String name, int unrollCount);
+    EffectPeer<?> createPeer(FilterContext context, Renderer renderer, String name);
 }

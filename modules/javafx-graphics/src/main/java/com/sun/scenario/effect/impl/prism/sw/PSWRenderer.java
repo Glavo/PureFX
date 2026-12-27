@@ -25,7 +25,6 @@
 
 package com.sun.scenario.effect.impl.prism.sw;
 
-import java.lang.reflect.Constructor;
 import com.sun.glass.ui.Screen;
 import com.sun.javafx.geom.Rectangle;
 import com.sun.javafx.geom.transform.BaseTransform;
@@ -47,6 +46,7 @@ import com.sun.scenario.effect.impl.prism.PrDrawable;
 import com.sun.scenario.effect.impl.prism.PrImage;
 import com.sun.scenario.effect.impl.prism.PrRenderer;
 import com.sun.scenario.effect.impl.sw.RendererDelegate;
+import com.sun.scenario.effect.impl.sw.java.JSWRendererDelegate;
 
 import static com.sun.scenario.effect.impl.Renderer.RendererState.*;
 
@@ -54,25 +54,12 @@ public class PSWRenderer extends PrRenderer {
 
     private final Screen screen;
     private final ResourceFactory resourceFactory;
-    private final RendererDelegate delegate;
-    private RendererState state;
+    private final RendererDelegate delegate = new JSWRendererDelegate();
+    private RendererState state = OK;
 
-    private PSWRenderer(Screen screen, RendererDelegate delegate) {
+    private PSWRenderer(Screen screen, ResourceFactory factory) {
         this.screen = screen;
-        this.resourceFactory = null;
-        this.delegate = delegate;
-        synchronized (this) {
-            state = OK;
-        }
-    }
-
-    private PSWRenderer(ResourceFactory factory, RendererDelegate delegate) {
-        this.screen = null;
         this.resourceFactory = factory;
-        this.delegate = delegate;
-        synchronized (this) {
-            state = OK;
-        }
     }
 
     @Override
@@ -80,72 +67,20 @@ public class PSWRenderer extends PrRenderer {
         return PSWDrawable.create(rtt);
     }
 
-    /**
-     * Returns a {@code JSW} (Java/CPU) renderer for the given screen.
-     *
-     * @return a {@code JSW} (Java/CPU) renderer
-     */
-    public synchronized static PSWRenderer createJSWInstance(Screen screen) {
-        PSWRenderer ret = null;
-        try {
-            Class klass = Class.forName(rootPkg + ".impl.sw.java.JSWRendererDelegate");
-            RendererDelegate delegate = (RendererDelegate)klass.getDeclaredConstructor().newInstance();
-            ret = new PSWRenderer(screen, delegate);
-        } catch (Throwable e) {}
-        return ret;
+    public static PSWRenderer createJSWInstance(Screen screen) {
+        return new PSWRenderer(screen, null);
     }
 
-    /**
-     * Returns a {@code JSW} (Java/CPU) renderer for the given screen.
-     *
-     * @return a {@code JSW} (Java/CPU) renderer
-     */
-    public synchronized static PSWRenderer createJSWInstance(ResourceFactory factory) {
-        PSWRenderer ret = null;
-        try {
-            Class klass = Class.forName(rootPkg + ".impl.sw.java.JSWRendererDelegate");
-            RendererDelegate delegate = (RendererDelegate)klass.getDeclaredConstructor().newInstance();
-            ret = new PSWRenderer(factory, delegate);
-        } catch (Throwable e) {}
-        return ret;
+    public static PSWRenderer createJSWInstance(FilterContext context) {
+        return switch (context.getReferent()) {
+            case ResourceFactory factory -> new PSWRenderer(null, factory);
+            case Screen screen -> createJSWInstance(screen);
+            default -> null;
+        };
     }
 
-    public synchronized static PSWRenderer createJSWInstance(FilterContext fctx) {
-        PSWRenderer ret = null;
-        try {
-            ResourceFactory factory = (ResourceFactory)fctx.getReferent();
-            ret = createJSWInstance(factory);
-        } catch (Throwable e) {}
-        return ret;
-    }
-
-    /**
-     * Returns an {@code SSE} (SIMD/CPU) renderer for the given screen.
-     *
-     * @return an {@code SSE} (SIMD/CPU) renderer
-     */
-    private synchronized static PSWRenderer createSSEInstance(Screen screen) {
-        PSWRenderer ret = null;
-        try {
-            Class klass = Class.forName(rootPkg + ".impl.sw.sse.SSERendererDelegate");
-            RendererDelegate delegate = (RendererDelegate)klass.getDeclaredConstructor().newInstance();
-            ret = new PSWRenderer(screen, delegate);
-        } catch (Throwable e) {}
-        return ret;
-    }
-
-    public static Renderer createRenderer(FilterContext fctx) {
-        Object ref = fctx.getReferent();
-        GraphicsPipeline pipe = GraphicsPipeline.getPipeline();
-        if (pipe == null || !(ref instanceof Screen)) {
-            return null;
-        }
-        Screen screen = (Screen)ref;
-        Renderer renderer = createSSEInstance(screen);
-        if (renderer == null) {
-            renderer = createJSWInstance(screen);
-        }
-        return renderer;
+    public static Renderer createRenderer(FilterContext context) {
+        return GraphicsPipeline.getPipeline() == null ? null : createJSWInstance(context);
     }
 
     @Override
@@ -230,70 +165,9 @@ public class PSWRenderer extends PrRenderer {
         return im;
     }
 
-    /**
-     * Creates a new {@code EffectPeer} instance that can be used by
-     * any of the Prism-based backend implementations.  For example,
-     * we can implement the {@code Reflection} effect using only
-     * Prism operations, so we can share that implemenation across all
-     * of the Prism-based backends.
-     *
-     * @param fctx the filter context
-     * @param name the name of the effect peer
-     * @return a new {@code EffectPeer} instance
-     */
-    private EffectPeer createIntrinsicPeer(FilterContext fctx, String name) {
-        Class klass = null;
-        EffectPeer peer;
-        try {
-            klass = Class.forName(rootPkg + ".impl.prism.Pr" + name + "Peer");
-            Constructor ctor = klass.getConstructor(new Class[]
-                { FilterContext.class, Renderer.class, String.class });
-            peer = (EffectPeer)ctor.newInstance(new Object[] {fctx, this, name});
-        } catch (Exception e) {
-            return null;
-        }
-        return peer;
-    }
-
-    /**
-     * Creates a new {@code EffectPeer} instance that is specific to
-     * the current software-based backend.
-     *
-     * @param fctx the filter context
-     * @param name the name of the effect peer
-     * @param unrollCount the unroll count
-     * @return a new {@code EffectPeer} instance
-     */
-    private EffectPeer createPlatformPeer(FilterContext fctx, String name,
-                                          int unrollCount)
-    {
-        String klassName = delegate.getPlatformPeerName(name, unrollCount);
-        EffectPeer peer;
-        try {
-            Class klass = Class.forName(klassName);
-            Constructor ctor = klass.getConstructor(new Class[]
-                { FilterContext.class, Renderer.class, String.class });
-            peer = (EffectPeer)ctor.newInstance(new Object[] {fctx, this, name});
-        } catch (Exception e) {
-            System.err.println("Error: " + getAccelType() +
-                               " peer not found for: " + name +
-                               " due to error: " + e.getMessage());
-            return null;
-        }
-        return peer;
-    }
-
     @Override
-    protected EffectPeer createPeer(FilterContext fctx, String name,
-                                    int unrollCount)
-    {
-        if (PrRenderer.isIntrinsicPeer(name)) {
-            // create an intrinsic peer (one that's handled by Prism)
-            return createIntrinsicPeer(fctx, name);
-        } else {
-            // try creating a platform-specific peer
-            return createPlatformPeer(fctx, name, unrollCount);
-        }
+    protected EffectPeer<?> createPlatformPeer(FilterContext context, String name, int unrollCount) {
+        return delegate.createPeer(context, this, name);
     }
 
     @Override

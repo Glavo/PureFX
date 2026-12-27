@@ -82,7 +82,6 @@ public abstract class Renderer {
         DISPOSED
     }
 
-    public static final String rootPkg = "com.sun.scenario.effect";
     private static final Map<FilterContext, Renderer> rendererMap = HashMap.newHashMap(1);
 
     private static final class PeerCacheKey {

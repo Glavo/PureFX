@@ -26,7 +26,6 @@
 package com.sun.scenario.effect.impl.prism.ps;
 
 import java.io.InputStream;
-import java.lang.reflect.Constructor;
 import java.nio.FloatBuffer;
 import java.util.Map;
 import com.sun.glass.ui.Screen;
@@ -55,7 +54,11 @@ import com.sun.scenario.effect.ImageData;
 import com.sun.scenario.effect.LockableResource;
 import com.sun.scenario.effect.impl.EffectPeer;
 import com.sun.scenario.effect.impl.Renderer;
+import com.sun.scenario.effect.impl.es2.ES2ShaderSource;
 import com.sun.scenario.effect.impl.hw.ShaderSource;
+import com.sun.scenario.effect.impl.hw.d3d.D3DShaderSource;
+import com.sun.scenario.effect.impl.hw.mtl.MTLShaderSource;
+import org.glavo.purefx.internal.prism.GeneratedEffectPeers;
 import com.sun.scenario.effect.impl.prism.PrDrawable;
 import com.sun.scenario.effect.impl.prism.PrFilterContext;
 import com.sun.scenario.effect.impl.prism.PrImage;
@@ -268,78 +271,14 @@ public class PPSRenderer extends PrRenderer {
                                     isPixcoordUsed, false);
     }
 
-    /**
-     * Creates a new {@code EffectPeer} instance that can be used by
-     * any of the Prism-based backend implementations.  For example,
-     * we can implement the {@code Reflection} effect using only
-     * Prism operations, so we can share that implemenation across all
-     * of the Prism-based backends.
-     *
-     * @param fctx the filter context
-     * @param name the name of the effect peer
-     * @return a new {@code EffectPeer} instance
-     */
-    private EffectPeer createIntrinsicPeer(FilterContext fctx, String name) {
-        Class klass = null;
-        EffectPeer peer;
-        try {
-            klass = Class.forName(rootPkg + ".impl.prism.Pr" + name + "Peer");
-            Constructor ctor = klass.getConstructor(new Class[]
-                { FilterContext.class, Renderer.class, String.class });
-            peer = (EffectPeer)ctor.newInstance(new Object[]
-                { fctx, this, name });
-        } catch (Exception e) {
-            return null;
-        }
-        return peer;
-    }
-
-    /**
-     * Creates a new {@code EffectPeer} instance that is specific to
-     * the current shader-based backend.
-     *
-     * @param fctx the filter context
-     * @param name the name of the effect peer
-     * @param unrollCount the unroll count
-     * @return a new {@code EffectPeer} instance
-     */
-    private EffectPeer createPlatformPeer(FilterContext fctx, String name,
-                                          int unrollCount)
-    {
-        EffectPeer peer;
-
-        String shaderName = name;
-        if (unrollCount > 0) {
-            shaderName += "_" + unrollCount;
-        }
-        try {
-            Class klass = Class.forName(rootPkg + ".impl.prism.ps.PPS" + name + "Peer");
-            Constructor ctor = klass.getConstructor(new Class[]
-                { FilterContext.class, Renderer.class, String.class });
-            peer = (EffectPeer)ctor.newInstance(new Object[]
-                { fctx, this, shaderName });
-        } catch (Exception e) {
-            System.err.println("Error: Prism peer not found for: " + name +
-                               " due to error: " + e.getMessage());
-            return null;
-        }
-        return peer;
-    }
-
     @Override
-    protected EffectPeer createPeer(FilterContext fctx, String name,
-                                    int unrollCount)
-    {
-        if (PrRenderer.isIntrinsicPeer(name)) {
-            // create an intrinsic peer (one that's handled by Prism)
-            return createIntrinsicPeer(fctx, name);
-        } else if (needsSWDispMap && name.equals("DisplacementMap")) {
-            PrFilterContext swctx = ((PrFilterContext) fctx).getSoftwareInstance();
+    protected EffectPeer<?> createPlatformPeer(FilterContext context, String name, int unrollCount) {
+        if (needsSWDispMap && name.equals("DisplacementMap")) {
+            PrFilterContext swctx = ((PrFilterContext) context).getSoftwareInstance();
             return new PPStoPSWDisplacementMapPeer(swctx, this, name);
-        } else {
-            // try creating a platform-specific peer
-            return createPlatformPeer(fctx, name, unrollCount);
         }
+        String shaderName = unrollCount > 0 ? name + "_" + unrollCount : name;
+        return GeneratedEffectPeers.shader(context, this, name, shaderName);
     }
 
     @Override
@@ -442,21 +381,6 @@ public class PPSRenderer extends PrRenderer {
         return new ImageData(fctx, dst, xformBounds);
     }
 
-    private static ShaderSource createShaderSource(String name) {
-        Class klass = null;
-        try {
-            klass = Class.forName(name);
-            return (ShaderSource)klass.getDeclaredConstructor().newInstance();
-        } catch (ClassNotFoundException e) {
-            System.err.println(name + " class not found");
-            return null;
-        } catch (Throwable t) {
-            //System.err.println("Error loading renderer:");
-            //t.printStackTrace();
-            return null;
-        }
-    }
-
     public static Renderer createRenderer(FilterContext fctx) {
         Object ref = fctx.getReferent();
         GraphicsPipeline pipe = GraphicsPipeline.getPipeline();
@@ -464,18 +388,15 @@ public class PPSRenderer extends PrRenderer {
             return null;
         }
         Screen screen = (Screen)ref;
-        ShaderSource shaderSource = null;
+        ShaderSource shaderSource;
         if (pipe.supportsShader(ShaderType.HLSL, ShaderModel.SM3)) {
-            shaderSource = createShaderSource(rootPkg + ".impl.hw.d3d.D3DShaderSource");
+            shaderSource = new D3DShaderSource();
         } else if (pipe.supportsShader(ShaderType.GLSL, ShaderModel.SM3)) {
-            shaderSource = createShaderSource(rootPkg + ".impl.es2.ES2ShaderSource");
+            shaderSource = new ES2ShaderSource();
         }  else if (pipe.supportsShader(ShaderType.MSL, ShaderModel.SM3)) {
-            shaderSource = createShaderSource(rootPkg + ".impl.hw.mtl.MTLShaderSource");
+            shaderSource = new MTLShaderSource();
         } else {
             throw new InternalError("Unknown GraphicsPipeline");
-        }
-        if (shaderSource == null) {
-            return null;
         }
         return new PPSRenderer(screen, shaderSource);
     }

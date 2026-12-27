@@ -23,34 +23,84 @@
  * questions.
  */
 
-import java.lang.reflect.Method;
+import com.sun.scenario.effect.compiler.JSLC.JSLCInfo;
 
-/**
- * This class is used as a common entry point for generating Decora shaders.
- */
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.stream.Collectors;
 
 public class GenAllDecoraShaders {
-
-    private static final String [][] compileShaders = {
-            {"CompileJSL", "-all", "ColorAdjust"},
-            {"CompileJSL", "-all", "Brightpass"},
-            {"CompileJSL", "-all", "SepiaTone"},
-            {"CompileJSL", "-all", "PerspectiveTransform"},
-            {"CompileJSL", "-all", "DisplacementMap"},
-            {"CompileJSL", "-all", "InvertMask"},
-            {"CompileBlend", "-all", "Blend"},
-            {"CompilePhong", "-all", "PhongLighting"},
-            {"CompileLinearConvolve", "-hw", "LinearConvolve"},
-            {"CompileLinearConvolve", "-hw", "LinearConvolveShadow"}
-    };
-
     public static void main(String[] args) throws Exception {
-        for (int i = 0; i < compileShaders.length; i++) {
-            args[args.length - 2] = compileShaders[i][1]; // types of shaders to be generated
-            args[args.length - 1] = compileShaders[i][2]; // jsl shader file name
-            Class<?> cls = Class.forName(compileShaders[i][0]);
-            Method meth = cls.getMethod("main", String[].class);
-            meth.invoke(null, (Object) args);
+        var options = new JSLCInfo();
+        options.parseAllArgs(args);
+        String[] command = Arrays.copyOf(args, args.length + 2);
+        command[args.length] = "-all";
+        for (String name : new String[] {
+                "ColorAdjust", "Brightpass", "SepiaTone", "PerspectiveTransform", "DisplacementMap", "InvertMask"
+        }) {
+            command[args.length + 1] = name;
+            CompileJSL.main(command);
         }
+        command[args.length + 1] = "Blend";
+        CompileBlend.main(command);
+        command[args.length + 1] = "PhongLighting";
+        CompilePhong.main(command);
+        command[args.length] = "-hw";
+        for (String name : new String[] { "LinearConvolve", "LinearConvolveShadow" }) {
+            command[args.length + 1] = name;
+            CompileLinearConvolve.main(command);
+        }
+        writePeerFactory(Path.of(options.outDir));
+    }
+
+    private static String peerCases(Path directory, String prefix) throws IOException {
+        try (var files = Files.list(directory)) {
+            return files.map(file -> file.getFileName().toString())
+                    .filter(file -> file.startsWith(prefix) && file.endsWith("Peer.java"))
+                    .sorted()
+                    .map(file -> file.substring(prefix.length(), file.length() - "Peer.java".length()))
+                    .map(name -> "            case \"" + name + "\" -> new " + prefix + name + "Peer(context, renderer, id);")
+                    .collect(Collectors.joining("\n"));
+        }
+    }
+
+    private static void writePeerFactory(Path output) throws IOException {
+        Path impl = output.resolve("com/sun/scenario/effect/impl");
+        Path target = output.resolve("org/glavo/purefx/internal/prism/GeneratedEffectPeers.java");
+        Files.createDirectories(target.getParent());
+        Files.writeString(target, """
+                package org.glavo.purefx.internal.prism;
+
+                import com.sun.scenario.effect.FilterContext;
+                import com.sun.scenario.effect.impl.EffectPeer;
+                import com.sun.scenario.effect.impl.Renderer;
+                import com.sun.scenario.effect.impl.prism.ps.*;
+                import com.sun.scenario.effect.impl.sw.java.*;
+
+                public final class GeneratedEffectPeers {
+                    public static final int MAX_COMPILED_KERNEL_SIZE = %d;
+
+                    private GeneratedEffectPeers() {
+                    }
+
+                    public static EffectPeer<?> software(FilterContext context, Renderer renderer, String id) {
+                        return switch (id) {
+                %s
+                            default -> null;
+                        };
+                    }
+
+                    public static EffectPeer<?> shader(FilterContext context, Renderer renderer, String name, String id) {
+                        return switch (name) {
+                %s
+                            default -> null;
+                        };
+                    }
+                }
+                """.formatted(CompileLinearConvolve.MAX_COMPILED_KERNEL_SIZE,
+                        peerCases(impl.resolve("sw/java"), "JSW"),
+                        peerCases(impl.resolve("prism/ps"), "PPS")));
     }
 }

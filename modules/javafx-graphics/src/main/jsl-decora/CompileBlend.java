@@ -25,7 +25,7 @@
 
 import com.sun.scenario.effect.compiler.JSLC;
 import com.sun.scenario.effect.compiler.JSLC.JSLCInfo;
-import com.sun.scenario.effect.Blend;
+import java.nio.file.Files;
 import java.io.File;
 import java.util.Locale;
 
@@ -44,16 +44,18 @@ public class CompileBlend {
         File mainFile = jslcinfo.getJSLFile();
         String main = CompileJSL.readFile(mainFile);
         long blendtime = mainFile.lastModified();
-        for (Blend.Mode mode : Blend.Mode.values()) {
-            String funcname = mode.name().toLowerCase(Locale.ENGLISH);
-            String modename = jslcinfo.shaderName + "_" + mode.name();
-            File funcFile = jslcinfo.getJSLFile(modename);
-            String func = CompileJSL.readFile(funcFile);
-            long modeTime = funcFile.lastModified();
-            String source = String.format(main, func, funcname);
-            long sourcetime = Math.max(blendtime, modeTime);
-            jslcinfo.peerName = modename;
-            JSLC.compile(jslcinfo, source, sourcetime);
+        try (var files = Files.newDirectoryStream(mainFile.toPath().getParent(), "Blend_*.jsl")) {
+            for (var path : files) {
+                File funcFile = path.toFile();
+                String modename = funcFile.getName().replaceFirst("[.]jsl$", "");
+                String funcname = modename.substring("Blend_".length()).toLowerCase(Locale.ROOT);
+                String func = CompileJSL.readFile(funcFile);
+                long modeTime = funcFile.lastModified();
+                String source = String.format(main, func, funcname);
+                long sourcetime = Math.max(blendtime, modeTime);
+                jslcinfo.peerName = modename;
+                JSLC.compile(jslcinfo, source, sourcetime);
+            }
         }
     }
 }

@@ -26,8 +26,11 @@
 package com.sun.scenario.effect.impl.sw.java;
 
 import com.sun.scenario.effect.Effect.AccelType;
+import com.sun.scenario.effect.FilterContext;
+import com.sun.scenario.effect.impl.EffectPeer;
 import com.sun.scenario.effect.impl.Renderer;
 import com.sun.scenario.effect.impl.sw.RendererDelegate;
+import org.glavo.purefx.internal.prism.GeneratedEffectPeers;
 
 public class JSWRendererDelegate implements RendererDelegate {
 
@@ -40,7 +43,13 @@ public class JSWRendererDelegate implements RendererDelegate {
     }
 
     @Override
-    public String getPlatformPeerName(String name, int unrollCount) {
-        return Renderer.rootPkg + ".impl.sw.java.JSW" + name + "Peer";
+    public EffectPeer<?> createPeer(FilterContext context, Renderer renderer, String name) {
+        return switch (name) {
+            case "BoxBlur" -> new JSWBoxBlurPeer(context, renderer, name);
+            case "BoxShadow" -> new JSWBoxShadowPeer(context, renderer, name);
+            case "LinearConvolve" -> new JSWLinearConvolvePeer(context, renderer, name);
+            case "LinearConvolveShadow" -> new JSWLinearConvolveShadowPeer(context, renderer, name);
+            default -> GeneratedEffectPeers.software(context, renderer, name);
+        };
     }
 }

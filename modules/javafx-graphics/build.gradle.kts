@@ -1,4 +1,3 @@
-import purefx.ModuleArguments
 import purefx.configureCssMetadataTest
 
 plugins {
@@ -22,21 +21,6 @@ dependencies {
     }
 }
 
-val graphicsClasses = files(tasks.compileJava.flatMap { it.destinationDirectory }, configurations.compileClasspath)
-val decoraModules = ModuleArguments(graphicsClasses, exports = listOf(
-    "--add-exports=javafx.graphics/com.sun.scenario.effect=ALL-UNNAMED",
-    "--add-exports=javafx.graphics/com.sun.scenario.effect.light=ALL-UNNAMED",
-    "--add-exports=javafx.graphics/com.sun.scenario.effect.impl.state=ALL-UNNAMED"
-))
-
-tasks.named<JavaCompile>(decora.compileJavaTaskName) {
-    options.compilerArgumentProviders.add(decoraModules)
-}
-
-tasks.named(prism.compileJavaTaskName) {
-    dependsOn(tasks.compileJava)
-}
-
 val shaderGenerators = listOf(decora, prism).map { compiler ->
     val name = compiler.name.replaceFirstChar { it.uppercase() }
     val sourceDir = file("src/main/jsl-${compiler.name}")
@@ -53,10 +37,7 @@ val shaderGenerators = listOf(decora, prism).map { compiler ->
         }
         if (compiler == decora) {
             mainClass.set("GenAllDecoraShaders")
-            // Keep bundled JavaFX modules from shadowing this build's classes.
-            jvmArgs("--limit-modules=java.se,jdk.jfr")
-            classpath(graphicsClasses)
-            args("-pkg", "com/sun/scenario/effect", "-all", "GenAllDecoraShaders")
+            args("-pkg", "com/sun/scenario/effect")
         } else {
             mainClass.set("CompileJSL")
             args("-pkg", "com/sun/prism")
@@ -64,13 +45,9 @@ val shaderGenerators = listOf(decora, prism).map { compiler ->
     }
 }
 
-val shaders = sourceSets.create("shaders") {
-    java.setSrcDirs(shaderGenerators)
-    compileClasspath = graphicsClasses
-}
-
-tasks.jar {
-    from(shaders.output)
+// Decora renderers and generated peer factories refer to each other.
+sourceSets.main {
+    shaderGenerators.forEach { java.srcDir(it) }
 }
 
 configureCssMetadataTest()

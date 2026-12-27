@@ -25,7 +25,6 @@
 
 import com.sun.scenario.effect.compiler.JSLC;
 import com.sun.scenario.effect.compiler.JSLC.JSLCInfo;
-import com.sun.scenario.effect.impl.state.LinearConvolveRenderState;
 import java.io.File;
 
 /**
@@ -34,13 +33,8 @@ import java.io.File;
  * not be included in the resulting runtime jar file.
  */
 public class CompileLinearConvolve {
-    /*
-     * The basic idea here is to create a few different versions of the
-     * LinearConvolve hardware effect peers, based on the kernel size.
-     * The LinearConvolveRenderState state class contains the algorithm that
-     * determines how many peers should be generated and at which optimized
-     * sizes.
-     */
+    static final int MAX_COMPILED_KERNEL_SIZE = 128;
+
     private static void compileLinearConvolve(JSLCInfo jslcinfo, String name)
         throws Exception
     {
@@ -50,33 +44,12 @@ public class CompileLinearConvolve {
         String base = CompileJSL.readFile(baseFile);
         long basetime = baseFile.lastModified();
 
-        // output one hardware shader for each unrolled size (as determined
-        // by the LinearConvolveRenderState quantization algorithm)
-        jslcinfo.outTypes = (outTypes & JSLC.OUT_HW_SHADERS);
-        int lastpeersize = -1;
-        for (int i = 1; i < LinearConvolveRenderState.MAX_COMPILED_KERNEL_SIZE; i += 4) {
-            int peersize = LinearConvolveRenderState.getPeerSize(i);
-            if (peersize != lastpeersize) {
-                String source = String.format(base, peersize/4, peersize/4);
-                jslcinfo.peerName = name + "_" + peersize;
-                JSLC.compile(jslcinfo, source, basetime);
-                lastpeersize = peersize;
-            }
-        }
-
-        // output a single hardware peer class (can be instantiated for
-        // each of the shaders generated above)
         jslcinfo.outTypes = (outTypes & JSLC.OUT_HW_PEERS);
         jslcinfo.peerName = name;
         jslcinfo.genericsName = "LinearConvolveRenderState";
         jslcinfo.interfaceName = null; // "LinearConvolvePeer";
-        int peersize = LinearConvolveRenderState.MAX_COMPILED_KERNEL_SIZE / 4;
+        int peersize = MAX_COMPILED_KERNEL_SIZE / 4;
         String genericbase = String.format(base, peersize, 0);
-        JSLC.compile(jslcinfo, genericbase, basetime);
-
-        // output a single version of the software peer (there's
-        // no loop unrolling in this case)
-        jslcinfo.outTypes = (outTypes & JSLC.OUT_SW_PEERS);
         JSLC.compile(jslcinfo, genericbase, basetime);
     }
 

@@ -25,7 +25,6 @@
 
 import com.sun.scenario.effect.compiler.JSLC;
 import com.sun.scenario.effect.compiler.JSLC.JSLCInfo;
-import com.sun.scenario.effect.light.Light;
 import java.io.File;
 
 /**
@@ -79,22 +78,22 @@ public class CompilePhong {
         File baseFile = jslcinfo.getJSLFile();
         String base = CompileJSL.readFile(baseFile);
         long basetime = baseFile.lastModified();
-        for (Light.Type type : Light.Type.values()) {
+        for (String type : new String[] { "DISTANT", "POINT", "SPOT" }) {
             String posDecl, posFunc, rgbFunc, rgbDecl;
             switch (type) {
-            case DISTANT:
+            case "DISTANT":
                 posDecl = declPosConst;
                 posFunc = funcPosConst;
                 rgbDecl = declRgbConst;
                 rgbFunc = funcRgbConst;
                 break;
-            case POINT:
+            case "POINT":
                 posDecl = declPosVar;
                 posFunc = funcPosVar;
                 rgbDecl = declRgbConst;
                 rgbFunc = funcRgbConst;
                 break;
-            case SPOT:
+            case "SPOT":
                 posDecl = declPosVar;
                 posFunc = funcPosVar;
                 rgbDecl = declRgbVar;
@@ -106,7 +105,7 @@ public class CompilePhong {
             String decls = posDecl + "\n" + rgbDecl;
             String funcs = posFunc + "\n" + rgbFunc;
             String source = String.format(base, decls, funcs);
-            jslcinfo.peerName = jslcinfo.shaderName + "_" + type.name();
+            jslcinfo.peerName = jslcinfo.shaderName + "_" + type;
             JSLC.compile(jslcinfo, source, basetime);
         }
     }
