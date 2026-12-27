@@ -1,0 +1,60 @@
+name: Stage a release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release version matching gradle.properties
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    uses: ./.github/workflows/verify.yml
+
+  stage:
+    if: github.ref == 'refs/heads/main'
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Check the release number
+        run: |
+          upstream=$(sed -n 's/^purefx.upstream.version=//p' gradle.properties)
+          revision=$(sed -n 's/^purefx.revision=//p' gradle.properties)
+          test "$VERSION" = "$upstream-pure.$revision"
+      - name: Sign the Central bundle and build the archives
+        env:
+          PUREFX_SIGNING_KEY: ${{ secrets.PUREFX_SIGNING_KEY }}
+          PUREFX_SIGNING_PASSWORD: ${{ secrets.PUREFX_SIGNING_PASSWORD }}
+        run: |
+          bash gradlew --no-configuration-cache --no-daemon -Ppurefx.release=true -Ppurefx.sign=true centralBundle assembleSdk assembleJmods
+          python3 .github/scripts/verify-release.py "$VERSION"
+          cd build/distributions
+          sha256sum "purefx-sdk-$VERSION.zip" "purefx-jmods-$VERSION.zip" > SHA256SUMS
+      - name: Upload to the Central Publisher Portal for validation
+        env:
+          CENTRAL_TOKEN: ${{ secrets.CENTRAL_TOKEN }}
+        run: |
+          curl --fail-with-body --show-error --silent -H "Authorization: Bearer $CENTRAL_TOKEN" \
+            -F "bundle=@build/distributions/purefx-central-$VERSION.zip" \
+            "https://central.sonatype.com/api/v1/publisher/upload?publishingType=USER_MANAGED&name=PureFX-$VERSION"
+      - name: Draft the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd build/distributions
+          gh release create "v$VERSION" --target "$GITHUB_SHA" --title "PureFX $VERSION" \
+            --draft --generate-notes "purefx-sdk-$VERSION.zip" "purefx-jmods-$VERSION.zip" SHA256SUMS

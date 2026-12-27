@@ -1,0 +1,64 @@
+name: Verify PureFX
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  link:
+    uses: ./.github/workflows/cross-jlink.yml
+
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - run: bash gradlew check assembleSdk :purefx-arch-checks:headlessSmoke :purefx-arch-checks:classpathSmoke --configuration-cache
+      - run: bash gradlew publishToMavenLocal
+      - run: bash gradlew -p internal/migration-tests check --configuration-cache
+      - run: mvn -B -f internal/migration-tests/pom.xml verify
+
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            backend: vk
+            display: x11
+          - os: ubuntu-latest
+            backend: vk
+            display: wayland
+          - os: windows-latest
+            backend: d3d11
+          - os: macos-latest
+            backend: mtl
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - uses: graalvm/setup-graalvm@v1
+        with:
+          java-version: '25'
+          distribution: graalvm
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install Mesa and virtual displays
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb weston mesa-vulkan-drivers libegl-mesa0 libgl1-mesa-dri libxkbcommon-x11-0
+      - name: Exercise native and JVM rendering
+        shell: bash
+        env:
+          BACKEND: ${{ matrix.backend }}
+          HOST: ${{ matrix.display }}
+        run: bash .github/scripts/render.sh
