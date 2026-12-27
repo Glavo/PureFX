@@ -21,3 +21,6 @@ for (module in listOf(
 
 include(":purefx-jslc")
 project(":purefx-jslc").projectDir = file("tools/purefx-jslc")
+
+include(":purefx-arch-checks")
+project(":purefx-arch-checks").projectDir = file("internal/purefx-arch-checks")

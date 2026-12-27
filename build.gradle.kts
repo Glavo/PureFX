@@ -24,10 +24,14 @@ val assembleJmods = tasks.register<Zip>("assembleJmods") {
     archiveBaseName.set("purefx-jmods")
 }
 
+tasks.check {
+    dependsOn(":purefx-arch-checks:test")
+}
+
 subprojects {
     val module = name.replace('-', '.')
     val legal = layout.projectDirectory.dir("src/main/legal")
-    if (name != "purefx-jslc") {
+    if (projectDir.parentFile.name == "modules") {
         pluginManager.withPlugin("java") {
             val jar = tasks.named<Jar>("jar")
             assembleSdk.configure {
