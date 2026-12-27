@@ -328,8 +328,10 @@ public class PrismTextLayout implements TextLayout {
         }
         int splitCaretOffset = -1;
         int level = 0;
-        float lineX = 0, lineY = 0, lineHeight = 0;
+        float lineX = 0, lineY = 0;
         PrismTextLine line = lines[lineIndex];
+        float lineHeight = line.getBounds().getHeight();
+        if (lineIndex == lineCount - 1) lineHeight -= line.getLeading();
         TextRun[] runs = line.getRuns();
         int runCount = runs.length;
         int runIndex = -1;
@@ -350,7 +352,6 @@ public class PrismTextLayout implements TextLayout {
             Point2D location = run.getLocation();
             lineX = location.x + run.getXAtOffset(offset - runStart, isLeading);
             lineY = location.y;
-            lineHeight = line.getBounds().getHeight();
 
             if (isLeading) {
                 if (runIndex > 0 && offset == runStart) {
@@ -382,7 +383,6 @@ public class PrismTextLayout implements TextLayout {
             Point2D location = run.getLocation();
             lineX = location.x + (run.isLeftToRight() ? run.getWidth() : 0);
             lineY = location.y;
-            lineHeight = line.getBounds().getHeight();
         }
         if (isMirrored()) {
             lineX = getMirroringWidth() - lineX;
@@ -551,6 +551,7 @@ public class PrismTextLayout implements TextLayout {
                     case TYPE_TEXT:
                         top = lineY;
                         bottom = lineY + lineBounds.getHeight();
+                        if (lineIndex == lineCount - 1) bottom -= line.getLeading();
                         break;
                     case TYPE_UNDERLINE:
                     case TYPE_STRIKETHROUGH:
