@@ -45,6 +45,7 @@ import com.sun.javafx.iio.common.ScalerFactory;
 import com.sun.javafx.stage.HeaderButtonMetrics;
 import com.sun.javafx.stage.StagePeerListener;
 import com.sun.javafx.tk.FocusCause;
+import com.sun.javafx.tk.RenderJob;
 import com.sun.javafx.tk.TKScene;
 import com.sun.javafx.tk.TKStage;
 import com.sun.javafx.tk.TKStageListener;
@@ -321,7 +322,14 @@ public class WindowStage extends GlassStage {
 
     private static void disposeScenePainter(ViewScene oldScene) {
         ViewPainter painter = oldScene.getPainter();
-        QuantumRenderer.getInstance().disposePresentable(painter.presentable);   // latched on RT
+        if (painter instanceof UploadingPainter upload) {
+            QuantumRenderer.getInstance().submitRenderJob(new RenderJob(() -> {
+                upload.disposeRTTexture();
+                if (upload.factory != null) upload.factory.trimScratchMemory();
+            }));
+        } else if (painter != null) {
+            QuantumRenderer.getInstance().disposePresentable(painter.presentable);
+        }
     }
 
     @Override public void setBounds(float x, float y, boolean xSet, boolean ySet,
@@ -520,6 +528,9 @@ public class WindowStage extends GlassStage {
         // Before setting visible to false on the native window, we unblock
         // other windows.
         if (!visible) {
+            if (getScene() instanceof ViewScene view && view.getPainter() instanceof UploadingPainter) {
+                disposeScenePainter(view);
+            }
             removeActiveWindow(this);
             if (modality == Modality.WINDOW_MODAL) {
                 if (owner != null && owner instanceof WindowStage) {

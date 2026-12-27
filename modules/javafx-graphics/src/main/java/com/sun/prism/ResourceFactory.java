@@ -266,6 +266,9 @@ public interface ResourceFactory extends GraphicsResource {
     public Texture getGlyphTexture();
     public boolean isSuperShaderAllowed();
 
+    /** Releases optional render-thread caches after a window is hidden. */
+    default void trimScratchMemory() {}
+
     /*
      * 3D stuff
      */

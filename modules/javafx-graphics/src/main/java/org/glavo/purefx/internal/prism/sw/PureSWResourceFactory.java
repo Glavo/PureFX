@@ -97,7 +97,7 @@ public final class PureSWResourceFactory extends BaseResourceFactory {
     @Override public MeshView createMeshView(Mesh mesh) { throw new UnsupportedOperationException("Software 3D"); }
     @Override public Mesh createMesh() { throw new UnsupportedOperationException("Software 3D"); }
 
-    public void trimScratchMemory() { context.trimScratchMemory(); }
+    @Override public void trimScratchMemory() { context.trimScratchMemory(); }
 
     @Override public void dispose() {
         trimScratchMemory();
