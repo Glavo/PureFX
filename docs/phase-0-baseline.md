@@ -50,12 +50,16 @@ All 17 failures in `javafx-graphics` trace back to three native library loads.
 The first load in each group threw `UnsatisfiedLinkError`. The other 14 tests
 encountered `NoClassDefFoundError` after class initialization failed.
 
-- [ ] Remove the `prism_common` dependency from `J2DPrinterJob` initialization.
+- [x] Remove the `prism_common` dependency from `J2DPrinterJob` initialization.
   Recheck `JobSettingsTest` (10) and `PrinterJobTest` (3).
-- [ ] Provide font discovery and text support without `javafx_font`.
+- [x] Provide font discovery and text support without `javafx_font`.
   Recheck `PrismFontFactoryTest` (1) and `CanvasTest` (1).
-- [ ] Decode JPEG without `javafx_iio`. Recheck both JPEG cases in `ImageLoaderScalingTest`.
-- [ ] Rerun the full suite with the same library isolation after removing the native loads.
+- [x] Decode JPEG without `javafx_iio`. Recheck both JPEG cases in `ImageLoaderScalingTest`.
+- [x] Rerun the full suite with the same library isolation after removing the native loads.
+
+[Phase 1A](phase-1a-baseline.md) resolved printing and font initialization.
+[Phase 1B](phase-1b-baseline.md) resolved both JPEG failures. All 17 original
+failures now pass with the native library path empty.
 
 ## Import compatibility
 
