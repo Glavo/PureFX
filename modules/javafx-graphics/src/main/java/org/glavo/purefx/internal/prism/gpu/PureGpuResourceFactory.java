@@ -94,7 +94,7 @@ public final class PureGpuResourceFactory extends BaseShaderFactory {
             case BYTE_ALPHA -> PureGpuTexture.Format.R8;
             default -> PureGpuTexture.Format.BGRA8;
         };
-        var storage = new GpuTexture.Storage(pool, device.createTexture(type, pw, ph, target, samples), bytes);
+        var storage = new GpuTexture.Storage(context, pool, device.createTexture(type, pw, ph, target, samples), bytes);
         return target ? new GpuRenderTarget(context, storage, wrap, border, w, h)
                 : new GpuTexture(context, storage, format, wrap, border, w, h, mipmap);
     }

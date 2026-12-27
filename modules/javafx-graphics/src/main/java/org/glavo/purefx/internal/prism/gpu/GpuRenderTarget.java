@@ -47,16 +47,16 @@ final class GpuRenderTarget extends GpuTexture implements RTTexture {
     @Override public int[] getPixels() { return null; }
 
     @Override public boolean readPixels(Buffer pixels) {
-        return readPixels(pixels, 0, 0, getContentWidth(), getContentHeight());
+        return readPixels(pixels, getContentX(), getContentY(), getContentWidth(), getContentHeight());
     }
 
     @Override public boolean readPixels(Buffer pixels, int x, int y, int width, int height) {
-        Objects.checkFromIndexSize(x, width, getContentWidth());
-        Objects.checkFromIndexSize(y, height, getContentHeight());
+        Objects.checkFromIndexSize(x, width, getPhysicalWidth());
+        Objects.checkFromIndexSize(y, height, getPhysicalHeight());
         context.flushVertexBuffer();
         int length = Math.multiplyExact(width * 4, height);
         var data = ByteBuffer.allocateDirect(length).order(ByteOrder.LITTLE_ENDIAN);
-        context.encoder.readback(handle(), getContentX() + x, getContentY() + y, width, height, data, width * 4);
+        context.encoder.readback(handle(), x, y, width, height, data, width * 4);
         data.clear();
         pixels.clear();
         if (pixels instanceof IntBuffer ints) ints.put(data.asIntBuffer());

@@ -37,14 +37,19 @@ import java.nio.IntBuffer;
 class GpuTexture extends BaseTexture<GpuTexture.Storage> {
     static final class Storage extends ManagedResource<GpuTexturePool.Allocation> {
         private final Release release;
+        private final PureGpuContext context;
 
-        Storage(GpuTexturePool pool, PureGpuTexture texture, long size) {
+        Storage(PureGpuContext context, GpuTexturePool pool, PureGpuTexture texture, long size) {
             super(new GpuTexturePool.Allocation(texture, size), pool);
+            this.context = context;
             release = new Release(texture);
             Disposer.addRecord(this, release);
         }
 
-        @Override public void free() { release.dispose(); }
+        @Override public void free() {
+            if (!context.isDisposed()) context.flushVertexBuffer();
+            release.dispose();
+        }
 
         PureGpuTexture handle() {
             if (resource == null) throw new IllegalStateException("Disposed GPU texture");
