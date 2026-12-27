@@ -221,7 +221,9 @@ public final class JslToIrLowerer {
         return switch (name) {
             case "abs", "max", "min", "pow", "clamp", "floor", "ceil", "fract", "mix", "dot", "sqrt" ->
                     new IntrinsicCall(Intrinsic.valueOf(name.toUpperCase(Locale.ROOT)), args);
-            case "normalize" -> new Binary(BinaryOp.DIV, args.getFirst(), new IntrinsicCall(Intrinsic.LENGTH, args));
+            case "normalize" -> new Binary(BinaryOp.DIV, args.getFirst(),
+                    new IntrinsicCall(Intrinsic.MAX, List.of(new IntrinsicCall(Intrinsic.LENGTH, args),
+                            new FloatLit(1.0e-20f))));
             case "sign" -> {
                 Expr x = args.getFirst();
                 var zero = new FloatLit(0);

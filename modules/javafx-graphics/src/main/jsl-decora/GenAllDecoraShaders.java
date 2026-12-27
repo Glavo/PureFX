@@ -53,7 +53,8 @@ public class GenAllDecoraShaders {
             CompileLinearConvolve.main(command);
         }
         CompileBoxBlur.main(args);
-        CompileZoomRadialBlur.main(args);
+        command[args.length] = "-all";
+        CompileZoomRadialBlur.main(Arrays.copyOf(command, args.length + 1));
         command[args.length] = "-gpu";
         command[args.length + 1] = "GaussianBlur";
         CompileGaussian.main(command);

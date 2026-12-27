@@ -336,38 +336,15 @@ public class CompileJSL {
                                             boolean alphaTest)
         throws Exception
     {
-        String maskSource;
-        String maskCall;
-        if (maskInfo.getName().equals("Solid") ||
-            maskInfo.getName().equals("AlphaOne"))
-        {
-            // can omit trivial mask() call
-            maskSource = "";
-            maskCall = "";
-        } else {
-            maskSource = maskInfo.getSourceCode();
-            maskCall = "mask(" + getParamString(maskInfo) + ") *";
-        }
-        String paintSource;
-        String paintCall;
+        String maskSource = maskInfo.getSourceCode();
+        String maskCall = "mask(" + getParamString(maskInfo) + ") *";
+        String paintSource = paintInfo.getSourceCode();
+        String paintCall = "paint(" + getParamString(paintInfo) + ")";
         String vertexColor = InputParam.VERTEXCOLOR.getVarName();
-        if (paintInfo.getName().equals("Color")) {
-            // can omit trivial paint() call
-            paintSource = "";
-            paintCall = "";
+        if (paintCall.contains(vertexColor)) {
+            vertexColor = "";
         } else {
-            paintSource = paintInfo.getSourceCode();
-            paintCall = "paint(" + getParamString(paintInfo) + ")";
-            /* if VERTEXCOLOR is passed into paint as parameter
-             * i.e. "paint(...,jsl_vertexColor)" then change:
-             * "color = mask(...) * paint(...) * jsl_vertexColor;"
-             * into "color = mask(...) * paint(...);"
-             */
-            if (paintCall.contains(InputParam.VERTEXCOLOR.getVarName())) {
-                vertexColor = "";
-            } else {
-                paintCall += " *";
-            }
+            paintCall += " *";
         }
         String mainTemplate =
             "%s\n%s\n" +
