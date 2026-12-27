@@ -16,7 +16,7 @@ val prism = sourceSets.create("prism") {
 dependencies {
     api(project(":javafx-base"))
     compileOnly(libs.jetbrains.annotations)
-    testCompileOnly(libs.jetbrains.annotations)
+    add("testModules", libs.jetbrains.annotations)
     for (compiler in listOf(decora, prism)) {
         add(compiler.implementationConfigurationName, project(":purefx-jslc"))
         add(compiler.implementationConfigurationName, libs.antlr4)
