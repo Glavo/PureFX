@@ -50,7 +50,9 @@ final class XCBRobotInput implements DesktopRobotInput {
     }
 
     private void send(int type, int detail, int x, int y) {
-        int cookie = test.i("xcb_test_fake_input_checked", api.connection, type, detail, 0, api.root, x, y, 0);
+        // Give consecutive button transitions distinct server timestamps for passive WM grabs.
+        int delay = type == 4 || type == 5 ? 1 : 0;
+        int cookie = test.i("xcb_test_fake_input_checked", api.connection, type, detail, delay, api.root, x, y, 0);
         var error = api.x.p("xcb_request_check", api.connection, cookie);
         if (!error.equals(MemorySegment.NULL)) {
             api.free(error);
