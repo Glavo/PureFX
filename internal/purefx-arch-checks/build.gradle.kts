@@ -61,7 +61,7 @@ val linkHeadless = tasks.register<Exec>("linkHeadless") {
 
 tasks.register<Exec>("headlessSmoke") {
     group = "verification"
-    dependsOn(linkHeadless, smoke.classesTaskName)
+    dependsOn(linkHeadless, smoke.classesTaskName, ":purefx-smoke:jlinkSmoke")
     timeout.set(Duration.ofSeconds(45))
     commandLine(runtime.get().file("bin/java$suffix").asFile, "-Dglass.platform=headless",
         "-Dprism.order=sw", "-cp", smoke.output.asPath, "HeadlessSmoke")
