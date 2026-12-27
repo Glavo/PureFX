@@ -205,10 +205,15 @@ public abstract class NGShape extends NGNode {
         // rendering situation to a 2D one. In either case we need to throw
         // away this cached image and build up a new one.
         if (needs3D) {
-            final double scaleX = hypot(tx.getMxx(), tx.getMyx(), tx.getMzx());
-            final double scaleY = hypot(tx.getMxy(), tx.getMyy(), tx.getMzy());
-            final double scaledW = scaleX * contentBounds.getWidth();
-            final double scaledH = scaleY * contentBounds.getHeight();
+            // Limit the raster resolution without shrinking the projected shape.
+            final int limit = g.getResourceFactory().getMaximumTextureSize();
+            final double width = contentBounds.getWidth();
+            final double height = contentBounds.getHeight();
+            if (width <= 0 || height <= 0) return;
+            final double scaledW = Math.min(limit, width * hypot(tx.getMxx(), tx.getMyx(), tx.getMzx()));
+            final double scaledH = Math.min(limit, height * hypot(tx.getMxy(), tx.getMyy(), tx.getMzy()));
+            final double scaleX = scaledW / width;
+            final double scaleY = scaledH / height;
             if (cached3D != null) {
                 cached3D.lock();
                 if (cached3D.isSurfaceLost() ||
@@ -234,6 +239,7 @@ public abstract class NGShape extends NGNode {
                 cached3D = g.getResourceFactory().createRTTexture(w, h,
                         Texture.WrapMode.CLAMP_TO_ZERO,
                         false);
+                if (cached3D == null) return;
                 cached3D.setLinearFiltering(isSmooth());
                 cached3D.contentsUseful();
                 final Graphics textureGraphics = cached3D.createGraphics();
