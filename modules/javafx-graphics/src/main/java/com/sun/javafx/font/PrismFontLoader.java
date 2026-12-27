@@ -28,7 +28,6 @@ package com.sun.javafx.font;
 import com.sun.javafx.scene.text.FontHelper;
 import javafx.scene.text.*;
 import com.sun.javafx.tk.*;
-import java.lang.reflect.Method;
 import java.net.URL;
 import java.io.InputStream;
 import java.util.Arrays;
@@ -66,7 +65,7 @@ public class PrismFontLoader extends FontLoader {
 
     private void loadEmbeddedFonts() {
         if (!embeddedFontsLoaded) {
-            FontFactory fontFactory = getFontFactoryFromPipeline();
+            FontFactory fontFactory = PrismFontFactory.getFontFactory();
             Properties map = loadEmbeddedFontDefinitions();
             Enumeration<?> names = map.keys();
             ClassLoader loader = Thread.currentThread().getContextClassLoader();
@@ -100,7 +99,7 @@ public class PrismFontLoader extends FontLoader {
                                      double size,
                                      boolean loadAll) {
 
-        FontFactory factory = getFontFactoryFromPipeline();
+        FontFactory factory = PrismFontFactory.getFontFactory();
         PGFont[] fonts =
             factory.loadEmbeddedFont(null, in, (float)size, true, loadAll);
         return createFonts(fonts);
@@ -110,7 +109,7 @@ public class PrismFontLoader extends FontLoader {
                                      double size,
                                      boolean loadAll) {
 
-        FontFactory factory = getFontFactoryFromPipeline();
+        FontFactory factory = PrismFontFactory.getFontFactory();
         PGFont[] fonts =
             factory.loadEmbeddedFont(null, path, (float)size, true, loadAll);
         return createFonts(fonts);
@@ -132,7 +131,7 @@ public class PrismFontLoader extends FontLoader {
      */
     @Override public List<String> getFamilies() {
         loadEmbeddedFonts();
-        return Arrays.asList(getFontFactoryFromPipeline().
+        return Arrays.asList(PrismFontFactory.getFontFactory().
                              getFontFamilyNames());
     }
 
@@ -144,7 +143,7 @@ public class PrismFontLoader extends FontLoader {
      */
     @Override public List<String> getFontNames() {
         loadEmbeddedFonts();
-        return Arrays.asList(getFontFactoryFromPipeline().getFontFullNames());
+        return Arrays.asList(PrismFontFactory.getFontFactory().getFontFullNames());
     }
 
     /**
@@ -156,7 +155,7 @@ public class PrismFontLoader extends FontLoader {
      */
     @Override public List<String> getFontNames(String family) {
         loadEmbeddedFonts();
-        return Arrays.asList(getFontFactoryFromPipeline().
+        return Arrays.asList(PrismFontFactory.getFontFactory().
                              getFontFullNames(family));
     }
 
@@ -182,7 +181,7 @@ public class PrismFontLoader extends FontLoader {
     @Override public Font font(String family, FontWeight weight,
                                FontPosture posture, float size) {
 
-        FontFactory fontFactory = getFontFactoryFromPipeline();
+        FontFactory fontFactory = PrismFontFactory.getFontFactory();
         if (!embeddedFontsLoaded && !fontFactory.isPlatformFont(family)) {
             loadEmbeddedFonts();
         }
@@ -205,7 +204,7 @@ public class PrismFontLoader extends FontLoader {
      * @param font
      */
     @Override public void loadFont(Font font) {
-        FontFactory fontFactory = getFontFactoryFromPipeline();
+        FontFactory fontFactory = PrismFontFactory.getFontFactory();
         String fullName = font.getName();
         if (!embeddedFontsLoaded && !fontFactory.isPlatformFont(fullName)) {
             loadEmbeddedFonts();
@@ -249,25 +248,6 @@ public class PrismFontLoader extends FontLoader {
     }
 
     @Override public float getSystemFontSize() {
-        // PrismFontFactory is what loads the DLL, so we may as
-        // well place the required native method there.
         return PrismFontFactory.getSystemFontSize();
-    }
-
-    FontFactory installedFontFactory = null;
-    private FontFactory getFontFactoryFromPipeline() {
-        if (installedFontFactory != null) {
-            return installedFontFactory;
-        }
-        try {
-            Class plc = Class.forName("com.sun.prism.GraphicsPipeline");
-            Method gpm = plc.getMethod("getPipeline", (Class[])null);
-            Object plo = gpm.invoke(null);
-            Method gfm = plc.getMethod("getFontFactory", (Class[])null);
-            Object ffo = gfm.invoke(plo);
-            installedFontFactory = (FontFactory)ffo;
-        } catch (Exception e) {
-        }
-        return installedFontFactory;
     }
 }

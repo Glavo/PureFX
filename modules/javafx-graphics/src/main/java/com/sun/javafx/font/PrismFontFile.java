@@ -1134,19 +1134,7 @@ public abstract class PrismFontFile implements FontResource, FontConstants {
     }
 
 
-    /* On Windows this is set to the System Locale, which matches how
-     * GDI enumerates font names. For display purposes we may want
-     * the user locale which could be different.
-     */
-    static short nameLocaleID = getSystemLCID();
-
-    private static short getSystemLCID() {
-        if (PrismFontFactory.isWindows) {
-            return PrismFontFactory.getSystemLCID();
-        } else {
-            return getLCIDFromLocale(Locale.getDefault());
-        }
-    }
+    private static final short nameLocaleID = getLCIDFromLocale(Locale.getDefault());
 
     private OpenTypeGlyphMapper mapper = null;
 

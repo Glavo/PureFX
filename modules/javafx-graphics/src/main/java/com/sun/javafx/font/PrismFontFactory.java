@@ -29,18 +29,15 @@ import java.io.File;
 import java.io.FilenameFilter;
 import java.io.InputStream;
 import java.lang.ref.WeakReference;
-import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Locale;
 
-import com.sun.glass.ui.Screen;
-import com.sun.glass.utils.NativeLibLoader;
 import com.sun.javafx.PlatformUtil;
 import com.sun.javafx.text.GlyphLayout;
+import org.glavo.purefx.internal.font.fx.PureFontFactory;
 
 public abstract class PrismFontFactory implements FontFactory {
 
@@ -59,15 +56,10 @@ public abstract class PrismFontFactory implements FontFactory {
     private static float fontSizeLimit = 80f;
 
     private static boolean lcdEnabled;
-    private static float lcdContrast = -1;
     private static String jreFontDir;
     private static final String jreDefaultFont   = "Lucida Sans Regular";
     private static final String jreDefaultFontLC = "lucida sans regular";
     private static final String jreDefaultFontFile = "LucidaSansRegular.ttf";
-    private static final String CT_FACTORY = "com.sun.javafx.font.coretext.CTFactory";
-    private static final String DW_FACTORY = "com.sun.javafx.font.directwrite.DWFactory";
-    private static final String FT_FACTORY = "com.sun.javafx.font.freetype.FTFactory";
-
     /* We need two maps. One to hold pointers to the raw fonts, another
      * to hold pointers to the composite resources. Top level look ups
      * to createFont() will look first in the compResourceMap, and
@@ -87,7 +79,6 @@ public abstract class PrismFontFactory implements FontFactory {
         isEmbedded = PlatformUtil.isEmbedded();
         int[] tempCacheLayoutSize = {0x10000};
 
-        NativeLibLoader.loadLibrary("javafx_font");
         String dbg = System.getProperty("prism.debugfonts", "");
         debugFonts = "true".equals(dbg);
         jreFontDir = getJDKFontDir();
@@ -150,57 +141,16 @@ public abstract class PrismFontFactory implements FontFactory {
                 "lib" + File.separator + "fonts";
     }
 
-    private static String getNativeFactoryName() {
-        if (isWindows) return DW_FACTORY;
-        if (isMacOSX || isIOS) return CT_FACTORY;
-        if (isLinux || isAndroid) return FT_FACTORY;
-        return null;
-    }
-
     public static float getFontSizeLimit() {
         return fontSizeLimit;
     }
 
-    private static PrismFontFactory theFontFactory = null;
-    public static synchronized PrismFontFactory getFontFactory() {
-        if (theFontFactory != null) {
-            return theFontFactory;
-        }
-        String factoryClass = getNativeFactoryName();
-        if (factoryClass == null) {
-            throw new InternalError("cannot find a native font factory");
-        }
-        if (debugFonts) {
-            System.err.println("Loading FontFactory " + factoryClass);
-            if (subPixelMode != 0) {
-                String s = "Subpixel: enabled";
-                if ((subPixelMode & SUB_PIXEL_Y) != 0) {
-                    s += ", vertical";
-                }
-                if ((subPixelMode & SUB_PIXEL_NATIVE) != 0) {
-                    s += ", native";
-                }
-                System.err.println(s);
-            }
-        }
-        theFontFactory = getFontFactory(factoryClass);
-        if (theFontFactory == null) {
-            throw new InternalError("cannot load font factory: "+ factoryClass);
-        }
-        return theFontFactory;
+    private static final class Holder {
+        static final PrismFontFactory INSTANCE = new PureFontFactory();
     }
 
-    private static synchronized PrismFontFactory getFontFactory(String factoryClass) {
-        try {
-            Class<?> clazz = Class.forName(factoryClass);
-            Method mid = clazz.getMethod("getFactory", (Class[])null);
-            return (PrismFontFactory)mid.invoke(null);
-        } catch (Throwable t) {
-            if (debugFonts) {
-                System.err.println("Loading font factory failed "+ factoryClass);
-            }
-        }
-        return null;
+    public static PrismFontFactory getFontFactory() {
+        return Holder.INSTANCE;
     }
 
     private HashMap<String, PrismFontFile> fileNameToFontResourceMap = new HashMap<>();
@@ -483,30 +433,7 @@ public abstract class PrismFontFactory implements FontFactory {
             }
         }
 
-        /* We have hard coded some of the most commonly used Windows fonts
-         * so as to avoid the overhead of doing a lookup via GDI.
-         */
-        if (isWindows) {
-            int style = ((bold ? 1 : 0)) + ((italic) ? 2 : 0);
-            String fontFile = WindowsFontMap.findFontFile(lcFamilyName, style);
-            if (fontFile != null) {
-                fr = createFontResource(null, fontFile);
-                if (fr != null) {
-                    if (bold == fr.isBold() && italic == fr.isItalic() &&
-                        !styleStr.isEmpty())
-                    {
-                        storeInMap(lcFamilyName+styleStr, fr);
-                    }
-                    if (wantComp) {  // wrap with fallback support
-                        fr = new PrismCompositeFontResource(fr,
-                                                       lcFamilyName+styleStr);
-                    }
-                    return fr;
-                }
-            }
-        }
-
-        getFullNameToFileMap();
+        ensureSystemFontsRegistered();
         ArrayList<String> family = familyToFontListMap.get(lcFamilyName);
         if (family == null) {
             return null;
@@ -520,7 +447,7 @@ public abstract class PrismFontFactory implements FontFactory {
             if (fr == null) {
                 String file = findFile(lcFontName);
                 if (file != null) {
-                    fr = getFontResource(fontName, file);
+                    fr = createFontResource(fontName, file);
                 }
                 if (fr == null) {
                     continue;
@@ -634,47 +561,6 @@ public abstract class PrismFontFactory implements FontFactory {
         return new PrismFont(fr, fr.getFullName(), size);
     }
 
-    private PrismFontFile getFontResource(String name, String file) {
-        /* caller assures file not null */
-        PrismFontFile fr = null;
-        /* Still need decode the dfont (event when coretext is used)
-         * so that JFXFontFont can read it */
-        if (isMacOSX) {
-            DFontDecoder decoder = null;
-            if (name != null) {
-                if (file.endsWith(".dfont")) {
-                    decoder = new DFontDecoder();
-                    try {
-                        decoder.openFile();
-                        decoder.decode(name);
-                        decoder.closeFile();
-                        file = decoder.getFile().getPath();
-                    } catch (Exception e) {
-                        file = null;
-                        decoder.deleteFile();
-                        decoder = null;
-                        if (PrismFontFactory.debugFonts) {
-                            e.printStackTrace();
-                        }
-                    }
-                }
-            }
-            if (file != null) {
-                fr = createFontResource(name, file);
-            }
-            if (decoder != null) {
-                if (fr != null) {
-                    addDecodedFont(fr);
-                } else {
-                    decoder.deleteFile();
-                }
-            }
-        } else {
-            fr = createFontResource(name, file);
-        }
-        return fr;
-    }
-
     @Override
     public synchronized PGFont deriveFont(PGFont font, boolean bold,
                                           boolean italic, float size) {
@@ -721,30 +607,13 @@ public abstract class PrismFontFactory implements FontFactory {
             }
         }
 
-        /* We have hard coded some of the most commonly used Windows fonts
-         * so as to avoid the overhead of doing a lookup via GDI.
-         */
-        if (isWindows && name != null) {
-            String lcName = name.toLowerCase();
-            String fontFile = WindowsFontMap.findFontFile(lcName, -1);
-            if (fontFile != null) {
-                fr = createFontResource(null, fontFile);
-                if (fr != null) {
-                    if (wantComp) {
-                        fr = new PrismCompositeFontResource(fr, lcName);
-                    }
-                    return fr;
-                }
-            }
-        }
-
-        getFullNameToFileMap(); // init maps
+        ensureSystemFontsRegistered();
 
         if (name != null && file != null) {
             // Typically the TTC case used in font linking.
             // The called method adds the resources to the physical
             // map so no need  to do it here.
-            fr = getFontResource(name, file);
+            fr = createFontResource(name, file);
             if (fr != null) {
                 if (wantComp) {
                     fr = new PrismCompositeFontResource(fr, name.toLowerCase());
@@ -812,7 +681,7 @@ public abstract class PrismFontFactory implements FontFactory {
             if (fontResource == null) {
                 String fullPath = findFile(lcName);
                 if (fullPath != null) {
-                    fontResource = getFontResource(name, fullPath);
+                    fontResource = createFontResource(name, fullPath);
                     if (fontResource != null) {
                         storeInMap(lcName, fontResource);
                     }
@@ -844,7 +713,7 @@ public abstract class PrismFontFactory implements FontFactory {
         FontResource fontResource = null;
         String file = findFile(lcName);
         if (file != null) {
-            fontResource = getFontResource(name, file);
+            fontResource = createFontResource(name, file);
             if (fontResource != null) {
                 storeInMap(lcName, fontResource);
                 if (wantComp) {
@@ -872,13 +741,6 @@ public abstract class PrismFontFactory implements FontFactory {
                         break;
                     }
                 }
-                if (fontResource == null && isLinux) {
-                    String path = FontConfigManager.getDefaultFontPath();
-                    if (path != null) {
-                        fontResource = createFontResource(jreDefaultFontLC,
-                                                          path);
-                    }
-                }
                 if (fontResource == null) {
                     return null; // We tried really hard!
                 }
@@ -898,11 +760,8 @@ public abstract class PrismFontFactory implements FontFactory {
         if (name.equals(jreDefaultFontLC)) {
             return jreFontDir+jreDefaultFontFile;
         }
-        getFullNameToFileMap();
+        ensureSystemFontsRegistered();
         String filename = fontToFileMap.get(name);
-        if (isWindows) {
-            filename = getPathNameWindows(filename);
-        }
 
         // Caller needs to check for null and explicitly request
         // the JRE default font, if that is what is needed.
@@ -914,257 +773,10 @@ public abstract class PrismFontFactory implements FontFactory {
     /* Used to indicate required return type from toArray(..); */
     private static final String[] STR_ARRAY = new String[0];
 
-    /* Obtained from Platform APIs (windows only)
-     * Map from lower-case font full name to basename of font file.
-     * Eg "arial bold" -> ARIALBD.TTF.
-     * For TTC files, there is a mapping for each font in the file.
-     */
-    private volatile HashMap<String,String> fontToFileMap = null;
-
-    /*  TTF/OTF Font File to Font Full Name */
-    private HashMap<String,String> fileToFontMap = null;
-
-    /* Obtained from Platform APIs (windows only)
-     * Map from lower-case font full name to the name of its font family
-     * Eg "arial bold" -> "Arial"
-     */
-    private HashMap<String,String> fontToFamilyNameMap = null;
-
-    /* Obtained from Platform APIs (windows only)
-     * Map from a lower-case family name to a list of full names of
-     * the member fonts, eg:
-     * "arial" -> ["Arial", "Arial Bold", "Arial Italic","Arial Bold Italic"]
-     */
-    private HashMap<String,ArrayList<String>> familyToFontListMap= null;
-
-
-    /* For a terminal server there may be two font directories */
-    private static String sysFontDir = null;
-    private static String userFontDir = null;
-
-    private static native String getFontPath();
-
-    private static void getPlatformFontDirs() {
-
-        if (userFontDir != null || sysFontDir != null) {
-            return;
-        }
-        String path = getFontPath();
-
-        int scIdx = path.indexOf(';');
-        if (scIdx < 0) {
-            sysFontDir = path;
-        } else {
-            sysFontDir = path.substring(0, scIdx);
-            userFontDir = path.substring(scIdx+1, path.length());
-        }
-    }
-
-    /* This is needed since some windows registry names don't match
-     * the font names.
-     * - UPC styled font names have a double space, but the
-     * registry entry mapping to a file doesn't.
-     * - Marlett is in a hidden file not listed in the registry
-     * - The registry advertises that the file david.ttf contains a
-     * font with the full name "David Regular" when in fact its
-     * just "David".
-     * Directly fix up these known cases as this is faster.
-     * If a font which doesn't match these known cases has no file,
-     * it may be a font that has been temporarily added to the known set
-     * or it may be an installed font with a missing registry entry.
-     * Installed fonts are those in the windows font directories.
-     * Make a best effort attempt to locate these.
-     * We obtain the list of TrueType fonts in these directories and
-     * filter out all the font files we already know about from the registry.
-     * What remains may be "bad" fonts, duplicate fonts, or perhaps the
-     * missing font(s) we are looking for.
-     * Open each of these files to find out.
-     */
-    private void resolveWindowsFonts
-        (HashMap<String,String> fontToFileMap,
-         HashMap<String,String> fontToFamilyNameMap,
-         HashMap<String,ArrayList<String>> familyToFontListMap) {
-
-        ArrayList<String> unmappedFontNames = null;
-        for (String font : fontToFamilyNameMap.keySet()) {
-            String file = fontToFileMap.get(font);
-            if (file == null) {
-                int dsi = font.indexOf("  ");
-                if (dsi > 0) {
-                    String newName = font.substring(0, dsi);
-                    newName = newName.concat(font.substring(dsi+1));
-                    file = fontToFileMap.get(newName);
-                    /* If this name exists and isn't for a valid name
-                     * replace the mapping to the file with this font
-                     */
-                    if (file != null &&
-                        !fontToFamilyNameMap.containsKey(newName)) {
-                        fontToFileMap.remove(newName);
-                        fontToFileMap.put(font, file);
-                    }
-                } else if (font.equals("marlett")) {
-                    fontToFileMap.put(font, "marlett.ttf");
-                } else if (font.equals("david")) {
-                    file = fontToFileMap.get("david regular");
-                    if (file != null) {
-                        fontToFileMap.remove("david regular");
-                        fontToFileMap.put("david", file);
-                    }
-                } else {
-                    if (unmappedFontNames == null) {
-                        unmappedFontNames = new ArrayList<>();
-                    }
-                    unmappedFontNames.add(font);
-                }
-            }
-        }
-
-        if (unmappedFontNames != null) {
-            HashSet<String> unmappedFontFiles = new HashSet<>();
-
-            // Used HashMap.clone() on SE but TV didn't support it.
-            HashMap<String,String> ffmapCopy = new HashMap<>();
-            ffmapCopy.putAll(fontToFileMap);
-            for (String key : fontToFamilyNameMap.keySet()) {
-                ffmapCopy.remove(key);
-            }
-            for (String key : ffmapCopy.keySet()) {
-                unmappedFontFiles.add(ffmapCopy.get(key));
-                fontToFileMap.remove(key);
-            }
-            resolveFontFiles(unmappedFontFiles,
-                             unmappedFontNames,
-                             fontToFileMap,
-                             fontToFamilyNameMap,
-                             familyToFontListMap);
-
-            /* remove from the set of names that will be returned to the
-             * user any fonts that can't be mapped to files.
-             */
-            if (unmappedFontNames.size() > 0) {
-                int sz = unmappedFontNames.size();
-                for (int i=0; i<sz; i++) {
-                    String name = unmappedFontNames.get(i);
-                    String familyName = fontToFamilyNameMap.get(name);
-                    if (familyName != null) {
-                        ArrayList<String> family = familyToFontListMap.get(familyName);
-                        if (family != null) {
-                            if (family.size() <= 1) {
-                                familyToFontListMap.remove(familyName);
-                            }
-                        }
-                    }
-                    fontToFamilyNameMap.remove(name);
-                }
-            }
-        }
-    }
-
-    private void resolveFontFiles(HashSet<String> unmappedFiles,
-         ArrayList<String> unmappedFonts,
-         HashMap<String,String> fontToFileMap,
-         HashMap<String,String> fontToFamilyNameMap,
-         HashMap<String,ArrayList<String>> familyToFontListMap) {
-
-        for (String file : unmappedFiles) {
-            try {
-                int fn = 0;
-                PrismFontFile ttf;
-                String fullPath = getPathNameWindows(file);
-                do {
-                    ttf = createFontResource(fullPath, fn++);
-                    if (ttf == null) {
-                        break;
-                    }
-                    String fontNameLC = ttf.getFullName().toLowerCase();
-                    String localeNameLC =ttf.getLocaleFullName().toLowerCase();
-                    if (unmappedFonts.contains(fontNameLC) ||
-                        unmappedFonts.contains(localeNameLC)) {
-                        fontToFileMap.put(fontNameLC, file);
-                        unmappedFonts.remove(fontNameLC);
-                        /* If GDI reported names using locale specific style
-                         * strings we'll have those as the unmapped keys in
-                         * the font to family list and also in the value
-                         * array list mapped by the family.
-                         * We can spot these if the localeName is what is
-                         * actually in the unmapped font list, and we'll
-                         * then replace all occurrences of the locale name with
-                         * the English name.
-                         */
-                        if (unmappedFonts.contains(localeNameLC)) {
-                            unmappedFonts.remove(localeNameLC);
-                            String family = ttf.getFamilyName();
-                            String familyLC = family.toLowerCase();
-                            fontToFamilyNameMap.remove(localeNameLC);
-                            fontToFamilyNameMap.put(fontNameLC, family);
-                            ArrayList<String> familylist =
-                                familyToFontListMap.get(familyLC);
-                            if (familylist != null) {
-                                familylist.remove(ttf.getLocaleFullName());
-                            } else {
-                                /* The family name was not English.
-                                 * Remove the non-English family list
-                                 * and replace it with the English one
-                                 */
-                                String localeFamilyLC =
-                                    ttf.getLocaleFamilyName().toLowerCase();
-                                familylist =
-                                    familyToFontListMap.get(localeFamilyLC);
-                                if (familylist != null) {
-                                    familyToFontListMap.remove(localeFamilyLC);
-                                }
-                                familylist = new ArrayList<>();
-                                familyToFontListMap.put(familyLC, familylist);
-                            }
-                            familylist.add(ttf.getFullName());
-                        }
-                    }
-
-                }
-                while (fn < ttf.getFontCount());
-            } catch (Exception e) {
-                if (debugFonts) {
-                    e.printStackTrace();
-                }
-            }
-        }
-    }
-
-    static native void
-        populateFontFileNameMap(HashMap<String,String> fontToFileMap,
-                                 HashMap<String,String> fontToFamilyNameMap,
-                                 HashMap<String,ArrayList<String>>
-                                     familyToFontListMap,
-                                 Locale locale);
-
-    protected static String getPathNameWindows(final String filename) {
-        if (filename == null) {
-            return null;
-        }
-
-        getPlatformFontDirs();
-        File f = new File(filename);
-        if (f.isAbsolute()) {
-            return filename;
-        }
-        if (userFontDir == null) {
-            return sysFontDir+"\\"+filename;
-        }
-
-        String path;
-        f = new File(sysFontDir+"\\"+filename);
-        if (f.exists()) {
-            path = f.getAbsolutePath();
-        }
-        else {
-            path = userFontDir+"\\"+filename;
-        }
-
-        if (path != null) {
-            return path;
-        }
-        return null; //  shouldn't happen.
-    }
+    private final HashMap<String, String> fontToFileMap = new HashMap<>();
+    private final HashMap<String, String> fileToFontMap = new HashMap<>();
+    private final HashMap<String, String> fontToFamilyNameMap = new HashMap<>();
+    private final HashMap<String, ArrayList<String>> familyToFontListMap = new HashMap<>();
 
     /*
      * Do not return matching names via public API.
@@ -1198,7 +810,7 @@ public abstract class PrismFontFactory implements FontFactory {
                         familyNames.add(embeddedFont.getFamilyName());
                 }
             }
-            getFullNameToFileMap();
+            ensureSystemFontsRegistered();
             for (String f : fontToFamilyNameMap.values()) {
                 if (!familyNames.contains(f)) {
                     if (!isExcluded(f)) {
@@ -1230,7 +842,7 @@ public abstract class PrismFontFactory implements FontFactory {
                     }
                 }
             }
-            getFullNameToFileMap();
+            ensureSystemFontsRegistered();
             for (ArrayList<String> a : familyToFontListMap.values()) {
                 for (String s : a) {
                     if (!isExcluded(s)) {
@@ -1272,7 +884,7 @@ public abstract class PrismFontFactory implements FontFactory {
             }
         }
 
-        getFullNameToFileMap();
+        ensureSystemFontsRegistered();
         family = family.toLowerCase();
         ArrayList<String> familyFonts = familyToFontListMap.get(family);
         if (familyFonts != null) {
@@ -1292,14 +904,7 @@ public abstract class PrismFontFactory implements FontFactory {
 
     @Override
     public boolean isPlatformFont(String name) {
-        if (name == null) return false;
-        /* Using String#startsWith as name can be either a fullName or a family name */
-        String lcName = name.toLowerCase();
-        if (LogicalFont.isLogicalFont(lcName)) return true;
-        if (lcName.startsWith("lucida sans")) return true;
-        String systemFamily = getSystemFont(LogicalFont.SYSTEM).toLowerCase();
-        if (lcName.startsWith(systemFamily)) return true;
-        return false;
+        return name != null && LogicalFont.isLogicalFont(name.toLowerCase(Locale.ROOT));
     }
 
     public static boolean isJreFont(FontResource fr) {
@@ -1308,22 +913,7 @@ public abstract class PrismFontFactory implements FontFactory {
     }
 
     public static float getLCDContrast() {
-        if (lcdContrast == -1) {
-            if (isWindows) {
-                lcdContrast = getLCDContrastWin32() / 1000f;
-            } else {
-                /* REMIND: When using CoreText it likely already applies gamma
-                 * correction to the glyph images. The current implementation does
-                 * not take this into account when rasterizing the glyph. Thus,
-                 * it is possible gamma correction is been applied twice to the
-                 * final result.
-                 * Consider using "1" for lcdContrast possibly produces visually
-                 * more appealing results (although not strictly correct).
-                 */
-                lcdContrast = 1.3f;
-            }
-        }
-        return lcdContrast;
+        return 1.3f;
     }
 
     private static Thread fileCloser = null;
@@ -1596,118 +1186,15 @@ public abstract class PrismFontFactory implements FontFactory {
         return frArr;
     }
 
-    private void
-        logFontInfo(String message,
-                    HashMap<String,String> fontToFileMap,
-                    HashMap<String,String> fontToFamilyNameMap,
-                    HashMap<String,ArrayList<String>> familyToFontListMap) {
+    private boolean systemFontsRegistered;
 
-        System.err.println(message);
-        for (String keyName : fontToFileMap.keySet()) {
-            System.err.println("font="+keyName+" file="+
-                               fontToFileMap.get(keyName));
+    protected abstract void registerAllSystemFonts();
+
+    private synchronized void ensureSystemFontsRegistered() {
+        if (!systemFontsRegistered) {
+            registerAllSystemFonts();
+            systemFontsRegistered = true;
         }
-        for (String keyName : fontToFamilyNameMap.keySet()) {
-            System.err.println("font="+keyName+" family="+
-                               fontToFamilyNameMap.get(keyName));
-        }
-        for (String keyName : familyToFontListMap.keySet()) {
-            System.err.println("family="+keyName+ " fonts="+
-                               familyToFontListMap.get(keyName));
-        }
-    }
-
-    private synchronized HashMap<String,String> getFullNameToFileMap() {
-        if (fontToFileMap == null) {
-
-            HashMap<String, String> tmpFontToFileMap = new HashMap<>(100);
-            fontToFamilyNameMap = new HashMap<>(100);
-            familyToFontListMap = new HashMap<>(50);
-            fileToFontMap = new HashMap<>(100);
-
-            if (isWindows) {
-                getPlatformFontDirs();
-                populateFontFileNameMap(tmpFontToFileMap,
-                                        fontToFamilyNameMap,
-                                        familyToFontListMap,
-                                        Locale.ENGLISH);
-
-                if (debugFonts) {
-                    System.err.println("Windows Locale ID=" + getSystemLCID());
-                    logFontInfo(" *** WINDOWS FONTS BEFORE RESOLVING",
-                                tmpFontToFileMap,
-                                fontToFamilyNameMap,
-                                familyToFontListMap);
-                }
-
-                resolveWindowsFonts(tmpFontToFileMap,
-                                    fontToFamilyNameMap,
-                                    familyToFontListMap);
-
-                if (debugFonts) {
-                    logFontInfo(" *** WINDOWS FONTS AFTER RESOLVING",
-                                tmpFontToFileMap,
-                                fontToFamilyNameMap,
-                                familyToFontListMap);
-                }
-
-            } else if (isMacOSX || isIOS) {
-                MacFontFinder.populateFontFileNameMap(tmpFontToFileMap,
-                                                      fontToFamilyNameMap,
-                                                      familyToFontListMap,
-                                                      Locale.ENGLISH);
-
-                if (debugFonts) {
-                    logFontInfo(" *** MACOS LOCATED FONTS:",
-                                tmpFontToFileMap,
-                                fontToFamilyNameMap,
-                                familyToFontListMap);
-                }
-            } else if (isLinux) {
-                FontConfigManager.populateMaps(tmpFontToFileMap,
-                                               fontToFamilyNameMap,
-                                               familyToFontListMap,
-                                               Locale.getDefault());
-                if (debugFonts) {
-                    logFontInfo(" *** FONTCONFIG LOCATED FONTS:",
-                                tmpFontToFileMap,
-                                fontToFamilyNameMap,
-                                familyToFontListMap);
-                }
-            } else if (isAndroid) {
-               AndroidFontFinder.populateFontFileNameMap(tmpFontToFileMap,
-                        fontToFamilyNameMap,
-                        familyToFontListMap,
-                        Locale.ENGLISH);
-           } else { /* unrecognised OS */
-                fontToFileMap = tmpFontToFileMap;
-                return fontToFileMap;
-            }
-
-            /* Reverse map from file to font. file name is base name
-             * not a full path.
-             */
-            for (String font : tmpFontToFileMap.keySet()) {
-                String file = tmpFontToFileMap.get(font);
-                fileToFontMap.put(file.toLowerCase(), font);
-            }
-
-            fontToFileMap = tmpFontToFileMap;
-            if (isAndroid) {
-                populateFontFileNameMapGeneric(
-                       AndroidFontFinder.getSystemFontsDir());
-            }
-            populateFontFileNameMapGeneric(jreFontDir);
-
-//             for (String keyName : fontToFileMap.keySet()) {
-//               System.out.println("font="+keyName+" file="+ fontToFileMap.get(keyName));
-//             }
-
-//             for (String keyName : familyToFontListMap.keySet()) {
-//               System.out.println("family="+keyName);
-//             }
-        }
-        return fontToFileMap;
     }
 
     private static class TTFilter implements FilenameFilter {
@@ -1739,7 +1226,7 @@ public abstract class PrismFontFactory implements FontFactory {
         }
     }
 
-    void addToMaps(PrismFontFile fr) {
+    protected void addToMaps(PrismFontFile fr) {
 
         if (fr == null) {
             return;
@@ -1756,6 +1243,7 @@ public abstract class PrismFontFactory implements FontFactory {
         String lcFamilyName = familyName.toLowerCase();
 
         fontToFileMap.put(lcFullName, fr.getFileName());
+        fileToFontMap.put(fr.getFileName().toLowerCase(), lcFullName);
         fontToFamilyNameMap.put(lcFullName, familyName);
         ArrayList<String> familyList = familyToFontListMap.get(lcFamilyName);
         if (familyList == null) {
@@ -1765,7 +1253,7 @@ public abstract class PrismFontFactory implements FontFactory {
         familyList.add(fullName);
     }
 
-    void populateFontFileNameMapGeneric(String fontDir) {
+    protected void populateFontFileNameMapGeneric(String fontDir) {
         final File dir = new File(fontDir);
         String[] files = null;
         try {
@@ -1806,83 +1294,11 @@ public abstract class PrismFontFactory implements FontFactory {
         }
     }
 
-    static native int getLCDContrastWin32();
-    private static native float getSystemFontSizeNative();
-    private static native String getSystemFontNative();
     private static float systemFontSize;
-    private static String systemFontFamily = null;
-    private static String monospaceFontFamily = null;
 
     public static float getSystemFontSize() {
-        if (systemFontSize == -1) {
-            if (isWindows) {
-                systemFontSize = getSystemFontSizeNative();
-            } else if (isMacOSX || isIOS) {
-                systemFontSize = MacFontFinder.getSystemFontSize();
-            } else if (isAndroid) {
-               systemFontSize = AndroidFontFinder.getSystemFontSize();
-            } else if (isEmbedded) {
-                try {
-                    int screenDPI = Screen.getMainScreen().getResolutionY();
-                    systemFontSize = screenDPI / 6f; // 12 points
-                } catch (RuntimeException e) {
-                    // if no screen is defined or screens are not initialized,
-                    // this can throw a RuntimeException or NoSuchElementException
-                    systemFontSize = 13f; // same as desktop Linux
-                }
-            } else {
-                systemFontSize = 13f; // Gnome uses 13.
-            }
-        }
-        return systemFontSize;
+        return systemFontSize > 0 ? systemFontSize : 13f;
     }
-
-    /* Applies to Windows and Mac. Not used on Linux */
-    public static String getSystemFont(String name) {
-        if (name.equals(LogicalFont.SYSTEM)) {
-            if (systemFontFamily == null) {
-                if (isWindows) {
-                    systemFontFamily = getSystemFontNative();
-                    if (systemFontFamily == null) {
-                        systemFontFamily = "Arial"; // play it safe.
-                    }
-                } else if (isMacOSX || isIOS) {
-                    systemFontFamily = MacFontFinder.getSystemFont();
-                    if (systemFontFamily == null) {
-                        systemFontFamily = "Lucida Grande";
-                    }
-                } else if (isAndroid) {
-                   systemFontFamily = AndroidFontFinder.getSystemFont();
-                } else {
-                    systemFontFamily = "Lucida Sans"; // for now.
-                }
-            }
-            return systemFontFamily;
-        } else if (name.equals(LogicalFont.SANS_SERIF)) {
-            return "Arial";
-        } else if (name.equals(LogicalFont.SERIF)) {
-            return "Times New Roman";
-        } else /* if (name.equals(LogicalFont.MONOSPACED)) */ {
-            if (monospaceFontFamily == null) {
-                if (isMacOSX) {
-                    /* This code is intentionally commented:
-                     * On the OS X the preferred monospaced font is Monaco,
-                     * although this can be a good choice for most Mac application
-                     * it is not suitable for JavaFX because Monaco does not
-                     * have neither bold nor italic.
-                     */
-//                    monospaceFontFamily = MacFontFinder.getMonospacedFont();
-                }
-            }
-            if (monospaceFontFamily == null) {
-                monospaceFontFamily = "Courier New";
-            }
-            return monospaceFontFamily;
-        }
-    }
-
-    /* Called from PrismFontFile which caches the return value */
-    static native short getSystemLCID();
 
     public abstract FontFallbackInfo getFallbacks(FontResource primaryResource);
 }

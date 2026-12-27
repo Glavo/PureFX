@@ -151,9 +151,6 @@ public class LogicalFont implements CompositeFontResource {
 
     boolean isBold, isItalic;
     private String fullName, familyName, styleName;
-    private String physicalFamily;
-    private String physicalFullName;
-    private String physicalFileName;
 
     private LogicalFont(String family, boolean bold, boolean italic) {
 
@@ -171,16 +168,6 @@ public class LogicalFont implements CompositeFontResource {
             styleName = STYLE_BOLD_ITALIC;
         }
         fullName = familyName + " " + styleName;
-        if (PrismFontFactory.isLinux) {
-            FontConfigManager.FcCompFont fcCompFont =
-                FontConfigManager.getFontConfigFont(family, bold, italic);
-            if (fcCompFont != null) {
-                physicalFullName = fcCompFont.firstFont.fullName;
-                physicalFileName = fcCompFont.firstFont.fontFile;
-            }
-        } else {
-            physicalFamily = PrismFontFactory.getSystemFont(familyName);
-        }
     }
 
     private FontResource slot0FontResource;
@@ -188,15 +175,7 @@ public class LogicalFont implements CompositeFontResource {
     private FontResource getSlot0Resource() {
         if (slot0FontResource == null) {
             PrismFontFactory factory = PrismFontFactory.getFontFactory();
-            if (physicalFamily != null) {
-                slot0FontResource =  factory.getFontResource(physicalFamily,
-                                                             isBold,
-                                                             isItalic, false);
-            } else {
-                slot0FontResource = factory.getFontResource(physicalFullName,
-                                                            physicalFileName,
-                                                            false);
-            }
+            slot0FontResource = factory.getFontResource(familyName, isBold, isItalic, false);
             // Its unlikely but possible that this font isn't installed.
             if (slot0FontResource == null) {
                 slot0FontResource = factory.getDefaultFontResource(false);
