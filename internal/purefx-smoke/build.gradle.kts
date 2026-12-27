@@ -71,12 +71,38 @@ tasks.register<Exec>("jlinkSmoke") {
     timeout.set(Duration.ofSeconds(90))
 }
 
+val gpuBackend = providers.gradleProperty("purefx.gpu.backend").orElse("gl")
+val gpuReference = tasks.register<JavaExec>("gpuReference") {
+    group = "verification"
+    classpath = app.runtimeClasspath
+    mainClass.set("org.glavo.purefx.smoke.GpuProbe")
+    jvmArgs("--enable-native-access=ALL-UNNAMED", "-Dprism.order=sw")
+    providers.systemProperty("purefx.xdg.backend").orNull?.let { systemProperty("purefx.xdg.backend", it) }
+    args(snapshots.get().dir("gpu-reference").asFile)
+    timeout.set(Duration.ofSeconds(100))
+}
+
+tasks.register<JavaExec>("gpuSmoke") {
+    group = "verification"
+    dependsOn(gpuReference)
+    classpath = app.runtimeClasspath
+    mainClass.set("org.glavo.purefx.smoke.GpuProbe")
+    val backend = gpuBackend.get()
+    require(backend == "gl" || backend == "gles")
+    jvmArgs("--enable-native-access=ALL-UNNAMED", "-Dprism.order=$backend", "-Dprism.verbose=true",
+        "-Dpurefx.gl.debug=true")
+    providers.systemProperty("purefx.xdg.backend").orNull?.let { systemProperty("purefx.xdg.backend", it) }
+    args(snapshots.get().dir(backend).asFile, snapshots.get().dir("gpu-reference").asFile)
+    timeout.set(Duration.ofSeconds(100))
+}
+
 for (name in listOf("desktopGallery", "desktopSmoke")) {
     tasks.register<JavaExec>(name) {
         group = "verification"
         classpath = app.runtimeClasspath
         mainClass.set("org.glavo.purefx.smoke.DesktopGallery")
-        jvmArgs("--enable-native-access=ALL-UNNAMED", "-Djavafx.toolkit=quantum", "-Dprism.order=sw")
+        jvmArgs("--enable-native-access=ALL-UNNAMED", "-Djavafx.toolkit=quantum")
+        systemProperty("prism.order", providers.gradleProperty("purefx.gpu.backend").orElse("sw").get())
         providers.systemProperty("purefx.xdg.backend").orNull?.let { systemProperty("purefx.xdg.backend", it) }
         if (name == "desktopSmoke") {
             args("--verify")
