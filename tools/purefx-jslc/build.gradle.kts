@@ -4,6 +4,7 @@ plugins {
 
 dependencies {
     implementation(libs.antlr4)
+    compileOnly(libs.jetbrains.annotations)
 }
 
 val generateJslGrammar = tasks.register<JavaExec>("generateJslGrammar") {
