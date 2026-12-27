@@ -301,6 +301,7 @@ public final class WebEngine {
         try {
             ensureBrowser();
             if (!pending) return;
+            if (!worker.isRunning()) worker.begin();
             pending = false;
             if (page.html() != null) browser.loadHtml(page.html(), null);
             else browser.loadUrl(page.url());
@@ -338,6 +339,7 @@ public final class WebEngine {
     }
 
     void sync(float outputScale) {
+        if (worker.getState() == Worker.State.FAILED && !pending) return;
         if (browser == null || pending) start();
         if (browser == null) return;
         if (width != view.getWidth() || height != view.getHeight() || scale != outputScale) {
@@ -367,7 +369,6 @@ public final class WebEngine {
         if (page != null && !pending) {
             pending = true;
             target = history.current();
-            worker.begin();
         }
     }
 
@@ -451,6 +452,7 @@ public final class WebEngine {
     }
 
     private void changed(WebViewState state) {
+        if (worker.getState() == Worker.State.CANCELLED) return;
         if (state.loading()) {
             if (!worker.isRunning()) {
                 target = null;
@@ -503,6 +505,21 @@ public final class WebEngine {
 
         @Override public void onFrame(int w, int h, ByteBuffer pixels, Rectangle2D dirty) {
             if (view != null && browser == owner) view.paint(w, h, pixels, dirty);
+        }
+
+        @Override public String dialog(String kind, String message, String defaultValue) {
+            String[] result = {null};
+            scripts.callback(() -> {
+                if (kind.contains("PROMPT")) {
+                    if (getPromptHandler() != null) result[0] = getPromptHandler().call(new PromptData(message, defaultValue));
+                } else if (kind.contains("CONFIRM")) {
+                    if (getConfirmHandler() != null && Boolean.TRUE.equals(getConfirmHandler().call(message))) result[0] = "";
+                } else {
+                    if (getOnAlert() != null) getOnAlert().handle(new WebEvent<>(WebEngine.this, WebEvent.ALERT, message));
+                    result[0] = "";
+                }
+            });
+            return result[0];
         }
 
         @Override public void onPopupRequested(URI uri) {

@@ -34,7 +34,9 @@ public interface PureWebEngineProvider {
 
     static PureWebEngineProvider select() {
         String requested = System.getProperty("purefx.web.backend", "auto").strip().toLowerCase(Locale.ROOT);
-        Stream<PureWebEngineProvider> builtins = org.glavo.purefx.internal.web.system.SystemProvider.providers();
+        Stream<PureWebEngineProvider> builtins = Stream.concat(
+                Stream.of(new org.glavo.purefx.internal.web.jcef.JCEFProvider()),
+                org.glavo.purefx.internal.web.system.SystemProvider.providers());
         var extensions = ServiceLoader.load(PureWebEngineProvider.class).stream().map(ServiceLoader.Provider::get);
         return Stream.concat(builtins, extensions)
                 .filter(p -> requested.equals("auto") || p.id().equals(requested))

@@ -252,6 +252,7 @@ public abstract class WebView2Engine implements WebViewEngine {
         web = get(value, 25);
         var settings = get(web, 3);
         try (var a = Arena.ofConfined()) {
+            check(com("ipi", settings, 8, 0));
             check(com("ipi", settings, 12, config.devToolsEnabled() ? 1 : 0));
             if (config.userAgent() != null) {
                 var extra = query(settings, "ee9a0f68-f46c-4e32-ac23-ef8cac224d2a");
@@ -267,7 +268,15 @@ public abstract class WebView2Engine implements WebViewEngine {
             check(com("ippi", web, 57, a.allocateFrom("*", UTF_16LE), 0));
         } finally { release(settings); }
         listen(web, 7, "9adbe429-f36d-432b-9ddc-f8881fbd76e3", args -> state(true));
-        listen(web, 15, "d33a35bf-1c49-4f98-93ab-006e0533fe1c", args -> state(false));
+        listen(web, 15, "d33a35bf-1c49-4f98-93ab-006e0533fe1c", args -> {
+            if (number(args, 3) != 0) state(false);
+            else {
+                loading = false;
+                int status = number(args, 4);
+                if (status != 14) host.onFailure(new IllegalStateException("WebView2 navigation error " + status));
+            }
+        });
+        listen(web, 21, "ef381bf9-afa8-4e37-91c4-8ac48524bdfb", this::dialog);
         listen(web, 46, "f5f2b923-953e-4042-9f95-f3a118e1afd4", args -> state(loading));
         listen(web, 34, "57213f19-00e6-49fa-8e07-898ea01ecbd2", args -> {
             var msg = WebViewBridgeScripts.decodeMessage(string(args, 5));
@@ -286,6 +295,27 @@ public abstract class WebView2Engine implements WebViewEngine {
         })) {
             check(com("ippp", web, 27, a.allocateFrom(WebViewBridgeScripts.WEBVIEW2_SHIM, UTF_16LE), handler.self));
         }
+    }
+
+    private void dialog(MemorySegment args) {
+        int kind = number(args, 4);
+        String message = string(args, 5);
+        String initial = kind == 2 ? string(args, 7) : "";
+        var deferral = get(args, 10);
+        com("ip", args, 1);
+        javafx.application.Platform.runLater(() -> {
+            try (var a = Arena.ofConfined()) {
+                if (closed) return;
+                String answer = host.dialog(kind == 0 ? "ALERT" : kind == 2 ? "PROMPT" : "CONFIRM", message, initial);
+                if (answer == null) return;
+                if (kind == 2) check(com("ipp", args, 9, a.allocateFrom(answer, UTF_16LE)));
+                check(com("ip", args, 6));
+            } finally {
+                com("ip", deferral, 3);
+                release(deferral);
+                release(args);
+            }
+        });
     }
 
     /// Tracks navigation independently of title changes.
@@ -357,7 +387,6 @@ public abstract class WebView2Engine implements WebViewEngine {
         }
         return url;
     }
-    /// Edge only intercepts web origins on older runtimes. Isolate each custom authority.
     @Override public void configure(boolean javaScript, String agent, boolean menu, double zoom) {
         submit(() -> {
             var settings = get(web, 3);
@@ -435,7 +464,6 @@ public abstract class WebView2Engine implements WebViewEngine {
     @Override public void setFocused(boolean value) {
         submit(() -> { if (value) check(com("ipi", controller, 12, 0)); });
     }
-    /// Records physical slot bounds and visibility without queuing duplicate commands behind initialization.
     /// Positions the controller in physical client pixels.
     @Override public void resize(float width, float height, float scale) {
         if (closed) throw new IllegalStateException("WebView closed");

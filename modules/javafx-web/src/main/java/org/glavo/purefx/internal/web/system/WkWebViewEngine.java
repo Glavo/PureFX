@@ -205,11 +205,7 @@ public final class WkWebViewEngine implements WebViewEngine {
         try {
             var owner = LIVE.get(self.address());
             if (owner == null || owner.closed || sender.address() == 0) return;
-            var urlObj = ptr(sender, "URL");
-            String urlStr = urlObj.address() == 0 ? "" : text(ptr(urlObj, "absoluteString"));
-            String titleStr = text(ptr(sender, "title"));
-            owner.host.onStateChanged(new WebViewState(urlStr, titleStr, false, 1,
-                    flag(sender, "canGoBack"), flag(sender, "canGoForward")));
+            owner.host.onFailure(new IllegalStateException(text(ptr(error, "localizedDescription"))));
         } catch (Throwable ignored) { }
     }
     /// Dispatches only to a live main-thread engine.
@@ -316,6 +312,14 @@ public final class WkWebViewEngine implements WebViewEngine {
         call("ppppp", SEND, web, sel("loadHTMLString:baseURL:"), str(html), base == null ? NULL : url(base));
     }
     /// Reloads the document.
+    @Override public void configure(boolean js, String agent, boolean menu, double zoom) {
+        if (web.address() == 0 || closed) return;
+        if (responds(web, "setPageZoom:") && zoom > 0) call("vppd", SEND, web, sel("setPageZoom:"), zoom);
+        if (responds(web, "setCustomUserAgent:")) set(web, "setCustomUserAgent:", agent == null ? NULL : str(agent));
+        var preferences = ptr(ptr(web, "configuration"), "preferences");
+        call("vppb", SEND, preferences, sel("setJavaScriptEnabled:"), (byte) (js ? 1 : 0));
+    }
+
     @Override public void reload() { if (!closed && web.address() != 0) ptr(web, "reload"); }
     /// Cancels navigation.
     @Override public void stop() { if (!closed && web.address() != 0) send(web, "stopLoading"); }

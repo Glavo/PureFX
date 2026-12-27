@@ -61,6 +61,12 @@ public final class WebViewBridgeScripts {
                     window.purefx = {postMessage(channel, payload) {
                         %s.postMessage(JSON.stringify({channel:String(channel), payload:String(payload)}));
                     }};
+                    window.resizeTo = (width, height) => window.purefx.postMessage('resize', width + ',' + height);
+                    Object.defineProperty(window, 'status', {
+                        configurable: true,
+                        get() { return this.__purefxStatus || ''; },
+                        set(value) { this.__purefxStatus = String(value); window.purefx.postMessage('status', value); }
+                    });
                     window.__purefxDispatch = (channel, payload) =>
                         window.dispatchEvent(new CustomEvent('purefx:message', {detail:{channel, payload}}));
                 })();

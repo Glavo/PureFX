@@ -46,6 +46,8 @@ public final class WebSmoke {
                 Stage stage = new Stage();
                 WebView view = new WebView();
                 var engine = view.getEngine();
+                engine.setConfirmHandler(question -> "confirm".equals(question));
+                engine.setPromptHandler(prompt -> "answer");
                 var overlay = new Rectangle(32, 32, Color.BLUE);
                 var clip = new Rectangle(320, 240);
                 clip.setArcWidth(60);
@@ -66,6 +68,10 @@ public final class WebSmoke {
                             var obj = (JSObject) engine.executeScript("({a: 1})");
                             obj.setMember("a", "Hello");
                             if (!"Hello".equals(obj.getMember("a"))) throw new AssertionError("JSObject");
+                            if (Boolean.getBoolean("purefx.test.dialogs")) {
+                                if (!Boolean.TRUE.equals(engine.executeScript("confirm('confirm')"))) throw new AssertionError("Confirm");
+                                if (!"answer".equals(engine.executeScript("prompt('prompt')"))) throw new AssertionError("Prompt");
+                            }
                             if (Boolean.getBoolean("purefx.test.osr")) {
                                 var pixels = root.snapshot(null, null).getPixelReader();
                                 System.out.printf("OSR center=%08x body=%08x corner=%08x%n", pixels.getArgb(160, 120),

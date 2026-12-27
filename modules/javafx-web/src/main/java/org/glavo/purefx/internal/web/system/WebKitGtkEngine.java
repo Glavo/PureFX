@@ -303,6 +303,16 @@ public final class WebKitGtkEngine implements WebViewEngine {
         }
     }
     /// Reloads the current page.
+    @Override public void configure(boolean js, String agent, boolean menu, double zoom) {
+        if (closed || web.address() == 0) return;
+        var settings = ptr("webkit_web_view_get_settings", web);
+        call("vpi", fn("webkit_settings_set_enable_javascript"), settings, js ? 1 : 0);
+        if (zoom > 0) call("vpd", fn("webkit_web_view_set_zoom_level"), web, zoom);
+        try (var a = Arena.ofConfined()) {
+            call("vpp", fn("webkit_settings_set_user_agent"), settings, agent == null ? NULL : a.allocateFrom(agent));
+        }
+    }
+
     @Override public void reload() { if (!closed && web.address() != 0) invoke("webkit_web_view_reload", web); }
     /// Cancels navigation.
     @Override public void stop() { if (!closed && web.address() != 0) invoke("webkit_web_view_stop_loading", web); }

@@ -30,6 +30,7 @@ public interface WebViewHostCallbacks {
     void onStateChanged(WebViewState state);
     void onFailure(Throwable error);
     void onMessageFromJs(String channel, String payload);
+    String dialog(String kind, String message, String defaultValue);
     void onPopupRequested(URI uri);
     void onFrame(int width, int height, ByteBuffer bgra, Rectangle2D dirty);
     default void onTexture(int width, int height, java.util.function.LongSupplier handle,
