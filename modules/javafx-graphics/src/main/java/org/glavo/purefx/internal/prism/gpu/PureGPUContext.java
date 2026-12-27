@@ -51,6 +51,7 @@ final class PureGPUContext extends BaseShaderContext {
     private final PureGPUBuffer vertices, indices;
     private final PureGPUBuffer[] uniforms = new PureGPUBuffer[2];
     private final GPUTexture[] textures = new GPUTexture[4];
+    private final boolean[] quadLinearFiltering = new boolean[textures.length];
     private final GeneralTransform3D scratch = new GeneralTransform3D();
     final GeneralTransform3D projection = new GeneralTransform3D();
     final GeneralTransform3D world = new GeneralTransform3D();
@@ -99,6 +100,15 @@ final class PureGPUContext extends BaseShaderContext {
         target = null;
         java.util.Arrays.fill(textures, null);
         super.releaseRenderTarget();
+    }
+
+    @Override protected void setTexture(int unit, Texture texture) {
+        // Canvas restores the texture filter before the queued quads are drawn.
+        super.setTexture(unit, texture);
+        if (texture != null && quadLinearFiltering[unit] != texture.getLinearFiltering()) {
+            flushVertexBuffer();
+            quadLinearFiltering[unit] = texture.getLinearFiltering();
+        }
     }
 
     @Override protected void updateTexture(int unit, Texture texture) {
@@ -174,7 +184,8 @@ final class PureGPUContext extends BaseShaderContext {
             if (fragment.samplers().get(i).isEmpty()) continue;
             var texture = images[i];
             if (texture == null) encoder.bindTexture(i, null, false, false);
-            else encoder.bindTexture(i, texture.handle(), texture.getLinearFiltering(),
+            else encoder.bindTexture(i, texture.handle(),
+                    layout == Layout.QUAD ? quadLinearFiltering[i] : texture.getLinearFiltering(),
                     texture.getWrapMode() == Texture.WrapMode.REPEAT);
         }
     }
