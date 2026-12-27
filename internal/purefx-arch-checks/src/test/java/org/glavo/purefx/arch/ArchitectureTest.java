@@ -67,10 +67,7 @@ class ArchitectureTest {
                     }
                 }
                 assertTrue(classes > 0, "Missing classes in " + path);
-                if (module == null) {
-                    assertNotNull(jar.getEntry("javafx/embed/swt/FXCanvas.class"), "Missing module descriptor in " + path);
-                    module = "javafx.swt";
-                }
+                assertNotNull(module, "Missing module descriptor in " + path);
                 assertTrue(modules.add(module), "Duplicate module in " + path);
             }
         }

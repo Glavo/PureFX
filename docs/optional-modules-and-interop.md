@@ -25,7 +25,7 @@ PureFX removes `SwingInterop.c` completely and handles this in pure Java:
 
 Upstream `javafx.swt` consists of 6 pure-Java files (`FXCanvas`, `SWTFXUtils`, `SWTEvents`, `SWTCursors`, `CustomTransfer`, `package-info`) with zero native methods.
 
-- PureFX retains `javafx.swt` as a standard pure-Java JAR compiled against Eclipse SWT (`compileOnly`) without a `module-info.java` (matching upstream and Eclipse SWT's non-modular classpath/OSGi distribution).
+- PureFX ships a `javafx.swt` module. Supply the host Eclipse SWT JAR on the class path and add `--add-reads=javafx.swt=ALL-UNNAMED` when using the module path. The SWT implementation and its platform libraries are supplied by the application.
 - Ensure `FXCanvas` interacts cleanly with PureFX's `PureSWPipeline` / GPU readback path when uploading rendered JavaFX frames to SWT `ImageData`.
 
 ---

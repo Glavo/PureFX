@@ -1,5 +1,6 @@
 plugins {
     `java-platform`
+    id("purefx.publish")
 }
 
 dependencies {

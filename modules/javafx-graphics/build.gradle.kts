@@ -2,6 +2,7 @@ import purefx.configureCssMetadataTest
 
 plugins {
     id("purefx.java-module")
+    id("purefx.publish")
 }
 
 val decora = sourceSets.create("decora") {
@@ -70,6 +71,9 @@ sourceSets.main {
 
 configureCssMetadataTest()
 tasks.test {
+    inputs.property("metalProfile", providers.environmentVariable("PUREFX_TEST_METAL").orElse(""))
+    inputs.property("vkProfile", providers.environmentVariable("PUREFX_TEST_VK").orElse(""))
+    inputs.property("dxProfile", providers.environmentVariable("PUREFX_TEST_D3D11").orElse(""))
     inputs.property("gpuProfile", providers.environmentVariable("PUREFX_TEST_GL").orElse(""))
     jvmArgs("--enable-native-access=javafx.graphics,ALL-UNNAMED")
     systemProperty("javafx.toolkit", "test.com.sun.javafx.pgstub.StubToolkit")

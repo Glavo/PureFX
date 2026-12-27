@@ -19,12 +19,13 @@ class ModulePatch(
 class ModuleArguments(
     @get:Classpath val modulePath: FileCollection,
     @get:Nested val patches: List<ModulePatch> = emptyList(),
-    @get:Input val exports: List<String> = emptyList()
+    @get:Input val exports: List<String> = emptyList(),
+    @get:Input val resolveAll: Boolean = true
 ) : CommandLineArgumentProvider {
     override fun asArguments() = buildList {
         add("--module-path")
         add(modulePath.asPath)
-        add("--add-modules=" + if (patches.isEmpty()) "ALL-MODULE-PATH" else patches.joinToString(",") { it.name })
+        if (resolveAll) add("--add-modules=" + if (patches.isEmpty()) "ALL-MODULE-PATH" else patches.joinToString(",") { it.name })
         for (patch in patches) {
             add("--patch-module")
             add("${patch.name}=${patch.path.asPath}")

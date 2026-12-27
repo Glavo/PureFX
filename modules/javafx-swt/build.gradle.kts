@@ -1,29 +1,35 @@
 import purefx.ModuleArguments
 
 plugins {
-    id("purefx.java-plain")
+    id("purefx.java-module")
+    id("purefx.publish")
 }
 
 dependencies {
     implementation(project(":javafx-base"))
-    implementation(project(":javafx-graphics"))
+    api(project(":javafx-graphics"))
     compileOnly(libs.swt) { isTransitive = false }
     testImplementation(libs.swt) { isTransitive = false }
 }
 
-val exports = listOf("glass.ui", "javafx.cursor", "javafx.embed", "javafx.stage", "javafx.tk").map {
-    "--add-exports=javafx.graphics/com.sun.$it=ALL-UNNAMED"
-}
+val readSwt = "--add-reads=javafx.swt=ALL-UNNAMED"
 val swtClasspath = configurations.resolvable("swtClasspath") {
     extendsFrom(configurations.compileOnly.get())
 }
 
 tasks.compileJava {
+    modularity.inferModulePath.set(false)
     classpath = swtClasspath.get()
-    options.compilerArgumentProviders.add(ModuleArguments(configurations.runtimeClasspath.get(), exports = exports))
+    options.compilerArgumentProviders.add(ModuleArguments(configurations.runtimeClasspath.get(), exports = listOf(readSwt), resolveAll = false))
+}
+
+tasks.javadoc {
+    modularity.inferModulePath.set(false)
+    exclude("module-info.java")
+    classpath = sourceSets.main.get().compileClasspath
 }
 
 tasks.test {
-    jvmArgs("--enable-native-access=ALL-UNNAMED")
+    jvmArgs("--enable-native-access=javafx.graphics,ALL-UNNAMED")
     enabled = providers.gradleProperty("purefx.swt.test").orNull == "true"
 }

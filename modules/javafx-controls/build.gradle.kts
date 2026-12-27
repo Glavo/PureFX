@@ -4,6 +4,7 @@ import purefx.configureCssMetadataTest
 
 plugins {
     id("purefx.java-module")
+    id("purefx.publish")
 }
 
 dependencies {
@@ -30,4 +31,9 @@ tasks.named<ProcessResources>("processShimsResources") {
 configureCssMetadataTest()
 tasks.test {
     systemProperty("javafx.toolkit", "test.com.sun.javafx.pgstub.StubToolkit")
+}
+
+// JDK 25's property doclet can crash while resolving synthetic @see links.
+tasks.javadoc {
+    (options as StandardJavadocDocletOptions).tags("see:X")
 }

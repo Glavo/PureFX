@@ -1,5 +1,6 @@
 plugins {
     id("purefx.java-module")
+    id("purefx.publish")
 }
 
 // jdk.unsupported.desktop is hidden by --release.

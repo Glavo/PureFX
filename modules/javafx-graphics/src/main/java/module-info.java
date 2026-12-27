@@ -64,6 +64,7 @@ module javafx.graphics {
     exports javafx.stage;
 
     exports com.sun.glass.ui to
+        javafx.swt,
         javafx.media,
         javafx.swing,
         javafx.web;
@@ -75,8 +76,10 @@ module javafx.graphics {
     exports com.sun.javafx.css to
         javafx.controls;
     exports com.sun.javafx.cursor to
+        javafx.swt,
         javafx.swing;
     exports com.sun.javafx.embed to
+        javafx.swt,
         javafx.swing;
     exports com.sun.javafx.font to
         javafx.web;
@@ -124,11 +127,13 @@ module javafx.graphics {
         javafx.swing,
         javafx.web;
     exports com.sun.javafx.stage to
+        javafx.swt,
         javafx.controls,
         javafx.swing;
     exports com.sun.javafx.text to
         javafx.web;
     exports com.sun.javafx.tk to
+        javafx.swt,
         javafx.controls,
         javafx.media,
         javafx.swing,
