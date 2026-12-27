@@ -107,18 +107,16 @@ public final class Win32Clipboard implements ClipboardCapability {
 
     /// Acquires the clipboard lock with brief retries to tolerate transient cross-process contention.
     private void openClipboard() {
-        for (int attempt = 0; attempt < 5; attempt++) {
-            if (OpenClipboard.number(mailbox) != 0) return;
-            if (attempt < 4) {
-                try {
-                    Thread.sleep(2);
-                } catch (InterruptedException interrupted) {
-                    Thread.currentThread().interrupt();
-                    break;
-                }
+        // Clipboard monitors can hold the lock across several consecutive writes.
+        for (int delay = 2; OpenClipboard.number(mailbox) == 0; delay *= 2) {
+            if (delay > 128) throw new IllegalStateException("OpenClipboard failed");
+            try {
+                Thread.sleep(delay);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException("Interrupted while opening the clipboard", interrupted);
             }
         }
-        throw new IllegalStateException("OpenClipboard failed");
     }
 
     /// Registers lazy formats without evaluating their suppliers.
@@ -128,7 +126,9 @@ public final class Win32Clipboard implements ClipboardCapability {
         var formats = new HashMap<Integer, String>();
         for (String mime : data.mimeTypes()) formats.put(format(mime), mime);
         if (data.hasMIME(IMAGE_PNG)) formats.put(17, IMAGE_PNG);
-        if (!formats.isEmpty() && formats.values().stream().noneMatch(data::isLazy) && loop.ole()
+        // Unicode text has a single native representation and needs no delayed OLE rendering.
+        boolean plainText = formats.size() == 1 && formats.containsKey(13);
+        if (!plainText && !formats.isEmpty() && formats.values().stream().noneMatch(data::isLazy) && loop.ole()
                 && OLETransfer.publish(data)) {
             reset();
             return;
