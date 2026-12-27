@@ -52,7 +52,7 @@ final class RasterPaint {
     }
 
     private boolean invert(BaseTransform tx, BaseTransform extra) {
-        inverse.setTransform(tx);
+        inverse.setTransform(tx.getMxx(), tx.getMyx(), tx.getMxy(), tx.getMyy(), tx.getMxt(), tx.getMyt());
         if (extra != null) inverse.concatenate(extra);
         try {
             inverse.invert();

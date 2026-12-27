@@ -22,17 +22,20 @@ package org.glavo.purefx.internal.prism.sw;
 
 /// Render-thread state shared by targets from one resource factory.
 final class PureSWContext {
+    interface Batch {
+        void flush();
+    }
+
     final PathCoverageCache paths = new PathCoverageCache();
     final GlyphMaskCache glyphs = new GlyphMaskCache();
     final GradientCache gradients = new GradientCache();
     final TileBins bins = new TileBins();
-    private RasterCommands active;
+    private Batch active;
     private int[] snapshot;
     private PureSWRTTexture readback;
 
-    // A change of destination is a dependency barrier. Later writes cannot
-    // overtake commands sampling the previous contents of a render target.
-    void activate(RasterCommands commands) {
+    // Switching targets or switching between 2D and 3D must preserve submission order.
+    void activate(Batch commands) {
         if (active != commands) {
             flush();
             active = commands;

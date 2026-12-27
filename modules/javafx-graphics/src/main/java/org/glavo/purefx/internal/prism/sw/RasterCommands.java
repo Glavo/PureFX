@@ -27,7 +27,7 @@ import java.util.Arrays;
 import static org.glavo.purefx.internal.prism.sw.TileBins.CAPACITY;
 
 /// A render target owns its commands. A batch never retains unlocked texture wrappers.
-final class RasterCommands {
+final class RasterCommands implements PureSWContext.Batch {
     private static final int RECT = 0, ROUND = 1, PATH = 2, GLYPH = 3;
     private static final ThreadLocal<byte[]> STRIP = ThreadLocal.withInitial(() -> new byte[TileBins.SIZE * TileBins.SIZE]);
 
@@ -112,7 +112,7 @@ final class RasterCommands {
         return paints[i];
     }
 
-    void flush() {
+    @Override public void flush() {
         if (size == 0) return;
         try {
             context.bins.render(this, stride, target.getPhysicalHeight());

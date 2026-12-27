@@ -21,6 +21,7 @@
 package org.glavo.purefx.internal.prism.sw;
 
 import com.sun.glass.ui.Screen;
+import com.sun.javafx.geom.Rectangle;
 import com.sun.prism.PixelFormat;
 import com.sun.prism.RTTexture;
 
@@ -33,6 +34,7 @@ public class PureSWRTTexture extends PureSWArgbPreTexture implements RTTexture {
     final IntDamageRegion damage = new IntDamageRegion();
     private boolean opaque;
     private RasterCommands commands;
+    private Software3DRasterizer scene;
 
     PureSWRTTexture(PureSWResourceFactory factory, WrapMode wrap, int width, int height) {
         super(factory, PixelFormat.INT_ARGB_PRE, wrap, width, height);
@@ -43,7 +45,18 @@ public class PureSWRTTexture extends PureSWArgbPreTexture implements RTTexture {
         return commands;
     }
 
+    Software3DRasterizer scene() {
+        if (scene == null) scene = new Software3DRasterizer(this);
+        factory.context.activate(scene);
+        return scene;
+    }
+
+    void clearDepth(Rectangle clip) {
+        if (scene != null) scene.clearDepth(clip);
+    }
+
     public void flush() {
+        if (scene != null) scene.flush();
         if (commands != null) commands.flush();
     }
 

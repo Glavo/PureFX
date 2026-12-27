@@ -93,9 +93,9 @@ public final class PureSWResourceFactory extends BaseResourceFactory {
         return createTexture(PixelFormat.INT_ARGB_PRE, Usage.DYNAMIC, WrapMode.CLAMP_TO_EDGE, frame.getWidth(), frame.getHeight());
     }
 
-    @Override public PhongMaterial createPhongMaterial() { throw new UnsupportedOperationException("Software 3D"); }
-    @Override public MeshView createMeshView(Mesh mesh) { throw new UnsupportedOperationException("Software 3D"); }
-    @Override public Mesh createMesh() { throw new UnsupportedOperationException("Software 3D"); }
+    @Override public PhongMaterial createPhongMaterial() { return new PureSWPhongMaterial(this); }
+    @Override public MeshView createMeshView(Mesh mesh) { return new PureSWMeshView((PureSWMesh) mesh); }
+    @Override public Mesh createMesh() { return new PureSWMesh(this); }
 
     @Override public void trimScratchMemory() { context.trimScratchMemory(); }
 

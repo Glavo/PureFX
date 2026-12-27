@@ -56,6 +56,15 @@ final class TextureSampler {
         }
     }
 
+    void setRepeat(int[] data, int width, int height) {
+        pixels = data;
+        stride = this.width = width;
+        this.height = height;
+        linear = repeat = true;
+        cubic = zero = false;
+        scaleX = scaleY = 1;
+    }
+
     void release() {
         pixels = null;
         mask = null;

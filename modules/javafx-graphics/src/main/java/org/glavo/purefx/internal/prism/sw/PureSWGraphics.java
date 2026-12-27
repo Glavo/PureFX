@@ -23,7 +23,7 @@ package org.glavo.purefx.internal.prism.sw;
 import com.sun.glass.ui.Screen;
 import com.sun.javafx.font.FontStrike;
 import com.sun.javafx.geom.*;
-import com.sun.javafx.geom.transform.Affine2D;
+import com.sun.javafx.geom.transform.Affine3D;
 import com.sun.javafx.geom.transform.BaseTransform;
 import com.sun.javafx.geom.transform.GeneralTransform3D;
 import com.sun.javafx.scene.text.GlyphList;
@@ -38,7 +38,7 @@ public final class PureSWGraphics implements ReadbackGraphics, GlyphMaskCache.Si
     private final PureSWRTTexture target;
     private final PureSWContext context;
     private final RasterCommands batch;
-    private final Affine2D tx = new Affine2D();
+    private final Affine3D tx = new Affine3D();
     private final Rectangle full, clip = new Rectangle(), blitBounds = new Rectangle();
     private Rectangle requested = new Rectangle();
     private boolean clipExposed;
@@ -54,7 +54,7 @@ public final class PureSWGraphics implements ReadbackGraphics, GlyphMaskCache.Si
     private CompositeMode mode = CompositeMode.SRC_OVER;
     private RectBounds nodeBounds;
     private NodePath root;
-    private NGCamera camera;
+    private NGCamera camera = NGCamera.INSTANCE;
     private NGLightBase[] lights;
     private PureSWTexture pattern;
 
@@ -73,8 +73,7 @@ public final class PureSWGraphics implements ReadbackGraphics, GlyphMaskCache.Si
     @Override public BaseTransform getTransformNoClone() { return tx; }
     @Override public void setTransform(BaseTransform transform) {
         if (transform == null) tx.setToIdentity();
-        else setTransform(transform.getMxx(), transform.getMyx(), transform.getMxy(),
-                transform.getMyy(), transform.getMxt(), transform.getMyt());
+        else tx.setTransform(transform);
     }
     @Override public void setTransform(double xx, double yx, double xy, double yy, double x, double y) {
         tx.setTransform(xx, yx, xy, yy, x, y);
@@ -82,13 +81,13 @@ public final class PureSWGraphics implements ReadbackGraphics, GlyphMaskCache.Si
     @Override public void setTransform3D(double xx, double xy, double xz, double x,
                                          double yx, double yy, double yz, double y,
                                          double zx, double zy, double zz, double z) {
-        setTransform(xx, yx, xy, yy, x, y);
+        tx.setTransform(xx, xy, xz, x, yx, yy, yz, y, zx, zy, zz, z);
     }
     @Override public void transform(BaseTransform other) { tx.concatenate(other); }
     @Override public void translate(float x, float y) { tx.translate(x, y); }
-    @Override public void translate(float x, float y, float z) { translate(x, y); }
+    @Override public void translate(float x, float y, float z) { tx.translate(x, y, z); }
     @Override public void scale(float x, float y) { tx.scale(x, y); }
-    @Override public void scale(float x, float y, float z) { scale(x, y); }
+    @Override public void scale(float x, float y, float z) { tx.scale(x, y, z); }
     @Override public void setPerspectiveTransform(GeneralTransform3D perspective) {}
     @Override public void setCamera(NGCamera camera) { this.camera = camera; }
     @Override public NGCamera getCameraNoClone() { return camera; }
@@ -152,6 +151,7 @@ public final class PureSWGraphics implements ReadbackGraphics, GlyphMaskCache.Si
     @Override public void clear(Color color) {
         RasterPaint p = batch.rect(clip, CompositeMode.SRC, false, 0, 0, full.width, full.height, 0, 0, 0);
         if (p != null) p.solid(color.getIntArgbPre(), 255);
+        target.clearDepth(clip);
         if (!clipped || !color.isOpaque()) target.setOpaque(color.isOpaque());
     }
 

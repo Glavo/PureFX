@@ -56,12 +56,15 @@ public final class GpuProbe {
                 if (reference == null ? !(pipeline instanceof PureSWPipeline) : !(pipeline instanceof PureGpuPipeline)) {
                     throw new AssertionError("Unexpected pipeline " + pipeline);
                 }
+                if (pipeline instanceof PureGpuPipeline gpu && !gpu.backend().equals(System.getProperty("prism.order"))) {
+                    throw new AssertionError("Unexpected fallback to " + gpu.backend());
+                }
                 var controls = SnapshotScenes.controls();
                 capture(directory, reference, "modena", controls);
                 capture(directory, reference, "tiles", SnapshotScenes.tiles());
                 capture(directory, reference, "paint", paint());
                 capture(directory, reference, "effects", effects());
-                if (reference != null) {
+                if (pipeline.is3DSupported()) {
                     check3D(directory, SceneAntialiasing.DISABLED);
                     if (pipeline.isMSAASupported()) check3D(directory, SceneAntialiasing.BALANCED);
                 }
@@ -167,7 +170,7 @@ public final class GpuProbe {
         return texture;
     }
 
-    private static void check3D(Path directory, SceneAntialiasing aa) throws IOException {
+    static void check3D(Path directory, SceneAntialiasing aa) throws IOException {
         if (!Platform.isSupported(ConditionalFeature.SCENE3D)) throw new AssertionError("Missing 3D support");
         var mesh = new TriangleMesh();
         mesh.getPoints().setAll(-40, 36, 0, 40, 36, 0, 0, -36, 0);

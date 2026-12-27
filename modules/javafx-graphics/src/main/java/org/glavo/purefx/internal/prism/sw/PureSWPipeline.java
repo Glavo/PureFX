@@ -43,7 +43,7 @@ public final class PureSWPipeline extends GraphicsPipeline {
         return getResourceFactory(Screen.getMainScreen());
     }
 
-    @Override public boolean is3DSupported() { return false; }
+    @Override public boolean is3DSupported() { return true; }
     @Override public boolean isVsyncSupported() { return false; }
     @Override public boolean isUploading() { return true; }
     @Override public boolean supportsShaderType(ShaderType type) { return false; }

@@ -59,6 +59,7 @@ public final class SnapshotProbe {
                 var image = capture(directory, "modena", controls);
                 SnapshotScenes.checkControls(controls, image);
                 capture(directory, "tiles", SnapshotScenes.tiles());
+                GpuProbe.check3D(directory, javafx.scene.SceneAntialiasing.DISABLED);
                 checkUpload(done);
             } catch (Throwable failure) {
                 done.completeExceptionally(failure);
