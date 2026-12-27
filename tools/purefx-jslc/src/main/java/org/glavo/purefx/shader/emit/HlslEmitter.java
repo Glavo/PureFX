@@ -126,7 +126,10 @@ public final class HlslEmitter {
         if (outputs) {
             result = "Out_" + f.name();
             line("struct " + result + " {");
-            for (var output : f.outputs()) {
+            // D3D11 links varyings by register. Pixel inputs declare SV_Position after TEXCOORDs.
+            var fields = new ArrayList<>(f.outputs());
+            fields.sort(Comparator.comparing(field -> field.builtIn() == ShaderBuiltIn.POSITION));
+            for (var output : fields) {
                 line("    " + (output.flat() ? "nointerpolation " : "") + type(output.type()) + " a_" + output.name()
                         + " : " + (output.builtIn() == ShaderBuiltIn.FRAG_COLOR && f.outputs().size() > 1
                         ? "SV_Target" + output.blendIndex()
