@@ -20,6 +20,7 @@
 
 package org.glavo.purefx.internal.glass.xdg.internal.wayland;
 
+import org.glavo.purefx.internal.glass.DesktopScale;
 import org.glavo.purefx.internal.glass.base.geometry.*;
 import org.glavo.purefx.internal.glass.xdg.internal.*;
 import org.glavo.purefx.internal.glass.spi.surface.*;
@@ -50,6 +51,7 @@ abstract class WaylandSurface extends XdgSurface {
     private MemorySegment fractional = NULL;
     /// Logical destination.
     private MemorySegment viewport = NULL;
+    private final WaylandScale scaling;
     /// Outputs currently intersecting the window.
     private final Set<Long> outputs = new HashSet<>();
     /// Preferred logical scale.
@@ -79,8 +81,13 @@ abstract class WaylandSurface extends XdgSurface {
             rescale();
         });
         var manager = host.global("wp_fractional_scale_manager_v1");
-        if (manager.address() != 0 && host.global("wp_viewporter").address() != 0) {
-            viewport = host.create(host.global("wp_viewporter"), 1, "wp_viewport", surface);
+        var viewporter = host.global("wp_viewporter");
+        scaling = new WaylandScale(viewporter.address() != 0, manager.address() != 0, host.version(surface) >= 3,
+                DesktopScale.override("glass.gtk.uiScale"));
+        if (scaling.useViewport()) {
+            viewport = host.create(viewporter, 1, "wp_viewport", surface);
+        }
+        if (scaling.subscribe()) {
             fractional = host.create(manager, 1, "wp_fractional_scale_v1", surface);
             host.listen(fractional, (op, args) -> {
                 preferred = number(args, 0) / 120f;
@@ -106,13 +113,12 @@ abstract class WaylandSurface extends XdgSurface {
 
     /// Prefers compositor-assigned fractional scale to integer output scales.
     void rescale() {
-        float override = org.glavo.purefx.internal.glass.DesktopScale.override("glass.gtk.uiScale");
-        float factor = viewport.address() != 0 && override > 0 ? override : preferred;
+        float factor = preferred;
         if (factor <= 0) {
             factor = 1;
             for (long output : outputs) factor = Math.max(factor, host.outputs.getOrDefault(output, 1));
         }
-        if (factor != metrics().scaleFactor()) apply(metrics().logicalSize(), factor);
+        if (scaling.resolve(factor) != metrics().scaleFactor()) apply(metrics().logicalSize(), factor);
     }
 
     private int opacity = 255;
@@ -131,10 +137,8 @@ abstract class WaylandSurface extends XdgSurface {
     void apply(Size size, float factor) {
         if (viewport.address() != 0) {
             host.request(viewport, 2, Math.max(1, Math.round(size.width())), Math.max(1, Math.round(size.height()) + decorationHeight()));
-        } else if (host.version(surface) >= 3) {
-            factor = Math.max(1, Math.round(factor));
-        } else factor = 1;
-        updateMetrics(size, factor);
+        }
+        updateMetrics(size, scaling.resolve(factor));
     }
 
     /// Only compositors advertising text-input-v3 provide native composition.
