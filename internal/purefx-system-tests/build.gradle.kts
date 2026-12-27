@@ -83,6 +83,8 @@ fun systemTest(name: String, configure: Test.() -> Unit) = tasks.register<Test>(
     jvmArgs("--enable-native-access=javafx.graphics,ALL-UNNAMED")
     systemProperty("prism.order", backend.get())
     xdg.orNull?.let { systemProperty("purefx.xdg.backend", it) }
+    workingDir = layout.buildDirectory.dir("work/$name").get().asFile
+    doFirst { workingDir.mkdirs() }
     maxHeapSize = "1000m"
     forkEvery = 1
     maxParallelForks = 1
@@ -91,14 +93,15 @@ fun systemTest(name: String, configure: Test.() -> Unit) = tasks.register<Test>(
 }
 
 val coreSystemTest = systemTest("coreSystemTest") {
+    include("**/*Test.class", "**/MaximizeUndecorated.class", "**/SwingNoExit.class")
     exclude("test/launchertest/**", "test/robot/**")
 }
 val launcherSystemTest = systemTest("launcherSystemTest") {
-    include("test/launchertest/**")
+    include("test/launchertest/*Test.class")
     mustRunAfter(coreSystemTest)
 }
 val robotTest = systemTest("robotTest") {
-    include("test/robot/**")
+    include("test/robot/**/*Test.class", "test/robot/**/TestThreadingRestrictions.class")
     enabled = robotTests
     mustRunAfter(coreSystemTest, launcherSystemTest)
 }
