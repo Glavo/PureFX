@@ -92,6 +92,11 @@ public final class PureGlassWindow extends Window implements SurfaceEventListene
         }
     }
 
+    public NativeHandleCapability snapshotSurface() {
+        Application.checkEventThread();
+        return closing || isClosed() || handles == null ? null : handles.snapshot();
+    }
+
     /// Borrowed until the window closes. The display handle is the HINSTANCE, wl_display or XCB connection.
     public NativeHandleCapability nativeSurface() {
         Application.checkEventThread();

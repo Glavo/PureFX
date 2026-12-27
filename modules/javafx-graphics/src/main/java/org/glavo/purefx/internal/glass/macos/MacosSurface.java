@@ -109,6 +109,9 @@ abstract class MacosSurface implements Surface, CursorCapability, OverlayCapabil
             set(createdWindow,"setAcceptsMouseMovedEvents:",true);
             createdView = (MemorySegment)msg("pR",ptr(cls("PureFXContentView"),"alloc"),"initWithFrame:",rect);
             if (createdView.address()==0) throw new IllegalStateException("PureFXContentView allocation failed");
+            if (responds(createdView, "setWantsBestResolutionOpenGLSurface:")) {
+                set(createdView, "setWantsBestResolutionOpenGLSurface:", true);
+            }
             set(createdView,"setWantsLayer:",true);
             send(createdWindow,"setContentView:",createdView);
             layer = ptr(createdView,"layer");

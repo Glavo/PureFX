@@ -21,6 +21,8 @@
 package org.glavo.purefx.internal.glass.xdg.internal.xcb;
 
 import org.glavo.purefx.internal.glass.xdg.internal.XdgCall;
+import org.glavo.purefx.internal.glass.xdg.internal.XdgConnection;
+import org.glavo.purefx.internal.glass.spi.surface.NativeSurfaceKind;
 import java.lang.foreign.*;
 import java.util.*;
 import org.jetbrains.annotations.NotNullByDefault;
@@ -35,7 +37,6 @@ import static java.util.Map.entry;
 final class XcbApi implements AutoCloseable {
     /// Fixed-width request signatures.
     static final @Unmodifiable Map<String, String> CALLS = Map.ofEntries(
-            entry("xcb_connect", "ppp"), entry("xcb_disconnect", "vp"),
             entry("xcb_get_image","ipbissssi"), entry("xcb_get_image_reply","ppip"),
             entry("xcb_get_geometry","ipi"), entry("xcb_get_geometry_reply","ppip"),
             entry("xcb_get_setup", "pp"), entry("xcb_screen_sizeof", "ip"),
@@ -67,7 +68,7 @@ final class XcbApi implements AutoCloseable {
     private final XdgCall libc;
     /// Client library.
     final XdgCall x;
-    /// Owned connection.
+    private final XdgConnection lease;
     final MemorySegment connection;
     /// Interned atom IDs.
     private final Map<String, Integer> atoms = new HashMap<>();
@@ -87,15 +88,14 @@ final class XcbApi implements AutoCloseable {
         try {
             x = XdgCall.loadAny(arena, java.util.List.of("libxcb.so.1", "libxcb.so"), CALLS);
             libc = XdgCall.libc(Map.of("free", "vp"));
-            var index = arena.allocate(JAVA_INT);
-            connection = x.p("xcb_connect", NULL, index);
-            if (connection.equals(NULL)) throw new IllegalStateException("Cannot connect to DISPLAY");
+            lease = XdgConnection.acquire(NativeSurfaceKind.XCB_WINDOW, false);
+            connection = lease.pointer();
             try {
                 check();
                 var setup = x.p("xcb_get_setup", connection).reinterpret(40);
                 minKeycode = u8(setup, 34);
                 maxKeycode = u8(setup, 35);
-                int n = index.get(JAVA_INT, 0);
+                int n = lease.screen();
                 if (n < 0 || n >= u8(setup, 28)) throw new IllegalStateException("Unknown X screen");
                 int offset = 40 + ((u16(setup, 24) + 3) & ~3) + 8 * u8(setup, 29);
                 var data = setup.reinterpret(8L + 4L * u16(setup, 6));
@@ -107,7 +107,7 @@ final class XcbApi implements AutoCloseable {
                 shape = arena.allocate(16, 8);
                 shape.set(ADDRESS, 0, arena.allocateFrom("SHAPE"));
             } catch (Throwable t) {
-                x.v("xcb_disconnect", connection);
+                lease.close();
                 throw t;
             }
         } catch (Throwable t) {
@@ -205,7 +205,7 @@ final class XcbApi implements AutoCloseable {
 
     /// Releases the connection before unloading XCB.
     @Override public void close() {
-        x.v("xcb_disconnect", connection);
+        lease.close();
         arena.close();
     }
 }

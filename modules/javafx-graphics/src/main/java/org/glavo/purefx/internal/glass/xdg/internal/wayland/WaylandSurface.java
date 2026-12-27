@@ -150,13 +150,15 @@ abstract class WaylandSurface extends XdgSurface {
     /// Native wl_surface.
     @Override public long nativeHandle() { return surface.address(); }
 
+    @Override public int nativeTopInset() { return Math.round(decorationHeight() * metrics().scaleFactor()); }
+
     /// Uses a compositor-owned copy only after wl_buffer.release.
     @Override protected long presentPixels(MemorySegment pixels, int width, int height, IntDamageRegion damage) {
         if (!configured) return 0;
         boolean integerScale = viewport.address() == 0 && host.version(surface) >= 3;
         int scale = integerScale ? Math.max(1, Math.round(metrics().scaleFactor())) : 1;
         if (integerScale && (width % scale != 0 || height % scale != 0)) return 0;
-        int top = Math.round(decorationHeight() * metrics().scaleFactor());
+        int top = nativeTopInset();
         height += top;
         if (!buffers.isEmpty() && (buffers.getFirst().width != width || buffers.getFirst().height != height
                 || buffers.getFirst().captionHeight != top)) trim();

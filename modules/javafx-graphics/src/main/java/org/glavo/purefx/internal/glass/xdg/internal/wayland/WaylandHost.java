@@ -25,6 +25,8 @@ import org.glavo.purefx.internal.glass.xdg.internal.*;
 import org.glavo.purefx.internal.glass.spi.clipboard.DataTransfer;
 import org.glavo.purefx.internal.glass.spi.host.WindowDescriptor;
 import org.glavo.purefx.internal.glass.spi.surface.*;
+import org.glavo.purefx.internal.glass.xdg.internal.XdgConnection;
+import org.glavo.purefx.internal.glass.spi.surface.NativeSurfaceKind;
 import java.lang.foreign.*;
 import java.lang.invoke.*;
 import java.util.*;
@@ -59,7 +61,6 @@ public final class WaylandHost implements XdgDisplay {
 
     /// Protocol entry points.
     private static final @Unmodifiable Map<String, String> CLIENT = Map.ofEntries(
-            Map.entry("wl_display_connect", "pp"), Map.entry("wl_display_disconnect", "vp"),
             Map.entry("wl_display_get_fd", "ip"), Map.entry("wl_display_roundtrip", "ip"),
             Map.entry("wl_display_prepare_read", "ip"), Map.entry("wl_display_cancel_read", "vp"),
             Map.entry("wl_display_read_events", "ip"), Map.entry("wl_display_dispatch_pending", "ip"),
@@ -86,7 +87,7 @@ public final class WaylandHost implements XdgDisplay {
     private final WaylandProtocolDefs defs = new WaylandProtocolDefs(arena);
     /// Shared dispatcher stub.
     private final MemorySegment stub;
-    /// Native connection.
+    private final XdgConnection lease;
     final MemorySegment display;
     /// Global objects.
     private final Map<String, MemorySegment> globals = new HashMap<>();
@@ -120,8 +121,8 @@ public final class WaylandHost implements XdgDisplay {
             var abi = XdgCall.descriptor("ippipp");
             var target = MethodHandles.lookup().findVirtual(WaylandHost.class, "route", abi.toMethodType());
             stub = Linker.nativeLinker().upcallStub(target.bindTo(this), abi, arena);
-            connected = client.p("wl_display_connect", NULL);
-            if (connected.address() == 0) throw new IllegalStateException("Cannot connect to Wayland");
+            lease = XdgConnection.acquire(NativeSurfaceKind.WAYLAND_SURFACE, false);
+            connected = lease.pointer();
             display = connected;
             versions.put(display.address(), 1);
             var registry = create(display, 1, "wl_registry");
@@ -322,7 +323,7 @@ public final class WaylandHost implements XdgDisplay {
         for (long proxy : versions.keySet()) {
             if (proxy != connection.address()) client.v("wl_proxy_destroy", MemorySegment.ofAddress(proxy));
         }
-        client.v("wl_display_disconnect", connection);
+        lease.close();
     }
 
     /// Stops transfers before releasing protocol memory.

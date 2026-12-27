@@ -106,7 +106,7 @@ final class WaylandShmBuffer implements AutoCloseable {
             first = false;
             captionHeight = top;
             pending = IntDamageRegion.of(new IntRect(0, 0, width, height - top));
-            if (top != 0) paintCaption(top);
+            if (top != 0) WaylandCaption.paint(mapping, width, top);
         }
         long bytes = XdgSurface.copyPixels(pixels, mapping.asSlice(4L * width * top), width, pending);
         if (opacity < 255) {
@@ -126,25 +126,6 @@ final class WaylandShmBuffer implements AutoCloseable {
         busy = true;
         pending = IntDamageRegion.EMPTY;
         return bytes;
-    }
-
-    private void paintCaption(int top) {
-        for (int y = 0; y < top; y++) {
-            int dy = y - top / 2;
-            for (int x = 0; x < width; x++) {
-                int button = (width - x - 1) / top;
-                int dx = (width - x - 1) % top - top / 2;
-                int r = Math.max(Math.abs(dx), Math.abs(dy));
-                boolean ink = r <= top / 5 && switch (button) {
-                    case 0 -> Math.abs(Math.abs(dx) - Math.abs(dy)) < Math.max(1, top / 20);
-                    case 1 -> r >= top / 6;
-                    case 2 -> dy >= 0 && dy <= top / 20;
-                    default -> false;
-                };
-                int color = ink ? 0xfff0f0f0 : button == 0 ? 0xffa02c35 : 0xff333840;
-                mapping.setAtIndex(java.lang.foreign.ValueLayout.JAVA_INT, (long) y * width + x, color);
-            }
-        }
     }
 
     @Override public void close() {

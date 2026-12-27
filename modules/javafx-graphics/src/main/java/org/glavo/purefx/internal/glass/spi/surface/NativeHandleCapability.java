@@ -41,4 +41,15 @@ public interface NativeHandleCapability {
 
     default long nativeWindowHandle() { return nativeHandle(); }
     default long nativeViewHandle() { return nativeHandle(); }
+
+    /// Extra physical rows reserved for a client-side caption.
+    default int nativeTopInset() { return 0; }
+
+    /// Captures the identifiers on the Glass thread for borrowed use on the render thread.
+    default NativeHandleCapability snapshot() {
+        record Snapshot(long nativeHandle, NativeSurfaceKind nativeSurfaceKind, long nativeDisplayHandle,
+                        long nativeWindowHandle, long nativeViewHandle, int nativeTopInset) implements NativeHandleCapability {}
+        return new Snapshot(nativeHandle(), nativeSurfaceKind(), nativeDisplayHandle(),
+                nativeWindowHandle(), nativeViewHandle(), nativeTopInset());
+    }
 }
