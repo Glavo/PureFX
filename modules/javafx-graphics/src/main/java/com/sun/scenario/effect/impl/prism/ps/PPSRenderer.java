@@ -25,7 +25,6 @@
 
 package com.sun.scenario.effect.impl.prism.ps;
 
-import java.io.InputStream;
 import java.nio.FloatBuffer;
 import java.util.Map;
 import com.sun.glass.ui.Screen;
@@ -54,10 +53,6 @@ import com.sun.scenario.effect.ImageData;
 import com.sun.scenario.effect.LockableResource;
 import com.sun.scenario.effect.impl.EffectPeer;
 import com.sun.scenario.effect.impl.Renderer;
-import com.sun.scenario.effect.impl.es2.ES2ShaderSource;
-import com.sun.scenario.effect.impl.hw.ShaderSource;
-import com.sun.scenario.effect.impl.hw.d3d.D3DShaderSource;
-import com.sun.scenario.effect.impl.hw.mtl.MTLShaderSource;
 import org.glavo.purefx.internal.prism.GeneratedEffectPeers;
 import com.sun.scenario.effect.impl.prism.PrDrawable;
 import com.sun.scenario.effect.impl.prism.PrFilterContext;
@@ -71,7 +66,7 @@ public class PPSRenderer extends PrRenderer {
 
     private ResourceFactory rf;
     private Screen screen;
-    private final ShaderSource shaderSource;
+    private final AccelType acceleration;
     private RendererState state;
     private boolean needsSWDispMap;
 
@@ -89,8 +84,8 @@ public class PPSRenderer extends PrRenderer {
         }
     };
 
-    private PPSRenderer(Screen screen, ShaderSource shaderSource) {
-        this.shaderSource = shaderSource;
+    private PPSRenderer(Screen screen, AccelType acceleration) {
+        this.acceleration = acceleration;
         this.screen = screen;
         synchronized (this) {
             state = NOTREADY;
@@ -147,7 +142,7 @@ public class PPSRenderer extends PrRenderer {
 
     @Override
     public AccelType getAccelType() {
-        return shaderSource.getAccelType();
+        return acceleration;
     }
 
     /**
@@ -263,10 +258,9 @@ public class PPSRenderer extends PrRenderer {
         if (PrismSettings.verbose) {
             System.out.println("PPSRenderer: scenario.effect - createShader: " + name);
         }
-        InputStream pscode = shaderSource.loadSource(name);
         int maxTexCoordIndex = samplers.keySet().size()-1;
         ShaderFactory factory = (ShaderFactory)rf;
-        return factory.createShader(name, pscode, samplers, params,
+        return factory.createShader(name, samplers, params,
                                     maxTexCoordIndex,
                                     isPixcoordUsed, false);
     }
@@ -388,16 +382,9 @@ public class PPSRenderer extends PrRenderer {
             return null;
         }
         Screen screen = (Screen)ref;
-        ShaderSource shaderSource;
-        if (pipe.supportsShader(ShaderType.HLSL, ShaderModel.SM3)) {
-            shaderSource = new D3DShaderSource();
-        } else if (pipe.supportsShader(ShaderType.GLSL, ShaderModel.SM3)) {
-            shaderSource = new ES2ShaderSource();
-        }  else if (pipe.supportsShader(ShaderType.MSL, ShaderModel.SM3)) {
-            shaderSource = new MTLShaderSource();
-        } else {
-            throw new InternalError("Unknown GraphicsPipeline");
+        if (pipe.supportsShader(ShaderType.GLSL, ShaderModel.SM3)) {
+            return new PPSRenderer(screen, AccelType.OPENGL);
         }
-        return new PPSRenderer(screen, shaderSource);
+        return null;
     }
 }
