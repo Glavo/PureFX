@@ -25,7 +25,6 @@
 
 package com.sun.javafx.embed.swing.newimpl;
 
-import com.sun.glass.ui.Application;
 import com.sun.javafx.PlatformUtil;
 import com.sun.javafx.embed.swing.DisposerRecord;
 import com.sun.javafx.embed.swing.FXDnD;
@@ -34,7 +33,6 @@ import com.sun.javafx.embed.swing.SwingNodeHelper;
 import com.sun.javafx.scene.NodeHelper;
 import com.sun.javafx.stage.WindowHelper;
 import com.sun.javafx.tk.Toolkit;
-import com.sun.javafx.util.Utils;
 import java.awt.AWTEvent;
 import java.awt.Component;
 import java.awt.Cursor;
@@ -66,7 +64,7 @@ public class SwingNodeInteropN {
      * Must be called on EDT only.
      */
     private static OptionalMethod<LightweightFrameWrapper> jlfNotifyDisplayChanged;
-    private static Class lwFrameWrapperClass = null;
+    private static final Method OVERRIDE_HANDLE = findHandleOverride();
 
     static {
         jlfNotifyDisplayChanged = new OptionalMethod<>(LightweightFrameWrapper.class,
@@ -75,12 +73,22 @@ public class SwingNodeInteropN {
             jlfNotifyDisplayChanged = new OptionalMethod<>(
                   LightweightFrameWrapper.class,"notifyDisplayChanged", Integer.TYPE);
         }
+    }
 
+    private static Method findHandleOverride() {
         try {
-            lwFrameWrapperClass = Class.forName("jdk.swing.interop.LightweightFrameWrapper");
-        } catch (Throwable t) {}
-
-        Utils.loadNativeSwingLibrary();
+            Method method = LightweightFrameWrapper.class.getDeclaredMethod(
+                    "overrideNativeWindowHandle", long.class, Runnable.class);
+            if (method.trySetAccessible()) {
+                return method;
+            }
+        } catch (NoSuchMethodException ignored) {
+            // The method is an optional JDK implementation detail.
+        }
+        System.getLogger(SwingNodeInteropN.class.getName()).log(System.Logger.Level.WARNING,
+                "SwingNode window handle override unavailable. To enable it, use "
+                + "--add-opens jdk.unsupported.desktop/jdk.swing.interop=javafx.swing");
+        return null;
     }
 
     public LightweightFrameWrapper createLightweightFrame() {
@@ -124,8 +132,18 @@ public class SwingNodeInteropN {
     }
 
     public void overrideNativeWindowHandle(Object frame, long handle, Runnable closeWindow) {
-        LightweightFrameWrapper lwFrame = (LightweightFrameWrapper)frame;
-        Application.overrideNativeWindowHandle(lwFrameWrapperClass, lwFrame, handle, closeWindow);
+        if (OVERRIDE_HANDLE == null) {
+            // A postponed FX window close must still be released.
+            if (closeWindow != null) {
+                closeWindow.run();
+            }
+            return;
+        }
+        try {
+            OVERRIDE_HANDLE.invoke(frame, handle, closeWindow);
+        } catch (ReflectiveOperationException ex) {
+            throw new IllegalStateException("Cannot update SwingNode window handle", ex);
+        }
     }
 
     public void notifyDisplayChanged(Object frame, double scaleX, double scaleY) {

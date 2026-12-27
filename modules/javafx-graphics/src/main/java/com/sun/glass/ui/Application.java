@@ -821,15 +821,6 @@ public abstract class Application {
      */
     public void checkPlatformPreferencesSupport() {}
 
-    private static native void _overrideNativeWindowHandle(Class lwFrameWrapperClass,
-                                                           Object frame,
-                                                           long handle, Runnable closeWindow);
-
-    public static void overrideNativeWindowHandle(Class lwFrameWrapperClass, Object frame,
-                                                  long handle, Runnable closeWindow) {
-        _overrideNativeWindowHandle(lwFrameWrapperClass, frame, handle, closeWindow);
-    }
-
     public void showDocument(String uri) {
         _showDocument(uri);
     }
