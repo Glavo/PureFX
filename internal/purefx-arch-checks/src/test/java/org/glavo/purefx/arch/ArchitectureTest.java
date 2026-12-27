@@ -94,6 +94,21 @@ class ArchitectureTest {
     }
 
     @Test
+    void rejectsUnreviewedDesktopLinkage() {
+        var linker = ClassDesc.of("java.lang.foreign.Linker");
+        var descriptor = ClassDesc.of("java.lang.foreign.FunctionDescriptor");
+        var options = ClassDesc.of("java.lang.foreign.Linker$Option").arrayType();
+        var arena = ClassDesc.of("java.lang.foreign.Arena");
+        var segment = ClassDesc.of("java.lang.foreign.MemorySegment");
+        assertEquals(Set.of("Unreviewed desktop downcall in probe", "Missing desktop upcall exception barrier"),
+                probe(BACKEND, code -> code.aconst_null().aconst_null().aconst_null()
+                        .invokeinterface(linker, "downcallHandle", MethodTypeDesc.of(CD_MethodHandle, descriptor, options)).pop()
+                        .aconst_null().aconst_null().aconst_null().aconst_null().aconst_null()
+                        .invokeinterface(linker, "upcallStub",
+                                MethodTypeDesc.of(segment, CD_MethodHandle, descriptor, arena, options)).pop()));
+    }
+
+    @Test
     void requiresStaticDiscovery() {
         assertEquals(Set.of("java/lang/Class.forName"), probe(BACKEND, code -> code.ldc("Example")
                 .invokestatic(CD_Class, "forName", MethodTypeDesc.of(CD_Class, CD_String)).pop()));

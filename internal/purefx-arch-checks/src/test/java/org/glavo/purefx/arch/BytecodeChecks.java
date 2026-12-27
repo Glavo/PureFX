@@ -22,6 +22,7 @@ import java.lang.reflect.AccessFlag;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Pattern;
@@ -58,6 +59,7 @@ final class BytecodeChecks {
             }
         });
 
+        checkDesktopBindings(model);
         checkSignature(model);
         for (var field : model.fields()) {
             checkType(field.fieldType().stringValue());
@@ -86,6 +88,59 @@ final class BytecodeChecks {
                 default -> {}
             }
         }
+    }
+
+    // New binding sites need a review of cache ownership and callback lifetime.
+    private static final Set<String> LINK_SITES = Set.of(
+            "win32/internal/Call.lambda$resolve",
+            "win32/internal/DialogMethod$Native.lambda$static",
+            "win32/internal/UiaMethod$Native.lambda$static",
+            "win32/internal/OleTransfer.<clinit>",
+            "macos/internal/MacosObjc$MainThread.<clinit>",
+            "macos/internal/MacosObjc$Bootstrap.link",
+            "macos/internal/MacosObjc$Native.<clinit>",
+            "macos/internal/MacosObjc$Native.lambda$static",
+            "xdg/internal/XdgCall.link");
+
+    private static final Map<String, String> CALLBACKS = Map.of(
+            "win32/internal/Win32Displays", "monitor",
+            "win32/internal/Win32EventLoop", "procedure",
+            "win32/internal/OleTransfer$Method", "dispatch",
+            "win32/internal/UiaMethod", "dispatch",
+            "macos/internal/MacosObjc", "callbackHandle",
+            "xdg/internal/wayland/WaylandHost", "route");
+
+    private void checkDesktopBindings(ClassModel model) {
+        String prefix = INTERNAL + "glass/";
+        String name = model.thisClass().asInternalName();
+        if (!name.startsWith(prefix)) return;
+        String owner = name.substring(prefix.length());
+        String callback = CALLBACKS.get(owner);
+        boolean guarded = false;
+        boolean registered = false;
+        for (var method : model.methods()) {
+            if (method.code().isEmpty()) continue;
+            var code = method.code().get();
+            String methodName = method.methodName().stringValue();
+            boolean entry = methodName.equals(callback);
+            if (entry && code.exceptionHandlers().stream().anyMatch(handler -> handler.catchType()
+                    .map(type -> type.name().equalsString("java/lang/Throwable")).orElse(false))) {
+                guarded = true;
+            }
+            for (var element : code) {
+                if (!(element instanceof InvokeInstruction call)) continue;
+                var ref = call.method();
+                if (entry && ref.owner().name().equalsString("java/lang/invoke/MethodHandles")
+                        && ref.name().equalsString("catchException")) guarded = true;
+                if (!ref.owner().name().equalsString("java/lang/foreign/Linker")) continue;
+                if (ref.name().equalsString("upcallStub")) registered = true;
+                if (ref.name().equalsString("downcallHandle")) {
+                    String site = owner + "." + methodName.replaceFirst("\\$[0-9]+$", "");
+                    if (!LINK_SITES.contains(site)) violations.add("Unreviewed desktop downcall in " + methodName);
+                }
+            }
+        }
+        if (registered && !guarded) violations.add("Missing desktop upcall exception barrier");
     }
 
     private void checkSignature(AttributedElement element) {
