@@ -29,8 +29,10 @@ import com.sun.scenario.effect.Effect.AccelType;
 import com.sun.scenario.effect.FilterContext;
 import com.sun.scenario.effect.impl.EffectPeer;
 import com.sun.scenario.effect.impl.Renderer;
+import com.sun.scenario.effect.impl.prism.PrMergePeer;
 import com.sun.scenario.effect.impl.sw.RendererDelegate;
 import org.glavo.purefx.internal.prism.GeneratedEffectPeers;
+import org.glavo.purefx.internal.prism.sw.effect.ShadowCompositePeer;
 
 public class JSWRendererDelegate implements RendererDelegate {
 
@@ -49,6 +51,12 @@ public class JSWRendererDelegate implements RendererDelegate {
             case "BoxShadow" -> new JSWBoxShadowPeer(context, renderer, name);
             case "LinearConvolve" -> new JSWLinearConvolvePeer(context, renderer, name);
             case "LinearConvolveShadow" -> new JSWLinearConvolveShadowPeer(context, renderer, name);
+            case "InvertMask" -> new ShadowCompositePeer(context, renderer, name,
+                    new JSWInvertMaskPeer(context, renderer, name));
+            case "Blend_SRC_ATOP" -> new ShadowCompositePeer(context, renderer, name,
+                    new JSWBlend_SRC_ATOPPeer(context, renderer, name));
+            case "Merge" -> new ShadowCompositePeer(context, renderer, name,
+                    new PrMergePeer(context, renderer, name));
             default -> GeneratedEffectPeers.software(context, renderer, name);
         };
     }

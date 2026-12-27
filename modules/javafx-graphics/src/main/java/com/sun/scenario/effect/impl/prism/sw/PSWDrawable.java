@@ -53,7 +53,7 @@ public class PSWDrawable extends PrDrawable implements HeapImage {
     }
 
     public static PSWDrawable create(RTTexture rtt) {
-        return new PSWDrawable(rtt, true);
+        return rtt == null ? null : new PSWDrawable(rtt, true);
     }
 
     static int getCompatibleWidth(Screen screen, int w) {
@@ -75,7 +75,7 @@ public class PSWDrawable extends PrDrawable implements HeapImage {
         // required by most Decora effects (blurs, etc)
         RTTexture rtt =
             factory.createRTTexture(width, height, WrapMode.CLAMP_TO_ZERO);
-        return new PSWDrawable(rtt, false);
+        return rtt == null ? null : new PSWDrawable(rtt, false);
     }
 
     @Override
@@ -143,7 +143,7 @@ public class PSWDrawable extends PrDrawable implements HeapImage {
 
     @Override
     public int getScanlineStride() {
-        return rtt.getContentWidth();
+        return rtt.getPhysicalWidth();
     }
 
     @Override

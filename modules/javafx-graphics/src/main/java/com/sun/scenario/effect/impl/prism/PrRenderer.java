@@ -56,7 +56,9 @@ public abstract class PrRenderer extends Renderer {
         return switch (name) {
             case "Crop" -> new PrCropPeer(context, this, name);
             case "Flood" -> new PrFloodPeer(context, this, name);
-            case "Merge" -> new PrMergePeer(context, this, name);
+            case "Merge" -> this instanceof PSWRenderer
+                    ? createPlatformPeer(context, name, unrollCount)
+                    : new PrMergePeer(context, this, name);
             case "Reflection" -> new PrReflectionPeer(context, this, name);
             default -> createPlatformPeer(context, name, unrollCount);
         };

@@ -31,6 +31,8 @@
 package com.sun.scenario.effect.impl.sw.java;
 
 import java.nio.FloatBuffer;
+import org.glavo.purefx.internal.prism.sw.effect.Convolution;
+import com.sun.scenario.effect.Color4f;
 import com.sun.scenario.effect.FilterContext;
 import com.sun.scenario.effect.ImageData;
 import com.sun.scenario.effect.Effect;
@@ -47,14 +49,9 @@ public class JSWLinearConvolvePeer extends JSWEffectPeer<LinearConvolveRenderSta
         super(fctx, r, uniqueName);
     }
 
-    private Rectangle getResultBounds(LinearConvolveRenderState lcrstate,
-                                      Rectangle outputClip,
-                                      ImageData... inputDatas)
-    {
-        Rectangle r = inputDatas[0].getTransformedBounds(null);
-        r = lcrstate.getPassResultBounds(r, outputClip);
-        return r;
-    }
+    private final Convolution convolution = new Convolution();
+    private final float[] weights = new float[LinearConvolveRenderState.MAX_COMPILED_KERNEL_SIZE];
+    private final float[] srcRect = new float[8];
 
     @Override
     public ImageData filter(Effect effect,
@@ -64,9 +61,7 @@ public class JSWLinearConvolvePeer extends JSWEffectPeer<LinearConvolveRenderSta
                             ImageData... inputs)
     {
         setRenderState(lcrstate);
-        Rectangle dstRawBounds = getResultBounds(lcrstate, null, inputs);
-        Rectangle dstBounds = new Rectangle(dstRawBounds);
-        dstBounds.intersectWith(outputClip);
+        Rectangle dstBounds = lcrstate.getPassResultBounds(inputs[0].getTransformedBounds(null), outputClip);
         setDestBounds(dstBounds);
         int dstw = dstBounds.width;
         int dsth = dstBounds.height;
@@ -80,13 +75,11 @@ public class JSWLinearConvolvePeer extends JSWEffectPeer<LinearConvolveRenderSta
 
         Rectangle src0Bounds = inputs[0].getUntransformedBounds();
         BaseTransform src0Transform = inputs[0].getTransform();
-        Rectangle src0NativeBounds = new Rectangle(0, 0, srcw, srch);
-        // Assert: rstate.getEffectTransformSpace() == UserSpace
-        setInputBounds(0, src0Bounds);
-        setInputTransform(0, src0Transform);
-        setInputNativeBounds(0, src0NativeBounds);
 
         HeapImage dst = (HeapImage)getRenderer().getCompatibleImage(dstw, dsth);
+        if (dst == null) {
+            return new ImageData(getFilterContext(), null, dstBounds);
+        }
         setDestNativeBounds(dst.getPhysicalWidth(), dst.getPhysicalHeight());
         int dstscan = dst.getScanlineStride();
         int[] dstPixels = dst.getPixelArray();
@@ -95,39 +88,23 @@ public class JSWLinearConvolvePeer extends JSWEffectPeer<LinearConvolveRenderSta
         FloatBuffer weights_buf = lcrstate.getPassWeights();
 
         PassType type = lcrstate.getPassType();
-        if (!src0Transform.isIdentity() ||
-            !dstBounds.contains(dstRawBounds.x, dstRawBounds.y))
-        {
-            // JDK-8092042
-            // TODO: Fix the optimized loops to deal with non-zero srcxy0
-            // and transforms...
-            type = PassType.GENERAL_VECTOR;
-        }
-        if (count >= 0) {
-            // REMIND: Why was this hard-coded?
-            type = PassType.GENERAL_VECTOR;
-        }
-        if (type == PassType.HORIZONTAL_CENTERED) {
-            float[] weights_arr = new float[count * 2];
-            weights_buf.get(weights_arr, 0, count);
-            weights_buf.rewind();
-            weights_buf.get(weights_arr, count, count);
-            filterHV(dstPixels, dstw, dsth, 1, dstscan,
-                     srcPixels, srcw, srch, 1, srcscan,
-                     weights_arr);
-        } else if (type == PassType.VERTICAL_CENTERED) {
-            float[] weights_arr = new float[count * 2];
-            weights_buf.get(weights_arr, 0, count);
-            weights_buf.rewind();
-            weights_buf.get(weights_arr, count, count);
-            filterHV(dstPixels, dsth, dstw, dstscan, 1,
-                     srcPixels, srch, srcw, srcscan, 1,
-                     weights_arr);
+        int tx = (int) src0Transform.getMxt();
+        int ty = (int) src0Transform.getMyt();
+        if (type != PassType.GENERAL_VECTOR && src0Transform.isTranslateOrIdentity()
+                && src0Transform.getMxt() == tx && src0Transform.getMyt() == ty) {
+            Color4f color = null;
+            if (lcrstate.isShadow()) {
+                color = getPass() == 0 ? Color4f.BLACK : lcrstate.getShadowColor();
+            }
+            convolution.weighted(srcPixels, src0Bounds.width, src0Bounds.height, srcscan,
+                    dstPixels, dstw, dsth, dstscan, dstBounds.x - src0Bounds.x - tx, dstBounds.y - src0Bounds.y - ty,
+                    type == PassType.HORIZONTAL_CENTERED, weights_buf, count, color);
         } else {
-            float[] weights_arr = new float[count];
-            weights_buf.get(weights_arr, 0, count);
-
-            float[] srcRect = new float[8];
+            Rectangle src0NativeBounds = new Rectangle(0, 0, srcw, srch);
+            setInputBounds(0, src0Bounds);
+            setInputTransform(0, src0Transform);
+            setInputNativeBounds(0, src0NativeBounds);
+            weights_buf.get(0, weights, 0, count);
             int nCoords = getTextureCoordinates(0, srcRect,
                                                 src0Bounds.x, src0Bounds.y,
                                                 src0NativeBounds.width,
@@ -156,7 +133,7 @@ public class JSWLinearConvolvePeer extends JSWEffectPeer<LinearConvolveRenderSta
 
             filterVector(dstPixels, dstw, dsth, dstscan,
                          srcPixels, srcw, srch, srcscan,
-                         weights_arr, count,
+                         weights, count,
                          srcx0, srcy0,
                          offsetx, offsety,
                          deltax, deltay,
@@ -207,70 +184,6 @@ public class JSWLinearConvolvePeer extends JSWEffectPeer<LinearConvolveRenderSta
             srcx0 += dxrow;
             srcy0 += dyrow;
             dstrow += dstscan;
-        }
-    }
-
-    /*
-     * In the nomenclature of the argument list for this method, "row" refers
-     * to the coordinate which increments once for each new stream of single
-     * axis data that we are blurring in a single pass.  And "col" refers to
-     * the other coordinate that increments along the row.
-     * Rows are horizontal in the first pass and vertical in the second pass.
-     * Cols are vice versa.
-     */
-    protected void filterHV(int dstPixels[], int dstcols, int dstrows, int dcolinc, int drowinc,
-                            int srcPixels[], int srccols, int srcrows, int scolinc, int srowinc,
-                            float weights[])
-    {
-        // cvals stores the component values from the surrounding K pixels
-        // from x-r to x+r
-        int kernelSize = weights.length / 2;
-        float cvals[] = new float[kernelSize * 4];
-        int dstrow = 0;
-        int srcrow = 0;
-        for (int r = 0; r < dstrows; r++) {
-            int dstoff = dstrow;
-            int srcoff = srcrow;
-            // Must clear out the array at the start of every line
-            // Might be able to rely on the fact that the previous line must
-            // have run out of data towards the end of the scan line, though.
-            for (int i = 0; i < cvals.length; i++) {
-                cvals[i] = 0f;
-            }
-            int koff = kernelSize;
-            for (int c = 0; c < dstcols; c++) {
-                // Load the data for this x location into the array.
-                int i = (kernelSize - koff) * 4;
-                int rgb = (c < srccols) ? srcPixels[srcoff] : 0;
-                cvals[i+0] = (rgb >>> 24);
-                cvals[i+1] = (rgb >>  16) & 0xff;
-                cvals[i+2] = (rgb >>   8) & 0xff;
-                cvals[i+3] = (rgb       ) & 0xff;
-                // Bump the koff to the next spot to align the coefficients.
-                if (--koff <= 0) {
-                    koff += kernelSize;
-                }
-                float suma = 0;
-                float sumr = 0;
-                float sumg = 0;
-                float sumb = 0;
-                for (i = 0; i < cvals.length; i += 4) {
-                    float factor = weights[koff + (i>>2)];
-                    suma += cvals[i+0] * factor;
-                    sumr += cvals[i+1] * factor;
-                    sumg += cvals[i+2] * factor;
-                    sumb += cvals[i+3] * factor;
-                }
-                dstPixels[dstoff] =
-                    (((suma < cmin) ? 0 : ((suma > cmax) ? 255 : ((int) suma))) << 24) +
-                    (((sumr < cmin) ? 0 : ((sumr > cmax) ? 255 : ((int) sumr))) << 16) +
-                    (((sumg < cmin) ? 0 : ((sumg > cmax) ? 255 : ((int) sumg))) <<  8) +
-                    (((sumb < cmin) ? 0 : ((sumb > cmax) ? 255 : ((int) sumb)))      );
-                dstoff += dcolinc;
-                srcoff += scolinc;
-            }
-            dstrow += drowinc;
-            srcrow += srowinc;
         }
     }
 }

@@ -30,6 +30,7 @@
 
 package com.sun.scenario.effect.impl.sw.java;
 
+import com.sun.scenario.effect.Color4f;
 import com.sun.scenario.effect.Effect;
 import com.sun.scenario.effect.FilterContext;
 import com.sun.scenario.effect.ImageData;
@@ -38,6 +39,7 @@ import com.sun.scenario.effect.impl.Renderer;
 import com.sun.javafx.geom.Rectangle;
 import com.sun.javafx.geom.transform.BaseTransform;
 import com.sun.scenario.effect.impl.state.BoxRenderState;
+import org.glavo.purefx.internal.prism.sw.effect.Convolution;
 
 public class JSWBoxBlurPeer extends JSWEffectPeer<BoxRenderState> {
 
@@ -45,188 +47,53 @@ public class JSWBoxBlurPeer extends JSWEffectPeer<BoxRenderState> {
         super(fctx, r, uniqueName);
     }
 
+    private final Convolution convolution = new Convolution();
+
     @Override
-    public ImageData filter(Effect effect,
-                            BoxRenderState brstate,
-                            BaseTransform transform,
-                            Rectangle outputClip,
-                            ImageData... inputs)
-    {
-        setRenderState(brstate);
-        // NOTE: for now, all input images must be TYPE_INT_ARGB_PRE
-
-        // Calculate the amount the image grows on each iteration (size-1)
-        boolean horizontal = (getPass() == 0);
-        int hinc = horizontal ? brstate.getBoxPixelSize(0) - 1 : 0;
-        int vinc = horizontal ? 0 : brstate.getBoxPixelSize(1) - 1;
-        int iterations = brstate.getBlurPasses();
-        if (iterations < 1 || (hinc < 1 && vinc < 1)) {
-            inputs[0].addref();
-            return inputs[0];
-        }
-        // Calculate the amount the image will grow through the full operation
-        // Always upgrade to the next even amount of growth
-        int growx = (hinc * iterations + 1) & (~0x1);
-        int growy = (vinc * iterations + 1) & (~0x1);
-
-        // Assert: rstate.getEffectTransformSpace() == UserSpace
-        // NOTE: We could still have a transformed ImageData for other reasons...
-        HeapImage src = (HeapImage)inputs[0].getUntransformedImage();
-        Rectangle srcr = inputs[0].getUntransformedBounds();
-
-        HeapImage cur = src;
-        int curw = srcr.width;
-        int curh = srcr.height;
-        int curscan = cur.getScanlineStride();
-        int[] curPixels = cur.getPixelArray();
-
-        int finalw = curw + growx;
-        int finalh = curh + growy;
-        while (curw < finalw || curh < finalh) {
-            int neww = curw + hinc;
-            int newh = curh + vinc;
-            if (neww > finalw) neww = finalw;
-            if (newh > finalh) newh = finalh;
-            HeapImage dst = (HeapImage)getRenderer().getCompatibleImage(neww, newh);
-            int newscan = dst.getScanlineStride();
-            int[] newPixels = dst.getPixelArray();
-            if (horizontal) {
-                filterHorizontal(newPixels, neww, newh, newscan,
-                                 curPixels, curw, curh, curscan);
-            } else {
-                filterVertical(newPixels, neww, newh, newscan,
-                               curPixels, curw, curh, curscan);
+    public ImageData filter(Effect effect, BoxRenderState state, BaseTransform transform,
+                            Rectangle outputClip, ImageData... inputs) {
+        setRenderState(state);
+        boolean horizontal = getPass() == 0;
+        int passes = state.getBlurPasses();
+        int kernel = state.getBoxPixelSize(getPass());
+        boolean colorize = state.isShadow() && !horizontal;
+        if (passes == 0 || kernel == 1) {
+            if (!colorize) {
+                inputs[0].addref();
+                return inputs[0];
             }
-            if (cur != src) {
-                getRenderer().releaseCompatibleImage(cur);
-            }
-            cur = dst;
-            curw = neww;
-            curh = newh;
-            curPixels = newPixels;
-            curscan = newscan;
+            passes = kernel = 1;
         }
 
-        Rectangle resBounds =
-            new Rectangle(srcr.x - growx/2, srcr.y - growy/2, curw, curh);
-        return new ImageData(getFilterContext(), cur, resBounds);
+        HeapImage source = (HeapImage) inputs[0].getUntransformedImage();
+        Rectangle bounds = inputs[0].getTransformedBounds(null);
+        HeapImage current = source;
+        int width = bounds.width;
+        int height = bounds.height;
+        for (int i = 0; i < passes; i++) {
+            int newWidth = horizontal ? width + kernel - 1 : width;
+            int newHeight = horizontal ? height : height + kernel - 1;
+            HeapImage next = (HeapImage) getRenderer().getCompatibleImage(newWidth, newHeight);
+            if (next != null) {
+                Color4f tint = null;
+                if (state.isShadow()) {
+                    tint = colorize && i == passes - 1 ? state.getShadowColor() : Color4f.BLACK;
+                }
+                convolution.box(current.getPixelArray(), width, height, current.getScanlineStride(),
+                        next.getPixelArray(), next.getScanlineStride(), horizontal, kernel, tint);
+            }
+            if (current != source) {
+                getRenderer().releaseCompatibleImage(current);
+            }
+            if (next == null) {
+                return new ImageData(getFilterContext(), null, null);
+            }
+            current = next;
+            width = newWidth;
+            height = newHeight;
+        }
+        Rectangle result = new Rectangle(bounds.x - (width - bounds.width) / 2,
+                bounds.y - (height - bounds.height) / 2, width, height);
+        return new ImageData(getFilterContext(), current, result);
     }
-
-    protected void filterHorizontal(int dstPixels[], int dstw, int dsth, int dstscan,
-                                    int srcPixels[], int srcw, int srch, int srcscan)
-    {
-        int hsize = dstw - srcw + 1;
-        int kscale = 0x7fffffff / (hsize * 255);
-        int srcoff = 0;
-        int dstoff = 0;
-        for (int y = 0; y < dsth; y++) {
-            int suma = 0;
-            int sumr = 0;
-            int sumg = 0;
-            int sumb = 0;
-            for (int x = 0; x < dstw; x++) {
-                int rgb;
-                // Un-accumulate the data for col-hsize location into the sums.
-                rgb = (x >= hsize) ? srcPixels[srcoff + x - hsize] : 0;
-                suma -= (rgb >>> 24);
-                sumr -= (rgb >>  16) & 0xff;
-                sumg -= (rgb >>   8) & 0xff;
-                sumb -= (rgb       ) & 0xff;
-                // Accumulate the data for this col location into the sums.
-                rgb = (x < srcw) ? srcPixels[srcoff + x] : 0;
-                suma += (rgb >>> 24);
-                sumr += (rgb >>  16) & 0xff;
-                sumg += (rgb >>   8) & 0xff;
-                sumb += (rgb       ) & 0xff;
-                dstPixels[dstoff + x] =
-                    (((suma * kscale) >> 23) << 24) +
-                    (((sumr * kscale) >> 23) << 16) +
-                    (((sumg * kscale) >> 23) <<  8) +
-                    (((sumb * kscale) >> 23)      );
-            }
-            srcoff += srcscan;
-            dstoff += dstscan;
-        }
-    }
-
-    protected void filterVertical(int dstPixels[], int dstw, int dsth, int dstscan,
-                                  int srcPixels[], int srcw, int srch, int srcscan)
-    {
-        int vsize = dsth - srch + 1;
-        int kscale = 0x7fffffff / (vsize * 255);
-        int voff = vsize * srcscan;
-        for (int x = 0; x < dstw; x++) {
-            int suma = 0;
-            int sumr = 0;
-            int sumg = 0;
-            int sumb = 0;
-            int srcoff = x;
-            int dstoff = x;
-            for (int y = 0; y < dsth; y++) {
-                int rgb;
-                // Un-accumulate the data for row-vsize location into the sums.
-                rgb = (srcoff >= voff) ? srcPixels[srcoff - voff] : 0;
-                suma -= (rgb >>> 24);
-                sumr -= (rgb >>  16) & 0xff;
-                sumg -= (rgb >>   8) & 0xff;
-                sumb -= (rgb       ) & 0xff;
-                // Accumulate the data for this row location into the sums.
-                rgb = (y < srch) ? srcPixels[srcoff] : 0;
-                suma += (rgb >>> 24);
-                sumr += (rgb >>  16) & 0xff;
-                sumg += (rgb >>   8) & 0xff;
-                sumb += (rgb       ) & 0xff;
-                dstPixels[dstoff] =
-                    (((suma * kscale) >> 23) << 24) +
-                    (((sumr * kscale) >> 23) << 16) +
-                    (((sumg * kscale) >> 23) <<  8) +
-                    (((sumb * kscale) >> 23)      );
-                srcoff += srcscan;
-                dstoff += dstscan;
-            }
-        }
-    }
-
-    /*
-     * This is a useful routine for some uses - it goes faster than the
-     * horizontal-only and vertical-only loops, but it is hard to use it
-     * in the face of multi-pass box blurs and having to adjust for even
-     * blur sizes, so it is commented out for now...
-    private void filterTranspose(int dstPixels[], int dstw, int dsth, int dstscan,
-                                 int srcPixels[], int srcw, int srch, int srcscan,
-                                 int ksize)
-    {
-        int kscale = 0x7fffffff / (ksize * 255);
-        int srcoff = 0;
-        for (int y = 0; y < dstw; y++) {
-            int suma = 0;
-            int sumr = 0;
-            int sumg = 0;
-            int sumb = 0;
-            int dstoff = y;
-            for (int x = 0; x < dsth; x++) {
-                int rgb;
-                // Un-accumulate the data for col-ksize location into the sums.
-                rgb = (x >= ksize) ? srcPixels[srcoff + x - ksize] : 0;
-                suma -= (rgb >>> 24);
-                sumr -= (rgb >>  16) & 0xff;
-                sumg -= (rgb >>   8) & 0xff;
-                sumb -= (rgb       ) & 0xff;
-                // Accumulate the data for this col location into the sums.
-                rgb = (x < srcw) ? srcPixels[srcoff + x] : 0;
-                suma += (rgb >>> 24);
-                sumr += (rgb >>  16) & 0xff;
-                sumg += (rgb >>   8) & 0xff;
-                sumb += (rgb       ) & 0xff;
-                dstPixels[dstoff] =
-                    (((suma * kscale) >> 23) << 24) +
-                    (((sumr * kscale) >> 23) << 16) +
-                    (((sumg * kscale) >> 23) <<  8) +
-                    (((sumb * kscale) >> 23)      );
-                dstoff += dstscan;
-            }
-            srcoff += srcscan;
-        }
-    }
-     */
 }

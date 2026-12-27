@@ -95,7 +95,7 @@ public class BoxRenderState extends LinearConvolveRenderState {
     private final float inputSizeH;
     private final float inputSizeV;
     private final int spreadPass;
-    private float samplevectors[];
+    private final float[] samplevectors = new float[2];
 
     private int validatedPass;
     private float passSize;
@@ -333,11 +333,11 @@ public class BoxRenderState extends LinearConvolveRenderState {
     public ImageData validatePassInput(ImageData src, int pass) {
         this.validatedPass = pass;
         BaseTransform srcTx = src.getTransform();
-        samplevectors = new float[2];
+        samplevectors[1 - pass] = 0.0f;
         samplevectors[pass] = 1.0f;
         float iSize = (pass == 0) ? inputSizeH : inputSizeV;
         if (srcTx.isTranslateOrIdentity()) {
-            this.swCompatible = true;
+            this.swCompatible = srcTx.getMxt() == (int) srcTx.getMxt() && srcTx.getMyt() == (int) srcTx.getMyt();
             this.passSize = iSize;
         } else {
             // The input produced a texture that requires transformation,
@@ -378,27 +378,8 @@ public class BoxRenderState extends LinearConvolveRenderState {
             // be maxPassSize in that case).
             samplevectors[0] /= srcScale;
             samplevectors[1] /= srcScale;
-            // If we are still sampling by an axis aligned unit vector, then the
-            // optimized software filters can still do their "incremental sum"
-            // magic.
-            // REMIND: software loops could actually do an infinitely sized
-            // kernel with only memory requirements getting in the way, but
-            // the values being tested here are constrained by the limits of
-            // the hardware peers.  It is not clear how to fix this since we
-            // have to choose how to proceed before we have enough information
-            // to know if the inputs will be cooperative enough to assume
-            // software limits, and then once we get here, we may have already
-            // constrained ourselves into a situation where we must use the
-            // hardware peers.  Still, there may be more "fighting" we can do
-            // to hold on to compatibility with the software loops perhaps?
-            Rectangle srcSize = src.getUntransformedBounds();
-            if (pass == 0) {
-                this.swCompatible = nearOne(samplevectors[0], srcSize.width)
-                                && nearZero(samplevectors[1], srcSize.width);
-            } else {
-                this.swCompatible = nearZero(samplevectors[0], srcSize.height)
-                                  && nearOne(samplevectors[1], srcSize.height);
-            }
+            // Sliding sums require an untranslated pixel grid up to an integral offset.
+            this.swCompatible = false;
         }
         Filterable f = src.getUntransformedImage();
         samplevectors[0] /= f.getPhysicalWidth();
@@ -430,6 +411,14 @@ public class BoxRenderState extends LinearConvolveRenderState {
             ret.intersectWith(outputClip);
         }
         return ret;
+    }
+
+    @Override
+    public PassType getPassType() {
+        if (!swCompatible) {
+            return PassType.GENERAL_VECTOR;
+        }
+        return validatedPass == 0 ? PassType.HORIZONTAL_CENTERED : PassType.VERTICAL_CENTERED;
     }
 
     @Override
