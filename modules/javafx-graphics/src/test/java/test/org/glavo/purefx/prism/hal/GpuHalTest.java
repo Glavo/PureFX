@@ -145,8 +145,13 @@ class GpuHalTest {
         }
         encoder.endRenderPass();
         encoder.blit(image, copy, 0, 0, 8, 8, 0, 0, 8, 8);
+        // Copy into a multisampled target, then resolve again during readback.
+        encoder.beginRenderPass(image, true);
+        encoder.clear(0, 0, 0, 0, true);
+        encoder.blit(copy, image, 0, 0, 8, 8, 0, 0, 8, 8);
+        encoder.endRenderPass();
         var pixels = ByteBuffer.allocate(7 * 40 + 32).order(ByteOrder.LITTLE_ENDIAN);
-        encoder.readback(copy, 0, 0, 8, 8, pixels, 40);
+        encoder.readback(image, 0, 0, 8, 8, pixels, 40);
         encoder.sync();
         for (int y = 0; y < 8; y++) {
             for (int x = 0; x < 8; x++) {

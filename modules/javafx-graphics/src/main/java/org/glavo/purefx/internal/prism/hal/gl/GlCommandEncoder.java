@@ -37,6 +37,9 @@ final class GlCommandEncoder implements PureGpuCommandEncoder {
     private GlTexture target;
     private GlPipelineState pipeline;
     private boolean clipped;
+    private int viewportX, viewportY, viewportWidth, viewportHeight;
+    private boolean blendEnabled, depthEnabled, cullEnabled, outline;
+    private GlesMultisampleCopy multisampleCopy;
 
     GlCommandEncoder(GlDevice device) {
         this.device = device;
@@ -89,6 +92,10 @@ final class GlCommandEncoder implements PureGpuCommandEncoder {
     @Override public void viewport(int x, int y, int w, int h) {
         requireTarget();
         gl.viewport(x, y, w, h);
+        viewportX = x;
+        viewportY = y;
+        viewportWidth = w;
+        viewportHeight = h;
     }
 
     @Override public void scissor(int x, int y, int w, int h) {
@@ -123,6 +130,10 @@ final class GlCommandEncoder implements PureGpuCommandEncoder {
             pipeline = next;
             gl.useProgram(next.program);
         }
+        blendEnabled = blend != Blend.SRC;
+        depthEnabled = depth;
+        cullEnabled = cull != Cull.NONE;
+        outline = wireframe && device.info.gles();
         switch (blend) {
             case SRC -> gl.disable(GL_BLEND);
             case CLEAR -> blend(GL_ZERO, GL_ZERO);
@@ -152,7 +163,7 @@ final class GlCommandEncoder implements PureGpuCommandEncoder {
 
     @Override public void bindTexture(int unit, PureGpuTexture texture, boolean linear, boolean repeat) {
         device.resources.checkOpen();
-        Objects.checkIndex(unit, 15);
+        Objects.checkIndex(unit, GlTexture.TRANSFER_UNIT);
         var image = (GlTexture) texture;
         if (image != null) {
             image.require(device);
@@ -183,10 +194,23 @@ final class GlCommandEncoder implements PureGpuCommandEncoder {
         Objects.checkFromIndexSize(offset, Math.multiplyExact(count, itemSize), ((GlBuffer) indices).size);
         if (offset % itemSize != 0) throw new IllegalArgumentException("Misaligned index offset");
 
-        gl.bindVertexArray(device.vaos[pipeline.layout().ordinal()]);
+        bindGeometry(pipeline.layout(), vbo, ibo);
+        int type = index32 ? GL_UNSIGNED_INT : GL_UNSIGNED_SHORT;
+        if (outline) {
+            // GLES has no polygon mode. Render triangle edges as line loops.
+            for (int i = 0; i + 2 < count; i += 3) {
+                gl.drawElements(GL_LINE_LOOP, 3, type, offset + i * itemSize);
+            }
+        } else gl.drawElements(GL_TRIANGLES, count, type, offset);
+        if (DEBUG) device.checkError("Draw indexed");
+        target.dirty = true;
+    }
+
+    void bindGeometry(Layout layout, int vbo, int ibo) {
+        gl.bindVertexArray(device.vaos[layout.ordinal()]);
         gl.bindBuffer(GL_ARRAY_BUFFER, vbo);
         gl.bindBuffer(GL_ELEMENT_ARRAY_BUFFER, ibo);
-        if (pipeline.layout() == Layout.QUAD) {
+        if (layout == Layout.QUAD) {
             gl.vertexAttribPointer(0, 3, GL_FLOAT, false, 32, 0);
             gl.vertexAttribPointer(1, 4, GL_UNSIGNED_BYTE, true, 32, 12);
             gl.vertexAttribPointer(2, 2, GL_FLOAT, false, 32, 16);
@@ -196,9 +220,6 @@ final class GlCommandEncoder implements PureGpuCommandEncoder {
             gl.vertexAttribPointer(1, 2, GL_FLOAT, false, 36, 12);
             gl.vertexAttribPointer(2, 4, GL_FLOAT, false, 36, 20);
         }
-        gl.drawElements(GL_TRIANGLES, count, index32 ? GL_UNSIGNED_INT : GL_UNSIGNED_SHORT, offset);
-        if (DEBUG) device.checkError("Draw indexed");
-        target.dirty = true;
     }
 
     @Override public void blit(PureGpuTexture source, PureGpuTexture destination,
@@ -207,13 +228,24 @@ final class GlCommandEncoder implements PureGpuCommandEncoder {
         var dst = (GlTexture) destination;
         src.require(device);
         dst.require(device);
-        if (dst.samples() > 1 && device.info.gles())
-            throw new UnsupportedOperationException("GLES cannot blit into multisample targets");
         try {
             gl.disable(GL_SCISSOR_TEST);
             gl.bindFramebuffer(GL_READ_FRAMEBUFFER, src.readFramebuffer());
-            gl.bindFramebuffer(GL_DRAW_FRAMEBUFFER, dst.drawFramebuffer());
-            gl.blitFramebuffer(sx0, sy0, sx1, sy1, dx0, dy0, dx1, dy1, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+            if (dst.samples() > 1 && device.info.gles()) {
+                if (multisampleCopy == null) multisampleCopy = new GlesMultisampleCopy(device);
+                try {
+                    multisampleCopy.copy(src, dst, sx0, sy0, sx1, sy1, dx0, dy0, dx1, dy1);
+                } finally {
+                    if (blendEnabled) gl.enable(GL_BLEND);
+                    if (depthEnabled) gl.enable(GL_DEPTH_TEST);
+                    if (cullEnabled) gl.enable(GL_CULL_FACE);
+                    gl.viewport(viewportX, viewportY, viewportWidth, viewportHeight);
+                    restoreProgram();
+                }
+            } else {
+                gl.bindFramebuffer(GL_DRAW_FRAMEBUFFER, dst.drawFramebuffer());
+                gl.blitFramebuffer(sx0, sy0, sx1, sy1, dx0, dy0, dx1, dy1, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+            }
             dst.dirty = true;
             if (DEBUG) device.checkError("Framebuffer blit");
         } finally {

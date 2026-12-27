@@ -67,7 +67,7 @@ public final class GlBindings {
     static final int GL_NO_ERROR = 0;
     static final int GL_ZERO = 0;
     static final int GL_ONE = 1;
-    static final int GL_LINES = 0x0001;
+    static final int GL_LINE_LOOP = 0x0002;
     static final int GL_TRIANGLES = 0x0004;
     static final int GL_TRIANGLE_STRIP = 0x0005;
     static final int GL_LESS = 0x0201;

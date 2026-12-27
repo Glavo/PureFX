@@ -30,6 +30,7 @@ import static java.lang.foreign.ValueLayout.*;
 import static org.glavo.purefx.internal.prism.hal.gl.GlBindings.*;
 
 final class GlTexture extends GlResource implements PureGpuTexture {
+    static final int TRANSFER_UNIT = 15;
     private final int width, height, samples;
     private final Format format;
     private final int bytesPerPixel;
@@ -122,7 +123,7 @@ final class GlTexture extends GlResource implements PureGpuTexture {
 
     private void bindForUpload() {
         // Unit 15 is reserved for resource creation and uploads.
-        gl.activeTexture(GL_TEXTURE0 + 15);
+        gl.activeTexture(GL_TEXTURE0 + TRANSFER_UNIT);
         gl.bindTexture(GL_TEXTURE_2D, name);
     }
 
