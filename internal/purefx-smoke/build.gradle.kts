@@ -26,6 +26,9 @@ plugins {
 
 dependencies {
     implementation(project(":javafx-controls"))
+    compileOnly(project(":javafx-swing"))
+    compileOnly(project(":javafx-swt"))
+    compileOnly(libs.swt) { isTransitive = false }
 }
 
 val app = sourceSets.main.get()
@@ -66,4 +69,42 @@ tasks.register<Exec>("jlinkSmoke") {
     args(flags)
     args("-Dpurefx.sw.threads=4", "-cp", app.output.asPath, probe, snapshots.get().dir("jlink").asFile, "--jlink")
     timeout.set(Duration.ofSeconds(90))
+}
+
+for (name in listOf("desktopGallery", "desktopSmoke")) {
+    tasks.register<JavaExec>(name) {
+        group = "verification"
+        classpath = app.runtimeClasspath
+        mainClass.set("org.glavo.purefx.smoke.DesktopGallery")
+        jvmArgs("--enable-native-access=ALL-UNNAMED", "-Djavafx.toolkit=quantum", "-Dprism.order=sw")
+        providers.systemProperty("purefx.xdg.backend").orNull?.let { systemProperty("purefx.xdg.backend", it) }
+        if (name == "desktopSmoke") {
+            args("--verify")
+            timeout.set(Duration.ofSeconds(55))
+        }
+    }
+}
+
+val swingRuntime = configurations.create("swingRuntime") { isCanBeConsumed = false }
+val swtRuntime = configurations.create("swtRuntime") { isCanBeConsumed = false }
+dependencies {
+    add(swingRuntime.name, project(":javafx-swing"))
+    add(swtRuntime.name, project(":javafx-swt"))
+    add(swtRuntime.name, libs.swt.get().copy().apply { isTransitive = false })
+}
+
+for ((name, runtimeFiles) in mapOf("swing" to swingRuntime, "swt" to swtRuntime)) {
+    for (mode in listOf("Gallery", "Smoke")) {
+        tasks.register<JavaExec>(name + mode) {
+            group = "verification"
+            classpath = app.runtimeClasspath + runtimeFiles
+            mainClass.set("org.glavo.purefx.smoke." + name.replaceFirstChar { it.uppercase() } + "Gallery")
+            jvmArgs("--enable-native-access=ALL-UNNAMED", "-Dprism.order=sw")
+            if (name == "swing") jvmArgs("--add-opens=jdk.unsupported.desktop/jdk.swing.interop=ALL-UNNAMED")
+            if (mode == "Smoke") {
+                args("--verify")
+                timeout.set(Duration.ofSeconds(45))
+            }
+        }
+    }
 }
