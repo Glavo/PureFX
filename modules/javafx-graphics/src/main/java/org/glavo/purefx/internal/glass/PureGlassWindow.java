@@ -53,13 +53,31 @@ public final class PureGlassWindow extends Window implements SurfaceEventListene
         if (accessibility != null) accessibility.setHandler(new DesktopAccessible.Tree(this, accessibility));
         if ((mask & EXTENDED) != 0) {
             var bar = surface.queryCapability(TitlebarCapability.class);
-            if (bar != null) bar.setTitlebarMode(TitlebarMode.MERGED);
+            if (bar != null) {
+                bar.setTitlebarMode(TitlebarMode.MERGED);
+                bar.setHitTestHandler((x, y) -> {
+                    if (client == null || client.getEventHandler() == null) return NonClientHitRegion.CLIENT;
+                    return switch (client.getEventHandler().pickHeaderArea(x, y)) {
+                        case DRAGBAR -> NonClientHitRegion.DRAG_AREA;
+                        case ICONIFY -> NonClientHitRegion.MINIMIZE_BUTTON;
+                        case MAXIMIZE -> NonClientHitRegion.MAXIMIZE_BUTTON;
+                        case CLOSE -> NonClientHitRegion.CLOSE_BUTTON;
+                        case null, default -> NonClientHitRegion.CLIENT;
+                    };
+                });
+                var controls = bar.captionControlsInset();
+                var inset = new javafx.geometry.Dimension2D(controls.width(), controls.height());
+                var empty = new javafx.geometry.Dimension2D(0, 0);
+                headerButtonMetrics.set(new HeaderButtonMetrics(controls.x() == 0 ? inset : empty,
+                        controls.x() == 0 ? empty : inset, controls.height()));
+            }
         }
         if ((mask & POPUP) != 0) _setFocusable(getNativeHandle(), false);
     }
 
     @Override protected long _createWindow(long owner, long screen, int mask) {
-        surface = DesktopApplication.current().host().createWindow(new WindowDescriptor("", new Size(320, 240),
+        surface = (mask & POPUP) != 0 && getOwner() instanceof PureGlassWindow parent
+                ? new DesktopPopup(parent) : DesktopApplication.current().host().createWindow(new WindowDescriptor("", new Size(320, 240),
                 (mask & MAXIMIZABLE) != 0, (mask & (TITLED | EXTENDED)) != 0, WindowInitialPlacement.CENTER_PRIMARY));
         try {
             if (owner != 0) surface.setOwner(owner);
@@ -78,6 +96,14 @@ public final class PureGlassWindow extends Window implements SurfaceEventListene
         Application.checkEventThread();
         if (closing || isClosed()) throw new IllegalStateException("Window is closed");
         return handles;
+    }
+
+    @Override public long getNativeWindow() {
+        if (surface instanceof DesktopPopup && handles != null) {
+            Application.checkEventThread();
+            return handles.nativeWindowHandle();
+        }
+        return super.getNativeWindow();
     }
 
     @Override protected boolean _close(long ptr) {
@@ -161,6 +187,10 @@ public final class PureGlassWindow extends Window implements SurfaceEventListene
 
     @Override protected boolean _setVisible(long ptr, boolean visible) {
         surface.setVisible(visible);
+        if (surface instanceof DesktopPopup) {
+            handles = surface.queryCapability(NativeHandleCapability.class);
+            if (visible) showCursor(true);
+        }
         if (visible) updateGeometry(surface.metrics());
         return visible;
     }

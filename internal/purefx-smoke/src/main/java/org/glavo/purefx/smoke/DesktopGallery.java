@@ -156,6 +156,11 @@ public final class DesktopGallery {
                 if (!Color.web("#244268").equals(color)) throw new AssertionError("Unexpected window pixel " + color + " at " + point + " for window " + stage.getX() + ", " + stage.getY());
             }
             stage.setAlwaysOnTop(false);
+            menu.show();
+            if (!menu.isShowing() || com.sun.glass.ui.Window.getWindows().stream().noneMatch(
+                    w -> w.isPopup() && ((PureGlassWindow) w).nativeSurface().nativeHandle() != 0))
+                throw new AssertionError("Missing native popup");
+            menu.hide();
             var dialog = new Stage();
             dialog.initOwner(stage);
             dialog.setScene(new Scene(new StackPane(new Label("Modal window")), 240, 100));
