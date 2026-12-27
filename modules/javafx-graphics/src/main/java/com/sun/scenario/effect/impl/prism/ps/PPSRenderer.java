@@ -366,6 +366,9 @@ public class PPSRenderer extends PrRenderer {
             return null;
         }
         Screen screen = (Screen)ref;
+        if (pipe.supportsShader(ShaderType.HLSL, ShaderModel.SM3)) return new PPSRenderer(screen, AccelType.DIRECT3D);
+        if (pipe.supportsShader(ShaderType.SPIRV, ShaderModel.SM3)) return new PPSRenderer(screen, AccelType.VULKAN);
+        if (pipe.supportsShader(ShaderType.MSL, ShaderModel.SM3)) return new PPSRenderer(screen, AccelType.METAL);
         if (pipe.supportsShader(ShaderType.GLSL, ShaderModel.SM3)) {
             return new PPSRenderer(screen, AccelType.OPENGL);
         }

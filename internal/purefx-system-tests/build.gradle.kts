@@ -31,7 +31,8 @@ tasks.test {
     enabled = providers.gradleProperty("purefx.system.test").orNull == "true"
     forkEvery = 1
     maxParallelForks = 1
-    jvmArgs("--enable-native-access=ALL-UNNAMED", "-Dprism.order=sw")
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
+    systemProperty("prism.order", providers.gradleProperty("purefx.gpu.backend").orElse("sw").get())
     providers.systemProperty("purefx.xdg.backend").orNull?.let { systemProperty("purefx.xdg.backend", it) }
     doFirst {
         systemProperty("purefx.system.classpath", classpath.asPath)

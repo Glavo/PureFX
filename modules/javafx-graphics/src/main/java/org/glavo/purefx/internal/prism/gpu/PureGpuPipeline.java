@@ -63,7 +63,15 @@ public final class PureGpuPipeline extends GraphicsPipeline {
     @Override public boolean is3DSupported() { return device.info().supports3D(); }
     @Override public boolean isMSAASupported() { return device.info().maxSamples() >= 2; }
     @Override public boolean isVsyncSupported() { return true; }
-    @Override public boolean supportsShaderType(ShaderType type) { return type == ShaderType.GLSL; }
+    public String backend() { return backend; }
+    @Override public boolean supportsShaderType(ShaderType type) {
+        return type == switch (backend) {
+            case "d3d11" -> ShaderType.HLSL;
+            case "vk" -> ShaderType.SPIRV;
+            case "mtl" -> ShaderType.MSL;
+            default -> ShaderType.GLSL;
+        };
+    }
     @Override public boolean supportsShaderModel(ShaderModel model) { return model == ShaderModel.SM3; }
 
     @Override public void dispose() {

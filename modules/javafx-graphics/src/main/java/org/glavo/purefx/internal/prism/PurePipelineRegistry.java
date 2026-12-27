@@ -23,9 +23,37 @@ package org.glavo.purefx.internal.prism;
 import com.sun.prism.GraphicsPipeline;
 import org.glavo.purefx.internal.prism.gpu.PureGpuPipeline;
 import org.glavo.purefx.internal.prism.sw.PureSWPipeline;
+import org.glavo.purefx.internal.glass.PurePlatformRegistry;
+
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
 
 public final class PurePipelineRegistry {
     private PurePipelineRegistry() {
+    }
+
+    public static List<String> order(String override) {
+        String platform = System.getProperty("glass.platform", PurePlatformRegistry.defaultPlatform());
+        return order(platform.toLowerCase(Locale.ROOT), PurePlatformRegistry.pointerSize(), override);
+    }
+
+    public static List<String> order(String platform, long pointerSize, String override) {
+        if (override == null) {
+            return switch (platform) {
+                case "win32" -> pointerSize == 4 ? List.of("gl", "d3d11", "sw") : List.of("d3d11", "vk", "gl", "sw");
+                case "xdg" -> List.of("vk", "gl", "gles", "sw");
+                case "macos" -> List.of("mtl", "gl", "sw");
+                default -> List.of("sw");
+            };
+        }
+        var names = new java.util.ArrayList<>(Arrays.stream(override.split(","))
+                .map(String::strip).filter(name -> !name.isEmpty())
+                .map(name -> name.toLowerCase(Locale.ROOT)).distinct().toList());
+        if (names.size() == 1 && List.of("d3d11", "vk", "mtl").contains(names.getFirst())) names.add("gl");
+        if (!names.contains("sw") && (names.contains("gl") || names.contains("gles")
+                || names.contains("d3d11") || names.contains("vk") || names.contains("mtl"))) names.add("sw");
+        return List.copyOf(names);
     }
 
     public static GraphicsPipeline create(String name) {

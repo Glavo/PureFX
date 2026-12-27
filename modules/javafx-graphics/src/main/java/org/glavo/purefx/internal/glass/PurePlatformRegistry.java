@@ -28,6 +28,10 @@ import java.util.ServiceLoader;
 public final class PurePlatformRegistry {
     private PurePlatformRegistry() {}
 
+    public static long pointerSize() {
+        return java.lang.foreign.ValueLayout.ADDRESS.byteSize();
+    }
+
     public static String defaultPlatform() {
         String os = System.getProperty("os.name");
         if (os.startsWith("Windows")) return org.glavo.purefx.internal.ffi.win32.WindowsAbi.isSupported() ? "win32" : "headless";

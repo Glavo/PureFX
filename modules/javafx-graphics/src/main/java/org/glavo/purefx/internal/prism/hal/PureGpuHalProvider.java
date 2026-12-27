@@ -21,7 +21,10 @@
 package org.glavo.purefx.internal.prism.hal;
 
 import org.glavo.purefx.internal.glass.spi.surface.NativeHandleCapability;
+import org.glavo.purefx.internal.prism.hal.d3d11.D3D11GpuHalProvider;
 import org.glavo.purefx.internal.prism.hal.gl.GlGpuHalProvider;
+import org.glavo.purefx.internal.prism.hal.metal.MetalGpuHalProvider;
+import org.glavo.purefx.internal.prism.hal.vulkan.VulkanGpuHalProvider;
 
 import java.util.ServiceLoader;
 
@@ -33,8 +36,13 @@ public interface PureGpuHalProvider {
         for (var provider : ServiceLoader.load(PureGpuHalProvider.class)) {
             if (provider.supports(name)) return provider.createDevice(name, target);
         }
-        var gl = new GlGpuHalProvider();
-        if (gl.supports(name)) return gl.createDevice(name, target);
-        throw new UnsupportedOperationException("No GPU provider for " + name);
+        PureGpuHalProvider provider = switch (name) {
+            case "gl", "gles" -> new GlGpuHalProvider();
+            case "vk" -> new VulkanGpuHalProvider();
+            case "d3d11" -> new D3D11GpuHalProvider();
+            case "mtl" -> new MetalGpuHalProvider();
+            default -> throw new UnsupportedOperationException("No GPU provider for " + name);
+        };
+        return provider.createDevice(name, target);
     }
 }

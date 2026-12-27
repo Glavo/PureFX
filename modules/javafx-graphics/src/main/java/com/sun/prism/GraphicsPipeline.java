@@ -51,7 +51,8 @@ public abstract class GraphicsPipeline {
         /**
          * The pipeline supports shaders built with the Metal shader language
          */
-        MSL
+        MSL,
+        SPIRV
     }
 
     public static enum ShaderModel {

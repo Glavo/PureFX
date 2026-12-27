@@ -171,7 +171,7 @@ public class Util {
         var cmd = new ArrayList<String>();
         cmd.add(java.nio.file.Path.of(System.getProperty("java.home"), "bin", "java").toString());
         cmd.add("--enable-native-access=ALL-UNNAMED");
-        cmd.add("-Dprism.order=sw");
+        cmd.add("-Dprism.order=" + System.getProperty("prism.order", "sw"));
         String backend = System.getProperty("purefx.xdg.backend");
         if (backend != null) cmd.add("-Dpurefx.xdg.backend=" + backend);
         if (jvmArgs != null) cmd.addAll(List.of(jvmArgs));

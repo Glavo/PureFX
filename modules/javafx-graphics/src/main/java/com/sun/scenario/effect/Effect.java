@@ -546,7 +546,8 @@ public abstract class Effect {
          * Indicates that this {@code Effect} is being accelerated in
          * graphics hardware via Metal.
          */
-        METAL("Metal");
+        METAL("Metal"),
+        VULKAN("Vulkan");
 
         private String text;
 
