@@ -25,8 +25,7 @@
 
 package com.sun.javafx.font;
 
-import java.util.HashMap;
-import java.util.Map;
+import java.util.LinkedHashMap;
 
 import com.sun.javafx.geom.Path2D;
 import com.sun.javafx.geom.Point2D;
@@ -38,7 +37,9 @@ import com.sun.javafx.scene.text.GlyphList;
 public abstract class PrismFontStrike<T extends PrismFontFile> implements FontStrike {
     private DisposerRecord disposer;
     private T fontResource;
-    private Map<Integer,Glyph> glyphMap = new HashMap<>();
+    // Bound retained masks for large CJK and emoji fonts.
+    private static final int MAX_CACHED_GLYPHS = 512;
+    private final LinkedHashMap<Integer, Glyph> glyphMap = new LinkedHashMap<>(16, .75f, true);
     private PrismMetrics metrics;
     protected boolean drawShapes = false;
     private float size;
@@ -165,7 +166,6 @@ public abstract class PrismFontStrike<T extends PrismFontFile> implements FontSt
         return fontResource.getAdvance(glyphCode, size);
     }
 
-    /* REMIND A map is not the solution ultimately required here */
     @Override
     public Glyph getGlyph(char ch) {
         int glyphCode = fontResource.getGlyphMapper().charToGlyph((int)ch);
@@ -175,10 +175,13 @@ public abstract class PrismFontStrike<T extends PrismFontFile> implements FontSt
     protected abstract Glyph createGlyph(int glyphCode);
 
     @Override
-    public Glyph getGlyph(int glyphCode) {
+    public synchronized Glyph getGlyph(int glyphCode) {
         Glyph glyph = glyphMap.get(glyphCode);
         if (glyph == null) {
             glyph = createGlyph(glyphCode);
+            if (glyphMap.size() == MAX_CACHED_GLYPHS) {
+                glyphMap.pollFirstEntry();
+            }
             glyphMap.put(glyphCode, glyph);
         }
         return glyph;
@@ -225,10 +228,8 @@ public abstract class PrismFontStrike<T extends PrismFontFile> implements FontSt
         }
         final PrismFontStrike other = (PrismFontStrike) obj;
 
-        // REMIND: When fonts can be rendered other than as greyscale
-        // and generally differ in ways other than the size
-        // we need to update this method.
-        return this.size == other.size &&
+        return this.aaMode == other.aaMode &&
+               this.size == other.size &&
                this.transform.getMxx() == other.transform.getMxx() &&
                this.transform.getMxy() == other.transform.getMxy() &&
                this.transform.getMyx() == other.transform.getMyx() &&
@@ -248,6 +249,7 @@ public abstract class PrismFontStrike<T extends PrismFontFile> implements FontSt
                Float.floatToIntBits((float)transform.getMxy()) +
                Float.floatToIntBits((float)transform.getMyy());
         hash = 71 * hash + fontResource.hashCode();
+        hash = 31 * hash + aaMode;
         return hash;
     }
 

@@ -86,6 +86,31 @@ public abstract class PrismFontFile implements FontResource, FontConstants {
      */
     Map<FontStrikeDesc, WeakReference<PrismFontStrike>> strikeMap = new ConcurrentHashMap<>();
 
+    /** Creates a resource backed by an already parsed face. */
+    protected PrismFontFile(String file, int index, int count, boolean embedded, boolean registered,
+                            String family, String style, String full, String postScript, boolean bold,
+                            boolean italic, int glyphs, boolean cff, int units, float ascender,
+                            float descender, float gap, float[] metrics) {
+        filename = file;
+        fontIndex = index;
+        directoryCount = count;
+        isEmbedded = embedded;
+        isRegistered = registered;
+        familyName = localeFamilyName = family;
+        styleName = localeStyleName = style;
+        fullName = localeFullName = full;
+        psName = postScript;
+        isBold = bold;
+        isItalic = italic;
+        numGlyphs = glyphs;
+        isCFF = cff;
+        upem = units;
+        ascent = ascender;
+        descent = descender;
+        linegap = gap;
+        styleMetrics = metrics;
+    }
+
     protected PrismFontFile(String name, String filename, int fIndex,
                           boolean register, boolean embedded,
                           boolean copy) throws Exception {
