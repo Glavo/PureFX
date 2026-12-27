@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "org.glavo.loka"
-version = "27.1-pure1"
+version = "27.0.1.1-pure.1" + "-SNAPSHOT"
 
 repositories {
     mavenCentral()
