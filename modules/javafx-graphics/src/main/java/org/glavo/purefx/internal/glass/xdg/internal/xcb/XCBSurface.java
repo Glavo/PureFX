@@ -196,8 +196,17 @@ abstract class XCBSurface extends XDGSurface {
             case 12 -> { if (u16(e, 16) == 0) repaint(); }
             case 18, 19 -> visible(type == 19);
             case 22 -> {
-                events().onMoved();
+                // Earlier ConfigureNotify events can arrive after a newer client resize.
                 var size = new Size(u16(e, 20) / host.scale, u16(e, 22) / host.scale);
+                if (!metrics().logicalSize().equals(size)) {
+                    var reply = api.reply("get_geometry", api.request("get_geometry", id));
+                    try {
+                        size = new Size(u16(reply, 16) / host.scale, u16(reply, 18) / host.scale);
+                    } finally {
+                        api.free(reply);
+                    }
+                }
+                events().onMoved();
                 if (!metrics().logicalSize().equals(size)) {
                     updateMetrics(size, host.scale);
                     if (regions != null) inputChanged(regions);

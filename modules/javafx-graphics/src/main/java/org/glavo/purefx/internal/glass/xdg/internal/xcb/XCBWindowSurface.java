@@ -36,11 +36,9 @@ final class XCBWindowSurface extends XCBSurface implements WindowSurface, Window
     /// Resolves the client origin after WM reparenting.
     @Override public Rect screenBounds() {
         int xy = api.translate(id,api.root,0,0);
-        var reply = api.reply("get_geometry",api.request("get_geometry",id));
-        try {
-            float s = metrics().scaleFactor();
-            return new Rect((xy >> 16)/s,(short)xy/s,XCBAPI.u16(reply,16)/s,XCBAPI.u16(reply,18)/s);
-        } finally { api.free(reply); }
+        float scale = metrics().scaleFactor();
+        var size = metrics().logicalSize();
+        return new Rect((xy >> 16) / scale, (short) xy / scale, size.width(), size.height());
     }
 
     private boolean resizable;
