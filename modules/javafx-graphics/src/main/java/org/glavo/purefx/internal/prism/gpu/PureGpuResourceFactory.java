@@ -32,9 +32,6 @@ import org.glavo.purefx.internal.prism.hal.PureGpuDevice;
 import org.glavo.purefx.internal.prism.hal.PureGpuTexture;
 import org.glavo.purefx.internal.prism.shader.PureShaderCatalog;
 
-import java.io.InputStream;
-import java.util.Map;
-
 public final class PureGpuResourceFactory extends BaseShaderFactory {
     private final GpuTexturePool pool = new GpuTexturePool();
     private final PureGpuDevice device;
@@ -110,16 +107,6 @@ public final class PureGpuResourceFactory extends BaseShaderFactory {
             if (separator > 0) name = name.substring(0, separator);
         }
         return new GpuShader(context, PureShaderCatalog.get(name));
-    }
-
-    @Override public Shader createShader(String name, Map<String, Integer> samplers, Map<String, Integer> params,
-                                         int maxCoord, boolean pixcoord, boolean color) {
-        return createStockShader(name);
-    }
-
-    @Override public Shader createShader(String name, InputStream input, Map<String, Integer> samplers,
-                                         Map<String, Integer> params, int maxCoord, boolean pixcoord, boolean color) {
-        return createStockShader(name);
     }
 
     @Override public PhongMaterial createPhongMaterial() { return new GpuPhongMaterial(this); }

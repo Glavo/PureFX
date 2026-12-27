@@ -41,9 +41,6 @@ import com.sun.prism.impl.TextureResourcePool;
 import com.sun.prism.impl.ps.BaseShaderFactory;
 import com.sun.prism.ps.Shader;
 
-import java.io.InputStream;
-import java.util.Map;
-
 class DummyResourceFactory extends BaseShaderFactory {
 
     private final DummyContext context;
@@ -105,28 +102,6 @@ class DummyResourceFactory extends BaseShaderFactory {
     public Presentable createPresentable(PresentableState pState) {
         DummyRTTexture rtt = new DummyRTTexture(context, WrapMode.CLAMP_NOT_NEEDED, pState.getWidth(), pState.getHeight());
         return new DummySwapChain(context, pState, rtt);
-    }
-
-    @Override
-    public Shader createShader(String pixelShaderName,
-                               InputStream pixelShaderCode,
-                               Map<String, Integer> samplers,
-                               Map<String, Integer> params,
-                               int maxTexCoordIndex,
-                               boolean isPixcoordUsed,
-                               boolean isPerVertexColorUsed)
-    {
-        return new DummyShader(context, params);
-    }
-
-    @Override
-    public Shader createShader(String shaderName,
-                               Map<String, Integer> samplers,
-                               Map<String, Integer> params,
-                               int maxTexCoordIndex,
-                               boolean isPixcoordUsed,
-                               boolean isPerVertexColorUsed) {
-        return new DummyShader(context, params);
     }
 
     @Override
