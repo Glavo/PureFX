@@ -39,7 +39,7 @@ public final class FontIndexCache {
     /// File signature "OFIX".
     private static final int MAGIC = 0x4F464958;
     /// Increment when the binary layout or metadata interpretation changes.
-    private static final int VERSION = 1;
+    private static final int VERSION = 2;
     /// Null disables both reads and writes.
     private final @Nullable Path cacheFile;
 
@@ -124,7 +124,7 @@ public final class FontIndexCache {
         var families = new ArrayList<String>();
         for (int i = 0; i < count; i++) families.add(in.readUTF());
         return new Entry(name, style, path, index, lo, hi, pages,
-                (flags & 8) != 0, (flags & 16) != 0, (flags & 32) != 0, families);
+                (flags & 8) != 0, (flags & 16) != 0, (flags & 32) != 0, families, in.readUTF(), in.readUTF());
     }
 
     /// An interrupted or failed rewrite leaves the original index intact.
@@ -174,5 +174,7 @@ public final class FontIndexCache {
         out.writeLong(entry.codePageRange());
         out.writeShort(entry.localizedFamilies().size());
         for (String family : entry.localizedFamilies()) out.writeUTF(family);
+        out.writeUTF(entry.fullName());
+        out.writeUTF(entry.postScriptName());
     }
 }

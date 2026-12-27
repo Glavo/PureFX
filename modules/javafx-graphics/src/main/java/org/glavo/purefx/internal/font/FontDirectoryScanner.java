@@ -47,7 +47,7 @@ public final class FontDirectoryScanner {
     public record Entry(String familyName, FontStyle style, Path filePath, int faceIndex,
                         long unicodeRangeLo, long unicodeRangeHi, long codePageRange,
                         boolean variable, boolean colorOutlines, boolean colorBitmaps,
-                        @Unmodifiable List<String> localizedFamilies) {
+                        @Unmodifiable List<String> localizedFamilies, String fullName, String postScriptName) {
         /// Takes an immutable snapshot of the family aliases.
         public Entry {
             localizedFamilies = List.copyOf(localizedFamilies);
@@ -55,7 +55,7 @@ public final class FontDirectoryScanner {
 
         /// A face with no additional coverage or format hints.
         public Entry(String familyName, FontStyle style, Path filePath, int faceIndex) {
-            this(familyName, style, filePath, faceIndex, 0, 0, 0, false, false, false, List.of());
+            this(familyName, style, filePath, faceIndex, 0, 0, 0, false, false, false, List.of(), familyName, familyName);
         }
     }
 
@@ -84,7 +84,7 @@ public final class FontDirectoryScanner {
                         String name = path.getFileName().toString().toLowerCase(Locale.ROOT);
                         if (name.endsWith(".ttf") || name.endsWith(".otf") ||
                                 name.endsWith(".woff") || name.endsWith(".woff2") ||
-                                name.endsWith(".ttc") || name.endsWith(".otc")) {
+                                name.endsWith(".ttc") || name.endsWith(".otc") || name.endsWith(".dfont")) {
                             try {
                                 files.put(path.toRealPath(), attrs);
                             } catch (IOException ignored) {
@@ -113,14 +113,14 @@ public final class FontDirectoryScanner {
     }
 
     /// Releases the mapping before moving to the next file. Transient failures are never cached.
-    static @Nullable @Unmodifiable List<Entry> read(Path path) {
+    public static @Nullable @Unmodifiable List<Entry> read(Path path) {
         var result = new ArrayList<Entry>();
         try (var file = FileChannel.open(path); var arena = Arena.ofConfined()) {
             var data = file.map(FileChannel.MapMode.READ_ONLY, 0, file.size(), arena);
             var fonts = FontCollection.parse(data);
-            data = fonts.data();
             for (int i = 0; i < fonts.faceCount(); i++) {
                 try {
+                    data = fonts.data(i);
                     long directory = fonts.directory(i);
                     @Nullable MemorySegment names = FontFace.table(data, directory, NAME);
                     @Nullable String family = FontFace.familyName(names);
@@ -136,7 +136,8 @@ public final class FontDirectoryScanner {
                             FontFace.table(data, directory, COLR) != null && FontFace.table(data, directory, CPAL) != null,
                             FontFace.table(data, directory, SBIX) != null ||
                                     FontFace.table(data, directory, CBDT) != null && FontFace.table(data, directory, CBLC) != null,
-                            FontFace.localizedFamilies(names)));
+                            FontFace.localizedFamilies(names), Objects.requireNonNullElse(FontFace.name(names, 4), family),
+                            Objects.requireNonNullElse(FontFace.name(names, 6), family)));
                 } catch (FontException ignored) {
                     // One damaged face need not exclude its siblings.
                 }

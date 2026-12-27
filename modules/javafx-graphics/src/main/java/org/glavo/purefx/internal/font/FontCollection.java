@@ -37,16 +37,21 @@ public final class FontCollection {
     private final int count;
     /// True for a TTC even when it contains only one face.
     private final boolean collection;
+    private final java.util.List<MemorySegment> resources;
 
     /// Validates each directory, including those of unselected faces.
     private FontCollection(MemorySegment source) {
         data = source.asReadOnly();
         collection = word(data, 0) == 0x74746366;
+        resources = switch (word(data, 0)) {
+            case 0x74746366, 0x10000, 0x74727565, 0x4F54544F -> java.util.List.of();
+            default -> org.glavo.purefx.internal.font.internal.DfontDecoder.decode(data);
+        };
         if (collection) {
             int version = word(data, 4);
             if (version != 0x10000 && version != 0x20000) throw new UnsupportedFontException("Unknown TTC version");
             count = word(data, 8);
-            require(count > 0);
+            require(count > 0 && count <= 65535);
             long end = 12 + 4L * count;
             range(data, 0, end);
             if (version == 0x20000) {
@@ -54,10 +59,11 @@ public final class FontCollection {
                 range(data, u32(data, end + 8), u32(data, end + 4));
             }
         } else {
-            count = 1;
+            count = Math.max(1, resources.size());
         }
         var seen = collection ? new HashSet<Long>() : null;
         for (int i = 0; i < count; i++) {
+            MemorySegment data = data(i);
             long p = directory(i);
             if (seen != null && !seen.add(p)) continue;
             int version = word(data, p);
@@ -96,9 +102,9 @@ public final class FontCollection {
     /// Opens a lightweight view of the selected face.
     public FontFace face(int index) {
         Objects.checkIndex(index, count);
-        return new FontFace(data, directory(index), index);
+        return new FontFace(data(index), directory(index), index);
     }
 
     /// Decoded SFNT or TTC storage for directory scans.
-    MemorySegment data() { return data; }
+    MemorySegment data(int i) { return resources.isEmpty() ? data : resources.get(i); }
 }
