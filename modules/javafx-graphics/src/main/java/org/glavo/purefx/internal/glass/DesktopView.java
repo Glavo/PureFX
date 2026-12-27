@@ -232,7 +232,8 @@ final class DesktopView extends View {
             case 16 -> MouseEvent.BUTTON_FORWARD;
             default -> MouseEvent.BUTTON_NONE;
         };
-        boolean popup = button == MouseEvent.BUTTON_RIGHT && action == HostPointerAction.UP;
+        boolean popup = button == MouseEvent.BUTTON_RIGHT
+                && action == (com.sun.javafx.PlatformUtil.isWindows() ? HostPointerAction.UP : HostPointerAction.DOWN);
         pointerInside = type != MouseEvent.EXIT;
         mouseX = x;
         mouseY = y;
