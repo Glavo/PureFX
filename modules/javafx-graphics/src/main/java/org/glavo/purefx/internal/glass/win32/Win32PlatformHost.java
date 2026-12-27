@@ -1,0 +1,121 @@
+/*
+ * Copyright (c) 2026 Glavo
+ *
+ * This code is free software; you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License version 2 only, as
+ * published by the Free Software Foundation. Glavo designates this
+ * particular file as subject to the "Classpath" exception as provided
+ * in the LICENSE file that accompanied this code.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT
+ * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+ * FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License
+ * version 2 for more details (a copy is included in the LICENSE file that
+ * accompanied this code).
+ *
+ * You should have received a copy of the GNU General Public License version
+ * 2 along with this work; if not, write to the Free Software Foundation,
+ * Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA.
+ */
+
+package org.glavo.purefx.internal.glass.win32;
+
+import org.glavo.purefx.internal.glass.win32.internal.Win32EventLoop;
+import org.glavo.purefx.internal.glass.spi.clipboard.ClipboardCapability;
+import org.glavo.purefx.internal.glass.spi.host.SystemAppearanceCapability;
+import org.glavo.purefx.internal.glass.spi.dialog.FileDialogCapability;
+import org.glavo.purefx.internal.glass.spi.host.HostEventLoop;
+import org.glavo.purefx.internal.glass.spi.host.PlatformHost;
+import org.glavo.purefx.internal.glass.spi.host.WindowDescriptor;
+import org.glavo.purefx.internal.glass.spi.surface.WindowSurface;
+import java.util.function.Consumer;
+import org.jetbrains.annotations.NotNullByDefault;
+import org.jetbrains.annotations.Nullable;
+
+/// Owns a Win32 message pump and its windows on the creating platform thread.
+@SuppressWarnings("exports")
+@NotNullByDefault
+public final class Win32PlatformHost implements PlatformHost {
+    /// Stateless shell adapter.
+    private final org.glavo.purefx.internal.glass.win32.internal.Win32DesktopLaunch desktop =
+            new org.glavo.purefx.internal.glass.win32.internal.Win32DesktopLaunch();
+
+    /// Owns the native class, callback and message-only window.
+    private final Win32EventLoop loop;
+
+    /// Requires a Windows platform thread and native access for this module.
+    public Win32PlatformHost() {
+        if (!System.getProperty("os.name").startsWith("Windows")) {
+            throw new UnsupportedOperationException("The Win32 backend requires Windows");
+        }
+        if (Thread.currentThread().isVirtual()) {
+            throw new IllegalStateException("A native message pump requires a platform thread");
+        }
+        loop = new Win32EventLoop();
+    }
+
+    /// Installs the observer for exceptions caught at the native callback boundary.
+    public void setUncaughtUpcallHandler(Consumer<Throwable> handler) {
+        loop.setUncaughtUpcallHandler(handler);
+    }
+
+    /// Returns optional desktop services on the platform thread.
+    @Override
+    public <C> @Nullable C queryCapability(Class<C> capabilityType) {
+        if (capabilityType == org.glavo.purefx.internal.glass.spi.host.DisplayTopologyCapability.class) return capabilityType.cast(loop.displays());
+        if (capabilityType == org.glavo.purefx.internal.glass.spi.capture.ScreenCaptureCapability.class) return capabilityType.cast(loop.capture());
+        if (capabilityType == org.glavo.purefx.internal.glass.spi.host.DesktopLaunchCapability.class) return capabilityType.cast(desktop);
+        if (capabilityType == SystemAppearanceCapability.class) return capabilityType.cast(loop.appearance());
+        if (capabilityType == FileDialogCapability.class) return capabilityType.cast(loop.dialogs());
+        return capabilityType == ClipboardCapability.class ? capabilityType.cast(loop.clipboard()) : null;
+    }
+
+    public int startDrag(org.glavo.purefx.internal.glass.spi.clipboard.DataTransfer data, int actions) {
+        return loop.startDrag(data, actions);
+    }
+
+    /// Sends a scalar input or accessibility message to a live application window.
+    public long sendMessage(long hwnd, int message, long wParam, long lParam) {
+        return loop.sendMessage(hwnd, message, wParam, lParam);
+    }
+
+    /// Posts an asynchronous message to a window owned by this host.
+    public void postMessage(long hwnd, int message, long wParam, long lParam) {
+        loop.postMessage(hwnd, message, wParam, lParam);
+    }
+
+    /// Returns the GraalVM foreign-call metadata required by this backend.
+    public static String foreignMetadata() {
+        return Win32EventLoop.foreignMetadata();
+    }
+
+    /// Stable backend name.
+    @Override
+    public String name() {
+        return "Win32";
+    }
+
+    /// The host's UI-thread dispatcher.
+    @Override
+    public HostEventLoop eventLoop() {
+        return loop;
+    }
+
+    /// Creates an initially hidden but paintable window.
+    @Override
+    public WindowSurface createWindow(WindowDescriptor descriptor) {
+        return loop.createWindow(descriptor);
+    }
+
+    /// Host monotonic time.
+    @Override
+    public long nanoTime() {
+        return System.nanoTime();
+    }
+
+    /// Retires owned windows before releasing the native callback.
+    @Override
+    public void close() {
+        loop.close();
+    }
+}
