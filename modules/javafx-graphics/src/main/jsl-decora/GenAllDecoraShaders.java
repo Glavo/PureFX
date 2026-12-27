@@ -52,6 +52,11 @@ public class GenAllDecoraShaders {
             command[args.length + 1] = name;
             CompileLinearConvolve.main(command);
         }
+        CompileBoxBlur.main(args);
+        CompileZoomRadialBlur.main(args);
+        command[args.length] = "-gpu";
+        command[args.length + 1] = "GaussianBlur";
+        CompileGaussian.main(command);
         writePeerFactory(Path.of(options.outDir));
     }
 

@@ -25,9 +25,6 @@
 
 package com.sun.scenario.effect.compiler;
 
-import com.sun.scenario.effect.compiler.backend.hw.ES2Backend;
-import com.sun.scenario.effect.compiler.backend.hw.HLSLBackend;
-import com.sun.scenario.effect.compiler.backend.hw.MSLBackend;
 import com.sun.scenario.effect.compiler.backend.prism.PrismBackend;
 import com.sun.scenario.effect.compiler.backend.sw.java.JSWBackend;
 import com.sun.scenario.effect.compiler.backend.sw.me.MEBackend;
@@ -56,9 +53,7 @@ import java.util.Map;
 public class JSLC {
 
     public static final int OUT_NONE     = (0 << 0);
-    public static final int OUT_D3D      = (1 << 0);
-    public static final int OUT_ES2      = (1 << 1);
-    public static final int OUT_MTL      = (1 << 2);
+    public static final int OUT_HW_SHADERS = (1 << 0);
     public static final int OUT_JAVA     = (1 << 3);
     public static final int OUT_PRISM    = (1 << 4);
 
@@ -75,7 +70,6 @@ public class JSLC {
     public static final int OUT_HW_PEERS   = OUT_PRISM;
     public static final int OUT_ALL_PEERS  = OUT_SW_PEERS | OUT_HW_PEERS;
 
-    public static final int OUT_HW_SHADERS = OUT_D3D | OUT_ES2 | OUT_MTL;
 
     private static final String rootPkg = "com/sun/scenario/effect";
     public static final STGroup group;
@@ -134,9 +128,6 @@ public class JSLC {
      *   ../decora-prism-ps/build/gensrc/+ rootPkg + /impl/prism/ps
      */
     private static final Map<Integer, String> DEFAULT_INFO_MAP = Map.of(
-        OUT_D3D,        "decora-d3d/build/gensrc/{pkg}/impl/hw/d3d/hlsl/{name}.hlsl",
-        OUT_MTL,        "decora-mtl/build/gensrc/{pkg}/impl/hw/mtl/msl/{name}.metal",
-        OUT_ES2,        "decora-es2/build/gensrc/{pkg}/impl/es2/glsl/{name}.frag",
         OUT_JAVA,       "decora-jsw/build/gensrc/{pkg}/impl/sw/java/JSW{name}Peer.java",
         OUT_PRISM,      "decora-prism-ps/build/gensrc/{pkg}/impl/prism/ps/PPS{name}Peer.java",
         OUT_SSE_JAVA,   "decora-sse/build/gensrc/{pkg}/impl/sw/sse/SSE{name}Peer.java",
@@ -205,37 +196,12 @@ public class JSLC {
         String shaderName = jslcinfo.shaderName;
         if (peerName == null) peerName = shaderName;
 
-        // Compiler
-        if ((outTypes & OUT_D3D) != 0) {
-            File outFile = jslcinfo.getOutputFile(OUT_D3D);
-            if (jslcinfo.force || outOfDate(outFile, sourceTime)) {
-                if (pinfo == null) pinfo = getParserInfo(stream);
-                HLSLBackend hlslBackend = new HLSLBackend(pinfo.parser, pinfo.visitor);
-                hlslBackend.scan(pinfo.program);
-                write(hlslBackend.getShader(), outFile);
-            }
-        }
-
-        if ((outTypes & OUT_ES2) != 0) {
-            File outFile = jslcinfo.getOutputFile(OUT_ES2);
-            if (jslcinfo.force || outOfDate(outFile, sourceTime)) {
-                if (pinfo == null) pinfo = getParserInfo(stream);
-                ES2Backend es2Backend = new ES2Backend(pinfo.parser, pinfo.visitor);
-                es2Backend.scan(pinfo.program);
-                write(es2Backend.getShader(), outFile);
-            }
-        }
-
-        if ((outTypes & OUT_MTL) != 0) {
-            File outFile = jslcinfo.getOutputFile(OUT_MTL);
-            if (jslcinfo.force || outOfDate(outFile, sourceTime)) {
-                if (pinfo == null) pinfo = getParserInfo(stream);
-                MSLBackend mslBackend = new MSLBackend(pinfo.parser, pinfo.visitor);
-                String shaderFileName = outFile.getName().replace(".metal", "");
-                mslBackend.setShaderNameAndHeaderPath(shaderFileName, outFile.getCanonicalPath());
-                mslBackend.scan(pinfo.program);
-                String shader = mslBackend.getShader();
-                write(shader, outFile);
+        if ((outTypes & OUT_HW_SHADERS) != 0) {
+            try (stream) {
+                byte[] source = stream.readAllBytes();
+                java.nio.file.Files.write(java.nio.file.Path.of(jslcinfo.outDir, peerName + ".jsl"), source);
+                if ((outTypes & ~OUT_HW_SHADERS) == 0) return null;
+                pinfo = getParserInfo(new ByteArrayInputStream(source));
             }
         }
 
@@ -357,7 +323,7 @@ public class JSLC {
             String prefix0 = "Usage: java "+prog+" ";
             String prefix1 = "";
             for (int i = 0; i < prefix0.length(); i++) prefix1 += " ";
-            out.println(prefix0+"[-d3d | -es2 | -mtl | -java | -sse | -me | -sw | -hw | -all]");
+            out.println(prefix0+"[-gpu | -java | -sse | -me | -sw | -hw | -all]");
             out.println(prefix1+"[-o <outdir>] [-i <srcdir>] [-t]");
             out.println(prefix1+"[-name <name>] [-ifname <interface name>]");
             if (extraOpts != null) {
@@ -397,12 +363,8 @@ public class JSLC {
             String arg = args[index++];
             if (arg.equals("-force")) {
                 force = true;
-            } else if (arg.equals("-d3d")) {
-                outTypes |= OUT_D3D;
-            } else if (arg.equals("-es2")) {
-                outTypes |= OUT_ES2;
-            } else if (arg.equals("-mtl")) {
-                outTypes |= OUT_MTL;
+            } else if (arg.equals("-gpu")) {
+                outTypes |= OUT_HW_SHADERS;
             } else if (arg.equals("-java")) {
                 outTypes |= OUT_JAVA;
             } else if (arg.equals("-sse")) {

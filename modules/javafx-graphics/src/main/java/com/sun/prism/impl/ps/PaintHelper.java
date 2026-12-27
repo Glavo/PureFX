@@ -25,6 +25,8 @@
 
 package com.sun.prism.impl.ps;
 
+import org.glavo.purefx.internal.prism.shader.PureShaderLayout;
+
 import java.nio.ByteBuffer;
 import java.nio.FloatBuffer;
 import java.util.List;
@@ -305,9 +307,9 @@ class PaintHelper {
             stopVals.put(0f); // unused
         }
         stopVals.rewind();
-        shader.setConstants("fractions", stopVals, 0, MULTI_MAX_FRACTIONS);
+        shader.setConstants(PureShaderLayout.ID_fractions, stopVals, 0, MULTI_MAX_FRACTIONS);
         float index_y = initGradient(paint);
-        shader.setConstant("offset", index_y / MULTI_CACHE_SIZE + HALF_TEXEL_Y);
+        shader.setConstant(PureShaderLayout.ID_offset, index_y / MULTI_CACHE_SIZE + HALF_TEXEL_Y);
 
         // Note that the colors image/texture has already been updated
         // in BaseShaderContext.validatePaintOp()...
@@ -339,7 +341,7 @@ class PaintHelper {
         cy *= yscale;
         fractmul *= xscale;
         clampmul *= xscale;
-        shader.setConstant("content", cx, cy, fractmul, clampmul);
+        shader.setConstant(PureShaderLayout.ID_content, cx, cy, fractmul, clampmul);
 
         // Note that the colors image/texture has already been updated
         // in BaseShaderContext.validatePaintOp()...
@@ -431,8 +433,8 @@ class PaintHelper {
             double wv1 = ray01.getDirectionNoClone().z - ray00.getDirectionNoClone().z;
             double wv2 = ray00.getDirectionNoClone().z;
 
-            shader.setConstant("gradParams", (float)p0, (float)p1, (float)p2, (float)ray00.getOriginNoClone().x);
-            shader.setConstant("perspVec", (float)wv0, (float)wv1, (float)wv2);
+            shader.setConstant(PureShaderLayout.ID_gradParams, (float)p0, (float)p1, (float)p2, (float)ray00.getOriginNoClone().x);
+            shader.setConstant(PureShaderLayout.ID_perspVec, (float)wv0, (float)wv1, (float)wv2);
         } else {
             try {
                 at.invert();
@@ -442,8 +444,8 @@ class PaintHelper {
             p0 = (float)at.getMxx();
             p1 = (float)at.getMxy();
             p2 = (float)at.getMxt();
-            shader.setConstant("gradParams", (float)p0, (float)p1, (float)p2, 0.0f);
-            shader.setConstant("perspVec", 0.0f, 0.0f, 1.0f);
+            shader.setConstant(PureShaderLayout.ID_gradParams, (float)p0, (float)p1, (float)p2, 0.0f);
+            shader.setConstant(PureShaderLayout.ID_perspVec, 0.0f, 0.0f, 1.0f);
         }
 
         setMultiGradient(shader, paint);
@@ -611,21 +613,21 @@ class PaintHelper {
             double wv1 = ray01.getDirectionNoClone().z - ray00.getDirectionNoClone().z;
             double wv2 = ray00.getDirectionNoClone().z;
 
-            shader.setConstant("perspVec", (float) wv0, (float) wv1, (float) wv2);
-            shader.setConstant("m0", (float) p0, (float) p1, (float) p2, (float) ray00.getOriginNoClone().x);
-            shader.setConstant("m1", (float) py0, (float) py1, (float) py2, (float) ray00.getOriginNoClone().y);
+            shader.setConstant(PureShaderLayout.ID_perspVec, (float) wv0, (float) wv1, (float) wv2);
+            shader.setConstant(PureShaderLayout.ID_m0, (float) p0, (float) p1, (float) p2, (float) ray00.getOriginNoClone().x);
+            shader.setConstant(PureShaderLayout.ID_m1, (float) py0, (float) py1, (float) py2, (float) ray00.getOriginNoClone().y);
         } else {
             float m00 = (float) at.getMxx();
             float m01 = (float) at.getMxy();
             float m02 = (float) at.getMxt();
-            shader.setConstant("m0", m00, m01, m02, 0.0f);
+            shader.setConstant(PureShaderLayout.ID_m0, m00, m01, m02, 0.0f);
 
             float m10 = (float) at.getMyx();
             float m11 = (float) at.getMyy();
             float m12 = (float) at.getMyt();
-            shader.setConstant("m1", m10, m11, m12, 0.0f);
+            shader.setConstant(PureShaderLayout.ID_m1, m10, m11, m12, 0.0f);
 
-            shader.setConstant("perspVec", 0.0f, 0.0f, 1.0f);
+            shader.setConstant(PureShaderLayout.ID_perspVec, 0.0f, 0.0f, 1.0f);
         }
 
         // clamp the focus point so that it does not rest on, or outside
@@ -635,7 +637,7 @@ class PaintHelper {
         // pack a few unrelated, precalculated values into a single float4
         float denom = 1.0f - (fd * fd);
         float inv_denom = 1.0f / denom;
-        shader.setConstant("precalc", fd, denom, inv_denom);
+        shader.setConstant(PureShaderLayout.ID_precalc, fd, denom, inv_denom);
 
         setMultiGradient(shader, paint);
     }
@@ -704,7 +706,7 @@ class PaintHelper {
         // pack a few unrelated, precalculated values into a single float4
         float denom = 1.0f - (fd * fd);
         float inv_denom = 1.0f / denom;
-        shader.setConstant("precalc", fd, denom, inv_denom);
+        shader.setConstant(PureShaderLayout.ID_precalc, fd, denom, inv_denom);
 
         setTextureGradient(shader, paint);
 
@@ -818,27 +820,27 @@ class PaintHelper {
             double wv1 = ray01.getDirectionNoClone().z - ray00.getDirectionNoClone().z;
             double wv2 = ray00.getDirectionNoClone().z;
 
-            shader.setConstant("perspVec", (float)wv0, (float)wv1, (float)wv2);
-            shader.setConstant("xParams", (float)p0, (float)p1, (float)p2, (float)ray00.getOriginNoClone().x);
-            shader.setConstant("yParams", (float)py0, (float)py1, (float)py2, (float)ray00.getOriginNoClone().y);
+            shader.setConstant(PureShaderLayout.ID_perspVec, (float)wv0, (float)wv1, (float)wv2);
+            shader.setConstant(PureShaderLayout.ID_xParams, (float)p0, (float)p1, (float)p2, (float)ray00.getOriginNoClone().x);
+            shader.setConstant(PureShaderLayout.ID_yParams, (float)py0, (float)py1, (float)py2, (float)ray00.getOriginNoClone().y);
         } else {
             float m00 = (float)at.getMxx();
             float m01 = (float)at.getMxy();
             float m02 = (float)at.getMxt();
-            shader.setConstant("xParams", m00, m01, m02, 0.0f);
+            shader.setConstant(PureShaderLayout.ID_xParams, m00, m01, m02, 0.0f);
 
             float m10 = (float)at.getMyx();
             float m11 = (float)at.getMyy();
             float m12 = (float)at.getMyt();
-            shader.setConstant("yParams", m10, m11, m12, 0.0f);
-            shader.setConstant("perspVec", 0.0f, 0.0f, 1.0f);
+            shader.setConstant(PureShaderLayout.ID_yParams, m10, m11, m12, 0.0f);
+            shader.setConstant(PureShaderLayout.ID_perspVec, 0.0f, 0.0f, 1.0f);
         }
 
         cx /= texw;
         cy /= texh;
         cw /= texw;
         ch /= texh;
-        shader.setConstant("content", cx, cy, cw, ch);
+        shader.setConstant(PureShaderLayout.ID_content, cx, cy, cw, ch);
     }
 
     static AffineBase getImagePatternTx(ShaderGraphics g,
@@ -909,7 +911,7 @@ class PaintHelper {
         cy /= texh;
         cw /= texw;
         ch /= texh;
-        shader.setConstant("content", cx, cy, cw, ch);
+        shader.setConstant(PureShaderLayout.ID_content, cx, cy, cw, ch);
 
         return ret;
     }

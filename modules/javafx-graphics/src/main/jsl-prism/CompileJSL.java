@@ -25,28 +25,8 @@
 
 import com.sun.scenario.effect.compiler.JSLC;
 import com.sun.scenario.effect.compiler.JSLC.JSLCInfo;
-import com.sun.scenario.effect.compiler.JSLParser;
-import com.sun.scenario.effect.compiler.model.BaseType;
-import com.sun.scenario.effect.compiler.model.Qualifier;
-import com.sun.scenario.effect.compiler.model.Variable;
-import com.sun.scenario.effect.compiler.tree.JSLVisitor;
-import com.sun.scenario.effect.compiler.tree.ProgramUnit;
-import com.sun.scenario.effect.compiler.tree.TreeScanner;
-import com.sun.scenario.effect.compiler.tree.VariableExpr;
-import java.io.BufferedReader;
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.io.Reader;
-import java.util.Map;
-import org.stringtemplate.v4.ST;
-import org.stringtemplate.v4.STGroup;
-import org.stringtemplate.v4.STGroupFile;
-
-import static java.nio.charset.StandardCharsets.UTF_8;
-
+import java.nio.file.Files;
 /**
  * This class is only used at build time to generate EffectPeer
  * implementations from JSL definitions, and shouldn't be included in the
@@ -419,39 +399,11 @@ public class CompileJSL {
         throws Exception
     {
         jslcinfo.shaderName = name;
-        JSLC.ParserInfo pinfo = JSLC.compile(jslcinfo, source, sourcetime);
-
-        File outFile = jslcinfo.getOutputFile("prism-ps/build/gensrc/{pkg}/shader/{name}_Loader.java");
-        if (JSLC.outOfDate(outFile, sourcetime)) {
-            if (pinfo == null) pinfo = JSLC.getParserInfo(source);
-            PrismLoaderBackend loaderBackend = new PrismLoaderBackend(pinfo.visitor, pinfo.program);
-            JSLC.write(loaderBackend.getGlueCode(name), outFile);
-        }
-    }
-
-    private static String readStream(InputStream in) {
-        StringBuilder sb = new StringBuilder(1024);
-        BufferedReader reader = new BufferedReader(new InputStreamReader(in));
-        try {
-            char[] chars = new char[1024];
-            int numRead = 0;
-            while ((numRead = reader.read(chars)) > -1) {
-                sb.append(String.valueOf(chars, 0, numRead));
-            }
-        } catch (IOException e) {
-            System.err.println("Error reading stream");
-        } finally {
-            try {
-                reader.close();
-            } catch (IOException e) {
-                System.err.println("Error closing reader");
-            }
-        }
-        return sb.toString();
+        JSLC.compile(jslcinfo, source, sourcetime);
     }
 
     private static String readFile(File file) throws Exception {
-        return readStream(new FileInputStream(file));
+        return Files.readString(file.toPath());
     }
 
     private static String readShaderFile(JSLCInfo jslcinfo, String name)
@@ -466,10 +418,6 @@ public class CompileJSL {
 
     public static void main(String[] args) throws Exception {
         JSLCInfo jslcinfo = new JSLCInfo();
-        Map<Integer, String> nameMap = jslcinfo.outNameMap;
-        nameMap.put(JSLC.OUT_D3D, "prism-d3d/build/gensrc/{pkg}/d3d/hlsl/{name}.hlsl");
-        nameMap.put(JSLC.OUT_ES2, "prism-es2/build/gensrc/{pkg}/es2/glsl/{name}.frag");
-        nameMap.put(JSLC.OUT_MTL, "prism-mtl/build/gensrc/{pkg}/mtl/msl/{name}.metal");
         jslcinfo.parseAllArgs(args);
 
         boolean alphaTest = false;
@@ -502,61 +450,10 @@ public class CompileJSL {
             compileMaskTexture(jslcinfo, "RGB", alphaTest);
             compileMaskTexture(jslcinfo, "Super", alphaTest);
             compileSolidTexture(jslcinfo, "YV12", alphaTest);
+            compileSolidTexture(jslcinfo, "YUV422", alphaTest);
+            compileSolidTexture(jslcinfo, "YUV444", alphaTest);
             compileSolidTexture(jslcinfo, "FirstPassLCD", alphaTest);
             compileLCDShader(jslcinfo, "SecondPassLCD", alphaTest);
-        }
-    }
-}
-
-class PrismLoaderBackend extends TreeScanner {
-    private JSLVisitor visitor;
-    private int maxTexCoordIndex = -1;
-    private boolean isPixcoordReferenced = false;
-
-    public PrismLoaderBackend(JSLVisitor visitor, ProgramUnit program) {
-        this.visitor = visitor;
-        scan(program);
-    }
-
-    private ST getTemplate(String type) {
-        STGroup group = new STGroupFile(getClass().getResource(type + "Glue.stg"), UTF_8.displayName(), '$', '$');
-        return group.getInstanceOf("glue");
-    }
-
-    public String getGlueCode(String shaderName) {
-        Map<String, Variable> vars = visitor.getSymbolTable().getGlobalVariables();
-        StringBuilder samplerInit = new StringBuilder();
-        StringBuilder paramInit = new StringBuilder();
-
-        for (Variable v : vars.values()) {
-            if (v.getQualifier() == Qualifier.PARAM) {
-                String vname = v.getName();
-                if (v.getType().getBaseType() == BaseType.SAMPLER) {
-                    samplerInit.append("samplers.put(\"" + vname + "\", " + v.getReg() + ");\n");
-                } else {
-                    paramInit.append("params.put(\"" + vname + "\", " + v.getReg() + ");\n");
-                }
-            }
-        }
-
-        ST glue = getTemplate("PrismLoader");
-        glue.add("shaderName", shaderName);
-        glue.add("samplerInit", samplerInit.toString());
-        glue.add("paramInit", paramInit.toString());
-        glue.add("maxTexCoordIndex", maxTexCoordIndex);
-        glue.add("isPixcoordUsed", isPixcoordReferenced);
-        return glue.render();
-    }
-
-    @Override
-    public void visitVariableExpr(VariableExpr e) {
-        String varName = e.getVariable().getName();
-        if (varName.equals("pixcoord")) {
-            isPixcoordReferenced = true;
-        } else if (varName.equals("pos0")) {
-            maxTexCoordIndex = Math.max(maxTexCoordIndex, 0);
-        } else if (varName.equals("pos1")) {
-            maxTexCoordIndex = Math.max(maxTexCoordIndex, 1);
         }
     }
 }

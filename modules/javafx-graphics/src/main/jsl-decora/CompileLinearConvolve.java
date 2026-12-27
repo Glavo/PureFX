@@ -44,12 +44,12 @@ public class CompileLinearConvolve {
         String base = CompileJSL.readFile(baseFile);
         long basetime = baseFile.lastModified();
 
-        jslcinfo.outTypes = (outTypes & JSLC.OUT_HW_PEERS);
+        jslcinfo.outTypes = (outTypes & (JSLC.OUT_HW_PEERS | JSLC.OUT_HW_SHADERS));
         jslcinfo.peerName = name;
         jslcinfo.genericsName = "LinearConvolveRenderState";
         jslcinfo.interfaceName = null; // "LinearConvolvePeer";
         int peersize = MAX_COMPILED_KERNEL_SIZE / 4;
-        String genericbase = String.format(base, peersize, 0);
+        String genericbase = String.format(base, peersize, peersize);
         JSLC.compile(jslcinfo, genericbase, basetime);
     }
 

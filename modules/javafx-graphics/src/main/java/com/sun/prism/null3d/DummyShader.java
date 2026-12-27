@@ -61,43 +61,43 @@ public class DummyShader extends DummyResource implements Shader {
 
 
     @Override
-    public void setConstant(String name, int i0) {
+    public void setConstant(int id, int i0) {
     }
 
     @Override
-    public void setConstant(String name, int i0, int i1) {
+    public void setConstant(int id, int i0, int i1) {
     }
 
     @Override
-    public void setConstant(String name, int i0, int i1, int i2) {
+    public void setConstant(int id, int i0, int i1, int i2) {
     }
 
     @Override
-    public void setConstant(String name, int i0, int i1, int i2, int i3) {
+    public void setConstant(int id, int i0, int i1, int i2, int i3) {
     }
 
     @Override
-    public void setConstants(String name, IntBuffer buf, int off, int count) {
+    public void setConstants(int id, IntBuffer buf, int off, int count) {
     }
 
     @Override
-    public void setConstant(String name, float f0) {
+    public void setConstant(int id, float f0) {
     }
 
     @Override
-    public void setConstant(String name, float f0, float f1) {
+    public void setConstant(int id, float f0, float f1) {
     }
 
     @Override
-    public void setConstant(String name, float f0, float f1, float f2) {
+    public void setConstant(int id, float f0, float f1, float f2) {
     }
 
     @Override
-    public void setConstant(String name, float f0, float f1, float f2, float f3) {
+    public void setConstant(int id, float f0, float f1, float f2, float f3) {
     }
 
     @Override
-    public void setConstants(String name, FloatBuffer buf, int off, int count) {
+    public void setConstants(int id, FloatBuffer buf, int off, int count) {
     }
 
 

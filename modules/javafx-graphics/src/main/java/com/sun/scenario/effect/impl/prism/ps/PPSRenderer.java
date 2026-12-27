@@ -26,7 +26,6 @@
 package com.sun.scenario.effect.impl.prism.ps;
 
 import java.nio.FloatBuffer;
-import java.util.Map;
 import com.sun.glass.ui.Screen;
 import com.sun.javafx.geom.Rectangle;
 import com.sun.javafx.geom.transform.BaseTransform;
@@ -42,7 +41,6 @@ import com.sun.prism.ResourceFactoryListener;
 import com.sun.prism.Texture;
 import com.sun.prism.Texture.Usage;
 import com.sun.prism.Texture.WrapMode;
-import com.sun.prism.impl.PrismSettings;
 import com.sun.prism.ps.Shader;
 import com.sun.prism.ps.ShaderFactory;
 import com.sun.scenario.effect.Effect.AccelType;
@@ -247,22 +245,8 @@ public class PPSRenderer extends PrRenderer {
         prismTex.update(img);
     }
 
-    public Shader createShader(String name,
-                               Map<String, Integer> samplers,
-                               Map<String, Integer> params,
-                               boolean isPixcoordUsed)
-    {
-        if (!validate()) {
-            return null;
-        }
-        if (PrismSettings.verbose) {
-            System.out.println("PPSRenderer: scenario.effect - createShader: " + name);
-        }
-        int maxTexCoordIndex = samplers.keySet().size()-1;
-        ShaderFactory factory = (ShaderFactory)rf;
-        return factory.createShader(name, samplers, params,
-                                    maxTexCoordIndex,
-                                    isPixcoordUsed, false);
+    public Shader createShader(String name) {
+        return validate() ? ((ShaderFactory) rf).createStockShader(name) : null;
     }
 
     @Override

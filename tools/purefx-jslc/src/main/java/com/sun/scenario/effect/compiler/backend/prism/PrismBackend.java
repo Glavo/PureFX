@@ -37,7 +37,6 @@ import com.sun.scenario.effect.compiler.tree.GlueBlock;
 import com.sun.scenario.effect.compiler.tree.JSLVisitor;
 import com.sun.scenario.effect.compiler.tree.ProgramUnit;
 import com.sun.scenario.effect.compiler.tree.TreeScanner;
-import com.sun.scenario.effect.compiler.tree.VariableExpr;
 import org.stringtemplate.v4.ST;
 import org.stringtemplate.v4.STGroup;
 import org.stringtemplate.v4.STGroupFile;
@@ -51,7 +50,6 @@ public class PrismBackend extends TreeScanner {
     private JSLParser parser;
     private JSLVisitor visitor;
     private StringBuilder usercode = new StringBuilder();
-    private boolean isPixcoordReferenced = false;
 
     public PrismBackend(JSLParser parser, JSLVisitor visitor, ProgramUnit program) {
         this.parser = parser;
@@ -73,38 +71,34 @@ public class PrismBackend extends TreeScanner {
         StringBuilder genericsDecl = new StringBuilder();
         StringBuilder interfaceDecl = new StringBuilder();
         StringBuilder samplerLinear = new StringBuilder();
-        StringBuilder samplerInit = new StringBuilder();
-        StringBuilder paramInit = new StringBuilder();
         StringBuilder paramUpdate = new StringBuilder();
 
         for (Variable v : vars.values()) {
             if (v.getQualifier() == Qualifier.PARAM) {
                 String vname = v.getName();
                 if (v.getType().getBaseType() == BaseType.SAMPLER) {
-                    samplerInit.append("samplers.put(\"" + vname + "\", " + v.getReg() + ");\n");
                     if (v.getType() == Type.LSAMPLER || v.getType() == Type.FSAMPLER) {
                         samplerLinear.append("case " + v.getReg() + ":\n");
                         samplerLinear.append("    return true;\n");
                     }
                 } else {
                     String accName = v.getAccessorName();
-                    paramInit.append("params.put(\"" + vname + "\", " + v.getReg() + ");\n");
                     if (v.isArray()) {
-                        paramUpdate.append("shader.setConstants(\"" + vname);
-                        paramUpdate.append("\", " + accName + "(), 0, ");
+                        paramUpdate.append("shader.setConstants(PureShaderLayout.ID_" + vname);
+                        paramUpdate.append(", " + accName + "(), 0, ");
                         paramUpdate.append(accName + "ArrayLength());\n");
                     } else if (v.getType().isVector()) {
                         paramUpdate.append(v.getType().getBaseType().toString());
                         paramUpdate.append("[] " + vname + "_tmp = ");
                         paramUpdate.append(accName + "();\n");
-                        paramUpdate.append("shader.setConstant(\"" + vname + "\"");
+                        paramUpdate.append("shader.setConstant(PureShaderLayout.ID_" + vname);
                         for (int i = 0; i < v.getType().getNumFields(); i++) {
                             paramUpdate.append(", " + vname + "_tmp[" + i + "]");
                         }
                         paramUpdate.append(");\n");
                     } else {
-                        paramUpdate.append("shader.setConstant(\"" + vname);
-                        paramUpdate.append("\", " + accName + "());\n");
+                        paramUpdate.append("shader.setConstant(PureShaderLayout.ID_" + vname);
+                        paramUpdate.append(", " + accName + "());\n");
                     }
                 }
             }
@@ -138,10 +132,7 @@ public class PrismBackend extends TreeScanner {
         glue.add("interfaceDecl", interfaceDecl.toString());
         glue.add("usercode", usercode.toString());
         glue.add("samplerLinear", samplerLinear.toString());
-        glue.add("samplerInit", samplerInit.toString());
-        glue.add("paramInit", paramInit.toString());
         glue.add("paramUpdate", paramUpdate.toString());
-        glue.add("isPixcoordUsed", isPixcoordReferenced);
         return glue.render();
     }
 
@@ -150,11 +141,4 @@ public class PrismBackend extends TreeScanner {
         usercode.append(b.getText());
     }
 
-    @Override
-    public void visitVariableExpr(VariableExpr e) {
-        String varName = e.getVariable().getName();
-        if (varName.equals("pixcoord")) {
-            isPixcoordReferenced = true;
-        }
-    }
 }

@@ -25,6 +25,8 @@
 
 package com.sun.prism.impl.ps;
 
+import org.glavo.purefx.internal.prism.shader.PureShaderLayout;
+
 import com.sun.javafx.font.FontResource;
 import com.sun.javafx.font.FontStrike;
 import com.sun.javafx.font.Metrics;
@@ -289,8 +291,8 @@ public abstract class BaseShaderGraphics
             crScaleX = calculateScaleFactor(chromaWidth, crTex.getPhysicalWidth());
             crScaleY = calculateScaleFactor(chromaHeight, crTex.getPhysicalHeight());
 
-            shader.setConstant("lumaAlphaScale", lumaScaleX, lumaScaleY, alphaScaleX, alphaScaleY);
-            shader.setConstant("cbCrScale", cbScaleX, cbScaleY, crScaleX, crScaleY);
+            shader.setConstant(PureShaderLayout.ID_lumaAlphaScale, lumaScaleX, lumaScaleY, alphaScaleX, alphaScaleY);
+            shader.setConstant(PureShaderLayout.ID_cbCrScale, cbScaleX, cbScaleY, crScaleX, crScaleY);
 
             float tx1 = sx1 / imgWidth;
             float ty1 = sy1 / imgHeight;
@@ -867,11 +869,11 @@ public abstract class BaseShaderGraphics
                                             rx, ry, rw, rh,
                                             oarcw, oarch,
                                             ivalw, ivalh, 0, 0);
-                shader.setConstant("oinvarcradii", oarcw, oarch);
+                shader.setConstant(PureShaderLayout.ID_oinvarcradii, oarcw, oarch);
                 if (type == MaskType.DRAW_ROUNDRECT) {
-                    shader.setConstant("iinvarcradii", ivalw, ivalh);
+                    shader.setConstant(PureShaderLayout.ID_iinvarcradii, ivalw, ivalh);
                 } else if (type == MaskType.DRAW_SEMIROUNDRECT) {
-                    shader.setConstant("idim", ivalw, ivalh);
+                    shader.setConstant(PureShaderLayout.ID_idim, ivalw, ivalh);
                 }
                 pwdist = flatw;
                 phdist = flath;
@@ -901,7 +903,7 @@ public abstract class BaseShaderGraphics
                 context.validatePaintOp(this, rendertx, type,
                                         rx, ry, rw, rh,
                                         idimw, idimh, 0f, 0f, 0f, 0f);
-            shader.setConstant("idim", idimw, idimh);
+            shader.setConstant(PureShaderLayout.ID_idim, idimw, idimh);
         } else if (type == MaskType.FILL_ELLIPSE) {
             if (Math.abs(pwdist - phdist) < .01) {
                 type = MaskType.FILL_CIRCLE;
@@ -1195,7 +1197,7 @@ public abstract class BaseShaderGraphics
                 context.validatePaintOp(this, IDENT, MaskType.ALPHA_TEXTURE_DIFF,
                                         rTex, x, y, w, h,
                                         offsetx, offsety, 0, 0, 0, 0);
-            shader.setConstant("innerOffset", offsetx, offsety);
+            shader.setConstant(PureShaderLayout.ID_innerOffset, offsetx, offsety);
             AffineBase paintTx = getPaintTextureTx(IDENT, shader, x, y, w, h);
             float mxx_x0 = mxx * x0, myx_x0 = myx * x0;
             float mxy_y0 = mxy * y0, myy_y0 = myy * y0;
@@ -1273,7 +1275,7 @@ public abstract class BaseShaderGraphics
             context.validatePaintOp(this, xform, MaskType.ALPHA_TEXTURE_DIFF,
                                     rTex, x, y, w, h,
                                     offsetx, offsety, 0, 0, 0, 0);
-        shader.setConstant("innerOffset", offsetx, offsety);
+        shader.setConstant(PureShaderLayout.ID_innerOffset, offsetx, offsety);
         AffineBase paintTx = getPaintTextureTx(IDENT, shader, x, y, w, h);
         if (paintTx != null) {
             paintTx.translate(-mxt, -myt);
@@ -2123,7 +2125,7 @@ public abstract class BaseShaderGraphics
                                                 cacheTex, false, textColor);
 
             float unitXCoord = 1.0f / cacheTex.getPhysicalWidth();
-            shader.setConstant("gamma", gamma, invgamma, unitXCoord);
+            shader.setConstant(PureShaderLayout.ID_gamma, gamma, invgamma, unitXCoord);
             setCompositeMode(blendMode); // Restore composite mode
         } else {
             context.validatePaintOp(this, IDENT, cacheTex, bx, by, bw, bh);
