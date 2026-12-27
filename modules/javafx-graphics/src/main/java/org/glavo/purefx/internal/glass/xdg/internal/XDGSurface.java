@@ -51,7 +51,9 @@ public abstract class XDGSurface implements Surface, SoftwarePresentCapability, 
     protected final XDGEventLoop loop;
     private boolean enabled = true;
 
-    public final void setEnabled(boolean enabled) {
+    protected final boolean isEnabled() { return enabled; }
+
+    public void setEnabled(boolean enabled) {
         this.enabled = enabled;
         setClickThrough(!enabled);
     }

@@ -46,8 +46,21 @@ final class XCBWindowSurface extends XCBSurface implements WindowSurface, Window
     private boolean resizable;
     private int minW, minH, maxW, maxH;
 
+    private boolean focusable = true;
+
     @Override public void setFocusable(boolean value) {
-        api.words(id, "WM_HINTS", 35, 1, value ? 1 : 0, 0, 0, 0, 0, 0, 0, 0);
+        focusable = value;
+        updateInputHint();
+    }
+
+    @Override public void setEnabled(boolean value) {
+        super.setEnabled(value);
+        updateInputHint();
+    }
+
+    private void updateInputHint() {
+        // A window blocked by a modal dialog cannot accept input on reactivation.
+        api.words(id, "WM_HINTS", 35, 1, focusable && isEnabled() ? 1 : 0, 0, 0, 0, 0, 0, 0, 0);
     }
 
     @Override public void setOwner(long handle) {

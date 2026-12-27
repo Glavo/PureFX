@@ -260,7 +260,7 @@ public final class PureGlassWindow extends Window implements SurfaceEventListene
         surface.setFocusable(value);
     }
     @Override protected boolean _requestFocus(long ptr, int event) {
-        if (closing || !focusable || event == WindowEvent.FOCUS_LOST) return false;
+        if (closing || !isEnabled() || !focusable || event == WindowEvent.FOCUS_LOST) return false;
         surface.requestFocus();
         return true;
     }
