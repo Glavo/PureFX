@@ -169,7 +169,10 @@ class ViewScene extends GlassScene {
 
     @Override
     public void finishInputMethodComposition() {
-        platformView.finishInputMethodComposition();
+        // The owner can already be gone when the last popup releases its input method.
+        if (platformView != null && !platformView.isClosed()) {
+            platformView.finishInputMethodComposition();
+        }
     }
 
     @Override

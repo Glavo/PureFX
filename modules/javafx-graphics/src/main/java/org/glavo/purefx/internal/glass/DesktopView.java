@@ -59,7 +59,16 @@ final class DesktopView extends View {
         }
     }
 
+    private boolean pointerInside;
+    private int mouseX, mouseY;
+
     void detach() {
+        if (pointerInside && owner != null && !isClosed()) {
+            pointerInside = false;
+            notifyMouse(MouseEvent.EXIT, MouseEvent.BUTTON_NONE, mouseX, mouseY,
+                    owner.getX() + owner.clientX() + mouseX, owner.getY() + owner.clientY() + mouseY,
+                    0, false, false);
+        }
         if (ime != null && owner.surface.lifecycleState() != SurfaceLifecycleState.CLOSED) {
             ime.setListener(null);
             ime.setActive(false, IMEInputMode.TEXT);
@@ -183,7 +192,7 @@ final class DesktopView extends View {
         }
         if (action == HostPointerAction.SCROLL) {
             notifyScroll(x, y, ax, ay, -event.scrollDeltaX() / 48, -event.scrollDeltaY() / 48, mods,
-                    3, 3, 3, 3, 48, 48);
+                    3, 3, 3, 3, 40, 40);
             return;
         }
         if (action == HostPointerAction.MAGNIFY || action == HostPointerAction.ROTATE) {
@@ -224,6 +233,9 @@ final class DesktopView extends View {
             default -> MouseEvent.BUTTON_NONE;
         };
         boolean popup = button == MouseEvent.BUTTON_RIGHT && action == HostPointerAction.UP;
+        pointerInside = type != MouseEvent.EXIT;
+        mouseX = x;
+        mouseY = y;
         notifyMouse(type, button, x, y, ax, ay, mods, popup, false);
         if (popup && owner != null) notifyMenu(x, y, ax, ay, false);
     }
@@ -233,7 +245,10 @@ final class DesktopView extends View {
         editing = active;
         if (ime == null) return;
         ime.setActive(active, IMEInputMode.TEXT);
-        if (active) anchor();
+        // Editors can still be installing their input method requests during focus transfer.
+        if (active) Application.invokeLater(() -> {
+            if (editing) anchor();
+        });
     }
 
     private void anchor() {
