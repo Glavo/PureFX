@@ -82,6 +82,8 @@ fun systemTest(name: String, configure: Test.() -> Unit) = tasks.register<Test>(
     jvmArgumentProviders.add(paths)
     jvmArgs("--enable-native-access=javafx.graphics,ALL-UNNAMED")
     systemProperty("prism.order", backend.get())
+    systemProperty("purefx.robot.waylandCapture",
+        providers.gradleProperty("purefx.robot.waylandCapture").orElse("false").get())
     if (providers.gradleProperty("purefx.system.screenshots").orNull == "true") {
         systemProperty("junit.jupiter.extensions.autodetection.enabled", "true")
         systemProperty("purefx.system.screenshots", "true")

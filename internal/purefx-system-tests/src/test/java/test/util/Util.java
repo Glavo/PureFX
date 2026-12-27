@@ -421,11 +421,7 @@ public class Util {
     }
 
 
-    /**
-     * Checks if the system is running Linux with the Wayland server.
-     *
-     * @return true if running on Wayland, false otherwise
-     */
+    /** Whether the selected Glass backend uses Wayland. */
     public static boolean isOnWayland() {
         if (!PlatformUtil.isLinux() && !"FreeBSD".equals(System.getProperty("os.name"))) return false;
         return switch (System.getProperty("purefx.xdg.backend", "auto")) {
@@ -440,7 +436,7 @@ public class Util {
     }
 
     public static boolean supportsScreenCapture() {
-        return !isOnWayland();
+        return !isOnWayland() || Boolean.getBoolean("purefx.robot.waylandCapture");
     }
 
     /**
