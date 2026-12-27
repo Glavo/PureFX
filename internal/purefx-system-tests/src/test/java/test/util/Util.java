@@ -26,7 +26,13 @@
 package test.util;
 
 import static org.junit.jupiter.api.Assertions.fail;
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
+import java.io.File;
+import java.io.FileReader;
+import java.io.FileWriter;
 import java.io.IOException;
+import java.net.URL;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -34,8 +40,16 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import javafx.application.Application;
 import javafx.application.Platform;
+import javafx.geometry.Rectangle2D;
+import javafx.scene.input.MouseButton;
+import javafx.scene.Node;
+import javafx.scene.Scene;
+import javafx.scene.layout.Region;
+import javafx.scene.robot.Robot;
+import javafx.stage.Screen;
 import javafx.stage.Window;
 import org.junit.jupiter.api.Assertions;
+import com.sun.javafx.PlatformUtil;
 
 /**
  * Utility methods for life-cycle testing
@@ -168,28 +182,39 @@ public class Util {
             String testPldrName,
             String[] jvmArgs) throws IOException {
 
-        var cmd = new ArrayList<String>();
+        final ArrayList<String> cmd = new ArrayList<>();
         cmd.add(java.nio.file.Path.of(System.getProperty("java.home"), "bin", "java").toString());
-        cmd.add("--enable-native-access=ALL-UNNAMED");
+        cmd.add("--enable-native-access=javafx.graphics,ALL-UNNAMED");
         cmd.add("-Dprism.order=" + System.getProperty("prism.order", "sw"));
         String backend = System.getProperty("purefx.xdg.backend");
         if (backend != null) cmd.add("-Dpurefx.xdg.backend=" + backend);
-        if (jvmArgs != null) cmd.addAll(List.of(jvmArgs));
+        if (!testAppName.startsWith("--module=")) {
+            cmd.add("--module-path=" + System.getProperty("purefx.system.modulePath"));
+            cmd.add("--add-modules=ALL-MODULE-PATH");
+        }
+        cmd.add("--add-exports=javafx.graphics/com.sun.javafx.application=ALL-UNNAMED");
+        cmd.add("--add-exports=javafx.controls/com.sun.javafx.scene.control=ALL-UNNAMED");
         cmd.add("-cp");
         cmd.add(System.getProperty("purefx.system.classpath"));
-        cmd.add(Child.class.getName());
+        if (testPldrName != null) cmd.add("-Djavafx.preloader=" + testPldrName);
+        if (jvmArgs != null) cmd.addAll(List.of(jvmArgs));
+        if (testAppName.endsWith(".jar")) cmd.add("-jar");
         cmd.add(testAppName);
         return cmd;
     }
 
-    // Launch on the class path without relying on the JDK's JavaFX module launcher.
-    public static final class Child {
-        public static void main(String[] args) throws Exception {
-            Class.forName(args[0]).getMethod("main", String[].class)
-                    .invoke(null, (Object) java.util.Arrays.copyOfRange(args, 1, args.length));
-        }
-    }
-
+    /**
+     * Launches an FX application, at the same time ensuring that it has been
+     * actually launched within {@link #STARTUP_TIMEOUT} (15 seconds).
+     * <p>
+     * The application being started must call {@link CountdownLatch#countDown()} once to signal
+     * its successful start (for example, by setting a handler for {@link javafx.stage.WindowEvent.WINDOW_SHOWN} event
+     * on its primary Stage).
+     *
+     * @param startupLatch - a latch used to communicate successful start of the application
+     * @param applicationClass - application to launch
+     * @param args - command line arguments
+     */
     public static <T extends Application> void launch (
             CountDownLatch startupLatch,
             Class<T> applicationClass,
@@ -275,4 +300,131 @@ public class Util {
     /**
      * Makes double click of the mouse left button.
      */
+    public static void doubleClick(Robot robot) {
+        runAndWait(() -> {
+            robot.mouseClick(MouseButton.PRIMARY);
+        });
+        sleep(50);
+        runAndWait(() -> {
+            robot.mouseClick(MouseButton.PRIMARY);
+        });
+    }
+
+    /**
+     * Moves the cursor outside of the Stage to avoid it interfering with Robot tests.
+     * The cursor is moved to a point close to the lower right corner of the primary screen,
+     * avoiding any areas occupied by dock, tray, or Active Corners.
+     * <p>
+     * This method can be called from any thread.
+     */
+    public static void parkCursor(Robot robot) {
+        Runnable park = () -> {
+            Rectangle2D r = Screen.getPrimary().getVisualBounds();
+            double activeCornersMargin = 5.0;
+            double x = r.getMaxX() - activeCornersMargin;
+            double y = r.getMaxY() - activeCornersMargin;
+            robot.mouseMove(x, y);
+        };
+
+        if (Platform.isFxApplicationThread()) {
+            park.run();
+        } else {
+            runAndWait(park);
+        }
+    }
+
+    /**
+     * Triggers and waits for 10 pulses to complete in the specified scene.
+     */
+    public static void waitForIdle(Scene scene) {
+        waitForIdle(scene, 10);
+    }
+
+    /**
+     * Triggers and waits for specified number of pulses (pulseCount)
+     * to complete in the specified scene.
+     */
+    public static void waitForIdle(Scene scene, int pulseCount) {
+        CountDownLatch latch = new CountDownLatch(pulseCount);
+        Runnable pulseListener = () -> {
+            latch.countDown();
+            Platform.requestNextPulse();
+        };
+
+        runAndWait(() -> {
+            scene.addPostLayoutPulseListener(pulseListener);
+        });
+
+        try {
+            Platform.requestNextPulse();
+            waitForLatch(latch, TIMEOUT, "Timeout waiting for post layout pulse");
+        } finally {
+            runAndWait(() -> {
+                scene.removePostLayoutPulseListener(pulseListener);
+            });
+        }
+    }
+
+    /** returns true if scaleX of the specified Node is not integer */
+    public static boolean isFractionalScaleX(Node n) {
+        double scale = n.getScene().getWindow().getRenderScaleX();
+        return isFractional(scale);
+    }
+
+    private static boolean isFractional(double x) {
+        return x != Math.rint(x);
+    }
+
+    /**
+     * Returns the tolerance which should be used when comparing values,
+     * when {@link Region#isSnapToPixel()} returns true and the scale can
+     * be determined from the region's parent {@code Window}.
+     * This amount equals to half of screen pixel converted to logical coordinates.
+     * When scale cannot be determined it is assumed to be 0.5.
+     * Otherwise, returns 0.0.
+     *
+     * @param r the region in question
+     * @return the tolerance value
+     */
+    public static double getTolerance(Region r) {
+        if (r.isSnapToPixel()) {
+            Scene scene = r.getScene();
+            if (scene != null) {
+                Window win = scene.getWindow();
+                if (win != null) {
+                    // x and y usually have the same scale, so we'll use x
+                    double scale = win.getRenderScaleX();
+                    // distance between pixels in the local (unscaled) coordinates is (1 / scale)
+                    return 0.5 / scale;
+                }
+            }
+            // when the scale cannot be determited
+            return 0.5;
+        }
+        return 0.0;
+    }
+
+
+    /**
+     * Checks if the system is running Linux with the Wayland server.
+     *
+     * @return true if running on Wayland, false otherwise
+     */
+    public static boolean isOnWayland() {
+        if (!PlatformUtil.isLinux()) return false;
+
+        String waylandDisplay = System.getenv("WAYLAND_DISPLAY");
+        return waylandDisplay != null && !waylandDisplay.isEmpty();
+    }
+
+    /**
+     * Returns true if two pixel values are "near", i.e. the distance between them is less than
+     * an arbitrarily chosen constant (0.1).
+     * @param a the first coordinate
+     * @param b the second coordinate
+     * @return true if two coordinates are near
+     */
+    public static boolean isNear(double a, double b) {
+        return Math.abs(a - b) < 0.1;
+    }
 }

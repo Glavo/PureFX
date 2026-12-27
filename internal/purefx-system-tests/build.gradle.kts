@@ -18,24 +18,94 @@
  * Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA.
  */
 
+import purefx.ModuleArguments
+import purefx.ModulePatch
+
 plugins {
     id("purefx.java-plain")
 }
 
-dependencies {
-    testImplementation(project(":javafx-controls"))
-    testImplementation(project(":javafx-swing"))
+// The AWT integration tests use sun.awt.datatransfer.
+purefxJava.useReleaseFlag.set(false)
+tasks.withType<JavaCompile>().configureEach {
+    sourceCompatibility = "25"
+    targetCompatibility = "25"
+    options.compilerArgs.add("-Xlint:-options")
+}
+
+val modules = files()
+val fixtures = files()
+val patches = listOf("javafx-base", "javafx-graphics", "javafx-controls", "javafx-fxml",
+    "javafx-swing", "jfx-incubator-input", "jfx-incubator-richtext").map { name ->
+    fun output(configuration: String) = configurations.detachedConfiguration(
+        dependencies.project(mapOf("path" to ":$name", "configuration" to configuration))
+    ).apply { isTransitive = false }
+    modules.from(output("runtimeElements"))
+    fixtures.from(output("testOutput"))
+    ModulePatch(name.replace('-', '.'), output("shimsOutput"))
+}
+
+val exports = providers.fileContents(layout.projectDirectory.file("src/test/addExports")).asText.get()
+    .lineSequence().map { it.substringBefore('#').trim() }.filter { it.isNotEmpty() }
+    .map { it.replace(Regex("\\s+"), "=") }.toList()
+
+tasks.compileTestJava {
+    classpath = configurations.testCompileClasspath.get() + fixtures
+    options.compilerArgumentProviders.add(ModuleArguments(modules, patches, exports.filterNot { it.startsWith("--add-opens") }))
+}
+
+abstract class ChildPaths : CommandLineArgumentProvider {
+    @get:Classpath abstract val modules: ConfigurableFileCollection
+    @get:Classpath abstract val classes: ConfigurableFileCollection
+
+    override fun asArguments() = listOf(
+        "-Dpurefx.system.modulePath=${modules.asPath}",
+        "-Dpurefx.system.classpath=${classes.asPath}"
+    )
+}
+
+val tests = sourceSets.test.get()
+val paths = objects.newInstance<ChildPaths>()
+paths.modules.from(modules)
+paths.classes.from(tests.runtimeClasspath, fixtures)
+val backend = providers.gradleProperty("purefx.gpu.backend").orElse("sw")
+val xdg = providers.systemProperty("purefx.xdg.backend")
+val systemTests = providers.gradleProperty("purefx.system.test").orNull == "true"
+val robotTests = providers.gradleProperty("purefx.robot.test").orNull == "true"
+
+fun systemTest(name: String, configure: Test.() -> Unit) = tasks.register<Test>(name) {
+    group = "verification"
+    useJUnitPlatform()
+    testClassesDirs = tests.output.classesDirs
+    classpath = paths.classes
+    jvmArgumentProviders.add(ModuleArguments(modules, patches, exports))
+    jvmArgumentProviders.add(paths)
+    jvmArgs("--enable-native-access=javafx.graphics,ALL-UNNAMED")
+    systemProperty("prism.order", backend.get())
+    xdg.orNull?.let { systemProperty("purefx.xdg.backend", it) }
+    maxHeapSize = "1000m"
+    forkEvery = 1
+    maxParallelForks = 1
+    outputs.upToDateWhen { false }
+    configure()
+}
+
+val coreSystemTest = systemTest("coreSystemTest") {
+    exclude("test/launchertest/**", "test/robot/**")
+}
+val launcherSystemTest = systemTest("launcherSystemTest") {
+    include("test/launchertest/**")
+    mustRunAfter(coreSystemTest)
+}
+val robotTest = systemTest("robotTest") {
+    include("test/robot/**")
+    enabled = robotTests
+    mustRunAfter(coreSystemTest, launcherSystemTest)
 }
 
 tasks.test {
-    enabled = providers.gradleProperty("purefx.system.test").orNull == "true"
-    forkEvery = 1
-    maxParallelForks = 1
-    jvmArgs("--enable-native-access=ALL-UNNAMED")
-    systemProperty("prism.order", providers.gradleProperty("purefx.gpu.backend").orElse("sw").get())
-    providers.systemProperty("purefx.xdg.backend").orNull?.let { systemProperty("purefx.xdg.backend", it) }
-    doFirst {
-        systemProperty("purefx.system.classpath", classpath.asPath)
-    }
-    outputs.upToDateWhen { false }
+    // Aggregate the selected suites without running them a second time.
+    enabled = false
+    if (systemTests) dependsOn(coreSystemTest, launcherSystemTest)
+    if (robotTests) dependsOn(robotTest)
 }
