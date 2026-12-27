@@ -22,6 +22,7 @@ import java.time.Duration
 
 plugins {
     id("purefx.java-plain")
+    id("purefx.native-smoke")
 }
 
 dependencies {
@@ -34,7 +35,7 @@ dependencies {
 val app = sourceSets.main.get()
 app.resources.apply {
     srcDir(rootProject.layout.projectDirectory.dir("modules/javafx-graphics/src/test/resources"))
-    include("test/com/sun/javafx/iio/jpeg/prog.jpg", "test/com/sun/javafx/sg/prism/test-opaque.png",
+    include("META-INF/native-image/**", "test/com/sun/javafx/iio/jpeg/prog.jpg", "test/com/sun/javafx/sg/prism/test-opaque.png",
         "test/org/glavo/purefx/font/slice.ttf")
 }
 
@@ -88,7 +89,7 @@ tasks.register<JavaExec>("gpuSmoke") {
     classpath = app.runtimeClasspath
     mainClass.set("org.glavo.purefx.smoke.GpuProbe")
     val backend = gpuBackend.get()
-    require(backend == "gl" || backend == "gles")
+    require(backend in listOf("gl", "gles", "d3d11", "vk", "mtl"))
     jvmArgs("--enable-native-access=ALL-UNNAMED", "-Dprism.order=$backend", "-Dprism.verbose=true",
         "-Dpurefx.gl.debug=true")
     providers.systemProperty("purefx.xdg.backend").orNull?.let { systemProperty("purefx.xdg.backend", it) }
@@ -102,7 +103,7 @@ for (name in listOf("desktopGallery", "desktopSmoke")) {
         classpath = app.runtimeClasspath
         mainClass.set("org.glavo.purefx.smoke.DesktopGallery")
         jvmArgs("--enable-native-access=ALL-UNNAMED", "-Djavafx.toolkit=quantum")
-        systemProperty("prism.order", providers.gradleProperty("purefx.gpu.backend").orElse("sw").get())
+        providers.gradleProperty("purefx.gpu.backend").orNull?.let { systemProperty("prism.order", it) }
         providers.systemProperty("purefx.xdg.backend").orNull?.let { systemProperty("purefx.xdg.backend", it) }
         if (name == "desktopSmoke") {
             args("--verify")
