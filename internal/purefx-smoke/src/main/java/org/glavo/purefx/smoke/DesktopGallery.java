@@ -66,6 +66,7 @@ public final class DesktopGallery {
     private static void show(CompletableFuture<Void> done, boolean verify) {
         Platform.setImplicitExit(false);
         var stage = new Stage();
+        long eventThread = Thread.currentThread().threadId();
         var input = new TextField();
         input.setPromptText("Type here to test IME");
         var status = new Label();
@@ -169,12 +170,32 @@ public final class DesktopGallery {
             if (dialog.isShowing()) throw new AssertionError("Nested loop did not close");
             animate.setSelected(false);
             stage.setWidth(stage.getWidth() + 32);
-            Platform.runLater(() -> {
-                System.out.println("Verified desktop presentation and modal loop");
-                stage.hide();
-            });
+            copy.requestFocus();
+            System.out.println("Verified desktop presentation, popup and modal loop");
+            if (ModuleLayer.boot().findModule("java.management").isPresent()) {
+                Thread.ofPlatform().daemon().name("Glass idle probe").start(() -> measureIdle(stage, eventThread));
+            } else Platform.runLater(stage::hide);
         }));
         wait.play();
+    }
+
+    private static void measureIdle(Stage stage, long eventThread) {
+        try {
+            var bean = java.lang.management.ManagementFactory.getThreadMXBean();
+            if (bean.isThreadCpuTimeSupported() && bean.isThreadCpuTimeEnabled()) {
+                Thread.sleep(1000);
+                long start = System.nanoTime();
+                long cpu = bean.getThreadCpuTime(eventThread);
+                Thread.sleep(3000);
+                long elapsed = bean.getThreadCpuTime(eventThread) - cpu;
+                if (cpu < 0 || elapsed < 0) throw new AssertionError("Glass event thread exited early");
+                System.out.printf(java.util.Locale.ROOT, "Idle Glass event thread: %.3f ms CPU in %.3f s%n",
+                        elapsed / 1e6, (System.nanoTime() - start) / 1e9);
+            }
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        }
+        Platform.runLater(stage::hide);
     }
 
     private static ClipboardContent content(String value) {
