@@ -31,7 +31,7 @@
  * @since 9
  */
 module javafx.base {
-    requires java.desktop;
+    requires static java.desktop;
     requires static jdk.jfr;
 
     exports javafx.beans;

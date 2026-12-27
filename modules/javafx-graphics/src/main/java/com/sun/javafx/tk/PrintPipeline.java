@@ -25,7 +25,7 @@
 
 package com.sun.javafx.tk;
 
-import java.lang.reflect.Method;
+import com.sun.prism.j2d.PrismPrintPipeline;
 import javafx.collections.ObservableSet;
 import javafx.print.Printer;
 import javafx.print.PrinterJob;
@@ -34,21 +34,18 @@ import com.sun.javafx.print.PrinterJobImpl;
 
 public abstract class PrintPipeline {
 
-    private static PrintPipeline ppl = null;
+    private static PrintPipeline pipeline;
 
-    public static PrintPipeline getPrintPipeline() {
-        if (ppl != null) {
-            return ppl;
+    public static synchronized PrintPipeline getPrintPipeline() {
+        if (pipeline == null) {
+            try {
+                Class.forName("java.awt.print.PrinterJob", false, PrintPipeline.class.getClassLoader());
+            } catch (ClassNotFoundException ex) {
+                throw new UnsupportedOperationException("Printing requires the java.desktop module", ex);
+            }
+            pipeline = PrismPrintPipeline.getInstance();
         }
-        try {
-            String className = "com.sun.prism.j2d.PrismPrintPipeline";
-            Class klass = Class.forName(className);
-            Method m = klass.getMethod("getInstance", (Class[])null);
-            ppl = (PrintPipeline)m.invoke(null, (Object[])null);
-            return ppl;
-        } catch (Throwable t) {
-            throw new RuntimeException(t);
-        }
+        return pipeline;
     }
 
     public abstract Printer getDefaultPrinter();

@@ -40,7 +40,7 @@
  * @since 9
  */
 module javafx.graphics {
-    requires java.desktop;
+    requires static java.desktop;
     requires java.xml;
 
     requires transitive javafx.base;

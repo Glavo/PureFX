@@ -45,7 +45,7 @@ import javafx.scene.Scene;
 import javafx.stage.Window;
 import javax.print.PrintService;
 import javax.print.attribute.HashPrintRequestAttributeSet;
-import javax.print.attribute.PrintRequestAttribute;
+import javax.print.attribute.standard.DialogOwner;
 import javax.print.attribute.PrintRequestAttributeSet;
 import javax.print.attribute.ResolutionSyntax;
 import javax.print.attribute.Size2DSyntax;
@@ -83,26 +83,10 @@ import com.sun.javafx.sg.prism.NGNode;
 import com.sun.javafx.stage.WindowHelper;
 import com.sun.javafx.tk.TKStage;
 import com.sun.javafx.tk.Toolkit;
-import com.sun.glass.utils.NativeLibLoader;
-import com.sun.prism.impl.PrismSettings;
 
 import com.sun.prism.j2d.PrismPrintGraphics;
 
-import java.lang.reflect.Constructor;
-
 public class J2DPrinterJob implements PrinterJobImpl {
-
-    static {
-        String libName = "prism_common";
-
-        if (PrismSettings.verbose) {
-            System.out.println("Loading Prism common native library ...");
-        }
-        NativeLibLoader.loadLibrary(libName);
-        if (PrismSettings.verbose) {
-            System.out.println("\tsucceeded.");
-        }
-    }
 
     javafx.print.PrinterJob fxPrinterJob;
     java.awt.print.PrinterJob pJob2D;
@@ -113,28 +97,19 @@ public class J2DPrinterJob implements PrinterJobImpl {
     private PrintRequestAttributeSet printReqAttrSet;
     private volatile Object elo = null;
 
-    private static Class onTopClass = null;
-    PrintRequestAttribute getAlwaysOnTop(final long id) {
-        PrintRequestAttribute alwaysOnTop = null;
-        try {
-            if (onTopClass == null) {
-                onTopClass =
-                    Class.forName("javax.print.attribute.standard.DialogOwner");
+    private static DialogOwner getAlwaysOnTop(long id) {
+        if (id != 0) {
+            try {
+                var constructor = DialogOwner.class.getDeclaredConstructor(long.class);
+                if (constructor.trySetAccessible()) {
+                    return constructor.newInstance(id);
+                }
+            } catch (ReflectiveOperationException ignored) {
+                // The JDK need not provide a constructor taking a native handle.
             }
-            if (id == 0) {
-                Constructor<PrintRequestAttribute>
-                        cons = onTopClass.getConstructor();
-                alwaysOnTop = cons.newInstance();
-            } else {
-                alwaysOnTop = getAlwaysOnTop(onTopClass, id);
-            }
-        } catch (Throwable t) {
         }
-        return alwaysOnTop;
+        return new DialogOwner();
     }
-
-    private static native
-        PrintRequestAttribute getAlwaysOnTop(Class onTopClass, long id);
 
     public J2DPrinterJob(javafx.print.PrinterJob fxJob) {
 
@@ -175,18 +150,13 @@ public class J2DPrinterJob implements PrinterJobImpl {
             return true;
         }
 
-        if (onTopClass != null) {
-            printReqAttrSet.remove(onTopClass);
-        }
+        printReqAttrSet.remove(DialogOwner.class);
         if (owner != null) {
             long id = 0L;
             if (PlatformUtil.isWindows()) {
                 id = WindowHelper.getPeer(owner).getRawHandle();
             }
-            PrintRequestAttribute alwaysOnTop = getAlwaysOnTop(id);
-            if (alwaysOnTop != null) {
-                printReqAttrSet.add(alwaysOnTop);
-            }
+            printReqAttrSet.add(getAlwaysOnTop(id));
         }
 
         boolean rv = false;
@@ -251,18 +221,13 @@ public class J2DPrinterJob implements PrinterJobImpl {
             return true;
         }
 
-        if (onTopClass != null) {
-            printReqAttrSet.remove(onTopClass);
-        }
+        printReqAttrSet.remove(DialogOwner.class);
         if (owner != null) {
             long id = 0L;
             if (PlatformUtil.isWindows()) {
                 id = WindowHelper.getPeer(owner).getRawHandle();
             }
-            PrintRequestAttribute alwaysOnTop = getAlwaysOnTop(id);
-            if (alwaysOnTop != null) {
-                printReqAttrSet.add(alwaysOnTop);
-            }
+            printReqAttrSet.add(getAlwaysOnTop(id));
         }
 
         boolean rv = false;
