@@ -20,6 +20,7 @@
 
 package org.glavo.purefx.internal.prism.gpu;
 
+import com.sun.prism.CompositeMode;
 import com.sun.prism.RenderTarget;
 import com.sun.prism.impl.ps.BaseShaderGraphics;
 import com.sun.prism.paint.Color;
@@ -36,6 +37,26 @@ final class PureGpuGraphics extends BaseShaderGraphics {
         context.validateClearOp(this);
         context.clear(color, isDepthBuffer());
         getRenderTarget().setOpaque(color.isOpaque());
+    }
+
+    @Override public void fillRect(float x, float y, float width, float height) {
+        if (getCompositeMode() != CompositeMode.CLEAR) {
+            super.fillRect(x, y, width, height);
+            return;
+        }
+        // Apply coverage to the destination, including the antialias fringe of Canvas.clearRect.
+        var paint = getPaint();
+        float alpha = getExtraAlpha();
+        try {
+            setCompositeMode(CompositeMode.DST_OUT);
+            setPaint(Color.WHITE);
+            setExtraAlpha(1);
+            super.fillRect(x, y, width, height);
+        } finally {
+            setExtraAlpha(alpha);
+            setPaint(paint);
+            setCompositeMode(CompositeMode.CLEAR);
+        }
     }
 
     @Override public void sync() {
