@@ -1,0 +1,7 @@
+[libraries]
+junit-bom = { module = "org.junit:junit-bom", version = "5.12.2" }
+junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
+junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+antlr4 = { module = "org.antlr:antlr4", version = "4.7.2" }
+jetbrains-annotations = { module = "org.jetbrains:annotations", version = "26.1.0" }
+swt = { module = "org.eclipse.platform:org.eclipse.swt.win32.win32.x86_64", version = "3.124.200" }

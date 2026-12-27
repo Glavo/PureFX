@@ -1,21 +1,43 @@
 plugins {
-    id("java")
+    base
     id("org.glavo.gradle-wrapper-neo") version "0.4.0"
 }
 
-group = "org.glavo.purefx"
-version = "27.0.1.1-pure.1" + "-SNAPSHOT"
+val upstream = providers.gradleProperty("purefx.upstream.version").get()
+val revision = providers.gradleProperty("purefx.revision").get()
 
-repositories {
-    mavenCentral()
+allprojects {
+    group = "org.glavo.purefx"
+    version = "$upstream-pure.$revision-SNAPSHOT"
 }
 
-dependencies {
-    testImplementation(platform("org.junit:junit-bom:6.0.0"))
-    testImplementation("org.junit.jupiter:junit-jupiter")
-    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+val assembleSdk = tasks.register<Zip>("assembleSdk") {
+    group = "build"
+    archiveBaseName.set("purefx-sdk")
+    into("legal") {
+        from("LICENSE", "ADDITIONAL_LICENSE_INFO", "ASSEMBLY_EXCEPTION")
+    }
 }
 
-tasks.test {
-    useJUnitPlatform()
+val assembleJmods = tasks.register<Zip>("assembleJmods") {
+    group = "build"
+    archiveBaseName.set("purefx-jmods")
+}
+
+subprojects {
+    val module = name.replace('-', '.')
+    val legal = layout.projectDirectory.dir("src/main/legal")
+    if (name != "purefx-jslc") {
+        pluginManager.withPlugin("java") {
+            val jar = tasks.named<Jar>("jar")
+            assembleSdk.configure {
+                from(jar) { into("lib") }
+                from(legal) { into("legal/$module") }
+            }
+        }
+    }
+    pluginManager.withPlugin("purefx.java-module") {
+        val jmod = tasks.named("createJmod")
+        assembleJmods.configure { from(jmod) }
+    }
 }
