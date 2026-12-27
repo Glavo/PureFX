@@ -74,7 +74,7 @@ public class PlatformExitTest {
         final InputStream in = process.getInputStream();
 
         // Wait for the process to exit
-        int retVal = process.waitFor();
+        int retVal = Util.waitForExit(process);
         switch (retVal) {
             case 0:// SUCCESS
             case ERROR_NONE:

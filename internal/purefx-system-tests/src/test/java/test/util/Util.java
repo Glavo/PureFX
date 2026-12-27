@@ -333,6 +333,7 @@ public class Util {
      * This method can be called from any thread.
      */
     public static void parkCursor(Robot robot) {
+        if (!supportsSyntheticInput()) return;
         Runnable park = () -> {
             Rectangle2D r = Screen.getPrimary().getVisualBounds();
             double activeCornersMargin = 5.0;
@@ -426,10 +427,20 @@ public class Util {
      * @return true if running on Wayland, false otherwise
      */
     public static boolean isOnWayland() {
-        if (!PlatformUtil.isLinux()) return false;
+        if (!PlatformUtil.isLinux() && !"FreeBSD".equals(System.getProperty("os.name"))) return false;
+        return switch (System.getProperty("purefx.xdg.backend", "auto")) {
+            case "x11" -> false;
+            case "wayland" -> true;
+            default -> !System.getenv().getOrDefault("WAYLAND_DISPLAY", "").isBlank();
+        };
+    }
 
-        String waylandDisplay = System.getenv("WAYLAND_DISPLAY");
-        return waylandDisplay != null && !waylandDisplay.isEmpty();
+    public static boolean supportsSyntheticInput() {
+        return !isOnWayland();
+    }
+
+    public static boolean supportsScreenCapture() {
+        return !isOnWayland();
     }
 
     /**
@@ -441,5 +452,15 @@ public class Util {
      */
     public static boolean isNear(double a, double b) {
         return Math.abs(a - b) < 0.1;
+    }
+
+    /** Reap the application if the test times out while waiting for it. */
+    public static int waitForExit(Process process) throws InterruptedException {
+        try {
+            return process.waitFor();
+        } catch (InterruptedException ex) {
+            process.destroyForcibly();
+            throw ex;
+        }
     }
 }

@@ -70,6 +70,7 @@ public class MaximizeUndecorated {
 
     @Test
     public void testMaximize() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeTrue(!Util.isOnWayland(), "Wayland does not expose global stage positions");
         Util.sleep(200);
 
         boolean movedToTopCorner = stage.getY() != POS && stage.getX() != POS;

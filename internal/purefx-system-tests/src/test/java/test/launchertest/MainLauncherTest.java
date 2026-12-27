@@ -129,7 +129,7 @@ public final class MainLauncherTest {
         builder.redirectError(ProcessBuilder.Redirect.INHERIT);
         builder.redirectOutput(ProcessBuilder.Redirect.INHERIT);
         Process process = builder.start();
-        int retVal = process.waitFor();
+        int retVal = test.util.Util.waitForExit(process);
         switch (retVal) {
             case 0:// SUCCESS
             case ERROR_NONE:

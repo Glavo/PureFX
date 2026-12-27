@@ -78,6 +78,7 @@ public class ClipboardTest {
 
     @Test
     public void testCopyUTF8String() throws Exception {
+        assumeTrue(!Util.isOnWayland(), "Wayland clipboard exchange with AWT requires a focused surface and input serial");
         String text = new String(new byte[]{
                 0x20, (byte) 0x4a, (byte) 0x75, (byte) 0x6d, (byte) 0x70, (byte) 0x20,
                 (byte) 0x74, (byte) 0x6f, (byte) 0x3a, (byte) 0x20, (byte) 0xf0,
@@ -97,6 +98,7 @@ public class ClipboardTest {
 
     @Test
     public void testPasteUTF8String() throws Exception {
+        assumeTrue(!Util.isOnWayland(), "Wayland clipboard exchange with AWT requires a focused surface and input serial");
         String text = new String(new byte[]{
                 0x20, (byte) 0x4a, (byte) 0x75, (byte) 0x6d, (byte) 0x70, (byte) 0x20,
                 (byte) 0x74, (byte) 0x6f, (byte) 0x3a, (byte) 0x20, (byte) 0xf0,
