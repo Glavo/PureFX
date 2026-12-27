@@ -310,7 +310,7 @@ public final class ShaderValidator {
             case TexLoad tex -> require(module.textures().contains(tex.texture())
                     && check(f, vars, tex.coord()) == IVEC2, "Invalid texture load");
             case TexDimensions query -> require(module.textures().contains(query.texture()), "Unknown texture");
-            case TexSampleLod tex -> require(module.textures().contains(tex.texture())
+            case TexSampleLOD tex -> require(module.textures().contains(tex.texture())
                     && tex.texture().componentType() == FLOAT && module.samplers().contains(tex.sampler())
                     && check(f, vars, tex.uv()) == VEC2 && check(f, vars, tex.lod()) == FLOAT, "Invalid texture sample");
             case Call call -> {

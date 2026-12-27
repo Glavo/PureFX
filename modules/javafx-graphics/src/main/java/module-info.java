@@ -41,7 +41,7 @@ module javafx.graphics {
     requires transitive javafx.base;
 
     uses org.glavo.purefx.internal.glass.PurePlatformProvider;
-    uses org.glavo.purefx.internal.prism.hal.PureGpuHalProvider;
+    uses org.glavo.purefx.internal.prism.hal.PureGPUHALProvider;
 
     exports javafx.animation;
     exports javafx.application;

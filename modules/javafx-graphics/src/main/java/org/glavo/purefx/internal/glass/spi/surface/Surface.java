@@ -32,7 +32,7 @@ public interface Surface extends CapabilityProvider, AutoCloseable {
     default void setEventListener(@Nullable SurfaceEventListener listener) {}
 
     /// Stable logical identity.
-    long surfaceId();
+    long surfaceID();
 
     /// Incarnation used to reject stale events and feedback.
     long surfaceGeneration();

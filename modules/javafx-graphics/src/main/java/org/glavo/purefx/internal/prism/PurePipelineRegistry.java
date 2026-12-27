@@ -21,7 +21,7 @@
 package org.glavo.purefx.internal.prism;
 
 import com.sun.prism.GraphicsPipeline;
-import org.glavo.purefx.internal.prism.gpu.PureGpuPipeline;
+import org.glavo.purefx.internal.prism.gpu.PureGPUPipeline;
 import org.glavo.purefx.internal.prism.sw.PureSWPipeline;
 import org.glavo.purefx.internal.glass.PurePlatformRegistry;
 
@@ -59,7 +59,7 @@ public final class PurePipelineRegistry {
     public static GraphicsPipeline create(String name) {
         return switch (name) {
             case "sw" -> new PureSWPipeline();
-            case "gl", "gles", "d3d11", "vk", "mtl" -> new PureGpuPipeline(name);
+            case "gl", "gles", "d3d11", "vk", "mtl" -> new PureGPUPipeline(name);
             default -> null;
         };
     }

@@ -25,7 +25,7 @@ tests and 13 JPEG tests. SWT tests remain opt-in.
 ```sh
 ./gradlew :purefx-arch-checks:test compileJava compileTestJava --configuration-cache
 ./gradlew check --configuration-cache
-./gradlew assembleJmods assembleSdk :purefx-arch-checks:headlessSmoke :purefx-arch-checks:classpathSmoke --configuration-cache
+./gradlew assembleJMODs assembleSDK :purefx-arch-checks:headlessSmoke :purefx-arch-checks:classpathSmoke --configuration-cache
 ```
 
 The compile and check commands both reused the configuration cache on repeat runs.

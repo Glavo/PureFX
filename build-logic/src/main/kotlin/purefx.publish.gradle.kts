@@ -25,8 +25,8 @@ plugins {
     signing
 }
 
-val isBom = project.name == "purefx-bom"
-if (!isBom) {
+val isBOM = project.name == "purefx-bom"
+if (!isBOM) {
     extensions.configure<JavaPluginExtension> {
         withSourcesJar()
         withJavadocJar()
@@ -42,7 +42,7 @@ if (!isBom) {
 }
 
 val publication = publishing.publications.create<MavenPublication>("purefx") {
-    from(components[if (isBom) "javaPlatform" else "java"])
+    from(components[if (isBOM) "javaPlatform" else "java"])
     pom {
         name.set("PureFX " + project.name)
         description.set("Pure Java implementation of JavaFX for Java 25 and later")

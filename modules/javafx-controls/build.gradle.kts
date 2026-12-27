@@ -1,6 +1,6 @@
 import org.gradle.language.jvm.tasks.ProcessResources
-import purefx.CompileCssToBss
-import purefx.configureCssMetadataTest
+import purefx.CompileCSSToBSS
+import purefx.configureCSSMetadataTest
 
 plugins {
     id("purefx.java-module")
@@ -13,7 +13,7 @@ dependencies {
 }
 
 val skinPath = "com/sun/javafx/scene/control/skin"
-val compileCssToBss = tasks.register<CompileCssToBss>("compileCssToBss") {
+val compileCSSToBSS = tasks.register<CompileCSSToBSS>("compileCSSToBSS") {
     skinDirectory.set(layout.projectDirectory.dir("src/main/resources/$skinPath"))
     compilerClasspath.from(configurations.runtimeClasspath)
     javaLauncher.set(javaToolchains.launcherFor(java.toolchain))
@@ -21,14 +21,14 @@ val compileCssToBss = tasks.register<CompileCssToBss>("compileCssToBss") {
 }
 
 tasks.processResources {
-    from(compileCssToBss) { into(skinPath) }
+    from(compileCSSToBSS) { into(skinPath) }
 }
 
 tasks.named<ProcessResources>("processShimsResources") {
-    from(compileCssToBss) { into(skinPath) }
+    from(compileCSSToBSS) { into(skinPath) }
 }
 
-configureCssMetadataTest()
+configureCSSMetadataTest()
 tasks.test {
     systemProperty("javafx.toolkit", "test.com.sun.javafx.pgstub.StubToolkit")
 }

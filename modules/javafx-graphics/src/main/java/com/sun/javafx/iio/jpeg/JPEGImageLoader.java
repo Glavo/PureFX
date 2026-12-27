@@ -30,21 +30,21 @@ import com.sun.javafx.iio.ImageMetadata;
 import com.sun.javafx.iio.ImageStorage.ImageType;
 import com.sun.javafx.iio.common.ImageLoaderImpl;
 import com.sun.javafx.iio.common.ImageTools;
-import org.glavo.purefx.internal.iio.jpeg.JpegDecoder;
+import org.glavo.purefx.internal.iio.jpeg.JPEGDecoder;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
 
 public final class JPEGImageLoader extends ImageLoaderImpl {
-    private JpegDecoder decoder;
+    private JPEGDecoder decoder;
 
     JPEGImageLoader(InputStream input) throws IOException {
         super(JPEGDescriptor.getInstance());
         if (input == null) {
             throw new IllegalArgumentException("input == null!");
         }
-        decoder = new JpegDecoder(input);
+        decoder = new JPEGDecoder(input);
     }
 
     @Override
@@ -60,7 +60,7 @@ public final class JPEGImageLoader extends ImageLoaderImpl {
             return null;
         }
 
-        JpegDecoder image;
+        JPEGDecoder image;
         synchronized (this) {
             if (decoder == null) {
                 throw new IllegalStateException("JPEG loader is disposed or has already been used");

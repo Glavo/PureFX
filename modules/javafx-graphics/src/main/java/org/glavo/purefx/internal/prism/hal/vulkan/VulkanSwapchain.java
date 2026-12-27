@@ -32,7 +32,7 @@ import org.glavo.purefx.internal.glass.xdg.internal.wayland.WaylandCaption;
 import java.util.ArrayList;
 
 /// The acquisition semaphore retires with the fence. Present semaphores belong to individual images.
-final class VulkanSwapchain implements PureGpuSurface {
+final class VulkanSwapchain implements PureGPUSurface {
     private static final int OUT_OF_DATE = -1000001004;
     private static final int SUBOPTIMAL = 1000001003;
     private final VulkanDevice d;
@@ -47,7 +47,7 @@ final class VulkanSwapchain implements PureGpuSurface {
     VulkanSwapchain(VulkanDevice device, NativeHandleCapability window, int width, int height) {
         d = device;
         top = window.nativeTopInset();
-        surface = WsiSurface.create(d, window);
+        surface = WSISurface.create(d, window);
         resize(width, height);
     }
 
@@ -148,7 +148,7 @@ final class VulkanSwapchain implements PureGpuSurface {
         return out.get(JAVA_LONG, 0);
     }
 
-    @Override public void present(PureGpuTexture source, boolean vsync, int x, int y, int w, int h) {
+    @Override public void present(PureGPUTexture source, boolean vsync, int x, int y, int w, int h) {
         var texture = (VulkanTexture) source;
         texture.require(d);
         if (surface == 0) throw new IllegalStateException("Closed Vulkan surface");

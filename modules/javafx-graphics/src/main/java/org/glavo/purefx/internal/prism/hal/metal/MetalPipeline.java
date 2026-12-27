@@ -20,7 +20,7 @@
 
 package org.glavo.purefx.internal.prism.hal.metal;
 
-import org.glavo.purefx.internal.prism.hal.PureGpuPipelineState;
+import org.glavo.purefx.internal.prism.hal.PureGPUPipelineState;
 import org.glavo.purefx.internal.prism.shader.PureShaderCatalog;
 
 import java.lang.foreign.Arena;
@@ -28,10 +28,10 @@ import java.lang.foreign.MemorySegment;
 import java.util.HashMap;
 
 import static java.lang.foreign.ValueLayout.ADDRESS;
-import static org.glavo.purefx.internal.glass.macos.internal.MacosObjc.*;
+import static org.glavo.purefx.internal.glass.macos.internal.MacOSObjC.*;
 import static org.glavo.purefx.internal.prism.hal.metal.MetalCalls.*;
 
-final class MetalPipeline extends MetalResource implements PureGpuPipelineState {
+final class MetalPipeline extends MetalResource implements PureGPUPipelineState {
     /// Internal framebuffer operations use a vertex-ID triangle, including scissored depth clears.
     static final String TRANSFER = """
             #include <metal_stdlib>

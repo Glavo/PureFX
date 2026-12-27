@@ -50,7 +50,7 @@ final class HuffmanTable {
         segment.readFully(symbols);
     }
 
-    int decode(JpegScan scan) throws IOException {
+    int decode(JPEGScan scan) throws IOException {
         int code = 0;
         for (int length = 1; length <= 16; length++) {
             code = (code << 1) | scan.bits(1);

@@ -56,7 +56,7 @@ class PureGlyphTest {
     }
 
     @Test
-    void transformedWoff2MatchesTrueTypeCoverage() throws IOException {
+    void transformedWOFF2MatchesTrueTypeCoverage() throws IOException {
         var ttf = fixture("triplets.ttf").getStrike(17, BaseTransform.IDENTITY_TRANSFORM, FontResource.AA_GREYSCALE);
         var woff = fixture("triplets.woff2").getStrike(17, BaseTransform.IDENTITY_TRANSFORM, FontResource.AA_GREYSCALE);
         for (int code = 1; code <= 128; code++) {
@@ -150,7 +150,7 @@ class PureGlyphTest {
     }
 
     @Test
-    void colrLayersReturnPremultipliedBgra() {
+    void colrLayersReturnPremultipliedBGRA() {
         var colr = cat(words(0, 1), ints(14, 20), words(2, 1, 0, 2, 1, 0, 2, 1));
         var glyph = glyph(new TestFontBuilder().put(CPAL, palette()).put(COLR, colr));
         var pixels = glyph.getPixelData();

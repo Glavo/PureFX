@@ -7,7 +7,7 @@ dependencies {
     compileOnly(libs.jetbrains.annotations)
 }
 
-val generateJslGrammar = tasks.register<JavaExec>("generateJslGrammar") {
+val generateJSLGrammar = tasks.register<JavaExec>("generateJSLGrammar") {
     val grammar = file("src/main/antlr/com/sun/scenario/effect/compiler/JSL.g4")
     val output = layout.buildDirectory.dir("generated/sources/antlr/java/com/sun/scenario/effect/compiler")
     inputs.file(grammar)
@@ -22,7 +22,7 @@ val generateJslGrammar = tasks.register<JavaExec>("generateJslGrammar") {
 
 // SymbolTest still uses OUT_ALL. Restrict that alias and GenAllDecoraShaders' -all
 // to the two Java backends, since upstream OUT_ALL_PEERS also emits native SSE code.
-val prepareJslc = tasks.register<Sync>("prepareJslc") {
+val prepareJSLC = tasks.register<Sync>("prepareJSLC") {
     from("src/main/java")
     into(layout.buildDirectory.dir("generated/sources/jslc/java"))
     filteringCharset = "UTF-8"
@@ -36,11 +36,11 @@ val prepareJslc = tasks.register<Sync>("prepareJslc") {
 }
 
 sourceSets.main {
-    java.setSrcDirs(listOf(prepareJslc, generateJslGrammar))
+    java.setSrcDirs(listOf(prepareJSLC, generateJSLGrammar))
 }
 
 // The upstream JSLC tests contain incomplete ANTLR 4 and JUnit Jupiter migrations.
-val prepareJslcTests = tasks.register<Sync>("prepareJslcTests") {
+val prepareJSLCTests = tasks.register<Sync>("prepareJSLCTests") {
     from("src/test/java")
     into(layout.buildDirectory.dir("generated/sources/jslcTest/java"))
     filteringCharset = "UTF-8"
@@ -82,5 +82,5 @@ val prepareJslcTests = tasks.register<Sync>("prepareJslcTests") {
 }
 
 sourceSets.test {
-    java.setSrcDirs(listOf(prepareJslcTests))
+    java.setSrcDirs(listOf(prepareJSLCTests))
 }

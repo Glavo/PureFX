@@ -1,0 +1,212 @@
+/*
+ * Copyright (c) 2026 Glavo
+ *
+ * This code is free software; you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License version 2 only, as
+ * published by the Free Software Foundation. Glavo designates this
+ * particular file as subject to the "Classpath" exception as provided
+ * in the LICENSE file that accompanied this code.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT
+ * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+ * FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License
+ * version 2 for more details (a copy is included in the LICENSE file that
+ * accompanied this code).
+ *
+ * You should have received a copy of the GNU General Public License version
+ * 2 along with this work; if not, write to the Free Software Foundation,
+ * Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA.
+ */
+
+package org.glavo.purefx.internal.glass.xdg.internal.a11y;
+
+import org.glavo.purefx.internal.glass.xdg.internal.dbus.*;
+import org.glavo.purefx.internal.glass.spi.a11y.*;
+import java.io.IOException;
+import java.util.*;
+import java.util.concurrent.*;
+import org.jetbrains.annotations.NotNullByDefault;
+import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
+
+import static org.glavo.purefx.internal.glass.xdg.internal.a11y.ATSPINode.*;
+import static org.glavo.purefx.internal.glass.xdg.internal.dbus.DBusValue.*;
+
+/// Per-surface AT-SPI2 application. Registration never projects the semantic tree.
+@NotNullByDefault
+public final class XDGATSPIBridge implements AccessibilityCapability, AutoCloseable {
+    /// The platform writer owns all semantic state.
+    private final Executor writer;
+    /// Dedicated AT-SPI bus, independent of portal traffic.
+    private volatile @Nullable DBusConnection bus;
+    /// Source of snapshots while the surface is mounted.
+    private volatile @Nullable AccessibilityBridgeHandler handler;
+    /// Unique names of consumers observing the current projection.
+    private final Set<String> clients = new HashSet<>();
+    /// Terminal state guards discovery completing after surface teardown.
+    private boolean closed;
+    /// The bus discovery task, if in progress.
+    private @Nullable Thread discovery;
+    /// Registry-assigned application ID.
+    private int applicationID;
+    /// Last advertised keyboard focus.
+    private @Nullable Long focus;
+
+    /// Defers bus discovery until a semantic source is installed.
+    public XDGATSPIBridge(Executor writer) {
+        this.writer = writer;
+    }
+
+    /// Takes ownership of an already authenticated accessibility bus connection.
+    public XDGATSPIBridge(Executor writer, DBusConnection connection) {
+        this(writer);
+        register(connection);
+    }
+
+    /// Swaps the source without activating a new tree.
+    @Override public synchronized void setHandler(@Nullable AccessibilityBridgeHandler next) {
+        if (closed || handler == next) return;
+        detach();
+        handler = next;
+        if (next != null && bus == null && discovery == null) {
+            discovery = Thread.ofVirtual().name("purefx-atspi").unstarted(this::discover);
+            discovery.start();
+        }
+    }
+
+    /// Frees the projection as soon as no clients observe the tree.
+    private synchronized void detach() {
+        if (clients.isEmpty()) return;
+        clients.clear();
+        focus = null;
+        if (handler != null) handler.onClientDetached();
+    }
+
+    /// Resolves the accessibility bus without blocking the platform writer.
+    private void discover() {
+        try {
+            @Nullable String address = System.getenv("AT_SPI_BUS_ADDRESS");
+            if (address == null || address.isBlank()) {
+                @Nullable String session = System.getenv("DBUS_SESSION_BUS_ADDRESS");
+                if (session == null || session.isBlank()) return;
+                try (var temporary = DBusConnection.connect(session)) {
+                    var reply = temporary.call("org.a11y.Bus", "/org/a11y/bus", "org.a11y.Bus", "GetAddress")
+                            .get(5, TimeUnit.SECONDS);
+                    if (reply.type() != 2 || reply.body().isEmpty()) return;
+                    address = reply.body().getFirst().text();
+                }
+            }
+            if (!address.isBlank()) register(DBusConnection.connect(address));
+        } catch (InterruptedException stopped) {
+            Thread.currentThread().interrupt();
+        } catch (IOException | ExecutionException | TimeoutException | RuntimeException unavailable) {
+            // Accessibility services are optional in minimal sessions.
+        } finally {
+            synchronized (this) { discovery = null; }
+        }
+    }
+
+    /// Publishes the application root before calling Socket.Embed.
+    private void register(DBusConnection connection) {
+        synchronized (this) {
+            if (closed) {
+                connection.close();
+                return;
+            }
+            bus = connection;
+        }
+        connection.disconnected().whenComplete((ignored, error) -> writer.execute(() -> {
+            if (connection != bus) return;
+            bus = null;
+            detach();
+        }));
+        connection.registerObjectHandler(PATH, call ->
+                CompletableFuture.supplyAsync(() -> dispatch(connection, call), writer));
+        connection.addSignalListener("type='signal',sender='org.freedesktop.DBus',interface='org.freedesktop.DBus',"
+                + "member='NameOwnerChanged'", event -> {
+            if (!event.sender().equals("org.freedesktop.DBus") || !event.member().equals("NameOwnerChanged")
+                    || event.body().size() != 3
+                    || !event.body().get(0).signature().equals("s")
+                    || !event.body().get(2).signature().equals("s")
+                    || !event.body().get(2).text().isEmpty()) return;
+            writer.execute(() -> {
+                synchronized (XDGATSPIBridge.this) {
+                    if (connection != bus || !clients.contains(event.body().getFirst().text())) return;
+                    if (clients.size() == 1) detach();
+                    else clients.remove(event.body().getFirst().text());
+                }
+            });
+        });
+        connection.call(PREFIX + "Registry", ROOT, PREFIX + "Socket", "Embed", struct(s(connection.uniqueName()), o(ROOT)));
+    }
+
+    /// Registry housekeeping (including Application.Id assignment) needs no tree.
+    private @Unmodifiable List<DBusValue> application(DBusMessage call) {
+        var args = call.body();
+        if (call.member().equals("Set") && args.get(1).text().equals("Id")) {
+            applicationID = args.get(2).unwrap().number().intValue();
+            return List.of();
+        }
+        var props = Map.of("Id", i(applicationID), "ToolkitName", s("PureFX"), "Version", s("1"),
+                "AtspiVersion", s("2.1"));
+        return List.of(switch (call.member()) {
+            case "GetAll" -> dictionary(props);
+            case "Get" -> v(Objects.requireNonNull(props.get(args.get(1).text())));
+            case "GetLocale" -> s(Locale.getDefault().toLanguageTag());
+            default -> throw new IllegalArgumentException("Unknown application method");
+        });
+    }
+
+    /// Attaches once, then resolves each object against the latest committed tree.
+    private @Unmodifiable List<DBusValue> dispatch(DBusConnection connection, DBusMessage call) {
+        @Nullable AccessibilityBridgeHandler activeHandler;
+        synchronized (this) {
+            if (connection != bus || handler == null) throw new IllegalStateException("Surface unavailable");
+            activeHandler = handler;
+            if (call.path().equals(ROOT) && (call.iface().equals(PREFIX + "Application")
+                    || call.iface().equals("org.freedesktop.DBus.Properties") && !call.body().isEmpty()
+                    && call.body().getFirst().text().equals(PREFIX + "Application"))) return application(call);
+            if (clients.isEmpty()) activeHandler.onClientAttached();
+            clients.add(call.sender());
+        }
+        var root = Objects.requireNonNull(activeHandler.root());
+        var node = call.path().equals(ROOT) ? root : Objects.requireNonNull(
+                activeHandler.node(Long.parseUnsignedLong(call.path().substring(PATH.length()))));
+        return new ATSPINode(activeHandler, connection.uniqueName(), node, root.id()).reply(call);
+    }
+
+    /// Emits only while a consumer observes the tree. No text values are included.
+    @Override public synchronized void notifyTreeUpdated(long commitVersion, @Unmodifiable List<Long> changedIDs, @Nullable Long focusedNodeID) {
+        if (clients.isEmpty() || handler == null) return;
+        @Nullable var connection = bus;
+        @Nullable var root = handler.root();
+        if (connection == null || root == null) return;
+        for (long id : changedIDs) {
+            connection.signal(path(id, root.id()), PREFIX + "Event.Object", "VisibleDataChanged",
+                    s(""), i(0), i(0), v(i(0)), array("{sv}", List.of()));
+        }
+        if (!Objects.equals(focus, focusedNodeID)) {
+            if (focus != null) focused(connection, root.id(), focus, false);
+            focus = focusedNodeID;
+            if (focus != null) focused(connection, root.id(), focus, true);
+        }
+    }
+
+    /// Publishes focus acquisition and loss using the standard event tuple.
+    private static void focused(DBusConnection connection, long root, long id, boolean value) {
+        connection.signal(path(id, root), PREFIX + "Event.Object", "StateChanged",
+                s("focused"), i(value ? 1 : 0), i(0), v(i(0)), array("{sv}", List.of()));
+    }
+
+    /// Disconnecting the unique name also removes its registry embedding.
+    @Override public synchronized void close() {
+        if (closed) return;
+        closed = true;
+        if (discovery != null) discovery.interrupt();
+        @Nullable var connection = bus;
+        bus = null;
+        if (connection != null) connection.close();
+        detach();
+        handler = null;
+    }
+}

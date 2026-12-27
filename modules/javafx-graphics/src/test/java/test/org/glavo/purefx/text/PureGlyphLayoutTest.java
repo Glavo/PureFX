@@ -35,7 +35,7 @@ import java.util.stream.IntStream;
 import javafx.scene.layout.Region;
 import org.glavo.purefx.internal.font.FontFace;
 import org.glavo.purefx.internal.font.TableTag;
-import org.glavo.purefx.internal.font.model.FontResourceId;
+import org.glavo.purefx.internal.font.model.FontResourceID;
 import org.glavo.purefx.internal.text.FontEntry;
 import org.glavo.purefx.internal.text.FontFallbackChain;
 import org.glavo.purefx.internal.text.RunShaper;
@@ -208,8 +208,8 @@ class PureGlyphLayoutTest {
     void fallbackUsesOneSlotForTheWholeCluster() {
         var fallback = FontFace.parse(MemorySegment.ofArray(ShapingFont.bytes()));
         var fonts = new FontFallbackChain(3, index -> switch (index) {
-            case 0 -> new FontEntry(new FontResourceId(1), FontFace.missingGlyphFace());
-            case 1 -> new FontEntry(new FontResourceId(2), fallback);
+            case 0 -> new FontEntry(new FontResourceID(1), FontFace.missingGlyphFace());
+            case 1 -> new FontEntry(new FontResourceID(2), fallback);
             default -> throw new AssertionError("Unexpected fallback beyond the covering font");
         });
         String text = "A\u0301";

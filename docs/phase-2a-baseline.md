@@ -22,7 +22,7 @@ separately so other windows do not obscure the pixel probe.
 ./gradlew :purefx-smoke:swtSmoke
 ./gradlew :purefx-smoke:swingSmoke
 ./gradlew :purefx-smoke:desktopSmoke
-./gradlew :purefx-arch-checks:headlessSmoke :purefx-arch-checks:classpathSmoke assembleSdk assembleJmods --configuration-cache
+./gradlew :purefx-arch-checks:headlessSmoke :purefx-arch-checks:classpathSmoke assembleSDK assembleJMODs --configuration-cache
 ```
 
 Use `desktopGallery`, `swingGallery` or `swtGallery` in `:purefx-smoke`

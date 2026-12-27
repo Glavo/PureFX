@@ -27,7 +27,7 @@ import java.util.Objects;
 /// One monitor in top-left virtual desktop coordinates.
 @NotNullByDefault
 @SuppressWarnings("exports")
-public record DisplayInfo(long displayId, String name, boolean primary, Rect logicalBounds, Rect logicalWorkArea,
+public record DisplayInfo(long displayID, String name, boolean primary, Rect logicalBounds, Rect logicalWorkArea,
                           IntRect physicalBounds, float scaleFactor) {
     /// Requires positive dimensions and scale.
     public DisplayInfo {

@@ -70,13 +70,13 @@ final class TestFontBuilder {
 
     /// Adds or replaces one table.
     TestFontBuilder put(TableTag tag, byte[] data) {
-        tables.put(tag.toAscii(), data);
+        tables.put(tag.toASCII(), data);
         return this;
     }
 
     /// Returns mutable bytes for targeted corruption.
     byte[] table(TableTag tag) {
-        return tables.get(tag.toAscii());
+        return tables.get(tag.toASCII());
     }
 
     /// Builds common metrics with compressed trailing bearings.

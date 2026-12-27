@@ -29,7 +29,7 @@ import org.glavo.purefx.internal.font.FontCollection;
 import org.glavo.purefx.internal.font.FontDirectoryScanner;
 import org.glavo.purefx.internal.font.FontFace;
 import org.glavo.purefx.internal.font.FontStyle;
-import org.glavo.purefx.internal.font.internal.Sfnt;
+import org.glavo.purefx.internal.font.internal.SFNT;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -138,7 +138,7 @@ public final class PureFontFactory extends PrismFontFactory {
         if (collection == null) {
             try (var channel = FileChannel.open(path)) {
                 long length = channel.size();
-                if (length <= 0 || length > Sfnt.LIMIT) throw new IOException("Invalid font size");
+                if (length <= 0 || length > SFNT.LIMIT) throw new IOException("Invalid font size");
                 var data = channel.map(FileChannel.MapMode.READ_ONLY, 0, length, Arena.ofAuto());
                 collection = FontCollection.parse(data);
                 collections.put(path, collection);
@@ -287,8 +287,8 @@ public final class PureFontFactory extends PrismFontFactory {
 
     private PGFont[] load(String name, InputStream stream, String path, float size, boolean register, boolean all) {
         try {
-            byte[] bytes = stream.readNBytes(Sfnt.LIMIT + 1);
-            if (bytes.length > Sfnt.LIMIT) return null;
+            byte[] bytes = stream.readNBytes(SFNT.LIMIT + 1);
+            if (bytes.length > SFNT.LIMIT) return null;
             FontCollection fonts = FontCollection.parse(MemorySegment.ofArray(bytes));
             int count = all ? fonts.faceCount() : 1;
             // Even overlapping TTC directory offsets would otherwise instantiate one face per entry.

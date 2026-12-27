@@ -217,7 +217,7 @@
       "type": "javafx.stage.Window"
     },
     {
-      "type": "org.glavo.purefx.internal.glass.macos.internal.MacosObjc",
+      "type": "org.glavo.purefx.internal.glass.macos.internal.MacOSObjC",
       "methods": [
         {
           "name": "failedCallback",
@@ -229,7 +229,7 @@
       ]
     },
     {
-      "type": "org.glavo.purefx.internal.glass.macos.internal.MacosObjc$Callback",
+      "type": "org.glavo.purefx.internal.glass.macos.internal.MacOSObjC$Callback",
       "methods": [
         {
           "name": "run",
@@ -240,7 +240,7 @@
       ]
     },
     {
-      "type": "org.glavo.purefx.internal.glass.win32.internal.OleTransfer$Method",
+      "type": "org.glavo.purefx.internal.glass.win32.internal.OLETransfer$Method",
       "methods": [
         {
           "name": "dispatch",
@@ -251,7 +251,7 @@
       ]
     },
     {
-      "type": "org.glavo.purefx.internal.glass.win32.internal.UiaMethod",
+      "type": "org.glavo.purefx.internal.glass.win32.internal.UIAMethod",
       "methods": [
         {
           "name": "dispatch",

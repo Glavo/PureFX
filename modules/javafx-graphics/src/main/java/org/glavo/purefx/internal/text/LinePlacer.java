@@ -125,7 +125,7 @@ final class LinePlacer {
     private void placeMarker(ParagraphLayout.Marker marker, boolean rtl) {
         var buffer = layout.shapeMarker(marker, rtl);
         for (int i = 0; i < buffer.size; i++) {
-            buffer.clusters[i] = buffer.clusterEnds[i] = lines.getLast().endUtf16();
+            buffer.clusters[i] = buffer.clusterEnds[i] = lines.getLast().endUTF16();
         }
         if (buffer.size > 0) glyphs(marker.item(), buffer, 0, buffer.size, rtl);
     }
@@ -192,7 +192,7 @@ final class LinePlacer {
             float pos = rtl ? pen : origin;
             for (int p = a; p < b; p = layout.next(p)) {
                 if (rtl) layout.flags[p] |= ParagraphLayout.RTL;
-                if (layout.widths[p] == 0) layout.flags[lines.getLast().startUtf16()] |= ParagraphLayout.AMBIGUOUS;
+                if (layout.widths[p] == 0) layout.flags[lines.getLast().startUTF16()] |= ParagraphLayout.AMBIGUOUS;
                 leading[p] = pos;
                 pos += rtl ? -layout.widths[p] : layout.widths[p];
                 trailing[p] = layout.next(p) == b ? (rtl ? origin : pen) : pos;
@@ -230,7 +230,7 @@ final class LinePlacer {
         float origin = pen;
         for (int j = 0; j < count; j++) {
             int i = visual(b, start + j, rtl);
-            ids[j] = b.glyphIds[i];
+            ids[j] = b.glyphIDs[i];
             clusters[j] = b.clusters[i];
             ends[j] = b.clusterEnds[i];
             components[j] = b.ligatureComponentCount[i];
@@ -241,8 +241,8 @@ final class LinePlacer {
             } else if (vertical) {
                 // A mark inherits its base's vertical origin even when its own advance is zero.
                 int base = b.attachment[i] < 0 ? i : b.attachment[i];
-                px -= font.face().horizontalAdvance(b.glyphIds[base]) * scale / 2;
-                py += font.face().verticalOriginY(b.glyphIds[base]) * scale;
+                px -= font.face().horizontalAdvance(b.glyphIDs[base]) * scale / 2;
+                py += font.face().verticalOriginY(b.glyphIDs[base]) * scale;
             }
             x[j] = px + b.xOffset[i];
             y[j] = py + b.yOffset[i];
@@ -354,7 +354,7 @@ final class LinePlacer {
             float[] x = new float[n], y = new float[n];
             float shift = dx + (sx - 1) * span.x();
             for (int i = 0; i < n; i++) {
-                ids[i] = g.glyphId(i);
+                ids[i] = g.glyphID(i);
                 starts[i] = ruby ? item.start() : item.start() + span.cluster(i);
                 ends[i] = ruby ? item.end() : item.start() + span.clusterEnd(i);
                 counts[i] = span.ligatureComponentCount(i);
@@ -363,7 +363,7 @@ final class LinePlacer {
             }
             var b = g.bounds();
             var bounds = new Rect(b.x() + shift, b.y() + dy, b.width(), b.height());
-            var run = GlyphRun.of(g.fontId(), g.fontSize(), g.orientation(), ids, x, y, bounds,
+            var run = GlyphRun.of(g.fontID(), g.fontSize(), g.orientation(), ids, x, y, bounds,
                     g.variations(), g.syntheticBold(), g.syntheticObliqueSkew(), vertical);
             runs.add(new PositionedGlyphRun(run, span.x() + shift, span.y() + dy, span.style(),
                     starts, ends, counts, sx));

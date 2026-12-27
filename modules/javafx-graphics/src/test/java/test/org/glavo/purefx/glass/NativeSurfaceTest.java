@@ -56,7 +56,7 @@ class NativeSurfaceTest {
     }
 
     @Test
-    void captionOccupiesOnlyTheReservedBgraRows() {
+    void captionOccupiesOnlyTheReservedBGRARows() {
         int width = 150, top = 30;
         var data = MemorySegment.ofArray(new byte[4 * width * (top + 1)]);
         WaylandCaption.paint(data, width, top);

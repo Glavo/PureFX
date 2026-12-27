@@ -32,18 +32,18 @@ import java.util.EnumMap;
 import static java.lang.foreign.MemorySegment.NULL;
 import static java.lang.foreign.ValueLayout.*;
 import static org.glavo.purefx.internal.prism.hal.d3d11.Call.*;
-import static org.glavo.purefx.internal.prism.hal.d3d11.Com.*;
+import static org.glavo.purefx.internal.prism.hal.d3d11.COM.*;
 
-final class D3D11Device implements PureGpuDevice {
+final class D3D11Device implements PureGPUDevice {
     final ResourceLifecycleTracker resources = new ResourceLifecycleTracker();
-    private final Com device, immediate;
-    private final GpuAdapterInfo info;
+    private final COM device, immediate;
+    private final GPUAdapterInfo info;
     final Encoder commands;
-    private final ArrayList<Com> states = new ArrayList<>();
-    private final EnumMap<PureGpuPipelineState.Layout, D3D11Program.Vertex> vertices =
-            new EnumMap<>(PureGpuPipelineState.Layout.class);
+    private final ArrayList<COM> states = new ArrayList<>();
+    private final EnumMap<PureGPUPipelineState.Layout, D3D11Program.Vertex> vertices =
+            new EnumMap<>(PureGPUPipelineState.Layout.class);
     final MemorySegment[] samplers = new MemorySegment[4];
-    final MemorySegment[] blends = new MemorySegment[PureGpuPipelineState.Blend.values().length];
+    final MemorySegment[] blends = new MemorySegment[PureGPUPipelineState.Blend.values().length];
     final MemorySegment[] rasters = new MemorySegment[6];
     final MemorySegment[] depths = new MemorySegment[3];
     private final boolean warp;
@@ -56,22 +56,22 @@ final class D3D11Device implements PureGpuDevice {
             var context = arena.allocate(ADDRESS);
             D3D11CreateDevice.checked(D3D11CreateDevice.result(NULL, warp ? 5 : 1, NULL, 32,
                     ints(arena, 0xb000), 1, 7, out, NULL, context));
-            device = new Com(out.get(ADDRESS, 0));
-            immediate = new Com(context.get(ADDRESS, 0));
+            device = new COM(out.get(ADDRESS, 0));
+            immediate = new COM(context.get(ADDRESS, 0));
         }
         try (var arena = Arena.ofConfined()) {
             info = describe(arena, warp);
             createStates(arena);
             commands = new Encoder(this);
             // Detect compiler and feature-level incompatibilities before Prism installs the device.
-            createPipeline("PrismVertex", "Solid_Color", PureGpuPipelineState.Layout.QUAD).close();
+            createPipeline("PrismVertex", "Solid_Color", PureGPUPipelineState.Layout.QUAD).close();
         } catch (RuntimeException | Error failure) {
             close();
             throw failure;
         }
     }
 
-    private GpuAdapterInfo describe(Arena arena, boolean warp) {
+    private GPUAdapterInfo describe(Arena arena, boolean warp) {
         int samples = 1;
         var quality = arena.allocate(JAVA_INT);
         for (int n : new int[]{4, 2}) {
@@ -82,10 +82,10 @@ final class D3D11Device implements PureGpuDevice {
         }
         String vendor = "Microsoft", renderer = "WARP";
         if (!warp) {
-            try (var factory = create(CreateDXGIFactory1, D3D11SwapchainDesc.DISCARD.factoryId(arena))) {
+            try (var factory = create(CreateDXGIFactory1, D3D11SwapchainDesc.DISCARD.factoryID(arena))) {
                 var out = arena.allocate(ADDRESS);
                 EnumAdapters1.checked(EnumAdapters1.result(factory.ptr(), 0, out));
-                try (var adapter = new Com(out.get(ADDRESS, 0))) {
+                try (var adapter = new COM(out.get(ADDRESS, 0))) {
                     var desc = arena.allocate(312, 8);
                     GetDesc1.check(adapter.ptr(), desc);
                     renderer = desc.asSlice(0, 256).getString(0, StandardCharsets.UTF_16LE).strip();
@@ -93,14 +93,14 @@ final class D3D11Device implements PureGpuDevice {
                 }
             }
         }
-        return new GpuAdapterInfo(vendor, renderer, "D3D11 feature level 11_0", 16384, samples, false);
+        return new GPUAdapterInfo(vendor, renderer, "D3D11 feature level 11_0", 16384, samples, false);
     }
 
     private boolean supportsSamples(int format, int count, MemorySegment quality) {
         return CheckMultisampleQualityLevels.result(ptr(), format, count, quality) >= 0 && quality.get(JAVA_INT, 0) > 0;
     }
 
-    MemorySegment keep(Com state) {
+    MemorySegment keep(COM state) {
         states.add(state);
         return state.ptr();
     }
@@ -112,7 +112,7 @@ final class D3D11Device implements PureGpuDevice {
             samplers[i] = keep(create(CreateSamplerState, ptr(),
                     ints(arena, filter, wrap, wrap, wrap, 0, 1, 1, 0, 0, 0, 0, 0, 0)));
         }
-        for (var blend : PureGpuPipelineState.Blend.values()) {
+        for (var blend : PureGPUPipelineState.Blend.values()) {
             int zero = 1, one = 2, srcAlpha = 5, inverseAlpha = 6, dstAlpha = 7;
             int src = switch (blend) {
                 case CLEAR, DST_IN, DST_OUT -> zero;
@@ -143,26 +143,26 @@ final class D3D11Device implements PureGpuDevice {
     MemorySegment ptr() { return device.ptr(); }
     MemorySegment context() { return immediate.ptr(); }
 
-    @Override public GpuAdapterInfo info() { return info; }
-    @Override public PureGpuCommandEncoder encoder() { return commands; }
+    @Override public GPUAdapterInfo info() { return info; }
+    @Override public PureGPUCommandEncoder encoder() { return commands; }
 
-    @Override public PureGpuBuffer createBuffer(PureGpuBuffer.Kind kind, int capacity) {
+    @Override public PureGPUBuffer createBuffer(PureGPUBuffer.Kind kind, int capacity) {
         return resources.track(new D3D11Buffer(this, kind, capacity));
     }
 
-    @Override public PureGpuTexture createTexture(PureGpuTexture.Format format, int w, int h, boolean target, int samples) {
+    @Override public PureGPUTexture createTexture(PureGPUTexture.Format format, int w, int h, boolean target, int samples) {
         if (samples < 0) throw new IllegalArgumentException("Negative sample count");
         return resources.track(new D3D11Texture(this, format, w, h, target, Math.max(1, samples)));
     }
 
-    @Override public PureGpuSurface createSurface(NativeHandleCapability handle, int width, int height) {
+    @Override public PureGPUSurface createSurface(NativeHandleCapability handle, int width, int height) {
         resources.checkOpen();
         try {
             return resources.track(new D3D11Surface(this, handle, width, height));
         } catch (IllegalStateException hardware) {
             if (warp) throw hardware;
             try {
-                return resources.track(new WarpSurface(this, handle, width, height));
+                return resources.track(new WARPSurface(this, handle, width, height));
             } catch (RuntimeException software) {
                 software.addSuppressed(hardware);
                 throw software;
@@ -170,9 +170,9 @@ final class D3D11Device implements PureGpuDevice {
         }
     }
 
-    @Override public PureGpuPipelineState createPipeline(String vertex, String fragment, PureGpuPipelineState.Layout layout) {
+    @Override public PureGPUPipelineState createPipeline(String vertex, String fragment, PureGPUPipelineState.Layout layout) {
         resources.checkOpen();
-        String expected = layout == PureGpuPipelineState.Layout.QUAD ? "PrismVertex" : "PhongVertex";
+        String expected = layout == PureGPUPipelineState.Layout.QUAD ? "PrismVertex" : "PhongVertex";
         if (!expected.equals(vertex)) throw new IllegalArgumentException("Unexpected vertex shader " + vertex);
         var vs = vertices.computeIfAbsent(layout, key -> new D3D11Program.Vertex(this, vertex, key));
         return resources.track(new D3D11Program(this, vs, fragment, layout));

@@ -30,14 +30,14 @@ import java.util.Objects;
 import static java.lang.foreign.MemorySegment.NULL;
 import static java.lang.foreign.ValueLayout.*;
 import static org.glavo.purefx.internal.prism.hal.d3d11.Call.*;
-import static org.glavo.purefx.internal.prism.hal.d3d11.Com.*;
+import static org.glavo.purefx.internal.prism.hal.d3d11.COM.*;
 
 /// The sampled image always has one sample. Multisample targets resolve on the first read after drawing.
-final class D3D11Texture extends D3D11Resource implements PureGpuTexture {
+final class D3D11Texture extends D3D11Resource implements PureGPUTexture {
     private final int width, height, samples;
     private final Format format;
     private final int dxgi;
-    private Com image, multisample, srv, rtv, depth, dsv;
+    private COM image, multisample, srv, rtv, depth, dsv;
     boolean dirty;
 
     D3D11Texture(D3D11Device device, Format format, int width, int height, boolean target, int samples) {
@@ -77,7 +77,7 @@ final class D3D11Texture extends D3D11Resource implements PureGpuTexture {
         }
     }
 
-    private Com allocate(Arena arena, int format, int count, int bind) {
+    private COM allocate(Arena arena, int format, int count, int bind) {
         return create(CreateTexture2D, device.ptr(),
                 ints(arena, width, height, 1, 1, format, count, 0, 0, bind, 0, 0), NULL);
     }

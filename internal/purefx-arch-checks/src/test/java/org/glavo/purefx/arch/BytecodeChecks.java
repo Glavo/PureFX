@@ -114,30 +114,30 @@ final class BytecodeChecks {
     private static final Set<String> LINK_SITES = Set.of(
             "win32/internal/Call.lambda$resolve",
             "win32/internal/DialogMethod$Native.lambda$static",
-            "win32/internal/UiaMethod$Native.lambda$static",
-            "win32/internal/OleTransfer.<clinit>",
-            "macos/internal/MacosObjc$MainThread.<clinit>",
-            "macos/internal/MacosObjc$Bootstrap.link",
-            "macos/internal/MacosObjc$Native.<clinit>",
-            "macos/internal/MacosObjc$Native.lambda$static",
-            "xdg/internal/XdgCall.link",
+            "win32/internal/UIAMethod$Native.lambda$static",
+            "win32/internal/OLETransfer.<clinit>",
+            "macos/internal/MacOSObjC$MainThread.<clinit>",
+            "macos/internal/MacOSObjC$Bootstrap.link",
+            "macos/internal/MacOSObjC$Native.<clinit>",
+            "macos/internal/MacOSObjC$Native.lambda$static",
+            "xdg/internal/XDGCall.link",
             "d3d11/Call$Native.load",
             "vulkan/VkLoader.<init>",
             "vulkan/VkLoader.resolve",
             "metal/MetalCalls$Native.link",
-            "gl/GlBindings.bind",
-            "gl/WglPlatform.bind",
-            "gl/WglPlatform.bindWglExt",
-            "gl/EglPlatform.bind",
-            "gl/EglPlatform.lambda$bindOptional",
-            "gl/GlxPlatform.extension");
+            "gl/GLBindings.bind",
+            "gl/WGLPlatform.bind",
+            "gl/WGLPlatform.bindWGLExt",
+            "gl/EGLPlatform.bind",
+            "gl/EGLPlatform.lambda$bindOptional",
+            "gl/GLXPlatform.extension");
 
     private static final Map<String, String> CALLBACKS = Map.of(
             "win32/internal/Win32Displays", "monitor",
             "win32/internal/Win32EventLoop", "procedure",
-            "win32/internal/OleTransfer$Method", "dispatch",
-            "win32/internal/UiaMethod", "dispatch",
-            "macos/internal/MacosObjc", "callbackHandle",
+            "win32/internal/OLETransfer$Method", "dispatch",
+            "win32/internal/UIAMethod", "dispatch",
+            "macos/internal/MacOSObjC", "callbackHandle",
             "xdg/internal/wayland/WaylandHost", "route");
 
     private void checkDesktopBindings(ClassModel model) {

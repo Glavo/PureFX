@@ -47,7 +47,7 @@ public enum D3D11SwapchainDesc {
     }
 
     /// Requests IDXGIFactory1 for the original swapchain or IDXGIFactory2 for flip presentation.
-    public MemorySegment factoryId(Arena arena) {
+    public MemorySegment factoryID(Arena arena) {
         return this == DISCARD
                 ? arena.allocateFrom(JAVA_INT, 0x770aae78, 0x4dbaf26f, 0x3c2529a8, 0x87b3d183)
                 : arena.allocateFrom(JAVA_INT, 0x50c83a1c, 0x4c48e072, 0x3036b087, 0xd0a636fa);

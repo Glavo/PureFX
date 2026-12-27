@@ -72,17 +72,17 @@ val prepareLegal = tasks.register<Sync>("prepareLegal") {
 
 val launcher = javaToolchains.launcherFor(java.toolchain)
 val jmodFile = rootProject.layout.buildDirectory.file("jmods/$moduleName.jmod")
-val moduleJar = tasks.jar.flatMap { it.archiveFile }
-tasks.register<Exec>("createJmod") {
+val moduleJAR = tasks.jar.flatMap { it.archiveFile }
+tasks.register<Exec>("createJMOD") {
     group = "build"
-    inputs.file(moduleJar)
+    inputs.file(moduleJAR)
     inputs.files(prepareLegal)
     outputs.file(jmodFile)
     val executableName = if (File.separatorChar == '\\') "jmod.exe" else "jmod"
     val tool = launcher.get().metadata.installationPath.file("bin/$executableName")
     val output = jmodFile.get().asFile
     val timestamp = providers.gradleProperty("purefx.upstream.timestamp").get()
-    commandLine(tool.asFile, "create", "--date", timestamp, "--class-path", moduleJar.get().asFile,
+    commandLine(tool.asFile, "create", "--date", timestamp, "--class-path", moduleJAR.get().asFile,
         "--legal-notices", prepareLegal.get().destinationDir, output)
     doFirst { output.delete() }
 }

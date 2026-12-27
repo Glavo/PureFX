@@ -33,5 +33,5 @@ public interface AccessibilityCapability {
     void setHandler(@Nullable AccessibilityBridgeHandler handler);
 
     /// Publishes changes after a successful commit.
-    void notifyTreeUpdated(long commitVersion, @Unmodifiable List<Long> changedIds, @Nullable Long focusedNodeId);
+    void notifyTreeUpdated(long commitVersion, @Unmodifiable List<Long> changedIDs, @Nullable Long focusedNodeID);
 }

@@ -96,8 +96,8 @@ final class TextureSampler {
             return cubic(row(ix, iy - 1, u), row(ix, iy, u), row(ix, iy + 1, u), row(ix, iy + 2, u), v);
         }
         int t = (int)(u * 256 + .5);
-        return Argb.lerp(Argb.lerp(pixel(ix, iy), pixel(ix + 1, iy), t),
-                Argb.lerp(pixel(ix, iy + 1), pixel(ix + 1, iy + 1), t), (int)(v * 256 + .5));
+        return ARGB.lerp(ARGB.lerp(pixel(ix, iy), pixel(ix + 1, iy), t),
+                ARGB.lerp(pixel(ix, iy + 1), pixel(ix + 1, iy + 1), t), (int)(v * 256 + .5));
     }
 
     private int row(int x, int y, double u) {

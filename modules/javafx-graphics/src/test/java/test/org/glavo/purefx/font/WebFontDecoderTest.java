@@ -26,8 +26,8 @@ import static test.org.glavo.purefx.font.TestFontBuilder.*;
 
 import org.glavo.purefx.internal.font.*;
 import org.glavo.purefx.internal.font.internal.BrotliDecoder;
-import org.glavo.purefx.internal.font.internal.Woff1Decoder;
-import org.glavo.purefx.internal.font.internal.Woff2Decoder;
+import org.glavo.purefx.internal.font.internal.WOFF1Decoder;
+import org.glavo.purefx.internal.font.internal.WOFF2Decoder;
 import java.io.IOException;
 import java.lang.foreign.MemorySegment;
 import java.nio.ByteBuffer;
@@ -62,11 +62,11 @@ final class WebFontDecoderTest {
         }
     }
 
-    static byte[] packWoff1(TestFontBuilder font) {
-        return packWoff1(font, false);
+    static byte[] packWOFF1(TestFontBuilder font) {
+        return packWOFF1(font, false);
     }
 
-    private static byte[] packWoff1(TestFontBuilder font, boolean syncFlushBeforeFinish) {
+    private static byte[] packWOFF1(TestFontBuilder font, boolean syncFlushBeforeFinish) {
         int count = font.tables.size();
         var output = ByteBuffer.allocate(65536).putInt(0x774f4646).putInt(font.version)
                 .putShort(12, (short) count).putInt(16, (int) font.build().byteSize());
@@ -111,7 +111,7 @@ final class WebFontDecoderTest {
         assertEquals(original.glyphCount(), actual.glyphCount());
         assertEquals(original.familyName(), actual.familyName());
         assertEquals(original.metrics(), actual.metrics());
-        for (int cp : new int[]{65, 0x4e00, 0x1f600}) assertEquals(original.glyphId(cp), actual.glyphId(cp));
+        for (int cp : new int[]{65, 0x4e00, 0x1f600}) assertEquals(original.glyphID(cp), actual.glyphID(cp));
         for (int id = 0; id < actual.glyphCount(); id++) compareGlyph(original, id, actual, id);
     }
 
@@ -174,19 +174,19 @@ final class WebFontDecoderTest {
     @Test
     void woff1RoundTripExactFillAndMalformed() {
         for (var font : List.of(new TestFontBuilder(), compact())) {
-            var encoded = MemorySegment.ofArray(packWoff1(font));
-            verifyChecksums(Woff1Decoder.decode(encoded));
+            var encoded = MemorySegment.ofArray(packWOFF1(font));
+            verifyChecksums(WOFF1Decoder.decode(encoded));
             compare(FontFace.parse(font.build()), FontFace.parse(encoded));
         }
         // Build a WOFF1 whose compressed stream ends with a SYNC_FLUSH empty stored block before the final marker.
         var big = new TestFontBuilder();
         var pad = new byte[512];
         big.put(TableTag.of("TEST"), pad);
-        var flushed = MemorySegment.ofArray(packWoff1(big, true));
-        verifyChecksums(Woff1Decoder.decode(flushed));
+        var flushed = MemorySegment.ofArray(packWOFF1(big, true));
+        verifyChecksums(WOFF1Decoder.decode(flushed));
         compare(FontFace.parse(big.build()), FontFace.parse(flushed));
 
-        var good = packWoff1(new TestFontBuilder());
+        var good = packWOFF1(new TestFontBuilder());
         for (int field : new int[]{8, 12, 16, 24, 36, 48, 52, 56}) {
             var bad = ByteBuffer.wrap(good.clone()).putInt(field, Integer.MAX_VALUE);
             assertThrows(CorruptFontException.class, () -> FontFace.parse(MemorySegment.ofArray(bad.array())));
@@ -200,7 +200,7 @@ final class WebFontDecoderTest {
         var reference = FontFace.parse(MemorySegment.ofArray(fixture("slice.ttf")));
         for (String name : List.of("slice.woff2", "stored.woff2")) {
             var encoded = MemorySegment.ofArray(fixture(name));
-            verifyChecksums(Woff2Decoder.decode(encoded));
+            verifyChecksums(WOFF2Decoder.decode(encoded));
             compare(reference, FontFace.parse(encoded));
         }
         var fonts = FontCollection.parse(MemorySegment.ofArray(fixture("collection.woff2")));
@@ -220,7 +220,7 @@ final class WebFontDecoderTest {
     @Test
     void scanDecodedDirectory(@TempDir Path dir) throws Exception {
         Files.write(dir.resolve("test.WOFF2"), fixture("slice.woff2"));
-        Files.write(dir.resolve("test.WOFF"), packWoff1(new TestFontBuilder()));
+        Files.write(dir.resolve("test.WOFF"), packWOFF1(new TestFontBuilder()));
         var entries = FontDirectoryScanner.scan(dir);
         assertEquals(2, entries.size());
         assertTrue(entries.stream().anyMatch(e -> e.familyName().equals("Slice Test")));
@@ -233,7 +233,7 @@ final class WebFontDecoderTest {
         var decoded = FontFace.parse(input);
         assertEquals(129, decoded.glyphCount());
         for (int id = 1; id <= 128; id++) compareGlyph(reference, id, decoded, id);
-        verifyChecksums(Woff2Decoder.decode(input));
+        verifyChecksums(WOFF2Decoder.decode(input));
     }
 
     @Test
@@ -274,8 +274,8 @@ final class WebFontDecoderTest {
         dir.write(11); writeBase128(dir, 4); writeBase128(dir, 0);
         byte[] dirBytes = dir.toByteArray();
         int totalLength = 48 + dirBytes.length + brotli.length;
-        int origSize = 12 + 6 * 16 + SfntPad(head.length) + SfntPad(maxp.length) + SfntPad(hhea.length)
-                + SfntPad(hmtx.length) + 20 + 4;
+        int origSize = 12 + 6 * 16 + SFNTPad(head.length) + SFNTPad(maxp.length) + SFNTPad(hhea.length)
+                + SFNTPad(hmtx.length) + 20 + 4;
         byte[] woff2 = ByteBuffer.allocate(totalLength)
                 .putInt(0x774f4632).putInt(0x10000).putInt(totalLength)
                 .putShort((short) 6).putShort((short) 0)
@@ -283,10 +283,10 @@ final class WebFontDecoderTest {
                 .putShort((short) 1).putShort((short) 0)
                 .putInt(0).putInt(0).putInt(0).putInt(0).putInt(0)
                 .put(dirBytes).put(brotli).array();
-        assertThrows(CorruptFontException.class, () -> Woff2Decoder.decode(MemorySegment.ofArray(woff2)));
+        assertThrows(CorruptFontException.class, () -> WOFF2Decoder.decode(MemorySegment.ofArray(woff2)));
     }
 
-    private static int SfntPad(int n) {
+    private static int SFNTPad(int n) {
         return (n + 3) & ~3;
     }
 

@@ -29,7 +29,7 @@ metadata, layout and control behavior tests. SWT tests remain opt-in.
 ```sh
 ./gradlew check --configuration-cache
 ./gradlew check --configuration-cache
-./gradlew assembleSdk assembleJmods --configuration-cache
+./gradlew assembleSDK assembleJMODs --configuration-cache
 ./gradlew :purefx-arch-checks:headlessSmoke :purefx-arch-checks:classpathSmoke --configuration-cache
 ```
 

@@ -43,25 +43,25 @@ public interface AccessibilityBridgeHandler {
     @Nullable A11yNodeSnapshot hitTest(float logicalX, float logicalY);
 
     /// Returns the focus owner if any.
-    @Nullable Long focusedNodeId();
+    @Nullable Long focusedNodeID();
 
     /// Invokes the primary action.
-    boolean invokeDefaultAction(long nodeId);
+    boolean invokeDefaultAction(long nodeID);
 
     /// Requests keyboard focus.
-    boolean setFocus(long nodeId);
+    boolean setFocus(long nodeID);
 
     /// Replaces editable text.
-    boolean setTextValue(long nodeId, String text);
+    boolean setTextValue(long nodeID, String text);
 
     /// Adjusts a numeric control.
-    boolean setNumericValue(long nodeId, double value);
+    boolean setNumericValue(long nodeID, double value);
 
     /// Brings an indexed item into view.
-    boolean realizeVirtualItem(long listNodeId, int index);
+    boolean realizeVirtualItem(long listNodeID, int index);
 
     /// Resolves an already realized item by its logical index.
-    default @Nullable A11yNodeSnapshot virtualItem(long listNodeId, int index) {
+    default @Nullable A11yNodeSnapshot virtualItem(long listNodeID, int index) {
         return null;
     }
 }

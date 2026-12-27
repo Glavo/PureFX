@@ -61,7 +61,7 @@ final class GlyphMapper {
     /// Maps printable ASCII without script, orientation or grapheme lookups.
     static void mapGrid(ShapingBuffer b, String text, int start, int end, FontFace face, TextStyle style) {
         for (int i = start; i < end; i++) {
-            int id = face.glyphId(text.charAt(i));
+            int id = face.glyphID(text.charAt(i));
             float step = Math.max(0, face.scaledHorizontalAdvance(id, style.fontSize()) + style.letterSpacing());
             b.add(id, i, i + 1, 1, COMMON, GlyphOrientation.HORIZONTAL_0);
             b.advances[b.size - 1] = step;
@@ -127,15 +127,15 @@ final class GlyphMapper {
                     sequence = b.size;
                 }
                 if (mongolian && cp == 0x180e) {
-                    if (face.glyphId(cp) == 0) continue;
+                    if (face.glyphID(cp) == 0) continue;
                     mask |= MVS;
                 } else if (hidden(cp, cls, cursive)) continue;
                 if (cls == GraphemeBreakClass.EXTEND) mask |= MARK;
                 int mapped = rtl ? UnicodeProperties.bidiMirror(cp) : cp;
-                int base = face.glyphId(mapped), id = base;
+                int base = face.glyphID(mapped), id = base;
                 while (p < next && selector(text.codePointAt(p))) {
                     int vs = text.codePointAt(p);
-                    int variant = face.glyphId(mapped, vs);
+                    int variant = face.glyphID(mapped, vs);
                     if (variant != 0 && variant != base) id = variant;
                     else if (mongolian && vs >= 0x180b && vs <= 0x180f) break;
                     p += Character.charCount(vs);
@@ -145,7 +145,7 @@ final class GlyphMapper {
                 int main = b.size - 1;
                 while (p < next && selector(text.codePointAt(p))) {
                     int vs = text.codePointAt(p);
-                    int gid = face.glyphId(vs);
+                    int gid = face.glyphID(vs);
                     if (gid != 0) b.add(gid, cluster, next, 1, mask | FVS, orientation);
                     p += Character.charCount(vs);
                 }
@@ -157,12 +157,12 @@ final class GlyphMapper {
                     int boundary = (b.featureMasks[sequence] | barrier) & BARRIER;
                     while (i > sequence && b.attachment[i - 1] > ccc) {
                         b.attachment[i] = b.attachment[i - 1];
-                        b.glyphIds[i] = b.glyphIds[i - 1];
+                        b.glyphIDs[i] = b.glyphIDs[i - 1];
                         b.featureMasks[i] = b.featureMasks[i - 1] & ~BARRIER;
                         i--;
                     }
                     b.attachment[i] = ccc;
-                    b.glyphIds[i] = id;
+                    b.glyphIDs[i] = id;
                     b.featureMasks[i] = mask;
                     b.featureMasks[sequence] |= boundary;
                 }

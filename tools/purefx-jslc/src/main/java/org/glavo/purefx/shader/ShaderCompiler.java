@@ -53,7 +53,7 @@ public final class ShaderCompiler {
                 for (var file : paths.filter(p -> p.toString().endsWith(".jsl")).sorted().toList()) {
                     String name = file.getFileName().toString().replaceFirst("[.]jsl$", "");
                     try (var in = Files.newInputStream(file)) {
-                        compiler.emit(JslToIrLowerer.lower(name, JSLC.getParserInfo(in).program));
+                        compiler.emit(JSLToIRLowerer.lower(name, JSLC.getParserInfo(in).program));
                     } catch (Exception failure) {
                         throw new IllegalArgumentException("Cannot compile " + file, failure);
                     }
@@ -93,13 +93,13 @@ public final class ShaderCompiler {
         if (layouts.putIfAbsent(name, code) != null) throw new IllegalArgumentException("Duplicate shader " + name);
 
         String fn = entry.name();
-        byte[] spirv = SpirvEmitter.emit(module, fn);
-        SpirvVerifier.verifyEntry(spirv, fn, entry.stage());
+        byte[] spirv = SPIRVEmitter.emit(module, fn);
+        SPIRVVerifier.verifyEntry(spirv, fn, entry.stage());
         Files.write(resources.resolve(name + ".spv"), spirv);
-        Files.writeString(resources.resolve(name + ".hlsl5"), HlslEmitter.emit(module, fn));
-        Files.writeString(resources.resolve(name + ".msl"), MslEmitter.emit(module, fn));
-        Files.writeString(resources.resolve(name + ".glsl330"), GlslEmitter.emit(module, fn, GlslProfile.GLSL_330));
-        Files.writeString(resources.resolve(name + ".essl300"), GlslEmitter.emit(module, fn, GlslProfile.ESSL_300));
+        Files.writeString(resources.resolve(name + ".hlsl5"), HLSLEmitter.emit(module, fn));
+        Files.writeString(resources.resolve(name + ".msl"), MSLEmitter.emit(module, fn));
+        Files.writeString(resources.resolve(name + ".glsl330"), GLSLEmitter.emit(module, fn, GLSLProfile.GLSL_330));
+        Files.writeString(resources.resolve(name + ".essl300"), GLSLEmitter.emit(module, fn, GLSLProfile.ESSL_300));
     }
 
     private void finish() throws IOException {

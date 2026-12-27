@@ -87,7 +87,7 @@ public final class PureGlassWindow extends Window implements SurfaceEventListene
             handles = surface.queryCapability(NativeHandleCapability.class);
             placement = surface.queryCapability(WindowPlacementCapability.class);
             long id = handles == null ? 0 : handles.nativeWindowHandle();
-            return id != 0 ? id : surface.surfaceId();
+            return id != 0 ? id : surface.surfaceID();
         } catch (Throwable failure) {
             surface.close();
             throw failure;

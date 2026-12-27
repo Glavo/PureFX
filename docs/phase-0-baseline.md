@@ -10,7 +10,7 @@ Bundled modules can shadow the modules under test. The modular tests clear
 `java.library.path` because an installed JavaFX SDK on `PATH` can hide missing libraries.
 
 ```sh
-./gradlew compileJava compileShimsJava compileTestJava jar assembleSdk assembleJmods --configuration-cache
+./gradlew compileJava compileShimsJava compileTestJava jar assembleSDK assembleJMODs --configuration-cache
 ./gradlew compileJava compileTestJava --configuration-cache
 ./gradlew compileJava compileTestJava --configuration-cache
 ./gradlew :purefx-jslc:test :javafx-base:test --configuration-cache

@@ -26,7 +26,7 @@ import org.jetbrains.annotations.NotNullByDefault;
 /// Frame rate and maximum number of presentations awaiting completion.
 @SuppressWarnings("exports")
 @NotNullByDefault
-public record FramePacingConfig(FramePacingMode mode, int maxFps, int maxInFlightFrames) {
+public record FramePacingConfig(FramePacingMode mode, int maxFPS, int maxInFlightFrames) {
     /// Idle until needed, with at most two outstanding frames.
     public static final FramePacingConfig DEFAULT = new FramePacingConfig(FramePacingMode.ON_DEMAND_VSYNC, 0, 2);
 
@@ -36,7 +36,7 @@ public record FramePacingConfig(FramePacingMode mode, int maxFps, int maxInFligh
         if (maxInFlightFrames != 1 && maxInFlightFrames != 2) {
             throw new IllegalArgumentException("Expected one or two frames in flight");
         }
-        if (mode == FramePacingMode.CAPPED && maxFps <= 0) {
+        if (mode == FramePacingMode.CAPPED && maxFPS <= 0) {
             throw new IllegalArgumentException("Capped pacing requires a positive rate");
         }
     }

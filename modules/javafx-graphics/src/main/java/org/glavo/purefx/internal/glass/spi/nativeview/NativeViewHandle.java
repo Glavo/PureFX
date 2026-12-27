@@ -30,7 +30,7 @@ import java.util.function.Predicate;
 @SuppressWarnings("exports")
 public interface NativeViewHandle extends CapabilityProvider, AutoCloseable {
     /// Stable until removal.
-    long viewId();
+    long viewID();
     /// Applies committed geometry and modal state.
     void updatePlacement(NativeViewPlacement placement);
     /// Transfers keyboard focus to the child.

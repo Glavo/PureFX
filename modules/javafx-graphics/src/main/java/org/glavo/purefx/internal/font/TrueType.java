@@ -36,14 +36,14 @@ final class TrueType {
     private final int format, count;
 
     /// Optional variation data for a non-default instance.
-    private final @Nullable Gvar gvar;
+    private final @Nullable GVAR gvar;
     /// Normalized position shared by child components.
     private final VariationCoordinates coords;
     /// Per-thread metric decoding storage never retains the face.
     private static final ThreadLocal<GlyphOutlineScratch> METRIC = ThreadLocal.withInitial(GlyphOutlineScratch::new);
 
     /// Reuses the validated location directory.
-    TrueType(TrueType source, Gvar gvar, VariationCoordinates coords) {
+    TrueType(TrueType source, GVAR gvar, VariationCoordinates coords) {
         glyf = source.glyf;
         loca = source.loca;
         format = source.format;
@@ -217,7 +217,7 @@ final class TrueType {
     /// Appends child points, then maps them into the current parent's coordinate system.
     private void composite(long p, long end, int depth, GlyphOutlineScratch s) {
         int base = s.points, flags, component = 0;
-        Gvar.@Nullable Work offsets = gvar == null ? null :
+        GVAR.@Nullable Work offsets = gvar == null ? null :
                 gvar.apply(s.stack[depth], coords, s, depth, 0, -1, components(p, end));
         boolean instructions = false;
         do {

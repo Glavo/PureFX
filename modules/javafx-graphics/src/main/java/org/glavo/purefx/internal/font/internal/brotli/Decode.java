@@ -303,9 +303,9 @@ public final class Decode {
             return numTrees;
         }
 
-        boolean useRleForZeros = BitReader.readBits(br, 1) == 1;
+        boolean useRLEForZeros = BitReader.readBits(br, 1) == 1;
         int maxRunLengthPrefix = 0;
-        if (useRleForZeros) {
+        if (useRLEForZeros) {
             maxRunLengthPrefix = BitReader.readBits(br, 4) + 1;
         }
         int[] table = new int[Huffman.HUFFMAN_MAX_TABLE_SIZE];

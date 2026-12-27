@@ -47,7 +47,7 @@ This roadmap sequences PureFX into incremental, testable milestones so that ever
 
 ### Key Deliverables
 - **Modernized `purefx-jslc` + Pure-Java Shader IR**: Compiles all 62 JSL templates and 3D Phong shaders into SPIR-V, HLSL SM 5.0, MSL, GLSL 330 Core, and ESSL 300 at build time.
-- **Unified Hardware Prism Pipeline (`PureGpuPipeline`)**: Single `BaseShaderContext` / `BaseShaderFactory` / `BaseShaderGraphics` + 3D `MeshView` implementation talking to the internal `PureGpuHal` SPI.
+- **Unified Hardware Prism Pipeline (`PureGPUPipeline`)**: Single `BaseShaderContext` / `BaseShaderFactory` / `BaseShaderGraphics` + 3D `MeshView` implementation talking to the internal `PureGPUHAL` SPI.
 - **First GPU HAL — Unified OpenGL 3.3 Core / GLES 3.0 (`pure-gpu-gl`)**: Immediately enables hardware acceleration across Windows (including WinXP drivers supporting GL 3.3), Linux/FreeBSD (EGL/GLX), macOS (10.x+), and embedded GLES 3.0 targets.
 - **Desktop Glass Hosts (Zero-Bundle FFM)**:
   - `pure-win32`: Full Win32 windowing, HiDPI ladder, IME, clipboard/DnD, file dialogs, Encore JDK 32-bit `stdcall` runtime probe with automatic `headless` fallback, WinXP/Vista/7 graceful degradation, GDI SW presentation.

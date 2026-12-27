@@ -31,7 +31,7 @@ import com.sun.glass.ui.Screen;
 import com.sun.glass.ui.View;
 import com.sun.glass.ui.Window;
 import org.glavo.purefx.internal.glass.PureGlassWindow;
-import org.glavo.purefx.internal.prism.gpu.PureGpuPipeline;
+import org.glavo.purefx.internal.prism.gpu.PureGPUPipeline;
 import org.glavo.purefx.internal.glass.spi.surface.NativeHandleCapability;
 
 /**
@@ -373,7 +373,7 @@ public abstract class PresentableState {
         nativeSurface = null;
         if (window != null) {
             if (window instanceof PureGlassWindow desktop && !view.isClosed()
-                    && GraphicsPipeline.getPipeline() instanceof PureGpuPipeline) {
+                    && GraphicsPipeline.getPipeline() instanceof PureGPUPipeline) {
                 nativeSurface = desktop.snapshotSurface();
             }
             windowX = window.getX();

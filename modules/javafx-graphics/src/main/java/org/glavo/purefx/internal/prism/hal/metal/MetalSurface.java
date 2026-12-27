@@ -22,20 +22,20 @@ package org.glavo.purefx.internal.prism.hal.metal;
 
 import org.glavo.purefx.internal.glass.spi.surface.NativeHandleCapability;
 import org.glavo.purefx.internal.glass.spi.surface.NativeSurfaceKind;
-import org.glavo.purefx.internal.prism.hal.PureGpuSurface;
-import org.glavo.purefx.internal.prism.hal.PureGpuTexture;
+import org.glavo.purefx.internal.prism.hal.PureGPUSurface;
+import org.glavo.purefx.internal.prism.hal.PureGPUTexture;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 
 import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
-import static org.glavo.purefx.internal.glass.macos.internal.MacosObjc.*;
+import static org.glavo.purefx.internal.glass.macos.internal.MacOSObjC.*;
 import static org.glavo.purefx.internal.prism.hal.metal.MetalCalls.*;
 
 /// A child CAMetalLayer keeps AppKit's backing layer owned by Glass.
-final class MetalSurface extends MetalResource implements PureGpuSurface {
+final class MetalSurface extends MetalResource implements PureGPUSurface {
     private final MemorySegment layer;
-    private final boolean canControlVsync;
+    private final boolean canControlVSync;
 
     MetalSurface(MetalDevice device, NativeHandleCapability target, int w, int h) {
         super(device);
@@ -48,7 +48,7 @@ final class MetalSurface extends MetalResource implements PureGpuSurface {
                 send(layer, "setDevice:", device.handle);
                 property(layer, "setPixelFormat:", 80);
                 set(layer, "setFramebufferOnly:", true);
-                canControlVsync = responds(layer, "setDisplaySyncEnabled:");
+                canControlVSync = responds(layer, "setDisplaySyncEnabled:");
                 msg("vd", layer, "setContentsScale:", (double) msg("d", backing, "contentsScale"));
                 msg("vR", layer, "setFrame:", msg("R", backing, "bounds", arena));
                 property(layer, "setAutoresizingMask:", 2 | 16);
@@ -69,10 +69,10 @@ final class MetalSurface extends MetalResource implements PureGpuSurface {
         }
     }
 
-    @Override public void present(PureGpuTexture source, boolean vsync, int x, int y, int width, int height) {
+    @Override public void present(PureGPUTexture source, boolean vsync, int x, int y, int width, int height) {
         check(device);
         try (var ignored = pool()) {
-            if (canControlVsync) set(layer, "setDisplaySyncEnabled:", vsync);
+            if (canControlVSync) set(layer, "setDisplaySyncEnabled:", vsync);
             device.encoder().present((MetalTexture) source, ptr(layer, "nextDrawable"));
             send(cls("CATransaction"), "flush");
         }

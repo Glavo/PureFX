@@ -44,17 +44,17 @@ class PrismShadersTest {
                     if (color.a == 0.0) discard;
                 }
                 """;
-        var module = JslToIrLowerer.lower("test", JSLC.getParserInfo(jsl).program);
+        var module = JSLToIRLowerer.lower("test", JSLC.getParserInfo(jsl).program);
         var entry = module.functions().getLast();
         assertEquals(32, ShaderEntryReflection.of(module, entry).uniformSizeBytes());
         assertEquals(0, module.textures().getFirst().hlslRegister());
         assertEquals(1, module.uniforms().getFirst().binding());
-        var gl = GlslEmitter.emit(module, entry.name(), GlslProfile.GLSL_330);
+        var gl = GLSLEmitter.emit(module, entry.name(), GLSLProfile.GLSL_330);
         assertTrue(gl.contains("textureLod(imageTex"));
         assertTrue(gl.contains("discard;"));
-        var binary = SpirvEmitter.emit(module, entry.name());
-        SpirvVerifier.verifyEntry(binary, entry.name(), ShaderStage.FRAGMENT);
-        assertArrayEquals(binary, SpirvEmitter.emit(module, entry.name()));
+        var binary = SPIRVEmitter.emit(module, entry.name());
+        SPIRVVerifier.verifyEntry(binary, entry.name(), ShaderStage.FRAGMENT);
+        assertArrayEquals(binary, SPIRVEmitter.emit(module, entry.name()));
     }
 
     @Test
@@ -79,7 +79,7 @@ class PrismShadersTest {
                 int slots = 0;
                 for (var texture : fragment.textures()) slots |= 1 << texture.hlslRegister();
                 assertEquals(mask, slots);
-                SpirvVerifier.verifyEntry(SpirvEmitter.emit(fragment, entry.name()), entry.name(), entry.stage());
+                SPIRVVerifier.verifyEntry(SPIRVEmitter.emit(fragment, entry.name()), entry.name(), entry.stage());
             }
         }
     }

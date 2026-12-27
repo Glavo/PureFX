@@ -20,10 +20,10 @@
 
 package org.glavo.purefx.internal.prism.hal.vulkan;
 
-import org.glavo.purefx.internal.prism.hal.PureGpuPipelineState;
+import org.glavo.purefx.internal.prism.hal.PureGPUPipelineState;
 import java.util.List;
 
-final class VulkanProgram implements PureGpuPipelineState {
+final class VulkanProgram implements PureGPUPipelineState {
     final VulkanDevice device;
     private final Layout layout;
     final long vertex, fragment;

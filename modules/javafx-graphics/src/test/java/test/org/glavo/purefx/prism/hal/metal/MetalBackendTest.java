@@ -20,10 +20,10 @@
 
 package test.org.glavo.purefx.prism.hal.metal;
 
-import org.glavo.purefx.internal.prism.hal.PureGpuPipelineState;
-import org.glavo.purefx.internal.prism.hal.PureGpuTexture;
+import org.glavo.purefx.internal.prism.hal.PureGPUPipelineState;
+import org.glavo.purefx.internal.prism.hal.PureGPUTexture;
 import org.glavo.purefx.internal.prism.hal.metal.MetalCalls;
-import org.glavo.purefx.internal.prism.hal.metal.MetalGpuHalProvider;
+import org.glavo.purefx.internal.prism.hal.metal.MetalGPUHALProvider;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
@@ -45,7 +45,7 @@ class MetalBackendTest {
         assertEquals(List.of(24L, 24L, 24L, 24L, 32L, 32L, 48L), sizes);
         assertEquals(2, signatures.stream().filter(fd -> fd.argumentLayouts().size() == 11).count());
         assertTrue(signatures.stream().map(FunctionDescriptor::argumentLayouts).anyMatch(List::isEmpty));
-        var provider = new MetalGpuHalProvider();
+        var provider = new MetalGPUHALProvider();
         assertTrue(provider.supports("mtl"));
         assertFalse(provider.supports("gl"));
         assertThrows(UnsupportedOperationException.class, () -> provider.createDevice("gl", null));
@@ -54,11 +54,11 @@ class MetalBackendTest {
     @Test
     @EnabledIfEnvironmentVariable(named = "PUREFX_TEST_METAL", matches = "true")
     void clearsAndCopiesSubregions() {
-        try (var device = new MetalGpuHalProvider().createDevice("mtl", null);
-             var program = device.createPipeline("PrismVertex", "Solid_Color", PureGpuPipelineState.Layout.QUAD);
-             var first = device.createTexture(PureGpuTexture.Format.BGRA8, 8, 8, true, device.info().maxSamples());
-             var second = device.createTexture(PureGpuTexture.Format.BGRA8, 4, 4, true, 1)) {
-            assertEquals(PureGpuPipelineState.Layout.QUAD, program.layout());
+        try (var device = new MetalGPUHALProvider().createDevice("mtl", null);
+             var program = device.createPipeline("PrismVertex", "Solid_Color", PureGPUPipelineState.Layout.QUAD);
+             var first = device.createTexture(PureGPUTexture.Format.BGRA8, 8, 8, true, device.info().maxSamples());
+             var second = device.createTexture(PureGPUTexture.Format.BGRA8, 4, 4, true, 1)) {
+            assertEquals(PureGPUPipelineState.Layout.QUAD, program.layout());
             var encoder = device.encoder();
             encoder.beginRenderPass(first, true);
             encoder.clear(0, 1, 0, 1, true);

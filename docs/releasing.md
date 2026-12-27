@@ -11,7 +11,7 @@ with `.\gradlew`.
 ```sh
 bash gradlew check --configuration-cache
 bash gradlew :purefx-arch-checks:headlessSmoke :purefx-arch-checks:classpathSmoke
-bash gradlew publishToMavenLocal assembleSdk assembleJmods
+bash gradlew publishToMavenLocal assembleSDK assembleJMODs
 bash gradlew -p internal/migration-tests check
 mvn -B -f internal/migration-tests/pom.xml verify
 ```
@@ -47,7 +47,7 @@ To build the signed ZIP locally without uploading, set the two signing
 variables and use a fresh checkout.
 
 ```sh
-bash gradlew --no-configuration-cache --no-daemon -Ppurefx.release=true -Ppurefx.sign=true centralBundle assembleSdk assembleJmods
+bash gradlew --no-configuration-cache --no-daemon -Ppurefx.release=true -Ppurefx.sign=true centralBundle assembleSDK assembleJMODs
 python3 .github/scripts/verify-release.py 27.0.1.1-pure.1
 ```
 

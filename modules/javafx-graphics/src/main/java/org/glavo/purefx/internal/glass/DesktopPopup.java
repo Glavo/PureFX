@@ -25,8 +25,8 @@ import org.glavo.purefx.internal.glass.spi.surface.*;
 
 /// Glass sets the final popup anchor after creating the window. Delay mapping until it is known.
 final class DesktopPopup implements WindowSurface, WindowPlacementCapability {
-    private static long nextId;
-    private final long id = --nextId;
+    private static long nextID;
+    private final long id = --nextID;
     private final PureGlassWindow owner;
     private Rect bounds = new Rect(0, 0, 1, 1);
     private SurfaceEventListener listener;
@@ -87,7 +87,7 @@ final class DesktopPopup implements WindowSurface, WindowPlacementCapability {
         if (closed) return SurfaceLifecycleState.CLOSED;
         return popup == null ? SurfaceLifecycleState.OCCLUDED : popup.lifecycleState();
     }
-    @Override public long surfaceId() { return id; }
+    @Override public long surfaceID() { return id; }
     @Override public long surfaceGeneration() { return generation; }
     @Override public void setTitle(String title) {}
     @Override public void requestWakeup() { if (popup != null) popup.requestWakeup(); }

@@ -31,7 +31,7 @@ final class ShapingBuffer {
     /// Number of emitted glyphs.
     int size;
     /// Font-local glyph indices.
-    int[] glyphIds = new int[0];
+    int[] glyphIDs = new int[0];
     /// Absolute UTF-16 starts and exclusive ends of source clusters.
     int[] clusters = new int[0], clusterEnds = new int[0];
     /// Number of original components represented by each glyph.
@@ -65,9 +65,9 @@ final class ShapingBuffer {
     /// Grows all arrays together and rejects pathological cascades of MultipleSubst.
     private void reserve(int count) {
         if (count > limit) throw new CorruptFontException("Excessive substitution expansion");
-        if (count <= glyphIds.length) return;
-        int n = Math.max(count, Math.max(16, glyphIds.length * 2));
-        glyphIds = Arrays.copyOf(glyphIds, n);
+        if (count <= glyphIDs.length) return;
+        int n = Math.max(count, Math.max(16, glyphIDs.length * 2));
+        glyphIDs = Arrays.copyOf(glyphIDs, n);
         clusters = Arrays.copyOf(clusters, n);
         clusterEnds = Arrays.copyOf(clusterEnds, n);
         component = Arrays.copyOf(component, n);
@@ -91,7 +91,7 @@ final class ShapingBuffer {
             orientation = orientations[size - 1];
         }
         component[size] = Integer.MAX_VALUE;
-        glyphIds[size] = id;
+        glyphIDs[size] = id;
         clusters[size] = start;
         clusterEnds[size] = end;
         ligatureComponentCount[size] = components;
@@ -113,8 +113,8 @@ final class ShapingBuffer {
     void replace(int start, int end, ShapingBuffer replacement) {
         int n = size - end, dest = start + replacement.size;
         reserve(dest + n);
-        System.arraycopy(glyphIds, end, glyphIds, dest, n);
-        System.arraycopy(replacement.glyphIds, 0, glyphIds, start, replacement.size);
+        System.arraycopy(glyphIDs, end, glyphIDs, dest, n);
+        System.arraycopy(replacement.glyphIDs, 0, glyphIDs, start, replacement.size);
         System.arraycopy(clusters, end, clusters, dest, n);
         System.arraycopy(replacement.clusters, 0, clusters, start, replacement.size);
         System.arraycopy(clusterEnds, end, clusterEnds, dest, n);
@@ -143,7 +143,7 @@ final class ShapingBuffer {
             }
             cursiveParent[i] = out;
             if (i != out) {
-                glyphIds[out] = glyphIds[i];
+                glyphIDs[out] = glyphIDs[i];
                 clusters[out] = clusters[i];
                 clusterEnds[out] = clusterEnds[i];
                 orientations[out] = orientations[i];

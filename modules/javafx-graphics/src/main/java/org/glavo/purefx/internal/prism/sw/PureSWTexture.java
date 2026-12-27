@@ -81,7 +81,7 @@ abstract class PureSWTexture extends BaseTexture<PureSWTexture.Storage> {
 
     @Override protected Texture createSharedTexture(WrapMode wrap) {
         return getPixelFormat() == PixelFormat.BYTE_ALPHA
-                ? new PureSWMaskTexture(this, wrap) : new PureSWArgbPreTexture(this, wrap);
+                ? new PureSWMaskTexture(this, wrap) : new PureSWARGBPreTexture(this, wrap);
     }
 
     @Override public void update(Buffer buffer, PixelFormat format, int dx, int dy, int sx, int sy,

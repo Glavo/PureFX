@@ -30,13 +30,13 @@ import java.lang.foreign.MemorySegment;
 import static java.lang.foreign.MemorySegment.NULL;
 import static java.lang.foreign.ValueLayout.*;
 import static org.glavo.purefx.internal.prism.hal.d3d11.Call.*;
-import static org.glavo.purefx.internal.prism.hal.d3d11.Com.*;
+import static org.glavo.purefx.internal.prism.hal.d3d11.COM.*;
 import static org.glavo.purefx.internal.prism.hal.d3d11.D3D11SwapchainDesc.*;
 
-final class D3D11Surface extends D3D11Resource implements PureGpuSurface {
-    private final Com chain;
+final class D3D11Surface extends D3D11Resource implements PureGPUSurface {
+    private final COM chain;
     private final D3D11SwapchainDesc mode;
-    private Com output, view;
+    private COM output, view;
     private int width, height;
 
     D3D11Surface(D3D11Device device, NativeHandleCapability window, int width, int height) {
@@ -50,7 +50,7 @@ final class D3D11Surface extends D3D11Resource implements PureGpuSurface {
             var flip = createFlip(arena, device.ptr(), hwnd, width, height);
             if (flip == null) {
                 mode = DISCARD;
-                try (var factory = create(CreateDXGIFactory1, mode.factoryId(arena))) {
+                try (var factory = create(CreateDXGIFactory1, mode.factoryID(arena))) {
                     chain = create(CreateSwapChain, factory.ptr(), device.ptr(),
                             mode.build(arena, width, height, hwnd, false));
                 }
@@ -67,19 +67,19 @@ final class D3D11Surface extends D3D11Resource implements PureGpuSurface {
         }
     }
 
-    private record Flip(Com chain, D3D11SwapchainDesc mode) {}
+    private record Flip(COM chain, D3D11SwapchainDesc mode) {}
 
     private static Flip createFlip(Arena arena, MemorySegment device, long hwnd, int width, int height) {
         var out = arena.allocate(ADDRESS);
-        if (CreateDXGIFactory1.result(FLIP_DISCARD.factoryId(arena), out) < 0) return null;
-        try (var factory = new Com(out.get(ADDRESS, 0))) {
+        if (CreateDXGIFactory1.result(FLIP_DISCARD.factoryID(arena), out) < 0) return null;
+        try (var factory = new COM(out.get(ADDRESS, 0))) {
             var window = MemorySegment.ofAddress(hwnd);
             for (var mode : new D3D11SwapchainDesc[]{FLIP_DISCARD, FLIP_SEQUENTIAL}) {
                 for (int attempt = 0; attempt < 2; attempt++) {
                     var desc = mode.build(arena, width, height, hwnd, attempt != 0);
                     out.set(ADDRESS, 0, NULL);
                     int hr = CreateSwapChainForHwnd.result(factory.ptr(), device, window, desc, NULL, NULL, out);
-                    if (hr >= 0) return new Flip(new Com(out.get(ADDRESS, 0)), mode);
+                    if (hr >= 0) return new Flip(new COM(out.get(ADDRESS, 0)), mode);
                 }
             }
         }
@@ -110,7 +110,7 @@ final class D3D11Surface extends D3D11Resource implements PureGpuSurface {
         attach(w, h);
     }
 
-    @Override public void present(PureGpuTexture source, boolean vsync, int x, int y, int width, int height) {
+    @Override public void present(PureGPUTexture source, boolean vsync, int x, int y, int width, int height) {
         require(device);
         // Flip buffers rotate after Present. Copy the complete retained Prism image on each frame.
         device.commands.present((D3D11Texture) source, output.ptr(), view.ptr(), this.width, this.height);

@@ -41,7 +41,7 @@ final class Bitmaps {
             for (long i = 0; i < count; i++) {
                 long p = 8 + 48 * i;
                 if (id < u16(loc, p + 40) || id > u16(loc, p + 42)) continue;
-                if (hasCbdt(loc, data, p, id)) return true;
+                if (hasCBDT(loc, data, p, id)) return true;
             }
         }
         @Nullable MemorySegment sbix = face.sbix;
@@ -98,7 +98,7 @@ final class Bitmaps {
     }
 
     /// Checks whether a CBDT strike has a valid bitmap payload for the glyph without allocating.
-    private static boolean hasCbdt(MemorySegment t, MemorySegment data, long strike, int id) {
+    private static boolean hasCBDT(MemorySegment t, MemorySegment data, long strike, int id) {
         long base = u32(t, strike), n = u32(t, strike + 8);
         range(t, base, n * 8);
         for (long i = 0; i < n; i++) {

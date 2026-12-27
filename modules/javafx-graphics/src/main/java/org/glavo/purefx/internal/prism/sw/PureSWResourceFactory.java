@@ -82,7 +82,7 @@ public final class PureSWResourceFactory extends BaseResourceFactory {
     @Override public Texture createTexture(PixelFormat format, Usage usage, WrapMode wrap, int w, int h) {
         if (!isFormatSupported(format) || !reserve(w, h, format)) return null;
         return format == PixelFormat.BYTE_ALPHA ? new PureSWMaskTexture(this, wrap, w, h)
-                : new PureSWArgbPreTexture(this, format, wrap, w, h);
+                : new PureSWARGBPreTexture(this, format, wrap, w, h);
     }
 
     @Override public Texture createTexture(PixelFormat format, Usage usage, WrapMode wrap, int w, int h, boolean mipmap) {

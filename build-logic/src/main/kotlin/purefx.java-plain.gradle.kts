@@ -1,4 +1,4 @@
-import purefx.PurefxJavaOptions
+import purefx.PureFXJavaOptions
 
 plugins {
     `java-library`
@@ -8,7 +8,7 @@ java {
     toolchain.languageVersion.set(JavaLanguageVersion.of(25))
 }
 
-val useReleaseFlag = extensions.create<PurefxJavaOptions>("purefxJava").useReleaseFlag.convention(true)
+val useReleaseFlag = extensions.create<PureFXJavaOptions>("purefxJava").useReleaseFlag.convention(true)
 
 tasks.withType<JavaCompile>().configureEach {
     options.encoding = "UTF-8"

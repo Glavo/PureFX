@@ -33,7 +33,7 @@ import java.text.Bidi;
 import java.util.BitSet;
 import java.util.Locale;
 import org.glavo.purefx.internal.font.TableTag;
-import org.glavo.purefx.internal.font.model.FontResourceId;
+import org.glavo.purefx.internal.font.model.FontResourceID;
 import org.glavo.purefx.internal.text.FontEntry;
 import org.glavo.purefx.internal.text.FontFallbackChain;
 import org.glavo.purefx.internal.text.FontFeature;
@@ -79,7 +79,7 @@ public final class PureGlyphLayout extends GlyphLayout {
             default -> TextDirection.AUTO;
         };
         var bidi = BidiResolver.resolve(text, direction);
-        if (!bidi.isPureLtr()) flags |= FLAGS_HAS_BIDI;
+        if (!bidi.isPureLTR()) flags |= FLAGS_HAS_BIDI;
         if (bidi.resolvedBaseDirection() == TextDirection.RTL) flags |= FLAGS_RTL_BASE;
 
         TextSpan[] spans = layout.getTextSpans();
@@ -147,7 +147,7 @@ public final class PureGlyphLayout extends GlyphLayout {
 
     private static FontEntry entry(FontResource resource, int slot) {
         var face = resource instanceof CompositeFontResource composite ? composite.getSlotResource(slot) : resource;
-        return new FontEntry(new FontResourceId(slot + 1L), ((PureFontFile) face).face());
+        return new FontEntry(new FontResourceID(slot + 1L), ((PureFontFile) face).face());
     }
 
     private static final class Faces {

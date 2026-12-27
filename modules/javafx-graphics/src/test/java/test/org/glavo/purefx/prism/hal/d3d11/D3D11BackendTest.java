@@ -20,9 +20,9 @@
 
 package test.org.glavo.purefx.prism.hal.d3d11;
 
-import org.glavo.purefx.internal.prism.hal.PureGpuTexture;
+import org.glavo.purefx.internal.prism.hal.PureGPUTexture;
 import org.glavo.purefx.internal.prism.hal.d3d11.Call;
-import org.glavo.purefx.internal.prism.hal.d3d11.D3D11GpuHalProvider;
+import org.glavo.purefx.internal.prism.hal.d3d11.D3D11GPUHALProvider;
 import org.glavo.purefx.internal.prism.hal.d3d11.D3D11SwapchainDesc;
 import org.glavo.purefx.internal.prism.shader.PureShaderCatalog;
 import org.junit.jupiter.api.Test;
@@ -38,7 +38,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class D3D11BackendTest {
     @Test
     void nativeContractsDoNotRequireADriver() {
-        var provider = new D3D11GpuHalProvider();
+        var provider = new D3D11GPUHALProvider();
         assertTrue(provider.supports("d3d11"));
         assertFalse(provider.supports("gl"));
         assertThrows(UnsupportedOperationException.class, () -> provider.createDevice("gl", null));
@@ -80,10 +80,10 @@ class D3D11BackendTest {
 
     @Test
     @EnabledIfEnvironmentVariable(named = "PUREFX_TEST_D3D11", matches = "true")
-    void resolvesScissoredColorAndReadsPaddedBgraRows() {
-        try (var device = new D3D11GpuHalProvider().createDevice("d3d11", null);
-             var source = device.createTexture(PureGpuTexture.Format.BGRA8, 8, 8, true, device.info().maxSamples());
-             var dest = device.createTexture(PureGpuTexture.Format.RGBA8, 4, 4, true, 1)) {
+    void resolvesScissoredColorAndReadsPaddedBGRARows() {
+        try (var device = new D3D11GPUHALProvider().createDevice("d3d11", null);
+             var source = device.createTexture(PureGPUTexture.Format.BGRA8, 8, 8, true, device.info().maxSamples());
+             var dest = device.createTexture(PureGPUTexture.Format.RGBA8, 4, 4, true, 1)) {
             var encoder = device.encoder();
             encoder.beginRenderPass(source, true);
             encoder.clear(1, 0, 0, 1, true);

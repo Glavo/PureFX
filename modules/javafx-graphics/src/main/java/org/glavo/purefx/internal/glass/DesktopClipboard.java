@@ -25,8 +25,8 @@ import com.sun.glass.ui.Pixels;
 import com.sun.glass.ui.SystemClipboard;
 import org.glavo.purefx.internal.glass.spi.clipboard.*;
 import org.glavo.purefx.internal.glass.win32.Win32PlatformHost;
-import org.glavo.purefx.internal.glass.macos.MacosPlatformHost;
-import org.glavo.purefx.internal.glass.xdg.XdgPlatformHost;
+import org.glavo.purefx.internal.glass.macos.MacOSPlatformHost;
+import org.glavo.purefx.internal.glass.xdg.XDGPlatformHost;
 
 import java.net.URI;
 import java.nio.ByteBuffer;
@@ -82,7 +82,7 @@ final class DesktopClipboard extends SystemClipboard {
                 for (String file : files) list.append(Path.of(file).toUri().toASCIIString()).append("\r\n");
                 builder.putBytes(URI_TYPE, list.toString().getBytes(UTF_8));
             } else if (value instanceof Pixels image) {
-                builder.putBytes(DataTransfer.IMAGE_PNG, GlassPng.encode(image.getWidth(), image.getHeight(), straightPixels(image, false)));
+                builder.putBytes(DataTransfer.IMAGE_PNG, GlassPNG.encode(image.getWidth(), image.getHeight(), straightPixels(image, false)));
             } else if (value instanceof ByteBuffer buffer && !type.equals(DRAG_IMAGE) && !type.equals(DRAG_IMAGE_OFFSET)) {
                 byte[] bytes = new byte[buffer.remaining()];
                 buffer.duplicate().get(bytes);
@@ -95,8 +95,8 @@ final class DesktopClipboard extends SystemClipboard {
             int mask = actions & 3 | ((actions & ACTION_REFERENCE) != 0 ? 4 : 0);
             int effect = switch (app.host()) {
                 case Win32PlatformHost win -> win.startDrag(local, mask);
-                case MacosPlatformHost mac -> mac.startDrag(local, mask);
-                case XdgPlatformHost xdg -> xdg.startDrag(local, mask);
+                case MacOSPlatformHost mac -> mac.startDrag(local, mask);
+                case XDGPlatformHost xdg -> xdg.startDrag(local, mask);
                 default -> 0;
             };
             actionPerformed(effect == 4 ? ACTION_REFERENCE : effect);
@@ -123,7 +123,7 @@ final class DesktopClipboard extends SystemClipboard {
         if (RAW_IMAGE_TYPE.equals(mime)) {
             byte[] bytes = snapshot.getBytes(DataTransfer.IMAGE_PNG);
             if (bytes == null) return null;
-            var image = GlassPng.decode(bytes);
+            var image = GlassPNG.decode(bytes);
             byte[] data = image.bgra();
             for (int i = 0; i < data.length; i += 4) {
                 int alpha = data[i + 3] & 255;
@@ -139,8 +139,8 @@ final class DesktopClipboard extends SystemClipboard {
     @Override protected String[] mimesFromSystem() {
         var snapshot = read();
         var types = new HashSet<>(snapshot.mimeTypes());
-        if (snapshot.hasMime(DataTransfer.IMAGE_PNG)) types.add(RAW_IMAGE_TYPE);
-        if (files(snapshot).length > 0 || drag && snapshot.hasMime(URI_TYPE)) types.add(FILE_LIST_TYPE);
+        if (snapshot.hasMIME(DataTransfer.IMAGE_PNG)) types.add(RAW_IMAGE_TYPE);
+        if (files(snapshot).length > 0 || drag && snapshot.hasMIME(URI_TYPE)) types.add(FILE_LIST_TYPE);
         return types.toArray(String[]::new);
     }
 

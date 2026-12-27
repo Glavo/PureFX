@@ -182,11 +182,11 @@ final class CharacterMap {
             for (long i = 0; i < groups && result.size() < wanted.size(); i++) {
                 long p = 16 + 12 * i;
                 long start = u32(full, p), end = u32(full, p + 4);
-                long startGid = u32(full, p + 8);
+                long startGID = u32(full, p + 8);
                 require(start <= end && end <= 0x10ffff);
                 for (long cp = start; cp <= end; cp++) {
                     if (!scalar((int) cp)) continue;
-                    long gid = startGid + (cp - start);
+                    long gid = startGID + (cp - start);
                     if (gid > 0 && gid < glyphCount && wanted.contains((int) gid)) {
                         result.putIfAbsent((int) gid, (int) cp);
                     }

@@ -30,7 +30,7 @@ import static org.glavo.purefx.internal.font.internal.Bytes.*;
 @NotNullByDefault
 public final class GlyphOutlineScratch {
     /// Allocated on first use of compact outlines.
-    @Nullable Cff cff;
+    @Nullable CFF cff;
     /// Unscaled X coordinates in component order.
     float[] xs = new float[64];
     /// Unscaled Y coordinates in component order.
@@ -44,12 +44,12 @@ public final class GlyphOutlineScratch {
     /// Live points, contours and component visits.
     int points, contours, visits;
     /// Parent component offsets survive recursive child decoding.
-    private Gvar.@Nullable Work @Nullable [] variation;
+    private GVAR.@Nullable Work @Nullable [] variation;
     /// Lazily allocates only the depths used by variable glyphs.
-    Gvar.Work work(int depth) {
-        if (variation == null) variation = new Gvar.Work[stack.length];
+    GVAR.Work work(int depth) {
+        if (variation == null) variation = new GVAR.Work[stack.length];
         @Nullable var level = variation[depth];
-        if (level == null) variation[depth] = level = new Gvar.Work();
+        if (level == null) variation[depth] = level = new GVAR.Work();
         return level;
     }
 

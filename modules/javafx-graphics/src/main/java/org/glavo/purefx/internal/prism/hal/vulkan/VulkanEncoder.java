@@ -29,10 +29,10 @@ import static org.glavo.purefx.internal.prism.hal.vulkan.VkUtil.*;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.Objects;
-import static org.glavo.purefx.internal.prism.hal.PureGpuPipelineState.*;
+import static org.glavo.purefx.internal.prism.hal.PureGPUPipelineState.*;
 
 /// All work is ordered on one queue. Render passes end before image layout transitions.
-final class VulkanEncoder implements PureGpuCommandEncoder {
+final class VulkanEncoder implements PureGPUCommandEncoder {
     private final VulkanDevice d;
     private VulkanTexture target;
     private int x, y, width, height;
@@ -48,7 +48,7 @@ final class VulkanEncoder implements PureGpuCommandEncoder {
 
     VulkanEncoder(VulkanDevice d) { this.d = d; }
 
-    @Override public void beginRenderPass(PureGpuTexture texture, boolean depth) {
+    @Override public void beginRenderPass(PureGPUTexture texture, boolean depth) {
         target = (VulkanTexture) texture;
         target.require(d);
         this.depth = depth;
@@ -94,7 +94,7 @@ final class VulkanEncoder implements PureGpuCommandEncoder {
         }
     }
 
-    @Override public void bindPipeline(PureGpuPipelineState pipeline, Blend blend, boolean depthTest,
+    @Override public void bindPipeline(PureGPUPipelineState pipeline, Blend blend, boolean depthTest,
                                        Cull cull, boolean wireframe) {
         program = (VulkanProgram) pipeline;
         this.blend = blend;
@@ -103,12 +103,12 @@ final class VulkanEncoder implements PureGpuCommandEncoder {
         this.wireframe = wireframe;
     }
 
-    @Override public void bindTexture(int unit, PureGpuTexture texture, boolean linear, boolean repeat) {
+    @Override public void bindTexture(int unit, PureGPUTexture texture, boolean linear, boolean repeat) {
         images[unit] = (VulkanTexture) texture;
         samplers[unit] = (linear ? 1 : 0) | (repeat ? 2 : 0);
     }
 
-    @Override public void bindUniform(int slot, PureGpuBuffer buffer) { uniforms[slot] = (VulkanBuffer) buffer; }
+    @Override public void bindUniform(int slot, PureGPUBuffer buffer) { uniforms[slot] = (VulkanBuffer) buffer; }
 
     private static void write(MemorySegment writes, long set, int binding, int type, MemorySegment info) {
         var entry = writes.asSlice(binding * 64L, 64);
@@ -127,14 +127,14 @@ final class VulkanEncoder implements PureGpuCommandEncoder {
             var ub = slot == 1 && program.fragmentSize == 0 ? uniforms[0] : uniforms[slot];
             int minSize = slot == 1 ? program.fragmentSize : program.layout() == Layout.QUAD ? 64 : 192;
             if (ub == null || ub.size < minSize) throw new IllegalArgumentException("Missing uniform buffer " + slot);
-            ub.stage(d, PureGpuBuffer.Kind.UNIFORM, ub == uniforms[0]);
+            ub.stage(d, PureGPUBuffer.Kind.UNIFORM, ub == uniforms[0]);
             write(writes, set, slot, 6, a.allocateFrom(JAVA_LONG, ub.handle, ub.offset, ub.size));
         }
         for (int slot = 0; slot < 4; slot++) {
             var texture = slot < program.samplers.size() && !program.samplers.get(slot).isEmpty() ? images[slot] : null;
             if (texture == null) {
                 if (transparent == null) {
-                    transparent = (VulkanTexture) d.createTexture(PureGpuTexture.Format.BGRA8, 1, 1, false, 1);
+                    transparent = (VulkanTexture) d.createTexture(PureGPUTexture.Format.BGRA8, 1, 1, false, 1);
                 }
                 texture = transparent;
             }
@@ -149,7 +149,7 @@ final class VulkanEncoder implements PureGpuCommandEncoder {
         return set;
     }
 
-    @Override public void drawIndexed(PureGpuBuffer vertices, PureGpuBuffer indices, int offset, int count, boolean index32) {
+    @Override public void drawIndexed(PureGPUBuffer vertices, PureGPUBuffer indices, int offset, int count, boolean index32) {
         if (width <= 0 || height <= 0 || right <= left || bottom <= top || count == 0) return;
         if (program.device != d || program.closed) throw new IllegalStateException("Invalid Vulkan program");
         var v = (VulkanBuffer) vertices;
@@ -160,8 +160,8 @@ final class VulkanEncoder implements PureGpuCommandEncoder {
         try (var a = Arena.ofConfined()) {
             long cmd = d.command();
             long set = descriptors(a);
-            v.stage(d, PureGpuBuffer.Kind.VERTEX, false);
-            ix.stage(d, PureGpuBuffer.Kind.INDEX, false);
+            v.stage(d, PureGPUBuffer.Kind.VERTEX, false);
+            ix.stage(d, PureGPUBuffer.Kind.INDEX, false);
             long pipeline = d.pipelines.pipeline(program, new VulkanPipelines.Pass(target.color.format,
                     target.samples(), depth), blend, cull, depth, wireframe);
             target.begin(depth, a);
@@ -176,7 +176,7 @@ final class VulkanEncoder implements PureGpuCommandEncoder {
         }
     }
 
-    @Override public void blit(PureGpuTexture source, PureGpuTexture destination, int sx, int sy, int ex, int ey,
+    @Override public void blit(PureGPUTexture source, PureGPUTexture destination, int sx, int sy, int ex, int ey,
                                int dx, int dy, int tx, int ty) {
         var src = (VulkanTexture) source;
         var dst = (VulkanTexture) destination;
@@ -190,9 +190,9 @@ final class VulkanEncoder implements PureGpuCommandEncoder {
     private void copyMultisample(VulkanTexture src, VulkanTexture dst, int sx, int sy, int ex, int ey,
                                  int dx, int dy, int tx, int ty) {
         var copy = new VulkanEncoder(d);
-        try (var vb = d.createBuffer(PureGpuBuffer.Kind.VERTEX, 128);
-             var ib = d.createBuffer(PureGpuBuffer.Kind.INDEX, 12);
-             var ub = d.createBuffer(PureGpuBuffer.Kind.UNIFORM, 64);
+        try (var vb = d.createBuffer(PureGPUBuffer.Kind.VERTEX, 128);
+             var ib = d.createBuffer(PureGPUBuffer.Kind.INDEX, 12);
+             var ub = d.createBuffer(PureGPUBuffer.Kind.UNIFORM, 64);
              var shader = d.createPipeline("PrismVertex", "Solid_TextureRGB", Layout.QUAD)) {
             var data = ByteBuffer.allocate(128).order(ByteOrder.nativeOrder());
             for (int k = 0; k < 4; k++) {
@@ -216,7 +216,7 @@ final class VulkanEncoder implements PureGpuCommandEncoder {
         }
     }
 
-    @Override public void readback(PureGpuTexture source, int x, int y, int w, int h, ByteBuffer data, int stride) {
+    @Override public void readback(PureGPUTexture source, int x, int y, int w, int h, ByteBuffer data, int stride) {
         var src = (VulkanTexture) source;
         src.require(d);
         src.bounds(x, y, w, h);

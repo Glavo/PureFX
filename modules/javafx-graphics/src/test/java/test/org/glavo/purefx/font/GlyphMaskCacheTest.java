@@ -88,7 +88,7 @@ class GlyphMaskCacheTest {
     }
 
     @Test
-    void colorAndLcdMasksCanShareARun() {
+    void colorAndLCDMasksCanShareARun() {
         var palette = cat(words(0, 1, 1, 1), ints(14), words(0), bytes(255, 0, 0, 128));
         var colr = cat(words(0, 1), ints(14, 20), words(1, 1, 0, 1, 1, 0));
         var font = new PureFontFile(FontFace.parse(new TestFontBuilder().put(CPAL, palette).put(COLR, colr).build()));

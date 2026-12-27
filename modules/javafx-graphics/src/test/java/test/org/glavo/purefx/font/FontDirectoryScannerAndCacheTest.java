@@ -60,8 +60,8 @@ class FontDirectoryScannerAndCacheTest {
         assertEquals(40, face.metrics().strikeoutThickness());
         ByteBuffer.wrap(font.table(OS2)).putShort(0, (short) 0);
         assertEquals(0, FontFace.parse(font.build()).codePageRange());
-        font.tables.remove(OS2.toAscii());
-        font.tables.remove(POST.toAscii());
+        font.tables.remove(OS2.toASCII());
+        font.tables.remove(POST.toASCII());
         var missing = FontFace.parse(font.build());
         assertEquals(0, missing.unicodeRangeLo());
         assertEquals(0, missing.unicodeRangeHi());

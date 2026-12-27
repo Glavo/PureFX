@@ -31,7 +31,7 @@ fi
 for profile in "${profiles[@]}"; do
     tests=(:purefx-smoke:desktopSmoke :purefx-smoke:nativeDesktopSmoke :purefx-system-tests:test)
     if [[ $profile != sw ]]; then
-        tests+=(:purefx-smoke:gpuSmoke :purefx-smoke:nativeGpuSmoke)
+        tests+=(:purefx-smoke:gpuSmoke :purefx-smoke:nativeGPUSmoke)
     fi
     "${gradle[@]}" -Ppurefx.system.test=true "-Ppurefx.gpu.backend=$profile" "${tests[@]}"
 done

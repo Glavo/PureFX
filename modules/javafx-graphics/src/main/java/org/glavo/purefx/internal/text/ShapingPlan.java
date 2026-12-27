@@ -21,7 +21,7 @@
 package org.glavo.purefx.internal.text;
 
 import org.glavo.purefx.internal.font.TableTag;
-import org.glavo.purefx.internal.font.table.GdefTable;
+import org.glavo.purefx.internal.font.table.GDEFTable;
 import org.glavo.purefx.internal.font.table.OpenTypeLayout;
 import java.util.Arrays;
 import org.jetbrains.annotations.NotNullByDefault;
@@ -130,28 +130,28 @@ final class ShapingPlan {
     }
 
     /// Uses Unicode and substitution history for glyphs unclassified in GDEF.
-    static int glyphClass(ShapingBuffer b, int i, @Nullable GdefTable gdef) {
-        int defined = gdef == null ? 0 : gdef.glyphClass(b.glyphIds[i]);
+    static int glyphClass(ShapingBuffer b, int i, @Nullable GDEFTable gdef) {
+        int defined = gdef == null ? 0 : gdef.glyphClass(b.glyphIDs[i]);
         if (defined != 0) return defined;
         if ((b.featureMasks[i] & MARK) != 0) return 3;
         return b.ligatureComponentCount[i] > 1 ? 2 : 1;
     }
 
     /// Mark filtering sets take precedence over mark attachment types.
-    boolean ignored(ShapingBuffer b, int i, @Nullable GdefTable gdef) {
+    boolean ignored(ShapingBuffer b, int i, @Nullable GDEFTable gdef) {
         if ((flags & 0xff1e) == 0) return false;
         int cls = glyphClass(b, i, gdef);
         if (cls == 1) return (flags & 2) != 0;
         if (cls == 2) return (flags & 4) != 0;
         if (cls != 3) return false;
         if ((flags & 8) != 0) return true;
-        int id = b.glyphIds[i];
+        int id = b.glyphIDs[i];
         if (markSet >= 0) return gdef == null || !gdef.isInMarkGlyphSet(markSet, id);
         return flags >>> 8 != 0 && (gdef == null || gdef.markAttachmentClass(id) != flags >>> 8);
     }
 
     /// Finds the next participating component without crossing a non-joiner.
-    int next(ShapingBuffer b, int i, @Nullable GdefTable gdef) {
+    int next(ShapingBuffer b, int i, @Nullable GDEFTable gdef) {
         while (++i < b.size) {
             if ((b.featureMasks[i] & BARRIER) != 0 || b.orientations[i - 1] != b.orientations[i]) break;
             if (!ignored(b, i, gdef)) return i;
@@ -160,7 +160,7 @@ final class ShapingPlan {
     }
 
     /// Walks the filtered buffer backwards without crossing a joining barrier.
-    int previous(ShapingBuffer b, int i, @Nullable GdefTable gdef) {
+    int previous(ShapingBuffer b, int i, @Nullable GDEFTable gdef) {
         while (i > 0) {
             if ((b.featureMasks[i] & BARRIER) != 0 || b.orientations[i - 1] != b.orientations[i]) break;
             if (!ignored(b, --i, gdef)) return i;

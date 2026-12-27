@@ -48,7 +48,7 @@ final class RasterPaint {
 
     void solid(int argb, int alpha) {
         type = SOLID;
-        color = Argb.scale(argb, alpha);
+        color = ARGB.scale(argb, alpha);
     }
 
     private boolean invert(BaseTransform tx, BaseTransform extra) {
@@ -170,10 +170,10 @@ final class RasterPaint {
         double v = vx * x + vy * y + v0;
         if (type == IMAGE) {
             int a = delta == 0 && opacity == 1 ? alpha : Math.clamp((int)((opacity + v * delta) * alpha + .5), 0, 255);
-            return Argb.scale(texture.sample(u, v), a);
+            return ARGB.scale(texture.sample(u, v), a);
         }
         if (type == MAPPED) {
-            return Argb.scale(texture.sample(ax + bx*u + cx*v + dx*u*v, ay + by*u + cy*v + dy*u*v), alpha);
+            return ARGB.scale(texture.sample(ax + bx*u + cx*v + dx*u*v, ay + by*u + cy*v + dy*u*v), alpha);
         }
         double t = u;
         if (type == RADIAL) {
@@ -182,6 +182,6 @@ final class RasterPaint {
         }
         if (spread == Gradient.REPEAT) t -= Math.floor(t);
         else if (spread == Gradient.REFLECT) t = 1 - Math.abs(1 - (t - 2 * Math.floor(t / 2)));
-        return Argb.scale(ramp[Math.clamp((int)(t * 1024 + .5), 0, 1024)], alpha);
+        return ARGB.scale(ramp[Math.clamp((int)(t * 1024 + .5), 0, 1024)], alpha);
     }
 }

@@ -14,14 +14,14 @@ PureFX collapses this into **two clean Prism pipelines** sharing a common resour
 ┌─────────────────────────────────────────────────────────────────────────┐
 │  JavaFX SceneGraph (NGNode, QuantumToolkit, Canvas, Decora Effects, 3D) │
 ├───────────────────────────────────┬─────────────────────────────────────┤
-│  PureGpuPipeline (Hardware)       │  PureSWPipeline (Software Fallback) │
+│  PureGPUPipeline (Hardware)       │  PureSWPipeline (Software Fallback) │
 │  BaseShaderContext / Graphics     │  Tiled Pure-Java 2D + Phong 3D     │
 │  Unified 2D + Decora + 3D Phong   │  Sparse Strips + Damage Coalescing  │
 ├───────────────────────────────────┼─────────────────────────────────────┤
 │  Modernized JSL -> Pure Shader IR │  Pure-Java Decora (JSW + Fast Paths)│
 │  SPIR-V / HLSL5 / MSL / GLSL / ES │  Zero-Alloc Multi-Lane Tile Workers │
 ├───────────────────────────────────┴─────────────────────────────────────┤
-│  Thin GPU HAL SPI (PureGpuDevice / Surface / Texture / Pipeline)        │
+│  Thin GPU HAL SPI (PureGPUDevice / Surface / Texture / Pipeline)        │
 │    ├── D3D11 HAL   (Win32 x64/ARM64 primary)                            │
 │    ├── Vulkan HAL  (XDG Linux/FreeBSD primary; optional Win32)          │
 │    ├── Metal HAL   (macOS 10.11+ primary)                               │
@@ -79,12 +79,12 @@ PureFX replaces the legacy hardware backends of `jslc` with a single **JSL AST �
 
 The internal SPI lives in `org.glavo.purefx.internal.prism.hal`.
 
-- `PureGpuHalProvider` opens a device and exposes adapter details through `GpuAdapterInfo`.
-- `PureGpuSurface` handles window resizing, VSync and presentation with damage hints.
-- `PureGpuTexture` supports sampled images, render targets, depth and multisample resolve.
-- `PureGpuBuffer` provides vertex, index and uniform storage.
-- `PureGpuPipelineState` pairs shaders with a vertex layout.
-- `PureGpuCommandEncoder` controls render passes, scissor, viewport, blending, depth testing, culling, indexed drawing, blits and readback.
+- `PureGPUHALProvider` opens a device and exposes adapter details through `GPUAdapterInfo`.
+- `PureGPUSurface` handles window resizing, VSync and presentation with damage hints.
+- `PureGPUTexture` supports sampled images, render targets, depth and multisample resolve.
+- `PureGPUBuffer` provides vertex, index and uniform storage.
+- `PureGPUPipelineState` pairs shaders with a vertex layout.
+- `PureGPUCommandEncoder` controls render passes, scissor, viewport, blending, depth testing, culling, indexed drawing, blits and readback.
 - `ResourceLifecycleTracker` releases remaining resources in reverse order on the owning thread.
 
 ### 3.2 Backend Selection & Fallback Order

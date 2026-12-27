@@ -154,7 +154,7 @@ class PathCoverageCacheTest {
     }
 
     @Test
-    void retainedRangesRemainUsableAfterLruEviction() {
+    void retainedRangesRemainUsableAfterLRUEviction() {
         var path = new Path2D();
         rect(path, 0, 0, 2, 2);
         var oldest = cache.get(path, null, IDENTITY_TRANSFORM, 4096, 10, true);

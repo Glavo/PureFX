@@ -21,7 +21,7 @@
 package test.org.glavo.purefx.glass.win32;
 
 import javafx.scene.input.KeyCode;
-import org.glavo.purefx.internal.ffi.win32.WindowsAbi;
+import org.glavo.purefx.internal.ffi.win32.WindowsABI;
 import org.glavo.purefx.internal.glass.base.geometry.IntRect;
 import org.glavo.purefx.internal.glass.base.geometry.Size;
 import org.glavo.purefx.internal.glass.spi.host.WindowDescriptor;
@@ -42,8 +42,8 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 class Win32HostTest {
     @Test
     void sdkLayoutsForBothDataModels() {
-        var x86 = Win32Abi.of(4);
-        var x64 = Win32Abi.of(8);
+        var x86 = Win32ABI.of(4);
+        var x64 = Win32ABI.of(8);
         assertEquals(48, x86.wndClass.byteSize());
         assertEquals(80, x64.wndClass.byteSize());
         assertEquals(28, x86.msg.byteSize());
@@ -52,13 +52,13 @@ class Win32HostTest {
         assertEquals(72, x64.paint.byteSize());
         assertEquals(88, x86.openFile.byteSize());
         assertEquals(152, x64.openFile.byteSize());
-        assertEquals(36, Win32Abi.offset(x86.wndClass, "lpszMenuName"));
-        assertEquals(56, Win32Abi.offset(x64.wndClass, "lpszMenuName"));
-        assertEquals(ValueLayout.ADDRESS.byteSize(), Win32Abi.CURRENT.ptrSize);
-        assertThrows(IllegalArgumentException.class, () -> Win32Abi.of(2));
-        if (ValueLayout.ADDRESS.byteSize() == 8) assertEquals(0, WindowsAbi.options().length);
-        else if (WindowsAbi.isSupported()) assertEquals(1, WindowsAbi.options().length);
-        else assertThrows(UnsupportedOperationException.class, WindowsAbi::options);
+        assertEquals(36, Win32ABI.offset(x86.wndClass, "lpszMenuName"));
+        assertEquals(56, Win32ABI.offset(x64.wndClass, "lpszMenuName"));
+        assertEquals(ValueLayout.ADDRESS.byteSize(), Win32ABI.CURRENT.ptrSize);
+        assertThrows(IllegalArgumentException.class, () -> Win32ABI.of(2));
+        if (ValueLayout.ADDRESS.byteSize() == 8) assertEquals(0, WindowsABI.options().length);
+        else if (WindowsABI.isSupported()) assertEquals(1, WindowsABI.options().length);
+        else assertThrows(UnsupportedOperationException.class, WindowsABI::options);
     }
 
     @Test
@@ -87,7 +87,7 @@ class Win32HostTest {
     @Test
     @EnabledOnOs(OS.WINDOWS)
     void hiddenWindowAcceptsFramesAndNestedEventsWithoutOwningApplicationExit() {
-        assumeTrue(WindowsAbi.isSupported());
+        assumeTrue(WindowsABI.isSupported());
         try (var host = new Win32PlatformHost()) {
             var failures = new ArrayList<Throwable>();
             host.setUncaughtUpcallHandler(failures::add);

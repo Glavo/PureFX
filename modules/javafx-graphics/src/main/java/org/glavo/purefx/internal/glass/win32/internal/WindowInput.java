@@ -102,17 +102,17 @@ public final class WindowInput {
 
     /// Windows encodes touch coordinates in hundredths of screen pixels.
     private void touch(int count, MemorySegment handle, SurfaceEventListener listener) {
-        int stride = Win32Abi.CURRENT.ptrSize == 8 ? 48 : 40;
+        int stride = Win32ABI.CURRENT.ptrSize == 8 ? 48 : 40;
         try (var temp = Arena.ofConfined()) {
-            var contacts = temp.allocate((long) count * stride, Win32Abi.CURRENT.ptrSize);
+            var contacts = temp.allocate((long) count * stride, Win32ABI.CURRENT.ptrSize);
             if (GetTouchInputInfo.number(handle, count, contacts, stride) == 0) return;
             var origin = temp.allocate(8, 4);
             ClientToScreen.exactCheck(window.hwnd, origin);
             float scale = window.metrics().scaleFactor();
             for (int i = 0; i < count; i++) {
                 var contact = contacts.asSlice((long) i * stride);
-                int id = contact.get(JAVA_INT, 8 + Win32Abi.CURRENT.ptrSize);
-                int flags = contact.get(JAVA_INT, 12 + Win32Abi.CURRENT.ptrSize);
+                int id = contact.get(JAVA_INT, 8 + Win32ABI.CURRENT.ptrSize);
+                int flags = contact.get(JAVA_INT, 12 + Win32ABI.CURRENT.ptrSize);
                 var action = (flags & 2) != 0 ? HostPointerAction.DOWN
                         : (flags & 4) != 0 ? HostPointerAction.UP : HostPointerAction.MOVE;
                 float x = (contact.get(JAVA_INT, 0) / 100f - origin.get(JAVA_INT, 0)) / scale;
@@ -196,7 +196,7 @@ public final class WindowInput {
                 if (buttons != 0 && (wParam & MOUSE_BUTTONS) == 0) cancel(listener);
                 if (!tracking) {
                     try (var temp = Arena.ofConfined()) {
-                        var request = temp.allocate(Win32Abi.CURRENT.track);
+                        var request = temp.allocate(Win32ABI.CURRENT.track);
                         request.set(JAVA_INT, 0, (int) request.byteSize());
                         request.set(JAVA_INT, 4, 2);
                         request.set(ADDRESS, 8, window.hwnd);

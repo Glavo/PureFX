@@ -42,7 +42,7 @@ public abstract class NativeChildSlot implements NativeViewHandle, NativeHandleC
     /// Registers a retirement callback.
     protected NativeChildSlot(Consumer<NativeChildSlot> remove) { this.remove = remove; }
     /// Borrowed child handle.
-    @Override public final long viewId() { return nativeHandle(); }
+    @Override public final long viewID() { return nativeHandle(); }
     /// Only the child handle is exposed.
     @Override public final <C> @Nullable C queryCapability(Class<C> type) {
         return !closed && type == NativeHandleCapability.class ? type.cast(this) : null;

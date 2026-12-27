@@ -1,4 +1,4 @@
-import purefx.configureCssMetadataTest
+import purefx.configureCSSMetadataTest
 
 plugins {
     id("purefx.java-module")
@@ -48,7 +48,7 @@ val shaderGenerators = listOf(decora, prism).map { compiler ->
 }
 
 val gpuOutput = layout.buildDirectory.dir("generated/shaders")
-val gpuShaders = tasks.register<JavaExec>("generateGpuShaders") {
+val gpuShaders = tasks.register<JavaExec>("generateGPUShaders") {
     val output = gpuOutput.get().asFile
     inputs.files(shaderGenerators)
     outputs.dir(gpuOutput)
@@ -69,7 +69,7 @@ sourceSets.main {
     resources.srcDir(gpuShaders.map { gpuOutput.get().dir("resources") })
 }
 
-configureCssMetadataTest()
+configureCSSMetadataTest()
 tasks.test {
     inputs.property("metalProfile", providers.environmentVariable("PUREFX_TEST_METAL").orElse(""))
     inputs.property("vkProfile", providers.environmentVariable("PUREFX_TEST_VK").orElse(""))

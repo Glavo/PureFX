@@ -31,7 +31,7 @@ optional driver tests. The environment variable also accepts `gles` on EGL.
 
 ```powershell
 $env:PUREFX_TEST_GL = 'gl'
-./gradlew check '-Ppurefx.system.test=true' '-Ppurefx.swt.test=true' assembleSdk assembleJmods :purefx-arch-checks:headlessSmoke :purefx-arch-checks:classpathSmoke --configuration-cache
+./gradlew check '-Ppurefx.system.test=true' '-Ppurefx.swt.test=true' assembleSDK assembleJMODs :purefx-arch-checks:headlessSmoke :purefx-arch-checks:classpathSmoke --configuration-cache
 ```
 
 The Windows x64 run on Liberica JDK 25.0.1 and Gradle 9.9.4 recorded

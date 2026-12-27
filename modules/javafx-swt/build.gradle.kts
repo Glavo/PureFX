@@ -12,7 +12,7 @@ dependencies {
     testImplementation(libs.swt) { isTransitive = false }
 }
 
-val readSwt = "--add-reads=javafx.swt=ALL-UNNAMED"
+val readSWT = "--add-reads=javafx.swt=ALL-UNNAMED"
 val swtClasspath = configurations.resolvable("swtClasspath") {
     extendsFrom(configurations.compileOnly.get())
 }
@@ -20,7 +20,7 @@ val swtClasspath = configurations.resolvable("swtClasspath") {
 tasks.compileJava {
     modularity.inferModulePath.set(false)
     classpath = swtClasspath.get()
-    options.compilerArgumentProviders.add(ModuleArguments(configurations.runtimeClasspath.get(), exports = listOf(readSwt), resolveAll = false))
+    options.compilerArgumentProviders.add(ModuleArguments(configurations.runtimeClasspath.get(), exports = listOf(readSWT), resolveAll = false))
 }
 
 tasks.javadoc {

@@ -28,7 +28,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.glavo.purefx.shader.ir.ShaderType.*;
-import static org.glavo.purefx.shader.JslToIrLowerer.*;
+import static org.glavo.purefx.shader.JSLToIRLowerer.*;
 
 /// Shared Prism vertex layouts and Phong material specializations.
 final class PrismShaders {
@@ -137,7 +137,7 @@ final class PrismShaders {
         var texture = new TextureBinding(name, 0, 2 + slot * 2, slot, FLOAT);
         var sampler = new SamplerBinding(name + "Sampler", 0, 3 + slot * 2, slot);
         builder.texture(texture).sampler(sampler);
-        return new TexSampleLod(texture, sampler, new StageInputRef(UV), ZERO);
+        return new TexSampleLOD(texture, sampler, new StageInputRef(UV), ZERO);
     }
 
     static ShaderModule phong(int lights, int maps) {

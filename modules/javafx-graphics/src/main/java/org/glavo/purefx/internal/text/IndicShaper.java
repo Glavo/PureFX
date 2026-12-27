@@ -101,7 +101,7 @@ final class IndicShaper {
     private IndicShaper() {}
 
     static boolean supported(int cp) {
-        return cp >= 0x900 && (cp < 0xd80 || UseShaper.supported(cp));
+        return cp >= 0x900 && (cp < 0xd80 || USEShaper.supported(cp));
     }
 
     private static int category(int cp) {
@@ -125,8 +125,8 @@ final class IndicShaper {
             if (cp == 0x200c) return p + 1;
             if (cp == 0x200d) { p++; continue; }
             int kind = category(cp);
-            if (kind == 0 || kind == 1 && !linked || UseShaper.leadingVowel(cp)) break;
-            if (kind == 2) linked = cp < 0xd80 || UseShaper.stacker(cp);
+            if (kind == 0 || kind == 1 && !linked || USEShaper.leadingVowel(cp)) break;
+            if (kind == 2) linked = cp < 0xd80 || USEShaper.stacker(cp);
             else if (kind != 4) linked = false;
             p++;
         }
@@ -162,7 +162,7 @@ final class IndicShaper {
             case 0x0f78 -> 0x0FB30F80;
             case 0x0f81 -> 0x0F710F80;
             case 0x17be, 0x17bf, 0x17c0, 0x17c4, 0x17c5 -> 0x17c10000 | cp;
-            default -> UseShaper.split(cp);
+            default -> USEShaper.split(cp);
         };
     }
 
@@ -175,7 +175,7 @@ final class IndicShaper {
 
     static void map(ShapingBuffer b, FontFace face, String text, int start, int end, int mask, GlyphOrientation o) {
         int first = b.size, base = start;
-        boolean use = UseShaper.supported(text.charAt(start));
+        boolean use = USEShaper.supported(text.charAt(start));
         for (int i = start + 1; i < end; i++) {
             if (category(text.charAt(i)) == 1 && (!use || text.charAt(i - 1) == 0x200d)) base = i;
         }
@@ -211,7 +211,7 @@ final class IndicShaper {
     }
 
     private static boolean canEmit(FontFace face, int cp) {
-        if (face.glyphId(cp) != 0) return true;
+        if (face.glyphID(cp) != 0) return true;
         int pair = split(cp);
         return pair != 0 && canEmit(face, pair >>> 16) && canEmit(face, pair & 65535);
     }
@@ -226,7 +226,7 @@ final class IndicShaper {
         int leftPair = split(left);
         if (leftPair != 0 && canEmit(face, leftPair >>> 16) && canEmit(face, leftPair & 65535)) {
             emitSplit(b, face, left, start, end, first, bits, o);
-        } else if (face.glyphId(left) != 0) {
+        } else if (face.glyphID(left) != 0) {
             add(b, face, left, start, end, bits, o);
         } else {
             return false;
@@ -247,7 +247,7 @@ final class IndicShaper {
         if (kind == 3 && !(cp >= 0xe00 && cp < 0xf00)) mask |= LEFT;
         if (kind == 6) mask |= ABOVE;
         if (Character.getType(cp) == Character.NON_SPACING_MARK) mask |= MARK;
-        b.add(face.glyphId(cp), start, end, 1, mask, o);
+        b.add(face.glyphID(cp), start, end, 1, mask, o);
     }
 
     /// Applies positional changes only after the basic substitutions had access to logical order.
@@ -279,7 +279,7 @@ final class IndicShaper {
     /// At this phase positions have not been computed and all moved glyphs share cluster bounds.
     private static void move(ShapingBuffer b, int from, int to) {
         if (from == to) return;
-        rotate(b.glyphIds, from, to);
+        rotate(b.glyphIDs, from, to);
         rotate(b.featureMasks, from, to);
         rotate(b.component, from, to);
         rotate(b.ligatureComponentCount, from, to);

@@ -20,7 +20,7 @@
 
 package org.glavo.purefx.internal.text;
 
-import org.glavo.purefx.internal.font.model.FontResourceId;
+import org.glavo.purefx.internal.font.model.FontResourceID;
 import org.glavo.purefx.internal.font.FontFace;
 import java.util.Objects;
 import org.jetbrains.annotations.NotNullByDefault;
@@ -28,9 +28,9 @@ import org.jetbrains.annotations.NotNullByDefault;
 /// Client-assigned rendering identity and its corresponding immutable face.
 @SuppressWarnings("exports")
 @NotNullByDefault
-public record FontEntry(FontResourceId id, FontFace face, boolean syntheticBold, float syntheticObliqueSkew) {
+public record FontEntry(FontResourceID id, FontFace face, boolean syntheticBold, float syntheticObliqueSkew) {
     /// Uses the face without synthetic styling.
-    public FontEntry(FontResourceId id, FontFace face) {
+    public FontEntry(FontResourceID id, FontFace face) {
         this(id, face, false, 0);
     }
 

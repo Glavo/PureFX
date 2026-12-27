@@ -38,8 +38,8 @@ import java.util.Map;
 import static javafx.scene.AccessibleAttribute.*;
 
 final class DesktopAccessible extends Accessible {
-    private static long nextId;
-    private long id = ++nextId;
+    private static long nextID;
+    private long id = ++nextID;
     private Tree tree;
 
     @Override protected long getNativeAccessible() { return id; }
@@ -53,7 +53,7 @@ final class DesktopAccessible extends Accessible {
 
     @Override public void sendNotification(AccessibleAttribute notification) {
         if (tree != null && tree.attached) {
-            tree.service.notifyTreeUpdated(++tree.version, List.of(id), tree.focusedNodeId());
+            tree.service.notifyTreeUpdated(++tree.version, List.of(id), tree.focusedNodeID());
         }
     }
 
@@ -160,7 +160,7 @@ final class DesktopAccessible extends Accessible {
             var item = peer.child(peer.getAttribute(NODE_AT_POINT, new Point2D(x + x(), y + y())));
             return item == null ? null : item.snapshot(this);
         }
-        @Override public Long focusedNodeId() {
+        @Override public Long focusedNodeID() {
             var peer = scene();
             if (peer == null) return null;
             var focus = peer.child(peer.getAttribute(FOCUS_NODE));

@@ -21,7 +21,7 @@
 package org.glavo.purefx.internal.glass.xdg.internal.wayland;
 
 import org.glavo.purefx.internal.glass.spi.surface.CursorShape;
-import org.glavo.purefx.internal.glass.xdg.internal.XdgCall;
+import org.glavo.purefx.internal.glass.xdg.internal.XDGCall;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
@@ -37,13 +37,13 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 final class WaylandCursorTheme implements AutoCloseable {
     private final WaylandHost host;
     private final Arena arena = Arena.ofConfined();
-    private final XdgCall cursors;
+    private final XDGCall cursors;
     private final MemorySegment theme, surface;
 
     WaylandCursorTheme(WaylandHost host) {
         this.host = host;
         try {
-            cursors = XdgCall.loadAny(arena, List.of("libwayland-cursor.so.0", "libwayland-cursor.so"),
+            cursors = XDGCall.loadAny(arena, List.of("libwayland-cursor.so.0", "libwayland-cursor.so"),
                     Map.of("wl_cursor_theme_load", "ppip", "wl_cursor_theme_destroy", "vp",
                             "wl_cursor_theme_get_cursor", "ppp", "wl_cursor_image_get_buffer", "pp"));
             theme = cursors.p("wl_cursor_theme_load", NULL, 24, host.global("wl_shm"));

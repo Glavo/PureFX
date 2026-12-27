@@ -93,7 +93,7 @@ final class WaylandDataDevice implements ClipboardCapability {
                 drag = object(args, 4);
                 dndAction = 0;
                 accepted = null;
-                preview = XdgDropFormats.preview(mime(drag, DataTransfer.TEXT_PLAIN) != null,
+                preview = XDGDropFormats.preview(mime(drag, DataTransfer.TEXT_PLAIN) != null,
                         mime(drag, DataTransfer.TEXT_URI_LIST) != null);
                 move(args, DropAction.ENTER);
             }
@@ -184,7 +184,7 @@ final class WaylandDataDevice implements ClipboardCapability {
 
     /// Exposes the most recent local selection or offered MIME types.
     @Override public boolean hasFormat(String mime) {
-        return local != null ? local.hasMime(mime) : mime(selection, mime) != null;
+        return local != null ? local.hasMIME(mime) : mime(selection, mime) != null;
     }
 
     /// Reads each supported representation, falling back to the first offered type.
@@ -239,12 +239,12 @@ final class WaylandDataDevice implements ClipboardCapability {
                 int ready = host.libc.i("poll", poll, 1L, 200);
                 if (ready == 0) continue;
                 if (ready < 0) {
-                    if (XdgCall.errno() == 4) continue;
+                    if (XDGCall.errno() == 4) continue;
                     break;
                 }
                 int n = (int) host.libc.l("read", fd, block, block.byteSize());
                 if (n < 0) {
-                    if (XdgCall.errno() == 4) continue;
+                    if (XDGCall.errno() == 4) continue;
                     break;
                 }
                 if (n == 0) return DataTransfer.builder().putBytes(type.equals(UTF8) ? DataTransfer.TEXT_PLAIN : type,
@@ -260,7 +260,7 @@ final class WaylandDataDevice implements ClipboardCapability {
     int startDrag(DataTransfer value, int actions) {
         var origin = host.seat.origin;
         // Version 3 adds completion notifications.
-        int allowed = XdgDropFormats.waylandActions(actions);
+        int allowed = XDGDropFormats.waylandActions(actions);
         if (dragging || origin == null || origin.isClosed() || device.address() == 0
                 || host.version(device) < 3 || allowed == 0) return 0;
         var source = host.create(host.global("wl_data_device_manager"), 0, "wl_data_source");
@@ -292,7 +292,7 @@ final class WaylandDataDevice implements ClipboardCapability {
 
     private void advertise(MemorySegment source, DataTransfer value) {
         for (String type : value.mimeTypes()) host.request(source, 0, type);
-        if (value.hasMime(DataTransfer.TEXT_PLAIN) && !value.hasMime(UTF8)) host.request(source, 0, UTF8);
+        if (value.hasMIME(DataTransfer.TEXT_PLAIN) && !value.hasMIME(UTF8)) host.request(source, 0, UTF8);
     }
 
     private void writeOffer(DataTransfer value, MemorySegment args) {
@@ -336,11 +336,11 @@ final class WaylandDataDevice implements ClipboardCapability {
                 int ready = host.libc.i("poll", poll, 1L, 200);
                 if (ready == 0) continue;
                 if (ready < 0) {
-                    if (XdgCall.errno() == 4) continue;
+                    if (XDGCall.errno() == 4) continue;
                     break;
                 }
                 long n = host.libc.l("write", fd, data.asSlice(at), Math.min(4096, bytes.length - at));
-                if (n < 0 && XdgCall.errno() == 4) continue;
+                if (n < 0 && XDGCall.errno() == 4) continue;
                 if (n <= 0) break;
                 at += n;
             }

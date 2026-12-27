@@ -28,11 +28,11 @@ import static org.glavo.purefx.internal.prism.hal.vulkan.VkUtil.*;
 
 import org.glavo.purefx.internal.glass.spi.surface.NativeHandleCapability;
 import org.glavo.purefx.internal.glass.spi.surface.NativeSurfaceKind;
-import org.glavo.purefx.internal.glass.xdg.internal.XdgConnection;
+import org.glavo.purefx.internal.glass.xdg.internal.XDGConnection;
 import org.glavo.purefx.internal.prism.shader.PureShaderCatalog;
 
 /// One graphics queue. A fence owns all resources referenced by a pending command buffer.
-final class VulkanDevice implements PureGpuDevice {
+final class VulkanDevice implements PureGPUDevice {
     final ResourceLifecycleTracker resources = new ResourceLifecycleTracker();
     final VkLoader vk;
     final long physical, handle, queue;
@@ -44,8 +44,8 @@ final class VulkanDevice implements PureGpuDevice {
     final VulkanFrameSlot frame;
     final VulkanEncoder encoder;
     private final MemorySegment memory;
-    private final GpuAdapterInfo info;
-    private XdgConnection display;
+    private final GPUAdapterInfo info;
+    private XDGConnection display;
     private boolean recording, lost, closed;
     long serial;
 
@@ -82,7 +82,7 @@ final class VulkanDevice implements PureGpuDevice {
         sampleCounts = sampleMask(depthFormat, 0x22) & sampleMask(44, 0x13) & 7;
         if ((sampleCounts & 1) == 0) throw new UnsupportedOperationException("Missing Vulkan color or depth attachment");
         int version = properties.get(JAVA_INT, 0);
-        info = new GpuAdapterInfo("0x" + Integer.toHexString(properties.get(JAVA_INT, 8)), properties.getString(20),
+        info = new GPUAdapterInfo("0x" + Integer.toHexString(properties.get(JAVA_INT, 8)), properties.getString(20),
                 (version >>> 22) + "." + ((version >>> 12) & 1023) + "." + (version & 4095),
                 properties.get(JAVA_INT, 300), Integer.highestOneBit(sampleCounts), false);
         pipelines = new VulkanPipelines(this);
@@ -155,9 +155,9 @@ final class VulkanDevice implements PureGpuDevice {
         }
     }
 
-    @Override public GpuAdapterInfo info() { return info; }
+    @Override public GPUAdapterInfo info() { return info; }
 
-    @Override public PureGpuTexture createTexture(PureGpuTexture.Format format, int w, int h, boolean target, int samples) {
+    @Override public PureGPUTexture createTexture(PureGPUTexture.Format format, int w, int h, boolean target, int samples) {
         resources.checkOpen();
         if (w <= 0 || h <= 0 || Math.max(w, h) > info.maxTextureSize()
                 || samples > info.maxSamples() || samples < 0 || Integer.bitCount(samples) > 1
@@ -165,17 +165,17 @@ final class VulkanDevice implements PureGpuDevice {
         return resources.track(new VulkanTexture(this, format, w, h, target, Math.max(1, samples)));
     }
 
-    @Override public PureGpuBuffer createBuffer(PureGpuBuffer.Kind kind, int capacity) {
+    @Override public PureGPUBuffer createBuffer(PureGPUBuffer.Kind kind, int capacity) {
         resources.checkOpen();
         return resources.track(new VulkanBuffer(this, kind, capacity));
     }
 
-    @Override public PureGpuSurface createSurface(NativeHandleCapability target, int width, int height) {
+    @Override public PureGPUSurface createSurface(NativeHandleCapability target, int width, int height) {
         resources.checkOpen();
         var kind = target.nativeSurfaceKind();
         if (kind == NativeSurfaceKind.WAYLAND_SURFACE || kind == NativeSurfaceKind.XCB_WINDOW) {
             // Glass may shut down while swapchain disposal is queued on the render thread.
-            if (display == null) display = XdgConnection.acquire(kind, true);
+            if (display == null) display = XDGConnection.acquire(kind, true);
             if (display.nativeDisplayHandle() != target.nativeDisplayHandle()) {
                 throw new IllegalStateException("Vulkan surface belongs to a different display");
             }
@@ -183,14 +183,14 @@ final class VulkanDevice implements PureGpuDevice {
         return resources.track(new VulkanSwapchain(this, target, width, height));
     }
 
-    @Override public PureGpuPipelineState createPipeline(String vertex, String fragment, PureGpuPipelineState.Layout layout) {
+    @Override public PureGPUPipelineState createPipeline(String vertex, String fragment, PureGPUPipelineState.Layout layout) {
         resources.checkOpen();
         var shader = PureShaderCatalog.get(fragment);
         return resources.track(new VulkanProgram(this, layout, pipelines.module(vertex), pipelines.module(fragment),
                 shader.samplers(), shader.byteSize()));
     }
 
-    @Override public PureGpuCommandEncoder encoder() { return encoder; }
+    @Override public PureGPUCommandEncoder encoder() { return encoder; }
 
     @Override public void close() {
         if (closed) return;

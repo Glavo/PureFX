@@ -110,7 +110,7 @@ final class ForeignMetadata {
     }
 
     private void cocoa() throws Exception {
-        var objc = internal("glass.macos.internal.MacosObjc");
+        var objc = internal("glass.macos.internal.MacOSObjC");
         var descriptor = objc.getDeclaredMethod("descriptor", String.class);
         descriptor.setAccessible(true);
         for (var entry : ((Map<?, ?>) field(objc, "FUNCTIONS")).entrySet()) {
@@ -123,15 +123,15 @@ final class ForeignMetadata {
         for (var code : (List<?>) field(objc, "CALLBACKS")) {
             up.add(signature((FunctionDescriptor) descriptor.invoke(null, code)));
         }
-        String source = Files.readString(sources.resolve("glass/macos/internal/MacosObjc.java"));
+        String source = Files.readString(sources.resolve("glass/macos/internal/MacOSObjC.java"));
         var links = Pattern.compile("(?:link\\(\"\\w+\", |descriptor\\()\"(\\w+)\"").matcher(source);
         while (links.find()) down.add(signature((FunctionDescriptor) descriptor.invoke(null, links.group(1))));
     }
 
     private void xdg() throws Exception {
-        var descriptor = internal("glass.xdg.internal.XdgCall").getMethod("descriptor", String.class);
+        var descriptor = internal("glass.xdg.internal.XDGCall").getMethod("descriptor", String.class);
         var call = Pattern.compile("\"(\\w+)\"\\s*,\\s*\"([viplsb]+)\"");
-        var callback = Pattern.compile("XdgCall\\.descriptor\\(\"(\\w+)\"\\)");
+        var callback = Pattern.compile("XDGCall\\.descriptor\\(\"(\\w+)\"\\)");
         for (String directory : List.of("glass/xdg", "prism/hal/gl")) {
             try (var files = Files.walk(sources.resolve(directory))) {
                 for (var file : files.filter(p -> p.toString().endsWith(".java")).toList()) {
@@ -161,15 +161,15 @@ final class ForeignMetadata {
             case "JAVA_LONG" -> "long long";
             case "JAVA_DOUBLE" -> "double";
             case "GL_SIZEIPTR" -> width;
-            case "Win32Abi.POINT_LAYOUT" -> "struct(int, int)";
+            case "Win32ABI.POINT_LAYOUT" -> "struct(int, int)";
             default -> throw new AssertionError(arg);
         }).toList();
     }
 
     private void literals() throws Exception {
         var direct = Pattern.compile("FunctionDescriptor\\.of(Void)?\\(([^()]*)\\)");
-        for (String file : List.of("ffi/FontConfig", "prism/hal/gl/GlBindings",
-                "prism/hal/gl/WglPlatform", "prism/hal/gl/EglPlatform")) {
+        for (String file : List.of("ffi/FontConfig", "prism/hal/gl/GLBindings",
+                "prism/hal/gl/WGLPlatform", "prism/hal/gl/EGLPlatform")) {
             var matcher = direct.matcher(Files.readString(sources.resolve(file + ".java")));
             while (matcher.find()) {
                 for (String width : List.of("long long", "int")) {
@@ -179,7 +179,7 @@ final class ForeignMetadata {
             }
         }
         // Initializing this enum would allocate platform-specific upcall stubs.
-        String ole = Files.readString(sources.resolve("glass/win32/internal/OleTransfer.java"));
+        String ole = Files.readString(sources.resolve("glass/win32/internal/OLETransfer.java"));
         var methods = Pattern.compile("([A-Z_]+)\\(([^)]*)\\)").matcher(ole.split("enum Method \\{")[1].split(";")[0]);
         while (methods.find()) {
             var args = new ArrayList<>(List.of("void*"));

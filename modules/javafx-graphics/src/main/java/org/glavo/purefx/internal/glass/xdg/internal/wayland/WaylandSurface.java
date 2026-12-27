@@ -36,7 +36,7 @@ import static java.lang.foreign.ValueLayout.*;
 
 /// Shared wl_surface and xdg_surface lifecycle.
 @NotNullByDefault
-abstract class WaylandSurface extends XdgSurface {
+abstract class WaylandSurface extends XDGSurface {
     /// Display owner.
     final WaylandHost host;
     /// Optional seat text input bound to this surface.
@@ -59,7 +59,7 @@ abstract class WaylandSurface extends XdgSurface {
     /// Last buffer scale committed to wl_surface without wp_viewport.
     private int bufferScale = 1;
     /// Buffer currently in use and its alternate.
-    private final List<WaylandShmBuffer> buffers = new ArrayList<>();
+    private final List<WaylandSHMBuffer> buffers = new ArrayList<>();
     /// Surface changes not yet committed because both slots were busy.
     private IntDamageRegion waiting = IntDamageRegion.EMPTY;
     /// Size committed on xdg_surface.configure.
@@ -143,7 +143,7 @@ abstract class WaylandSurface extends XdgSurface {
 
     /// Only compositors advertising text-input-v3 provide native composition.
     @Override public <C> @Nullable C queryCapability(Class<C> type) {
-        if (type == org.glavo.purefx.internal.glass.spi.ime.ImeInputCapability.class) return type.cast(ime);
+        if (type == org.glavo.purefx.internal.glass.spi.ime.IMEInputCapability.class) return type.cast(ime);
         return super.queryCapability(type);
     }
 
@@ -166,7 +166,7 @@ abstract class WaylandSurface extends XdgSurface {
         height += top;
         if (!buffers.isEmpty() && (buffers.getFirst().width != width || buffers.getFirst().height != height
                 || buffers.getFirst().captionHeight != top)) trim();
-        @Nullable WaylandShmBuffer free = null;
+        @Nullable WaylandSHMBuffer free = null;
         for (var b : buffers) {
             b.pending = b.pending.unionBounded(damage);
             if (free == null && !b.busy) free = b;
@@ -174,7 +174,7 @@ abstract class WaylandSurface extends XdgSurface {
         waiting = waiting.unionBounded(damage);
         if (waiting.isEmpty()) return 0;
         if (free == null && buffers.size() < 2) {
-            free = new WaylandShmBuffer(host, width, height, () -> {
+            free = new WaylandSHMBuffer(host, width, height, () -> {
                 if (!waiting.isEmpty() && !isClosed()) flushWaiting();
             });
             buffers.add(free);

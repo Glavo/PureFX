@@ -337,7 +337,7 @@ final class ParagraphLayout {
             if (!neutral || q != p + Character.charCount(cp)) {
                 return p > start && fonts.cluster(text, p, q, rtl) == font ? p : start;
             }
-            if (font.face().glyphId(rtl ? UnicodeProperties.bidiMirror(cp) : cp) == 0 || q - start >= CHUNK)
+            if (font.face().glyphID(rtl ? UnicodeProperties.bidiMirror(cp) : cp) == 0 || q - start >= CHUNK)
                 return start;
             p = q;
         }
@@ -508,7 +508,7 @@ final class ParagraphLayout {
         @Nullable var style = last.style() == null ? source.defaultStyle : last.style();
         if (style == null) return end;
         var face = style.fonts().resolve(0x2026);
-        boolean available = face.face().glyphId(0x2026) != 0;
+        boolean available = face.face().glyphID(0x2026) != 0;
         String suffix = available ? "…" : "...";
         if (!available) face = style.fonts().resolve('.');
         var item = new Item(end, end, style, style.resolve(face), DEFAULT, null);
@@ -606,7 +606,7 @@ final class ParagraphLayout {
         var style = Objects.requireNonNull(items.get(indexAt(p - 1)).style());
         var font = style.fonts().resolve(0x2010);
         String value = "\u2010";
-        if (font.face().glyphId(0x2010) == 0) {
+        if (font.face().glyphID(0x2010) == 0) {
             value = "-";
             font = style.fonts().resolve('-');
         }

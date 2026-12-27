@@ -207,28 +207,28 @@ public final class OpenTypeLayout {
     }
 
     /// Searches either Coverage format. Returns -1 when uncovered.
-    public static int coverageIndex(MemorySegment table, int coverageOffset, int glyphId) {
+    public static int coverageIndex(MemorySegment table, int coverageOffset, int glyphID) {
         int format = u16(table, coverageOffset);
-        if (format == 2) return searchRanges(table, coverageOffset, glyphId, true);
+        if (format == 2) return searchRanges(table, coverageOffset, glyphID, true);
         require(format == 1);
         int lo = 0, hi = u16(table, coverageOffset + 2L);
         range(table, coverageOffset + 4L, 2L * hi);
         while (lo < hi) {
             int mid = (lo + hi) >>> 1;
             int value = u16(table, coverageOffset + 4L + mid * 2);
-            if (value < glyphId) lo = mid + 1;
-            else if (value > glyphId) hi = mid;
+            if (value < glyphID) lo = mid + 1;
+            else if (value > glyphID) hi = mid;
             else return mid;
         }
         return -1;
     }
 
     /// Searches either ClassDef format. Unlisted glyphs have class zero.
-    public static int glyphClass(MemorySegment table, int classDefOffset, int glyphId) {
+    public static int glyphClass(MemorySegment table, int classDefOffset, int glyphID) {
         int format = u16(table, classDefOffset);
-        if (format == 2) return searchRanges(table, classDefOffset, glyphId, false);
+        if (format == 2) return searchRanges(table, classDefOffset, glyphID, false);
         require(format == 1);
-        int i = glyphId - u16(table, classDefOffset + 2L), count = u16(table, classDefOffset + 4L);
+        int i = glyphID - u16(table, classDefOffset + 2L), count = u16(table, classDefOffset + 4L);
         range(table, classDefOffset + 6L, 2L * count);
         return i < 0 || i >= count ? 0 : u16(table, classDefOffset + 6L + 2L * i);
     }

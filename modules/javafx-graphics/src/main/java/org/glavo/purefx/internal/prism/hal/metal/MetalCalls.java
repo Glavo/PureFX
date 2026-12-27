@@ -20,7 +20,7 @@
 
 package org.glavo.purefx.internal.prism.hal.metal;
 
-import org.glavo.purefx.internal.glass.macos.internal.MacosObjc;
+import org.glavo.purefx.internal.glass.macos.internal.MacOSObjC;
 
 import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
@@ -31,7 +31,7 @@ import java.util.Map;
 
 import static java.lang.foreign.MemoryLayout.structLayout;
 import static java.lang.foreign.ValueLayout.*;
-import static org.glavo.purefx.internal.glass.macos.internal.MacosObjc.*;
+import static org.glavo.purefx.internal.glass.macos.internal.MacOSObjC.*;
 
 /// Metal's additional by-value arguments to objc_msgSend. All return values are scalar.
 public final class MetalCalls {
@@ -76,7 +76,7 @@ public final class MetalCalls {
             var functions = new LinkedHashMap<Operation, MethodHandle>();
             for (var op : Operation.values()) {
                 var address = op == Operation.DEVICE ? symbols.find("MTLCreateSystemDefaultDevice").orElseThrow()
-                        : MacosObjc.symbol("objc_msgSend");
+                        : MacOSObjC.symbol("objc_msgSend");
                 var handle = Linker.nativeLinker().downcallHandle(address, op.descriptor);
                 functions.put(op, handle.asSpreader(Object[].class, handle.type().parameterCount())
                         .asType(MethodType.methodType(Object.class, Object[].class)));

@@ -32,7 +32,7 @@ import java.util.Map;
 
 final class DesktopView extends View {
     private PureGlassWindow owner;
-    private ImeInputCapability ime;
+    private IMEInputCapability ime;
     private boolean editing;
     private int buttons;
     private int lastWidth, lastHeight;
@@ -51,7 +51,7 @@ final class DesktopView extends View {
         if (parent == 0) detach();
         else {
             owner = (PureGlassWindow) getWindow();
-            ime = owner.surface.queryCapability(ImeInputCapability.class);
+            ime = owner.surface.queryCapability(IMEInputCapability.class);
             if (ime != null) {
                 ime.setListener(this::composition);
                 input(editing);
@@ -62,7 +62,7 @@ final class DesktopView extends View {
     void detach() {
         if (ime != null) {
             ime.setListener(null);
-            ime.setActive(false, ImeInputMode.TEXT);
+            ime.setActive(false, IMEInputMode.TEXT);
             ime = null;
         }
         owner = null;
@@ -177,7 +177,7 @@ final class DesktopView extends View {
                 default -> TouchEvent.TOUCH_MOVED;
             };
             notifyBeginTouchEvent(mods, true, 1);
-            notifyNextTouchEvent(state, event.pointerId(), x, y, ax, ay);
+            notifyNextTouchEvent(state, event.pointerID(), x, y, ax, ay);
             notifyEndTouchEvent();
             return;
         }
@@ -232,7 +232,7 @@ final class DesktopView extends View {
     void input(boolean active) {
         editing = active;
         if (ime == null) return;
-        ime.setActive(active, ImeInputMode.TEXT);
+        ime.setActive(active, IMEInputMode.TEXT);
         if (active) anchor();
     }
 
@@ -242,23 +242,23 @@ final class DesktopView extends View {
         float scale = owner.getPlatformScaleX();
         var rect = new Rect((float) (pos[0] - owner.getX() - owner.clientX()) / scale,
                 (float) (pos[1] - owner.getY() - owner.clientY()) / scale, 1, 1);
-        ime.updateAnchor(new ImeAnchor(rect, rect, ImeTextOrientation.HORIZONTAL));
+        ime.updateAnchor(new IMEAnchor(rect, rect, IMETextOrientation.HORIZONTAL));
     }
 
-    private void composition(ImeEvent event) {
-        if (!editing || event.kind() == ImeEventKind.START_COMPOSITION) return;
-        String text = event.kind() == ImeEventKind.CANCEL ? "" : event.text();
+    private void composition(IMEEvent event) {
+        if (!editing || event.kind() == IMEEventKind.START_COMPOSITION) return;
+        String text = event.kind() == IMEEventKind.CANCEL ? "" : event.text();
         int count = Math.max(1, event.clauses().size());
         int[] ranges = new int[count + 1];
         byte[] attrs = new byte[count];
         for (int i = 0; i < event.clauses().size(); i++) {
             var clause = event.clauses().get(i);
-            ranges[i] = clause.startUtf16();
+            ranges[i] = clause.startUTF16();
             attrs[i] = clause.targetClause() ? IME_ATTR_TARGET_CONVERTED : IME_ATTR_INPUT;
         }
         ranges[count] = text.length();
         notifyInputMethod(text, ranges, ranges, attrs,
-                event.kind() == ImeEventKind.COMMIT ? text.length() : 0, event.selectionEndUtf16(), 0);
+                event.kind() == IMEEventKind.COMMIT ? text.length() : 0, event.selectionEndUTF16(), 0);
         anchor();
     }
 

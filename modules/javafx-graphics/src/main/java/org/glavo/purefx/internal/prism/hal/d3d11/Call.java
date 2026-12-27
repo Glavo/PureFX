@@ -20,7 +20,7 @@
 
 package org.glavo.purefx.internal.prism.hal.d3d11;
 
-import org.glavo.purefx.internal.ffi.win32.WindowsAbi;
+import org.glavo.purefx.internal.ffi.win32.WindowsABI;
 
 import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
@@ -111,7 +111,7 @@ public enum Call {
 
         @SuppressWarnings("restricted")
         private static MethodHandle[] load() {
-            WindowsAbi.requireSupported();
+            WindowsABI.requireSupported();
             var linker = Linker.nativeLinker();
             var handles = new MethodHandle[values().length];
             var dir = Path.of(System.getenv().getOrDefault("SystemRoot", "C:\\Windows"), "System32");
@@ -125,7 +125,7 @@ public enum Call {
                         try {
                             var symbol = SymbolLookup.libraryLookup(dir.resolve(dll), Arena.global()).find("D3DCompile");
                             if (symbol.isEmpty()) continue;
-                            handle = linker.downcallHandle(symbol.get(), call.descriptor, WindowsAbi.options());
+                            handle = linker.downcallHandle(symbol.get(), call.descriptor, WindowsABI.options());
                             compiler = dll;
                             break;
                         } catch (IllegalArgumentException | UnsatisfiedLinkError missing) {
@@ -135,9 +135,9 @@ public enum Call {
                     if (handle == null) continue;
                 } else if (call.binding instanceof String) {
                     var dll = call == D3D11CreateDevice ? d3d : dxgi;
-                    handle = linker.downcallHandle(dll.find(call.name()).orElseThrow(), call.descriptor, WindowsAbi.options());
+                    handle = linker.downcallHandle(dll.find(call.name()).orElseThrow(), call.descriptor, WindowsABI.options());
                 } else {
-                    handle = linker.downcallHandle(call.descriptor, WindowsAbi.options());
+                    handle = linker.downcallHandle(call.descriptor, WindowsABI.options());
                 }
                 // The Java facade uses long for SIZE_T on both ABIs. Transfers are bounded to int sizes.
                 if (ADDRESS.byteSize() == 4) {

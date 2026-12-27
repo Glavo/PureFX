@@ -74,7 +74,7 @@ public final class DataTransfer {
     }
 
     /// Tests format presence without materializing it.
-    public boolean hasMime(String mime) {
+    public boolean hasMIME(String mime) {
         return entries.containsKey(mime);
     }
 
@@ -90,14 +90,14 @@ public final class DataTransfer {
     }
 
     /// HTML fragment, if available.
-    public @Nullable String getHtml() {
+    public @Nullable String getHTML() {
         return decode(TEXT_HTML);
     }
 
     /// Decodes one optional text format without allocating a defensive byte copy.
     private @Nullable String decode(String mime) {
         @Nullable Entry entry = entries.get(mime);
-        return entry == null ? null : entry.decodeUtf8();
+        return entry == null ? null : entry.decodeUTF8();
     }
 
     /// A caller-owned copy, evaluating a delayed entry on its first read.
@@ -126,7 +126,7 @@ public final class DataTransfer {
         }
 
         /// Decodes the stored payload as UTF-8 without exposing or cloning the backing array.
-        synchronized String decodeUtf8() {
+        synchronized String decodeUTF8() {
             if (supplier != null) {
                 bytes = supplier.get().clone();
                 supplier = null;
@@ -162,7 +162,7 @@ public final class DataTransfer {
         }
 
         /// Adds an HTML fragment.
-        public Builder putHtml(String html) {
+        public Builder putHTML(String html) {
             entries.put(TEXT_HTML, new Entry(html.getBytes(UTF_8), null));
             return this;
         }

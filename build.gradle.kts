@@ -13,7 +13,7 @@ allprojects {
     version = "$upstream-pure.$revision" + if (release) "" else "-SNAPSHOT"
 }
 
-val assembleSdk = tasks.register<Zip>("assembleSdk") {
+val assembleSDK = tasks.register<Zip>("assembleSDK") {
     group = "build"
     archiveBaseName.set("purefx-sdk")
     into("legal") {
@@ -21,7 +21,7 @@ val assembleSdk = tasks.register<Zip>("assembleSdk") {
     }
 }
 
-val assembleJmods = tasks.register<Zip>("assembleJmods") {
+val assembleJMODs = tasks.register<Zip>("assembleJMODs") {
     group = "build"
     archiveBaseName.set("purefx-jmods")
 }
@@ -54,14 +54,14 @@ subprojects {
         centralBundle.configure { dependsOn("$modulePath:publishPurefxPublicationToStagingRepository") }
         pluginManager.withPlugin("java") {
             val jar = tasks.named<Jar>("jar")
-            assembleSdk.configure {
+            assembleSDK.configure {
                 from(jar) { into("lib") }
                 from(legal) { into("legal/$module") }
             }
         }
     }
     pluginManager.withPlugin("purefx.java-module") {
-        val jmod = tasks.named("createJmod")
-        assembleJmods.configure { from(jmod) }
+        val jmod = tasks.named("createJMOD")
+        assembleJMODs.configure { from(jmod) }
     }
 }

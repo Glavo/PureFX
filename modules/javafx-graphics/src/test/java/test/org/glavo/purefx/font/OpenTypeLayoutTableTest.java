@@ -155,7 +155,7 @@ class OpenTypeLayoutTableTest {
     @Test
     void deviceOffsets() {
         var bytes = LayoutFixtures.gpos();
-        var pos = new GposTable(MemorySegment.ofArray(bytes));
+        var pos = new GPOSTable(MemorySegment.ofArray(bytes));
         int pair = pos.subtableOffset(2, 0);
         var buffer = ByteBuffer.wrap(bytes);
         buffer.putShort(pair + 6, (short) 16);
@@ -173,7 +173,7 @@ class OpenTypeLayoutTableTest {
     @Test
     void bounds() {
         var raw = LayoutFixtures.gsub();
-        var sub = new GsubTable(MemorySegment.ofArray(raw));
+        var sub = new GSUBTable(MemorySegment.ofArray(raw));
         int p = sub.subtableOffset(0, 0);
         ByteBuffer.wrap(raw).putInt(p - 4, -1);
         assertThrows(CorruptFontException.class, () -> sub.subtableOffset(0, 0));
@@ -181,7 +181,7 @@ class OpenTypeLayoutTableTest {
         assertThrows(CorruptFontException.class, () -> OpenTypeLayout.coverageIndex(MemorySegment.ofArray(words(1, 5)), 0, 1));
         assertThrows(CorruptFontException.class, () -> OpenTypeLayout.glyphClass(MemorySegment.ofArray(words(2, 5)), 0, 1));
         var bytes = LayoutFixtures.gpos();
-        var pos = new GposTable(MemorySegment.ofArray(bytes));
+        var pos = new GPOSTable(MemorySegment.ofArray(bytes));
         int m = pos.subtableOffset(3, 0);
         ByteBuffer.wrap(bytes).putInt(m + 12, -1);
         assertThrows(CorruptFontException.class, () -> pos.lookupPairPos(m, 1, 2,

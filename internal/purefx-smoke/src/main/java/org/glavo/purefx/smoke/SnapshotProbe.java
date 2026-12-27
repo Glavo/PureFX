@@ -59,7 +59,7 @@ public final class SnapshotProbe {
                 var image = capture(directory, "modena", controls);
                 SnapshotScenes.checkControls(controls, image);
                 capture(directory, "tiles", SnapshotScenes.tiles());
-                GpuProbe.check3D(directory, javafx.scene.SceneAntialiasing.DISABLED);
+                GPUProbe.check3D(directory, javafx.scene.SceneAntialiasing.DISABLED);
                 checkUpload(done);
             } catch (Throwable failure) {
                 done.completeExceptionally(failure);
@@ -124,7 +124,7 @@ public final class SnapshotProbe {
         byte[] raw = pixels(image);
         Files.write(directory.resolve(name + ".bgra"), raw);
         Path png = directory.resolve(name + ".png");
-        SnapshotPng.write(png, image);
+        SnapshotPNG.write(png, image);
         try (var input = Files.newInputStream(png)) {
             var decoded = new Image(input);
             if (decoded.isError() || decoded.getWidth() != image.getWidth() || decoded.getHeight() != image.getHeight()) {

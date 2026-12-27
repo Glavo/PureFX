@@ -10,7 +10,7 @@ SDK JARs and JMODs are portable across operating systems.
 ```sh
 bash gradlew :purefx-smoke:buildNativeImage
 bash gradlew :purefx-smoke:nativeHeadlessSmoke
-bash gradlew :purefx-smoke:nativeDesktopSmoke :purefx-smoke:nativeGpuSmoke -Ppurefx.gpu.backend=vk
+bash gradlew :purefx-smoke:nativeDesktopSmoke :purefx-smoke:nativeGPUSmoke -Ppurefx.gpu.backend=vk
 ```
 
 On Windows use `.\gradlew` and `-Ppurefx.gpu.backend=d3d11`. Select

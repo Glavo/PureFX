@@ -1,0 +1,75 @@
+/*
+ * Copyright (c) 2026 Glavo
+ *
+ * This code is free software; you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License version 2 only, as
+ * published by the Free Software Foundation. Glavo designates this
+ * particular file as subject to the "Classpath" exception as provided
+ * in the LICENSE file that accompanied this code.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT
+ * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+ * FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License
+ * version 2 for more details (a copy is included in the LICENSE file that
+ * accompanied this code).
+ *
+ * You should have received a copy of the GNU General Public License version
+ * 2 along with this work; if not, write to the Free Software Foundation,
+ * Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA.
+ */
+
+package test.org.glavo.purefx.prism.hal.vulkan;
+
+import org.glavo.purefx.internal.prism.hal.PureGPUHALProvider;
+import org.glavo.purefx.internal.prism.hal.vulkan.VkCall;
+import org.glavo.purefx.internal.prism.hal.vulkan.VulkanGPUHALProvider;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.util.List;
+
+import static org.glavo.purefx.internal.prism.hal.PureGPUTexture.Format.BGRA8;
+import static org.junit.jupiter.api.Assertions.*;
+
+class VulkanHALTest {
+    @Test
+    void discoveryAndMetadataDoNotRequireAnInstalledDriver() {
+        var provider = new VulkanGPUHALProvider();
+        assertTrue(provider.supports("vk"));
+        assertFalse(provider.supports("gl"));
+        assertThrows(UnsupportedOperationException.class, () -> provider.createDevice("gl", null));
+        var signatures = VkCall.metadata().lines().filter(line -> line.contains("\"returnType\"")).toList();
+        assertFalse(signatures.isEmpty());
+        assertEquals(signatures.size(), signatures.stream().distinct().count());
+    }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "PUREFX_TEST_VK", matches = "true")
+    void preservesContentAcrossPassesAndResolvesWithPaddedRows() {
+        try (var device = PureGPUHALProvider.open("vk", null)) {
+            var encoder = device.encoder();
+            for (int samples : List.of(1, device.info().maxSamples())) {
+                try (var target = device.createTexture(BGRA8, 8, 8, true, samples);
+                     var copy = device.createTexture(BGRA8, 8, 8, true, 1)) {
+                    encoder.beginRenderPass(target, true);
+                    encoder.clear(0, 0, 1, 1, true);
+                    encoder.scissor(0, 0, 8, 4);
+                    encoder.clear(1, 0, 0, 1, true);
+                    encoder.endRenderPass();
+                    encoder.blit(target, copy, 0, 0, 8, 8, 0, 0, 8, 8);
+                    encoder.blit(copy, target, 0, 0, 8, 8, 0, 0, 8, 8);
+                    var bytes = ByteBuffer.allocate(8 * 40).order(ByteOrder.LITTLE_ENDIAN);
+                    encoder.readback(target, 0, 0, 8, 8, bytes, 40);
+                    for (int y = 0; y < 8; y++) {
+                        for (int x = 0; x < 8; x++) {
+                            assertEquals(y < 4 ? 0xffff0000 : 0xff0000ff, bytes.getInt(40 * y + 4 * x));
+                        }
+                        assertEquals(0L, bytes.getLong(40 * y + 32));
+                    }
+                }
+            }
+        }
+    }
+}

@@ -189,7 +189,7 @@ public sealed interface Expr {
 
     /// Samples a texture at an explicit mip level.
     @NotNullByDefault
-    record TexSampleLod(TextureBinding texture, SamplerBinding sampler, Expr uv, Expr lod) implements Expr {
+    record TexSampleLOD(TextureBinding texture, SamplerBinding sampler, Expr uv, Expr lod) implements Expr {
         /// Result shape.
         @Override public ShaderType type() {
             return ShaderType.vector(texture.componentType(), 4);

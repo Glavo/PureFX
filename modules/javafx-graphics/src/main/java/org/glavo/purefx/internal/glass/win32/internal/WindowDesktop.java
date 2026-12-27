@@ -50,7 +50,7 @@ public final class WindowDesktop implements CursorCapability, DropTargetCapabili
     /// Null disables WM_DROPFILES.
     private @Nullable DropTargetHandler handler;
 
-    private @Nullable OleTransfer target;
+    private @Nullable OLETransfer target;
 
     /// Defers native operations until attachment.
     WindowDesktop(Win32Surface window) {
@@ -108,7 +108,7 @@ public final class WindowDesktop implements CursorCapability, DropTargetCapabili
 
     private void updateCursor() {
         try (var arena = Arena.ofConfined()) {
-            var point = arena.allocate(Win32Abi.POINT_LAYOUT);
+            var point = arena.allocate(Win32ABI.POINT_LAYOUT);
             if (GetCursorPos.exactInt(point) == 0) return;
             long capture = GetCapture.pointer().address();
             if (capture != window.hwnd.address()
@@ -131,7 +131,7 @@ public final class WindowDesktop implements CursorCapability, DropTargetCapabili
 
     /// Whether this window has retained software frame storage.
     public boolean hasStorage() {
-        return window.queryCapability(SoftwarePresentCapability.class) instanceof DibPresenter dib && dib.hasStorage();
+        return window.queryCapability(SoftwarePresentCapability.class) instanceof DIBPresenter dib && dib.hasStorage();
     }
 
     /// Enables shell delivery only while a drop target is registered.
@@ -141,7 +141,7 @@ public final class WindowDesktop implements CursorCapability, DropTargetCapabili
         if (this.handler != null) detach();
         this.handler = handler;
         if (handler == null) return;
-        if (window.loop.ole()) target = OleTransfer.register(window, handler);
+        if (window.loop.ole()) target = OLETransfer.register(window, handler);
         if (target == null) DragAcceptFiles.invoke(window.hwnd, 1);
     }
 

@@ -120,7 +120,7 @@ public final class FontFallbackChain {
         @Nullable FontEntry first = null;
         for (int i = 0; i < entries.size(); i++) {
             var font = entries.get(i);
-            int gid = font.face().glyphId(codepoint);
+            int gid = font.face().glyphID(codepoint);
             if (gid == 0) continue;
             if (color(font, gid) == preferColorEmoji) return font;
             if (first == null) first = font;
@@ -128,7 +128,7 @@ public final class FontFallbackChain {
         if (first != null) {
             if (preferColorEmoji && dynamic != null) {
                 var match = lookup(codepoint, true, dynamic, false);
-                if (match != null && color(match, match.face().glyphId(codepoint))) return match;
+                if (match != null && color(match, match.face().glyphID(codepoint))) return match;
             }
             return first;
         }
@@ -146,7 +146,7 @@ public final class FontFallbackChain {
     /// Rejects providers that return a face without the requested glyph.
     private static @Nullable FontEntry discover(int cp, boolean emoji, DynamicFontFallback resolver) {
         @Nullable var found = resolver.resolve(cp, emoji);
-        return found != null && found.face().glyphId(cp) != 0 ? found : null;
+        return found != null && found.face().glyphID(cp) != 0 ? found : null;
     }
 
     /// Serializes discovery and caches both matches and misses across layout threads.
@@ -207,7 +207,7 @@ public final class FontFallbackChain {
             int composed = HangulShaper.compose(text, start, end);
             if (composed != 0) {
                 var font = resolve(composed);
-                if (font.face().glyphId(composed) != 0) return font;
+                if (font.face().glyphID(composed) != 0) return font;
             }
         }
         boolean emoji = UnicodeProperties.isEmojiPresentation(first);
@@ -229,13 +229,13 @@ public final class FontFallbackChain {
         fonts:
         for (int i = lazy == null ? 0 : -1; i < entries.size(); i++) {
             var font = i < 0 ? java.util.Objects.requireNonNull(lazy) : entries.get(i);
-            int gid = selector == 0 ? font.face().glyphId(first) : font.face().glyphId(first, selector);
+            int gid = selector == 0 ? font.face().glyphID(first) : font.face().glyphID(first, selector);
             if (gid == 0) continue;
             for (int p = start + Character.charCount(first); p < end;) {
                 int cp = text.codePointAt(p);
                 p += Character.charCount(cp);
                 if (!UnicodeProperties.isDefaultIgnorable(cp)
-                        && font.face().glyphId(rtl ? UnicodeProperties.bidiMirror(cp) : cp) == 0) continue fonts;
+                        && font.face().glyphID(rtl ? UnicodeProperties.bidiMirror(cp) : cp) == 0) continue fonts;
             }
             if (emoji && (font.face().hasColorOutlines() || font.face().hasBitmapStrikes())
                     || color(font, gid) == emoji) return font;

@@ -25,7 +25,7 @@ import org.glavo.purefx.internal.glass.base.geometry.IntSize;
 import org.glavo.purefx.internal.glass.base.geometry.Rect;
 import org.glavo.purefx.internal.glass.base.geometry.Size;
 import org.glavo.purefx.internal.glass.spi.a11y.AccessibilityCapability;
-import org.glavo.purefx.internal.glass.spi.ime.ImeInputCapability;
+import org.glavo.purefx.internal.glass.spi.ime.IMEInputCapability;
 import org.glavo.purefx.internal.glass.spi.surface.*;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
@@ -47,7 +47,7 @@ abstract class Win32Surface implements Surface, NativeHandleCapability, Hibernat
 
     /// Sampling period for independent animation ticks.
     @Override public long compositionIntervalNanos() {
-        return pacing.mode() == FramePacingMode.CAPPED ? Math.max(1, 1_000_000_000L / pacing.maxFps())
+        return pacing.mode() == FramePacingMode.CAPPED ? Math.max(1, 1_000_000_000L / pacing.maxFPS())
                 : 16_666_667L;
     }
 
@@ -62,7 +62,7 @@ abstract class Win32Surface implements Surface, NativeHandleCapability, Hibernat
     /// Native handle for the life of this surface.
     final MemorySegment hwnd;
     /// Sole owner of GDI resources.
-    final DibPresenter presenter = new DibPresenter(this);
+    final DIBPresenter presenter = new DIBPresenter(this);
     /// Coalesces wakeups posted concurrently.
     private final AtomicBoolean wakeup = new AtomicBoolean();
     /// Input tracking state, including in-flight character pairs.
@@ -70,9 +70,9 @@ abstract class Win32Surface implements Surface, NativeHandleCapability, Hibernat
     /// Custom caption and overlay policy.
     private final WindowFrame frame = new WindowFrame(this);
     /// Native composition state.
-    private final Win32Ime ime = new Win32Ime(this);
+    private final Win32IME ime = new Win32IME(this);
     /// Accessibility callbacks are activated by WM_GETOBJECT.
-    private final Win32Uia uia;
+    private final Win32UIA uia;
     /// Current client extent and DPI.
     private volatile SurfaceMetrics metrics;
     /// Published availability for the optional worker thread.
@@ -100,7 +100,7 @@ abstract class Win32Surface implements Surface, NativeHandleCapability, Hibernat
         this.hwnd = hwnd;
         try {
             metrics = readMetrics();
-            uia = new Win32Uia(this);
+            uia = new Win32UIA(this);
             if (RegisterTouchWindow.available() && GetTouchInputInfo.available() && CloseTouchInputHandle.available()) {
                 RegisterTouchWindow.number(hwnd, 0);
             }
@@ -119,7 +119,7 @@ abstract class Win32Surface implements Surface, NativeHandleCapability, Hibernat
             GetClientRect.exactCheck(hwnd, rect);
             int w = rect.get(JAVA_INT, 8);
             int h = rect.get(JAVA_INT, 12);
-            float scale = Win32Dpi.window(hwnd) / 96f;
+            float scale = Win32DPI.window(hwnd) / 96f;
             return new SurfaceMetrics(new Size(w / scale, h / scale), new IntSize(w, h), scale, Rect.EMPTY);
         }
     }
@@ -150,7 +150,7 @@ abstract class Win32Surface implements Surface, NativeHandleCapability, Hibernat
 
     /// Adopts the system-suggested physical RECT exactly once per DPI transition.
     @SuppressWarnings("restricted")
-    private void resizeForDpi(long suggested) {
+    private void resizeForDPI(long suggested) {
         if (placing) return;
         var rect = MemorySegment.ofAddress(suggested).reinterpret(16);
         int x = rect.get(JAVA_INT, 0);
@@ -210,7 +210,7 @@ abstract class Win32Surface implements Surface, NativeHandleCapability, Hibernat
                 return false;
             }
             case 0x0233 -> desktop.drop(MemorySegment.ofAddress(wParam), input.modifiers());
-            case 0x02E0 -> resizeForDpi(lParam);
+            case 0x02E0 -> resizeForDPI(lParam);
             case 0x000F -> paint(hwnd);
             case 0x0113 -> { // WM_TIMER
                 if (wParam != TIMER) return false;
@@ -304,7 +304,7 @@ abstract class Win32Surface implements Surface, NativeHandleCapability, Hibernat
             case 0x00A0 -> { // WM_NCMOUSEMOVE
                 if (!ncTracking) {
                     try (var temp = Arena.ofConfined()) {
-                        var req = temp.allocate(Win32Abi.CURRENT.track);
+                        var req = temp.allocate(Win32ABI.CURRENT.track);
                         req.set(JAVA_INT, 0, (int) req.byteSize());
                         req.set(JAVA_INT, 4, 0x12); // TME_NONCLIENT | TME_LEAVE
                         req.set(ADDRESS, 8, hwnd);
@@ -327,7 +327,7 @@ abstract class Win32Surface implements Surface, NativeHandleCapability, Hibernat
     /// Validates the update region even if a client callback fails.
     final void paint(MemorySegment target) {
         try (var temp = Arena.ofConfined()) {
-            var paint = temp.allocate(Win32Abi.CURRENT.paint);
+            var paint = temp.allocate(Win32ABI.CURRENT.paint);
             var dc = BeginPaint.handle(target, paint);
             try {
                 if (target.address() != presentationHandle().address()) return;
@@ -392,7 +392,7 @@ abstract class Win32Surface implements Surface, NativeHandleCapability, Hibernat
 
     /// Stable platform identity.
     @Override
-    public final long surfaceId() {
+    public final long surfaceID() {
         return id;
     }
 
@@ -461,7 +461,7 @@ abstract class Win32Surface implements Surface, NativeHandleCapability, Hibernat
                     return;
                 }
             }
-            nextFrameNanos = now + 1_000_000_000L / pacing.maxFps();
+            nextFrameNanos = now + 1_000_000_000L / pacing.maxFPS();
         }
         wakeup.set(false);
         if (state == SurfaceLifecycleState.ACTIVE && listener != null) listener.onPaintRequested();
@@ -486,7 +486,7 @@ abstract class Win32Surface implements Surface, NativeHandleCapability, Hibernat
         if (capabilityType == DropTargetCapability.class || capabilityType == CursorCapability.class) {
             return capabilityType.cast(desktop);
         }
-        if (capabilityType == ImeInputCapability.class) return capabilityType.cast(ime);
+        if (capabilityType == IMEInputCapability.class) return capabilityType.cast(ime);
         if (capabilityType == AccessibilityCapability.class) return capabilityType.cast(uia);
         if (capabilityType == WindowBackdropCapability.class && this instanceof WindowSurface
                 || capabilityType == OverlayCapability.class

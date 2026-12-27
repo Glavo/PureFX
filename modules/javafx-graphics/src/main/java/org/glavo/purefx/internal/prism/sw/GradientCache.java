@@ -40,7 +40,7 @@ final class GradientCache {
             var b = stops.get(Math.min(index + 1, stops.size() - 1));
             float span = b.getOffset() - a.getOffset();
             int weight = span <= 0 ? 0 : Math.clamp(Math.round(256 * (t - a.getOffset()) / span), 0, 256);
-            ramp[i] = Argb.lerp(a.getColor().getIntArgbPre(), b.getColor().getIntArgbPre(), weight);
+            ramp[i] = ARGB.lerp(a.getColor().getIntArgbPre(), b.getColor().getIntArgbPre(), weight);
         }
         if (ramps.size() == 256) ramps.pollFirstEntry();
         ramps.put(gradient, ramp);

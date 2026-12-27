@@ -48,7 +48,7 @@ public final class RunShaper {
         float pen = 0;
         for (int i = 0; i < count; i++) {
             int logical = rtl ? count - i - 1 : i;
-            glyphs[i] = slot | buffer.glyphIds[logical];
+            glyphs[i] = slot | buffer.glyphIDs[logical];
             indices[i] = buffer.clusters[logical];
             positions[2 * i] = pen + buffer.xOffset[logical];
             positions[2 * i + 1] = buffer.yOffset[logical];

@@ -49,7 +49,7 @@ class PureFontFactoryTest {
         var ttf = new TestFontBuilder();
         var otf = compact();
         for (byte[] bytes : List.of(ttf.build().toArray(JAVA_BYTE), otf.build().toArray(JAVA_BYTE),
-                packWoff1(ttf), fixture("slice.woff2"), fixture("stored.woff2"))) {
+                packWOFF1(ttf), fixture("slice.woff2"), fixture("stored.woff2"))) {
             var font = factory.loadEmbeddedFont(null, new ByteArrayInputStream(bytes), 20, false, true);
             assertNotNull(font);
             assertEquals(1, font.length);
@@ -122,7 +122,7 @@ class PureFontFactoryTest {
         var fonts = factory.loadEmbeddedFont(null, path.toString(), 20, false, true);
         assertEquals(2, fonts.length);
         assertTrue(((PureFontFile) fonts[0].getFontResource()).face().hasTrueTypeOutlines());
-        assertTrue(((PureFontFile) fonts[1].getFontResource()).face().hasCffOutlines());
+        assertTrue(((PureFontFile) fonts[1].getFontResource()).face().hasCFFOutlines());
         file.putInt(map + 42, 0xffffff);
         assertThrows(FontException.class, () -> FontCollection.parse(MemorySegment.ofArray(file.array())));
     }

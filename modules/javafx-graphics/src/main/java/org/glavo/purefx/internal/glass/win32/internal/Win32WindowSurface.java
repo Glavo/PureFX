@@ -50,7 +50,7 @@ final class Win32WindowSurface extends Win32Surface implements WindowSurface, Wi
             GetWindowRect.check(hwnd,r);
             long id = MonitorFromWindow.pointer(hwnd,2).address();
             for (int attempt = 0; attempt < 2; attempt++) {
-                for (var d : loop.displays.displays()) if (d.displayId() == id)
+                for (var d : loop.displays.displays()) if (d.displayID() == id)
                     return d.logical(Win32Displays.rect(r,0));
                 if (attempt == 0) loop.displays.refresh();
             }
@@ -80,34 +80,34 @@ final class Win32WindowSurface extends Win32Surface implements WindowSurface, Wi
         style |= 0x02000000; // WS_CLIPCHILDREN keeps parent painting from overdrawing native child slots.
         try (var temp = Arena.ofConfined()) {
             var placement = descriptor.initialPlacement();
-            int systemDpi = Win32Dpi.system();
+            int systemDPI = Win32DPI.system();
             MemorySegment monitor = NULL;
-            int dpi = systemDpi;
+            int dpi = systemDPI;
             switch (placement) {
                 case WindowInitialPlacement.Standard s when s.kind() == WindowInitialPlacement.Kind.SYSTEM_DEFAULT -> {}
                 case WindowInitialPlacement.Standard s when s.kind() == WindowInitialPlacement.Kind.CENTER_PRIMARY -> {
-                    monitor = MonitorFromPoint.exactPointer(temp.allocate(Win32Abi.POINT_LAYOUT), 1);
-                    dpi = Win32Dpi.monitor(monitor, temp, systemDpi);
+                    monitor = MonitorFromPoint.exactPointer(temp.allocate(Win32ABI.POINT_LAYOUT), 1);
+                    dpi = Win32DPI.monitor(monitor, temp, systemDPI);
                 }
                 case WindowInitialPlacement.Standard _ -> {
-                    var cursor = temp.allocate(Win32Abi.POINT_LAYOUT);
+                    var cursor = temp.allocate(Win32ABI.POINT_LAYOUT);
                     if (GetCursorPos.exactInt(cursor) == 0) cursor.fill((byte) 0);
                     monitor = MonitorFromPoint.exactPointer(cursor, 1);
-                    dpi = Win32Dpi.monitor(monitor, temp, systemDpi);
+                    dpi = Win32DPI.monitor(monitor, temp, systemDPI);
                 }
                 case WindowInitialPlacement.Explicit explicit -> {
-                    float sysScale = systemDpi / 96f;
+                    float sysScale = systemDPI / 96f;
                     int estX = Math.round(explicit.logicalOrigin().x() * sysScale);
                     int estY = Math.round(explicit.logicalOrigin().y() * sysScale);
                     monitor = MonitorFromPoint.exactPointer(temp.allocateFrom(JAVA_INT, estX, estY), 1);
-                    dpi = Win32Dpi.monitor(monitor, temp, systemDpi);
+                    dpi = Win32DPI.monitor(monitor, temp, systemDPI);
                 }
             }
             float scale = dpi / 96f;
             var rect = temp.allocate(16, 4);
             rect.set(JAVA_INT, 8, Math.round(descriptor.initialLogicalSize().width() * scale));
             rect.set(JAVA_INT, 12, Math.round(descriptor.initialLogicalSize().height() * scale));
-            Win32Dpi.adjust(rect, style, dpi);
+            Win32DPI.adjust(rect, style, dpi);
             int outerW = rect.get(JAVA_INT, 8) - rect.get(JAVA_INT, 0);
             int outerH = rect.get(JAVA_INT, 12) - rect.get(JAVA_INT, 4);
 
@@ -164,13 +164,13 @@ final class Win32WindowSurface extends Win32Surface implements WindowSurface, Wi
                     bits.set(JAVA_BYTE, i + 3, (byte) alpha);
                 }
                 mask = CreateBitmap.handle(w, h, 1, 1, a.allocate(((w + 15L) / 16) * 2 * h));
-                var layout = Win32Abi.CURRENT.icon;
+                var layout = Win32ABI.CURRENT.icon;
                 var spec = a.allocate(layout);
                 spec.set(JAVA_INT, 0, icon ? 1 : 0);
-                spec.set(JAVA_INT, Win32Abi.offset(layout, "xHotspot"), x);
-                spec.set(JAVA_INT, Win32Abi.offset(layout, "yHotspot"), y);
-                spec.set(ADDRESS, Win32Abi.offset(layout, "hbmMask"), mask);
-                spec.set(ADDRESS, Win32Abi.offset(layout, "hbmColor"), bitmap);
+                spec.set(JAVA_INT, Win32ABI.offset(layout, "xHotspot"), x);
+                spec.set(JAVA_INT, Win32ABI.offset(layout, "yHotspot"), y);
+                spec.set(ADDRESS, Win32ABI.offset(layout, "hbmMask"), mask);
+                spec.set(ADDRESS, Win32ABI.offset(layout, "hbmColor"), bitmap);
                 return CreateIconIndirect.handle(spec);
             } finally {
                 if (mask.address() != 0) DeleteObject.number(mask);
@@ -238,7 +238,7 @@ final class Win32WindowSurface extends Win32Surface implements WindowSurface, Wi
         if (owner != null) owner.owned.remove(this);
         owner = next;
         if (owner != null) owner.owned.add(this);
-        if (Win32Abi.CURRENT.ptrSize == 8) SetWindowLongPtrW.result(hwnd, -8, handle);
+        if (Win32ABI.CURRENT.ptrSize == 8) SetWindowLongPtrW.result(hwnd, -8, handle);
         else SetWindowLongW.number(hwnd, -8, (int) handle);
     }
 
@@ -410,7 +410,7 @@ final class Win32WindowSurface extends Win32Surface implements WindowSurface, Wi
 
     /// Keeps the swapchain presentation child behind all native view slots.
     private void keepRenderChildBehind() {
-        var target = renderHwnd;
+        var target = renderHWND;
         if (target != null) SetWindowPos.check(target, MemorySegment.ofAddress(1), 0, 0, 0, 0, 0x13);
     }
 
@@ -443,7 +443,7 @@ final class Win32WindowSurface extends Win32Surface implements WindowSurface, Wi
             super(slot -> slots.remove((Win32NativeViewSlot) slot));
             ensureClipChildren();
             child = loop.createNativeSlot(config, hwnd);
-            // CreateWindowExW appends WS_CHILD windows at the bottom, which would hide slots behind renderHwnd.
+            // CreateWindowExW appends WS_CHILD windows at the bottom, which would hide slots behind renderHWND.
             SetWindowPos.check(child, NULL, 0, 0, 0, 0, 0x13);
             keepRenderChildBehind();
         }
@@ -481,12 +481,12 @@ final class Win32WindowSurface extends Win32Surface implements WindowSurface, Wi
     }
 
     /// Optional presentation child, requested before the first flip-model frame for switchable windows.
-    private volatile @Nullable MemorySegment renderHwnd;
+    private volatile @Nullable MemorySegment renderHWND;
     /// A render worker may need the waiting platform thread to replace its child.
     private volatile @Nullable FutureTask<Boolean> pendingReset;
 
     @Override MemorySegment presentationHandle() {
-        var child = renderHwnd;
+        var child = renderHWND;
         return child == null ? hwnd : child;
     }
 
@@ -496,7 +496,7 @@ final class Win32WindowSurface extends Win32Surface implements WindowSurface, Wi
         var request = pendingReset;
         if (request != null) request.run();
         try (var arena = Arena.ofConfined()) {
-            PeekMessageW.exactInt(arena.allocate(Win32Abi.CURRENT.msg), NULL, 0, 0, 0);
+            PeekMessageW.exactInt(arena.allocate(Win32ABI.CURRENT.msg), NULL, 0, 0, 0);
         }
     }
 
@@ -541,14 +541,14 @@ final class Win32WindowSurface extends Win32Surface implements WindowSurface, Wi
             DestroyWindow.number(child);
             throw failure;
         }
-        renderHwnd = child;
+        renderHWND = child;
         loop.renderChildren.put(child.address(), this);
         return true;
     }
 
     /// Tracks the actual client extent after DPI and size changes while staying behind native slots.
     void resizeChild() {
-        var child = renderHwnd;
+        var child = renderHWND;
         if (child == null) return;
         var size = metrics().physicalSize();
         SetWindowPos.check(child, MemorySegment.ofAddress(1), 0, 0, size.width(), size.height(), 0x10);
@@ -556,10 +556,10 @@ final class Win32WindowSurface extends Win32Surface implements WindowSurface, Wi
 
     /// Detaches the child before releasing the owning HWND.
     private void destroyChild() {
-        var child = renderHwnd;
+        var child = renderHWND;
         if (child == null) return;
         loop.renderChildren.remove(child.address());
-        renderHwnd = null;
+        renderHWND = null;
         DestroyWindow.check(child);
     }
 }

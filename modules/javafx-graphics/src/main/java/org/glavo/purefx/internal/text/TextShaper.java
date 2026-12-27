@@ -23,8 +23,8 @@ package org.glavo.purefx.internal.text;
 import org.glavo.purefx.internal.font.model.GlyphOrientation;
 import org.glavo.purefx.internal.font.CorruptFontException;
 import org.glavo.purefx.internal.font.TableTag;
-import org.glavo.purefx.internal.font.table.GdefTable;
-import org.glavo.purefx.internal.font.table.GsubTable;
+import org.glavo.purefx.internal.font.table.GDEFTable;
+import org.glavo.purefx.internal.font.table.GSUBTable;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
 
@@ -36,9 +36,9 @@ final class TextShaper implements ContextMatcher.Action {
     /// Scratch reused across contextual rules.
     private final ContextMatcher matcher = new ContextMatcher();
     /// Current substitution directory.
-    private @Nullable GsubTable directory;
+    private @Nullable GSUBTable directory;
     /// Current glyph classes.
-    private @Nullable GdefTable classes;
+    private @Nullable GDEFTable classes;
     /// Logical buffer and scratch for length-changing substitutions.
     private final ShapingBuffer input = new ShapingBuffer(), output = new ShapingBuffer();
     /// Character and joining state.
@@ -66,7 +66,7 @@ final class TextShaper implements ContextMatcher.Action {
                 break;
             }
         }
-        @Nullable GsubTable gsub = face.gsub();
+        @Nullable GSUBTable gsub = face.gsub();
         if (gsub != null) {
             directory = gsub;
             classes = face.gdef();
@@ -86,7 +86,7 @@ final class TextShaper implements ContextMatcher.Action {
     }
 
     /// Executes each selected lookup once in the appropriate script phase.
-    private void substitute(GsubTable gsub, int stage) {
+    private void substitute(GSUBTable gsub, int stage) {
         for (int lookup = 0; lookup < gsub.lookupCount(); lookup++) {
             if (stage >= 0 && plan.stages[lookup] != stage) continue;
             if (plan.masks[lookup] == 0) continue;
@@ -106,7 +106,7 @@ final class TextShaper implements ContextMatcher.Action {
         if (depth != 0) plan.begin(table.layout(), lookup);
         int mask = depth == 0 ? plan.masks[lookup] & input.featureMasks[i] : COMMON;
         if (mask == 0 || plan.ignored(input, i, classes)) return -1;
-        int id = input.glyphIds[i], type = plan.type;
+        int id = input.glyphIDs[i], type = plan.type;
         boolean vert = (mask & VERT) != 0;
         for (int j = 0, count = plan.count; j < count; j++) {
             int sub = table.subtableOffset(lookup, j);
@@ -116,7 +116,7 @@ final class TextShaper implements ContextMatcher.Action {
                     int replacement = type == 1 ? table.lookupSingleSubst(sub, id)
                             : choice <= table.alternateCount(sub, id) ? table.alternateGlyph(sub, id, choice - 1) : -1;
                     if (replacement < 0) continue;
-                    input.glyphIds[i] = replacement;
+                    input.glyphIDs[i] = replacement;
                     if (vert) input.orientations[i] = GlyphOrientation.HORIZONTAL_0;
                     return i + 1;
                 }
@@ -146,8 +146,8 @@ final class TextShaper implements ContextMatcher.Action {
     }
 
     /// Matches a ligature and records the component preceding each skipped mark.
-    private int ligature(GsubTable table, int sub, int mask, int start, @Nullable GdefTable gdef, boolean vert) {
-        int first = input.glyphIds[start];
+    private int ligature(GSUBTable table, int sub, int mask, int start, @Nullable GDEFTable gdef, boolean vert) {
+        int first = input.glyphIDs[start];
         candidates:
         for (int k = 0, n = table.ligatureCount(sub, first); k < n; k++) {
             int lig = table.ligatureOffset(sub, first, k);
@@ -158,7 +158,7 @@ final class TextShaper implements ContextMatcher.Action {
             for (int j = 0; j < count; j++) {
                 last = plan.next(input, last, gdef);
                 if (last < 0 || (mask & input.featureMasks[last]) == 0
-                        || input.glyphIds[last] != table.componentGlyph(lig, j)) continue candidates;
+                        || input.glyphIDs[last] != table.componentGlyph(lig, j)) continue candidates;
                 components += input.ligatureComponentCount[last];
             }
             if (components > Integer.MAX_VALUE) throw new CorruptFontException("Ligature component overflow");
@@ -177,7 +177,7 @@ final class TextShaper implements ContextMatcher.Action {
             int component = input.ligatureComponentCount[start] - 1;
             for (int j = start + 1; j < last; j++) {
                 if (plan.ignored(input, j, gdef)) {
-                    output.add(input.glyphIds[j], begin, end, input.ligatureComponentCount[j],
+                    output.add(input.glyphIDs[j], begin, end, input.ligatureComponentCount[j],
                             input.featureMasks[j], input.orientations[j]);
                     output.component[output.size - 1] = component;
                 } else component += input.ligatureComponentCount[j];

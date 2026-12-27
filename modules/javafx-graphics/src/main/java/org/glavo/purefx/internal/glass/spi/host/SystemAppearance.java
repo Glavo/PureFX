@@ -25,7 +25,7 @@ import org.jetbrains.annotations.NotNullByDefault;
 /// Snapshot of desktop accessibility and appearance preferences.
 @NotNullByDefault
 public record SystemAppearance(ColorScheme colorScheme, boolean highContrast, boolean reducedMotion,
-                               @org.jetbrains.annotations.Nullable Integer accentArgb) {
+                               @org.jetbrains.annotations.Nullable Integer accentARGB) {
     public SystemAppearance(ColorScheme colorScheme, boolean highContrast, boolean reducedMotion) {
         this(colorScheme, highContrast, reducedMotion, null);
     }

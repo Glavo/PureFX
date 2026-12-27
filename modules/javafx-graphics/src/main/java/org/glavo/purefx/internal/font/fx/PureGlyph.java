@@ -56,7 +56,7 @@ public final class PureGlyph implements Glyph {
 
     static Path2D contour(FontFace face, int code, float size, boolean flipY) {
         var path = new Outline();
-        if (face.hasTrueTypeOutlines() || face.hasCffOutlines()) {
+        if (face.hasTrueTypeOutlines() || face.hasCFFOutlines()) {
             face.emitOutline(code, size, flipY, path);
         }
         return path;
@@ -68,7 +68,7 @@ public final class PureGlyph implements Glyph {
         }
         try {
             if (face.hasColorGlyph(code)) {
-                var path = ColrGlyph.read(face, code, size, Affine.IDENTITY).outline();
+                var path = COLRGlyph.read(face, code, size, Affine.IDENTITY).outline();
                 if (path.getNumCommands() != 0) return path;
             }
             if (face.hasBitmapGlyph(code)) {
@@ -132,7 +132,7 @@ public final class PureGlyph implements Glyph {
         if (color) {
             try {
                 if (face.hasColorGlyph(code)) {
-                    var result = ColrGlyph.read(face, code, size, transform).render();
+                    var result = COLRGlyph.read(face, code, size, transform).render();
                     if (result != GlyphMask.EMPTY) return result;
                 }
                 if (face.hasBitmapGlyph(code)) {

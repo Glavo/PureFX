@@ -76,7 +76,7 @@ val gpuBackend = providers.gradleProperty("purefx.gpu.backend").orElse("gl")
 val gpuReference = tasks.register<JavaExec>("gpuReference") {
     group = "verification"
     classpath = app.runtimeClasspath
-    mainClass.set("org.glavo.purefx.smoke.GpuProbe")
+    mainClass.set("org.glavo.purefx.smoke.GPUProbe")
     jvmArgs("--enable-native-access=ALL-UNNAMED", "-Dprism.order=sw")
     providers.systemProperty("purefx.xdg.backend").orNull?.let { systemProperty("purefx.xdg.backend", it) }
     args(snapshots.get().dir("gpu-reference").asFile)
@@ -87,7 +87,7 @@ tasks.register<JavaExec>("gpuSmoke") {
     group = "verification"
     dependsOn(gpuReference)
     classpath = app.runtimeClasspath
-    mainClass.set("org.glavo.purefx.smoke.GpuProbe")
+    mainClass.set("org.glavo.purefx.smoke.GPUProbe")
     val backend = gpuBackend.get()
     require(backend in listOf("gl", "gles", "d3d11", "vk", "mtl"))
     jvmArgs("--enable-native-access=ALL-UNNAMED", "-Dprism.order=$backend", "-Dprism.verbose=true",
@@ -121,11 +121,12 @@ dependencies {
 }
 
 for ((name, runtimeFiles) in mapOf("swing" to swingRuntime, "swt" to swtRuntime)) {
+    val gallery = if (name == "swt") "SWTGallery" else "SwingGallery"
     for (mode in listOf("Gallery", "Smoke")) {
         tasks.register<JavaExec>(name + mode) {
             group = "verification"
             classpath = app.runtimeClasspath + runtimeFiles
-            mainClass.set("org.glavo.purefx.smoke." + name.replaceFirstChar { it.uppercase() } + "Gallery")
+            mainClass.set("org.glavo.purefx.smoke.$gallery")
             jvmArgs("--enable-native-access=ALL-UNNAMED", "-Dprism.order=sw")
             if (name == "swing") jvmArgs("--add-opens=jdk.unsupported.desktop/jdk.swing.interop=ALL-UNNAMED")
             if (mode == "Smoke") {

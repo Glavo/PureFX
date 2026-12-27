@@ -25,12 +25,12 @@ import com.sun.glass.ui.*;
 import com.sun.glass.ui.headless.HeadlessApplication;
 import com.sun.javafx.application.preferences.PreferenceMapping;
 import javafx.scene.paint.Color;
-import org.glavo.purefx.internal.glass.macos.MacosPlatformHost;
+import org.glavo.purefx.internal.glass.macos.MacOSPlatformHost;
 import org.glavo.purefx.internal.glass.spi.dialog.*;
 import org.glavo.purefx.internal.glass.spi.host.*;
 import org.glavo.purefx.internal.glass.win32.Win32PlatformHost;
 import org.glavo.purefx.internal.glass.win32.internal.Win32Robot;
-import org.glavo.purefx.internal.glass.xdg.XdgPlatformHost;
+import org.glavo.purefx.internal.glass.xdg.XDGPlatformHost;
 
 import java.io.File;
 import java.net.URI;
@@ -56,7 +56,7 @@ final class DesktopApplication extends HeadlessApplication {
     org.glavo.purefx.internal.glass.spi.clipboard.DataTransfer dropData;
 
     @Override public void installDefaultMenus(MenuBar bar) {
-        if (host instanceof MacosPlatformHost) bar.add(createMenu(getName()));
+        if (host instanceof MacOSPlatformHost) bar.add(createMenu(getName()));
     }
 
     DesktopApplication(String platform) { this.platform = platform; }
@@ -76,8 +76,8 @@ final class DesktopApplication extends HeadlessApplication {
             setEventThread(Thread.currentThread());
             host = switch (platform) {
                 case "win32" -> new Win32PlatformHost();
-                case "macos" -> new MacosPlatformHost();
-                case "xdg" -> XdgPlatformHost.tryCreate();
+                case "macos" -> new MacOSPlatformHost();
+                case "xdg" -> XDGPlatformHost.tryCreate();
                 default -> throw new AssertionError(platform);
             };
             if (host == null) {
@@ -88,11 +88,11 @@ final class DesktopApplication extends HeadlessApplication {
                 var desktop = host;
                 switch (desktop) {
                     case Win32PlatformHost win -> win.setUncaughtUpcallHandler(Application::reportException);
-                    case MacosPlatformHost mac -> {
+                    case MacOSPlatformHost mac -> {
                         mac.setUncaughtUpcallHandler(Application::reportException);
                         mac.setQuitHandler(this::notifyWillQuit);
                     }
-                    case XdgPlatformHost xdg -> xdg.setUncaughtUpcallHandler(Application::reportException);
+                    case XDGPlatformHost xdg -> xdg.setUncaughtUpcallHandler(Application::reportException);
                     default -> {}
                 }
                 topology = host.queryCapability(DisplayTopologyCapability.class);
@@ -111,7 +111,7 @@ final class DesktopApplication extends HeadlessApplication {
             }
         };
         if (embedded) start.run();
-        else if (platform.equals("macos")) MacosPlatformHost.runOnMainThread(start);
+        else if (platform.equals("macos")) MacOSPlatformHost.runOnMainThread(start);
         else Thread.ofPlatform().stackSize(8L << 20).name("Glass " + platform).start(start);
     }
 
@@ -213,7 +213,7 @@ final class DesktopApplication extends HeadlessApplication {
                     var work = display.logicalWorkArea();
                     var pixels = display.physicalBounds();
                     float scale = display.scaleFactor();
-                    return new Screen(display.displayId(), 32,
+                    return new Screen(display.displayID(), 32,
                             Math.round(bounds.x()), Math.round(bounds.y()), Math.round(bounds.width()), Math.round(bounds.height()),
                             pixels.x(), pixels.y(), pixels.width(), pixels.height(),
                             Math.round(work.x()), Math.round(work.y()), Math.round(work.width()), Math.round(work.height()),
@@ -259,11 +259,11 @@ final class DesktopApplication extends HeadlessApplication {
         if (desktop == null) return;
         URI target = URI.create(uri);
         if ("file".equalsIgnoreCase(target.getScheme())) desktop.openPath(Path.of(target));
-        else desktop.openUri(target);
+        else desktop.openURI(target);
     }
 
     @Override protected boolean _supportsInputMethods() { return host != null; }
-    @Override protected boolean _supportsSystemMenu() { return host instanceof MacosPlatformHost; }
+    @Override protected boolean _supportsSystemMenu() { return host instanceof MacOSPlatformHost; }
     @Override protected boolean _supportsExtendedWindows() { return host != null; }
     @Override protected int _getKeyCodeForChar(char c, int hint) {
         char upper = Character.toUpperCase(c);
@@ -287,7 +287,7 @@ final class DesktopApplication extends HeadlessApplication {
         if (appearance == null) return Map.of();
         var state = appearance.currentAppearance();
         boolean dark = state.colorScheme() == ColorScheme.DARK;
-        int accent = state.accentArgb() == null ? 0x0067c0 : state.accentArgb();
+        int accent = state.accentARGB() == null ? 0x0067c0 : state.accentARGB();
         return Map.of("purefx.background", dark ? Color.BLACK : Color.WHITE,
                 "purefx.foreground", dark ? Color.WHITE : Color.BLACK,
                 "purefx.accent", Color.rgb(accent >> 16 & 255, accent >> 8 & 255, accent & 255),

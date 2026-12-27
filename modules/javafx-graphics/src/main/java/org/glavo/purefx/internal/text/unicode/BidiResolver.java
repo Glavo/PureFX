@@ -90,14 +90,14 @@ public final class BidiResolver {
     /// Resolves each paragraph independently. AUTO skips isolates when looking for a strong type.
     public static BidiParagraph resolve(CharSequence text, TextDirection direction) {
         Objects.requireNonNull(direction);
-        if (direction != TextDirection.RTL && plainLtr(text)) {
+        if (direction != TextDirection.RTL && plainLTR(text)) {
             return new BidiParagraph(TextDirection.LTR, text.length(), EMPTY, EMPTY);
         }
         return new BidiResolver(text).resolveParagraphs(direction);
     }
 
     /// True when no character can trigger a nonzero level with an LTR base.
-    private static boolean plainLtr(CharSequence text) {
+    private static boolean plainLTR(CharSequence text) {
         for (int i = 0; i < text.length();) {
             int cp = Character.codePointAt(text, i);
             if (cp >= 128) {

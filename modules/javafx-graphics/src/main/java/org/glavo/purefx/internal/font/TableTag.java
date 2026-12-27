@@ -102,7 +102,7 @@ public record TableTag(int value) {
     }
 
     /// Retains trailing spaces.
-    public String toAscii() {
+    public String toASCII() {
         return new String(new char[]{(char)(value >>> 24), (char)(value >>> 16 & 255),
                 (char)(value >>> 8 & 255), (char)(value & 255)});
     }
@@ -110,6 +110,6 @@ public record TableTag(int value) {
     /// Returns the four-character spelling.
     @Override
     public String toString() {
-        return toAscii();
+        return toASCII();
     }
 }

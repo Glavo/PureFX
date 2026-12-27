@@ -35,8 +35,8 @@ import static org.glavo.purefx.internal.glass.win32.internal.Call.*;
 
 /// Produces physical input and reads the visible desktop on the Glass event thread.
 public final class Win32Robot extends GlassRobot {
-    private static final int INPUT_SIZE = Win32Abi.CURRENT.ptrSize == 8 ? 40 : 28;
-    private static final int INPUT_OFFSET = Win32Abi.CURRENT.ptrSize;
+    private static final int INPUT_SIZE = Win32ABI.CURRENT.ptrSize == 8 ? 40 : 28;
+    private static final int INPUT_OFFSET = Win32ABI.CURRENT.ptrSize;
 
     @Override public void create() {}
     @Override public void destroy() {}

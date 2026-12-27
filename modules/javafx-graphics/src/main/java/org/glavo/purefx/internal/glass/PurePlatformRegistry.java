@@ -34,7 +34,7 @@ public final class PurePlatformRegistry {
 
     public static String defaultPlatform() {
         String os = System.getProperty("os.name");
-        if (os.startsWith("Windows")) return org.glavo.purefx.internal.ffi.win32.WindowsAbi.isSupported() ? "win32" : "headless";
+        if (os.startsWith("Windows")) return org.glavo.purefx.internal.ffi.win32.WindowsABI.isSupported() ? "win32" : "headless";
         if (os.startsWith("Mac")) return "macos";
         if ((os.equals("Linux") || os.equals("FreeBSD")) &&
                 (!System.getenv().getOrDefault("WAYLAND_DISPLAY", "").isBlank()

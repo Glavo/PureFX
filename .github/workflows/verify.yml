@@ -22,7 +22,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-      - run: bash gradlew check assembleSdk :purefx-arch-checks:headlessSmoke :purefx-arch-checks:classpathSmoke --configuration-cache
+      - run: bash gradlew check assembleSDK :purefx-arch-checks:headlessSmoke :purefx-arch-checks:classpathSmoke --configuration-cache
       - run: bash gradlew publishToMavenLocal
       - run: bash gradlew -p internal/migration-tests check --configuration-cache
       - run: mvn -B -f internal/migration-tests/pom.xml verify

@@ -127,9 +127,9 @@ public final class Win32Clipboard implements ClipboardCapability {
         check();
         var formats = new HashMap<Integer, String>();
         for (String mime : data.mimeTypes()) formats.put(format(mime), mime);
-        if (data.hasMime(IMAGE_PNG)) formats.put(17, IMAGE_PNG);
+        if (data.hasMIME(IMAGE_PNG)) formats.put(17, IMAGE_PNG);
         if (!formats.isEmpty() && formats.values().stream().noneMatch(data::isLazy) && loop.ole()
-                && OleTransfer.publish(data)) {
+                && OLETransfer.publish(data)) {
             reset();
             return;
         }
@@ -171,10 +171,10 @@ public final class Win32Clipboard implements ClipboardCapability {
     static byte[] serialize(DataTransfer snapshot, int id, String mime) {
         byte[] bytes = switch (mime) {
             case TEXT_PLAIN -> (requireNonNull(snapshot.getText()) + '\0').getBytes(UTF_16LE);
-            case TEXT_HTML -> CfHtmlCodec.encode(requireNonNull(snapshot.getHtml()));
+            case TEXT_HTML -> CFHTMLCodec.encode(requireNonNull(snapshot.getHTML()));
             default -> requireNonNull(snapshot.getBytes(mime));
         };
-        return id == 17 ? CfDibCodec.encodeDibV5FromPng(bytes) : bytes;
+        return id == 17 ? CFDIBCodec.encodeDIBV5FromPNG(bytes) : bytes;
     }
 
     @SuppressWarnings("restricted")
@@ -247,7 +247,7 @@ public final class Win32Clipboard implements ClipboardCapability {
                     }
                     case TEXT_HTML -> {
                         try {
-                            builder.putHtml(CfHtmlCodec.decode(bytes));
+                            builder.putHTML(CFHTMLCodec.decode(bytes));
                         } catch (IllegalArgumentException | IndexOutOfBoundsException ignored) {
                             // Ignore malformed HTML Format headers from external clipboard owners.
                         }
@@ -256,7 +256,7 @@ public final class Win32Clipboard implements ClipboardCapability {
                 }
             }
             if (!png) {
-                byte @Nullable [] encoded = bitmapPng();
+                byte @Nullable [] encoded = bitmapPNG();
                 if (encoded != null) builder.putBytes(IMAGE_PNG, encoded);
             }
             return builder.build();
@@ -266,19 +266,19 @@ public final class Win32Clipboard implements ClipboardCapability {
     }
 
     /// Reads just the native bitmap representation, even when registered PNG is available.
-    public byte @Nullable [] readBitmapPng() {
+    public byte @Nullable [] readBitmapPNG() {
         check();
         openClipboard();
-        try { return bitmapPng(); }
+        try { return bitmapPNG(); }
         finally { CloseClipboard.check(); }
     }
 
     /// Prefers explicit V5 alpha masks to a legacy DIB.
-    private byte @Nullable [] bitmapPng() {
+    private byte @Nullable [] bitmapPNG() {
         for (int id : new int[]{17, 8}) {
             var bitmap = GetClipboardData.pointer(id);
             if (bitmap.address() == 0) continue;
-            byte @Nullable [] encoded = CfDibCodec.decodeDibToPng(copy(bitmap, id));
+            byte @Nullable [] encoded = CFDIBCodec.decodeDIBToPNG(copy(bitmap, id));
             if (encoded != null) return encoded;
         }
         return null;

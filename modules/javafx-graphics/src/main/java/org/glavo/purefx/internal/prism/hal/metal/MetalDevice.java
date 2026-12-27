@@ -30,16 +30,16 @@ import java.util.HashMap;
 import java.util.Map;
 
 import static java.lang.foreign.ValueLayout.ADDRESS;
-import static org.glavo.purefx.internal.glass.macos.internal.MacosObjc.*;
+import static org.glavo.purefx.internal.glass.macos.internal.MacOSObjC.*;
 import static org.glavo.purefx.internal.prism.hal.metal.MetalCalls.*;
 
-final class MetalDevice implements PureGpuDevice {
+final class MetalDevice implements PureGPUDevice {
     final ResourceLifecycleTracker resources = new ResourceLifecycleTracker();
     final MemorySegment handle;
     final MemorySegment queue;
     final MemorySegment[] samplers = new MemorySegment[4];
     final MemorySegment depthTest, depthWrite;
-    private final GpuAdapterInfo info;
+    private final GPUAdapterInfo info;
     private final Map<String, MemorySegment> functions = new HashMap<>();
     private final MetalEncoder encoder;
     private boolean closed;
@@ -62,14 +62,14 @@ final class MetalDevice implements PureGpuDevice {
                         }
                     }
                 }
-                info = new GpuAdapterInfo("Apple", text(ptr(handle, "name")), "Metal", 16384, samples, false);
+                info = new GPUAdapterInfo("Apple", text(ptr(handle, "name")), "Metal", 16384, samples, false);
                 for (int index = 0; index < samplers.length; index++) samplers[index] = sampler(index);
                 depthTest = depthState(3);
                 depthWrite = depthState(7);
                 encoder = new MetalEncoder(this);
                 // Reject a device without a working runtime compiler before Prism installs the pipeline.
-                try (var probe = new MetalPipeline(this, "PrismVertex", "Solid_Color", PureGpuPipelineState.Layout.QUAD)) {
-                    probe.state(80, 1, false, PureGpuPipelineState.Blend.SRC);
+                try (var probe = new MetalPipeline(this, "PrismVertex", "Solid_Color", PureGPUPipelineState.Layout.QUAD)) {
+                    probe.state(80, 1, false, PureGPUPipelineState.Blend.SRC);
                 }
             } catch (Throwable failure) {
                 try { resources.close(); } finally { release(handle); }
@@ -125,22 +125,22 @@ final class MetalDevice implements PureGpuDevice {
         });
     }
 
-    @Override public GpuAdapterInfo info() { return info; }
+    @Override public GPUAdapterInfo info() { return info; }
     @Override public MetalEncoder encoder() { return encoder; }
-    @Override public PureGpuTexture createTexture(PureGpuTexture.Format format, int w, int h,
+    @Override public PureGPUTexture createTexture(PureGPUTexture.Format format, int w, int h,
                                                    boolean renderTarget, int samples) {
         resources.checkOpen();
         return resources.track(new MetalTexture(this, format, w, h, renderTarget, Math.max(1, samples)));
     }
-    @Override public PureGpuBuffer createBuffer(PureGpuBuffer.Kind kind, int capacity) {
+    @Override public PureGPUBuffer createBuffer(PureGPUBuffer.Kind kind, int capacity) {
         resources.checkOpen();
         return resources.track(new MetalBuffer(this, kind, capacity));
     }
-    @Override public PureGpuSurface createSurface(NativeHandleCapability target, int width, int height) {
+    @Override public PureGPUSurface createSurface(NativeHandleCapability target, int width, int height) {
         resources.checkOpen();
         return resources.track(new MetalSurface(this, target, width, height));
     }
-    @Override public PureGpuPipelineState createPipeline(String vertex, String fragment, PureGpuPipelineState.Layout layout) {
+    @Override public PureGPUPipelineState createPipeline(String vertex, String fragment, PureGPUPipelineState.Layout layout) {
         resources.checkOpen();
         return resources.track(new MetalPipeline(this, vertex, fragment, layout));
     }

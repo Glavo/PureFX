@@ -26,7 +26,7 @@ public final class NativeProbe {
         if (args.length == 1 && args[0].equals("--desktop")) {
             DesktopGallery.main(new String[]{"--verify"});
         } else if (args.length > 0 && args[0].equals("--gpu")) {
-            GpuProbe.main(java.util.Arrays.copyOfRange(args, 1, args.length));
+            GPUProbe.main(java.util.Arrays.copyOfRange(args, 1, args.length));
         } else {
             System.setProperty("glass.platform", "headless");
             System.setProperty("prism.order", "sw");

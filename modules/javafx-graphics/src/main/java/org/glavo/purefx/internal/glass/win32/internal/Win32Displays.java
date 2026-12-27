@@ -20,7 +20,7 @@
 
 package org.glavo.purefx.internal.glass.win32.internal;
 
-import org.glavo.purefx.internal.ffi.win32.WindowsAbi;
+import org.glavo.purefx.internal.ffi.win32.WindowsABI;
 import org.jetbrains.annotations.*;
 import org.glavo.purefx.internal.glass.base.geometry.*;
 import org.glavo.purefx.internal.glass.spi.host.*;
@@ -64,7 +64,7 @@ final class Win32Displays implements DisplayTopologyCapability {
             var callback = MethodHandles.lookup().findVirtual(Win32Displays.class, "monitor",
                     MethodType.methodType(int.class, MemorySegment.class, MemorySegment.class, MemorySegment.class, long.class));
             var stub = Linker.nativeLinker().upcallStub(MethodHandles.explicitCastArguments(
-                    callback.bindTo(this), MONITOR.toMethodType()), MONITOR, arena, WindowsAbi.options());
+                    callback.bindTo(this), MONITOR.toMethodType()), MONITOR, arena, WindowsABI.options());
             if (EnumDisplayMonitors.number(NULL, NULL, stub, 0L) == 0)
                 throw new IllegalStateException("Monitor enumeration failed", failure);
         } catch (NoSuchMethodException | IllegalAccessException error) {
@@ -105,7 +105,7 @@ final class Win32Displays implements DisplayTopologyCapability {
                     } else {
                         continue;
                     }
-                    pending.set(j, new DisplayInfo(d.displayId(), d.name(), false, new Rect(x, y, b.width(), b.height()),
+                    pending.set(j, new DisplayInfo(d.displayID(), d.name(), false, new Rect(x, y, b.width(), b.height()),
                             new Rect(x + a.x() - b.x(), y + a.y() - b.y(), a.width(), a.height()), r, s));
                     placed[j] = true;
                     queue.add(j);
@@ -122,7 +122,7 @@ final class Win32Displays implements DisplayTopologyCapability {
                         + (r.y() - main.physicalBounds().height()) / d.scaleFactor() : d.logicalBounds().y();
                 var b = d.logicalBounds();
                 var a = d.logicalWorkArea();
-                pending.set(i, new DisplayInfo(d.displayId(), d.name(), false, new Rect(x, y, b.width(), b.height()),
+                pending.set(i, new DisplayInfo(d.displayID(), d.name(), false, new Rect(x, y, b.width(), b.height()),
                         new Rect(x + a.x() - b.x(), y + a.y() - b.y(), a.width(), a.height()), r, d.scaleFactor()));
             }
         }
@@ -137,7 +137,7 @@ final class Win32Displays implements DisplayTopologyCapability {
             var info = arena.allocate(104, 4);
             info.set(JAVA_INT, 0, 104);
             GetMonitorInfoW.check(handle, info);
-            float scale = Win32Dpi.monitor(handle, arena, 0) / 96f;
+            float scale = Win32DPI.monitor(handle, arena, 0) / 96f;
             var bounds = rect(info, 4);
             pending.add(new DisplayInfo(handle.address(), info.getString(40, StandardCharsets.UTF_16LE),
                     (info.get(JAVA_INT, 36)&1) != 0, logical(bounds, scale), logical(rect(info, 20), scale), bounds, scale));

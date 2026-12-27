@@ -40,7 +40,7 @@ jobs:
           PUREFX_SIGNING_KEY: ${{ secrets.PUREFX_SIGNING_KEY }}
           PUREFX_SIGNING_PASSWORD: ${{ secrets.PUREFX_SIGNING_PASSWORD }}
         run: |
-          bash gradlew --no-configuration-cache --no-daemon -Ppurefx.release=true -Ppurefx.sign=true centralBundle assembleSdk assembleJmods
+          bash gradlew --no-configuration-cache --no-daemon -Ppurefx.release=true -Ppurefx.sign=true centralBundle assembleSDK assembleJMODs
           python3 .github/scripts/verify-release.py "$VERSION"
           cd build/distributions
           sha256sum "purefx-sdk-$VERSION.zip" "purefx-jmods-$VERSION.zip" > SHA256SUMS

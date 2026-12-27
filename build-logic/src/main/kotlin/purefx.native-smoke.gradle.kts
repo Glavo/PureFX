@@ -55,5 +55,5 @@ smoke("nativeDesktopSmoke", "--desktop").configure {
     backend.orNull?.let { setArgs(listOf("-Dprism.order=$it") + args.orEmpty()) }
 }
 val baseline = smoke("nativeReference", "-Dprism.order=sw", "--gpu", reference)
-smoke("nativeGpuSmoke", "-Dprism.order=" + backend.orElse("gl").get(), "--gpu",
+smoke("nativeGPUSmoke", "-Dprism.order=" + backend.orElse("gl").get(), "--gpu",
     output.get().dir("gpu").asFile, reference).configure { dependsOn(baseline) }

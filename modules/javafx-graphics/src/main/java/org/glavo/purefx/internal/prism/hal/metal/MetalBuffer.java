@@ -20,7 +20,7 @@
 
 package org.glavo.purefx.internal.prism.hal.metal;
 
-import org.glavo.purefx.internal.prism.hal.PureGpuBuffer;
+import org.glavo.purefx.internal.prism.hal.PureGPUBuffer;
 
 import java.lang.foreign.MemorySegment;
 import java.nio.ByteBuffer;
@@ -28,10 +28,10 @@ import java.nio.ByteOrder;
 import java.util.Objects;
 
 import static java.lang.foreign.MemorySegment.NULL;
-import static org.glavo.purefx.internal.glass.macos.internal.MacosObjc.*;
+import static org.glavo.purefx.internal.glass.macos.internal.MacOSObjC.*;
 import static org.glavo.purefx.internal.prism.hal.metal.MetalCalls.*;
 
-final class MetalBuffer extends MetalResource implements PureGpuBuffer {
+final class MetalBuffer extends MetalResource implements PureGPUBuffer {
     private final Kind kind;
     private final int capacity;
     private MemorySegment handle = NULL;

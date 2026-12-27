@@ -23,7 +23,7 @@ package org.glavo.purefx.internal.font;
 import org.jetbrains.annotations.*;
 /// User-space range and naming metadata in fvar order.
 @NotNullByDefault
-public record VariationAxis(TableTag tag, float minValue, float defaultValue, float maxValue, int flags, int nameId) {
+public record VariationAxis(TableTag tag, float minValue, float defaultValue, float maxValue, int flags, int nameID) {
     /// Registered weight axis.
     public static final TableTag WGHT = TableTag.of("wght");
     /// Registered width axis.

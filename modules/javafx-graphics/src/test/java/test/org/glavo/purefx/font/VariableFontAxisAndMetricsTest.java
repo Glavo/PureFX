@@ -65,7 +65,7 @@ class VariableFontAxisAndMetricsTest {
         assertTrue(face.isVariable());
         assertEquals(400,face.variationAxes().getFirst().defaultValue());
         var instance=face.namedInstances().getFirst();
-        assertEquals(258,instance.postScriptNameId());
+        assertEquals(258,instance.postScriptNameID());
         instance.coordinates()[0]=0;
         assertEquals(700,instance.coordinates()[0]);
         assertSame(face,face.withVariations(VariationSetting.weight(400)));

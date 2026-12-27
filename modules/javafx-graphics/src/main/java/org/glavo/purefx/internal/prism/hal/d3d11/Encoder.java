@@ -31,12 +31,12 @@ import java.util.concurrent.locks.LockSupport;
 
 import static java.lang.foreign.MemorySegment.NULL;
 import static java.lang.foreign.ValueLayout.*;
-import static org.glavo.purefx.internal.prism.hal.PureGpuPipelineState.*;
+import static org.glavo.purefx.internal.prism.hal.PureGPUPipelineState.*;
 import static org.glavo.purefx.internal.prism.hal.d3d11.Call.*;
-import static org.glavo.purefx.internal.prism.hal.d3d11.Com.*;
+import static org.glavo.purefx.internal.prism.hal.d3d11.COM.*;
 
 /// One immediate D3D context. Bindings are applied at draw time so clears and transfers preserve pass state.
-final class Encoder implements PureGpuCommandEncoder {
+final class Encoder implements PureGPUCommandEncoder {
     private final D3D11Device device;
     private final MemorySegment context;
     private final MemorySegment args = Arena.ofAuto().allocate(64, 8);
@@ -57,7 +57,7 @@ final class Encoder implements PureGpuCommandEncoder {
         context = device.context();
     }
 
-    private D3D11Texture texture(PureGpuTexture texture) {
+    private D3D11Texture texture(PureGPUTexture texture) {
         var image = (D3D11Texture) texture;
         image.require(device);
         return image;
@@ -73,7 +73,7 @@ final class Encoder implements PureGpuCommandEncoder {
         if (target == null) throw new IllegalStateException("Missing render pass");
     }
 
-    @Override public void beginRenderPass(PureGpuTexture next, boolean depth) {
+    @Override public void beginRenderPass(PureGPUTexture next, boolean depth) {
         var image = texture(next);
         image.renderView();
         if (depth) image.depthView();
@@ -130,7 +130,7 @@ final class Encoder implements PureGpuCommandEncoder {
         target.dirty = true;
     }
 
-    @Override public void bindPipeline(PureGpuPipelineState state, Blend blend, boolean depthTest,
+    @Override public void bindPipeline(PureGPUPipelineState state, Blend blend, boolean depthTest,
                                        Cull cull, boolean wireframe) {
         var shader = (D3D11Program) state;
         shader.require(device);
@@ -140,15 +140,15 @@ final class Encoder implements PureGpuCommandEncoder {
         raster = cull.ordinal() + (wireframe ? 3 : 0);
     }
 
-    @Override public void bindTexture(int unit, PureGpuTexture image, boolean linear, boolean repeat) {
+    @Override public void bindTexture(int unit, PureGPUTexture image, boolean linear, boolean repeat) {
         device.resources.checkOpen();
         images[unit] = image == null ? null : texture(image);
         samplers[unit] = (linear ? 1 : 0) | (repeat ? 2 : 0);
     }
 
-    @Override public void bindUniform(int slot, PureGpuBuffer buffer) {
+    @Override public void bindUniform(int slot, PureGPUBuffer buffer) {
         var data = (D3D11Buffer) buffer;
-        data.ptr(device, PureGpuBuffer.Kind.UNIFORM);
+        data.ptr(device, PureGPUBuffer.Kind.UNIFORM);
         constants[slot] = data;
     }
 
@@ -179,17 +179,17 @@ final class Encoder implements PureGpuCommandEncoder {
     }
 
     private void draw(int stride, D3D11Buffer vertices, D3D11Buffer indices, int offset, int count, boolean wide) {
-        args.set(ADDRESS, 0, vertices.ptr(device, PureGpuBuffer.Kind.VERTEX));
+        args.set(ADDRESS, 0, vertices.ptr(device, PureGPUBuffer.Kind.VERTEX));
         args.set(JAVA_INT, 8, stride);
         args.set(JAVA_INT, 12, 0);
         IASetVertexBuffers.run(context, 0, 1, args, args.asSlice(8), args.asSlice(12));
-        IASetIndexBuffer.run(context, indices.ptr(device, PureGpuBuffer.Kind.INDEX), wide ? 42 : 57, offset);
+        IASetIndexBuffer.run(context, indices.ptr(device, PureGPUBuffer.Kind.INDEX), wide ? 42 : 57, offset);
         DrawIndexed.run(context, count, 0, 0);
         PSSetShaderResources.run(context, 0, 4, nullViews);
         OMSetRenderTargets.run(context, 0, NULL, NULL);
     }
 
-    @Override public void drawIndexed(PureGpuBuffer vertices, PureGpuBuffer indices, int offset,
+    @Override public void drawIndexed(PureGPUBuffer vertices, PureGPUBuffer indices, int offset,
                                       int count, boolean wide) {
         requireTarget();
         if (pipeline == null) throw new IllegalStateException("Missing shader program");
@@ -215,7 +215,7 @@ final class Encoder implements PureGpuCommandEncoder {
         target.dirty = true;
     }
 
-    @Override public void blit(PureGpuTexture source, PureGpuTexture destination,
+    @Override public void blit(PureGPUTexture source, PureGPUTexture destination,
                                int sx0, int sy0, int sx1, int sy1, int dx0, int dy0, int dx1, int dy1) {
         var src = texture(source);
         var dst = texture(destination);
@@ -226,7 +226,7 @@ final class Encoder implements PureGpuCommandEncoder {
 
     void present(D3D11Texture source, MemorySegment output, MemorySegment view, int width, int height) {
         source.require(device);
-        if (source.format() == PureGpuTexture.Format.BGRA8 && source.width() == width && source.height() == height) {
+        if (source.format() == PureGPUTexture.Format.BGRA8 && source.width() == width && source.height() == height) {
             CopyResource.run(context, output, source.readImage());
         } else {
             transfer().draw(view, NULL, width, height, source, -1, false,
@@ -234,7 +234,7 @@ final class Encoder implements PureGpuCommandEncoder {
         }
     }
 
-    @Override public void readback(PureGpuTexture source, int x, int y, int w, int h, ByteBuffer data, int stride) {
+    @Override public void readback(PureGPUTexture source, int x, int y, int w, int h, ByteBuffer data, int stride) {
         texture(source).read(x, y, w, h, data, stride);
     }
 
@@ -260,9 +260,9 @@ final class Encoder implements PureGpuCommandEncoder {
     /// Internal clear and stretch blits reuse the catalog's standard Prism programs.
     private final class Transfer {
         private final D3D11Program fill = program("Solid_Color"), copy = program("Solid_TextureRGB");
-        private final D3D11Buffer vertices = (D3D11Buffer) device.createBuffer(PureGpuBuffer.Kind.VERTEX, 128);
-        private final D3D11Buffer indices = (D3D11Buffer) device.createBuffer(PureGpuBuffer.Kind.INDEX, 12);
-        private final D3D11Buffer matrix = (D3D11Buffer) device.createBuffer(PureGpuBuffer.Kind.UNIFORM, 64);
+        private final D3D11Buffer vertices = (D3D11Buffer) device.createBuffer(PureGPUBuffer.Kind.VERTEX, 128);
+        private final D3D11Buffer indices = (D3D11Buffer) device.createBuffer(PureGPUBuffer.Kind.INDEX, 12);
+        private final D3D11Buffer matrix = (D3D11Buffer) device.createBuffer(PureGPUBuffer.Kind.UNIFORM, 64);
         private final ByteBuffer data = ByteBuffer.allocateDirect(128).order(ByteOrder.nativeOrder());
 
         Transfer() {

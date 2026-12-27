@@ -40,7 +40,7 @@ final class Variations {
     /// Axis segment offsets.
     private final int @Unmodifiable [] maps;
     /// Optional TrueType tuple store.
-    final @Nullable Gvar outlines;
+    final @Nullable GVAR outlines;
 
     /// Reads and validates the axis directory and segment boundaries.
     Variations(FontFace face, MemorySegment data) {
@@ -88,7 +88,7 @@ final class Variations {
             }
         }
         @Nullable var gvar = face.tableData(TableTag.GVAR);
-        outlines = gvar==null ? null : new Gvar(gvar,count,face.glyphCount());
+        outlines = gvar==null ? null : new GVAR(gvar,count,face.glyphCount());
     }
 
     /// Interpolates in fixed-point units before final rounding.

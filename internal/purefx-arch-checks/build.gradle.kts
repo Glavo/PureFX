@@ -5,7 +5,7 @@ plugins {
 }
 
 // Scan the published bytecode, including shaders generated after compileJava.
-val publishedJars = configurations.create("publishedJars") {
+val publishedJARs = configurations.create("publishedJARs") {
     isCanBeConsumed = false
     isTransitive = false
 }
@@ -14,7 +14,7 @@ dependencies {
     testImplementation("com.google.code.gson:gson:2.14.0")
     for (module in rootProject.subprojects) {
         if (module.projectDir.parentFile.name == "modules" && module.name != "purefx-bom") {
-            publishedJars(project(path = module.path, configuration = "runtimeElements"))
+            publishedJARs(project(path = module.path, configuration = "runtimeElements"))
         }
     }
 }
@@ -27,7 +27,7 @@ abstract class ArchitectureInputs : CommandLineArgumentProvider {
 }
 
 val architectureInputs = objects.newInstance<ArchitectureInputs>()
-architectureInputs.jars.from(publishedJars)
+architectureInputs.jars.from(publishedJARs)
 
 tasks.test {
     val sources = rootProject.file("modules/javafx-graphics/src/main/java/org/glavo/purefx/internal")
@@ -54,7 +54,7 @@ val jdk = javaToolchains.launcherFor(java.toolchain).get().metadata.installation
 val suffix = if (File.separatorChar == '\\') ".exe" else ""
 
 val linkHeadless = tasks.register<Exec>("linkHeadless") {
-    dependsOn(":assembleJmods")
+    dependsOn(":assembleJMODs")
     inputs.dir(jmods)
     outputs.dir(runtime)
     val destination = runtime.get().asFile

@@ -21,7 +21,7 @@
 package org.glavo.purefx.internal.text;
 
 import org.jetbrains.annotations.*;
-import org.glavo.purefx.internal.font.table.GdefTable;
+import org.glavo.purefx.internal.font.table.GDEFTable;
 import org.glavo.purefx.internal.font.table.OpenTypeLayout;
 
 /// Shared filtered GSUB and GPOS rule walker. Each nested lookup owns a scratch row.
@@ -46,9 +46,9 @@ final class ContextMatcher {
 
     /// Matches one subtable, including the reverse-chain coverage format.
     int match(OpenTypeLayout t, int sub, boolean chain, boolean reverse, ShapingBuffer b,
-              int start, ShapingPlan plan, @Nullable GdefTable gdef, int depth, Action action) {
+              int start, ShapingPlan plan, @Nullable GDEFTable gdef, int depth, Action action) {
         if (depth >= LIMIT || budget <= 0) return -1;
-        int format = t.wordAt(sub), glyph = b.glyphIds[start];
+        int format = t.wordAt(sub), glyph = b.glyphIDs[start];
         if (format < 1 || format > 3 || (reverse && format != 1)) return -1;
         int coverage = format == 3 ? 0 : t.coverage(t.reference(sub, sub + 2), glyph);
         if (coverage < 0) return -1;
@@ -95,7 +95,7 @@ final class ContextMatcher {
                     if (part == 0) index = plan.previous(b, index, gdef);
                     else if (part != 1 || j != 0) index = plan.next(b, index, gdef);
                     if (index < 0) continue rules;
-                    int id = b.glyphIds[index];
+                    int id = b.glyphIDs[index];
                     if (reverse || format == 3) {
                         if (t.coverage(t.reference(sub, p), id) < 0) continue rules;
                     } else {
@@ -108,7 +108,7 @@ final class ContextMatcher {
             }
             if (reverse) {
                 if (coverage >= t.wordAt(p)) return -1;
-                b.glyphIds[start] = t.wordAt(p + 2 + 2 * coverage);
+                b.glyphIDs[start] = t.wordAt(p + 2 + 2 * coverage);
                 return start + 1;
             }
             if (chain) { records = t.wordAt(p); p += 2; }

@@ -46,7 +46,7 @@ public interface SoftwareFrame extends AutoCloseable {
     boolean bgraOrder();
 
     /// Surface-local frame identifier.
-    long frameId();
+    long frameID();
 
     /// Submits the finished pixels once.
     void present();

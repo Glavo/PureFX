@@ -142,7 +142,7 @@ final class RasterCommands implements PureSWContext.Batch {
                 if (mode == CompositeMode.SRC_OVER && c >>> 24 != 255) {
                     for (int y = t; y < b; y++) {
                         int end = y * stride + r;
-                        for (int p = y * stride + l; p < end; p++) pixels[p] = Argb.over(c, pixels[p]);
+                        for (int p = y * stride + l; p < end; p++) pixels[p] = ARGB.over(c, pixels[p]);
                     }
                 } else {
                     for (int y = t; y < b; y++) Arrays.fill(pixels, y * stride + l, y * stride + r, c);
@@ -157,7 +157,7 @@ final class RasterCommands implements PureSWContext.Batch {
                         int pos = (y + sy) * src.stride + l + sx;
                         int dest = y * stride + l;
                         if (mode == CompositeMode.SRC) System.arraycopy(src.pixels, pos, pixels, dest, r - l);
-                        else for (int x = l; x < r; x++, dest++) pixels[dest] = Argb.over(src.pixels[pos++], pixels[dest]);
+                        else for (int x = l; x < r; x++, dest++) pixels[dest] = ARGB.over(src.pixels[pos++], pixels[dest]);
                     }
                     return;
                 }
@@ -182,7 +182,7 @@ final class RasterCommands implements PureSWContext.Batch {
                     coverage = mask[off] & 255;
                     if (count == 4) {
                         int color = coverage | (mask[off + 1] & 255) << 8 | (mask[off + 2] & 255) << 16 | mask[off + 3] << 24;
-                        if (color != 0) pixels[pos] = Argb.blend(mode, Argb.scale(color, alpha[i]), pixels[pos], 255);
+                        if (color != 0) pixels[pos] = ARGB.blend(mode, ARGB.scale(color, alpha[i]), pixels[pos], 255);
                         continue;
                     }
                     if (count == 3) {
@@ -198,7 +198,7 @@ final class RasterCommands implements PureSWContext.Batch {
                     if (inset[i] > 0) area -= coverage(i, x, y, inset[i]);
                     coverage = Math.clamp((int)(area * 255 + .5), 0, 255);
                 }
-                if (coverage != 0) pixels[pos] = Argb.blend(mode, paint.sample(x + .5, y + .5), pixels[pos], coverage);
+                if (coverage != 0) pixels[pos] = ARGB.blend(mode, paint.sample(x + .5, y + .5), pixels[pos], coverage);
             }
         }
     }

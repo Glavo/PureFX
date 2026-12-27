@@ -33,12 +33,12 @@ sourceSets.main {
     java.srcDir(generateVersionInfo)
 }
 
-val generateJavafxProperties = tasks.register<WriteProperties>("generateJavafxProperties") {
+val generateJavaFXProperties = tasks.register<WriteProperties>("generateJavaFXProperties") {
     destinationFile.set(layout.buildDirectory.file("module-lib/javafx.properties"))
     property("javafx.version", upstream)
     property("javafx.runtime.version", runtimeVersion)
 }
 
 tasks.test {
-    inputs.files(generateJavafxProperties)
+    inputs.files(generateJavaFXProperties)
 }

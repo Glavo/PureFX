@@ -30,7 +30,7 @@ import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
 import java.util.Objects;
 
-public class PureSWRTTexture extends PureSWArgbPreTexture implements RTTexture {
+public class PureSWRTTexture extends PureSWARGBPreTexture implements RTTexture {
     final IntDamageRegion damage = new IntDamageRegion();
     private boolean opaque;
     private RasterCommands commands;

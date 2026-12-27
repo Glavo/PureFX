@@ -114,7 +114,7 @@ final class CanonicalSource {
             case Expr.Call c -> { add("call", c.functionName(), c.type()); args(c.args()); }
             case Expr.TexLoad t -> { add("load", t.texture().name()); expr(t.coord()); }
             case Expr.TexDimensions t -> add("size", t.texture().name());
-            case Expr.TexSampleLod t -> {
+            case Expr.TexSampleLOD t -> {
                 add("sample", t.texture().name(), t.sampler().name());
                 expr(t.uv());
                 expr(t.lod());

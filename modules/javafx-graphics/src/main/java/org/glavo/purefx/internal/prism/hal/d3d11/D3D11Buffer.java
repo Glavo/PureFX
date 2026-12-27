@@ -29,10 +29,10 @@ import java.nio.ByteBuffer;
 import static java.lang.foreign.MemorySegment.NULL;
 import static java.lang.foreign.ValueLayout.*;
 import static org.glavo.purefx.internal.prism.hal.d3d11.Call.*;
-import static org.glavo.purefx.internal.prism.hal.d3d11.Com.*;
+import static org.glavo.purefx.internal.prism.hal.d3d11.COM.*;
 
-final class D3D11Buffer extends D3D11Resource implements PureGpuBuffer {
-    private final Com buffer;
+final class D3D11Buffer extends D3D11Resource implements PureGPUBuffer {
+    private final COM buffer;
     private final int capacity;
     private final Kind kind;
     private final MemorySegment constants;

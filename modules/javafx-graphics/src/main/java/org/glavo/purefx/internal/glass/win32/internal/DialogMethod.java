@@ -20,7 +20,7 @@
 
 package org.glavo.purefx.internal.glass.win32.internal;
 
-import org.glavo.purefx.internal.ffi.win32.WindowsAbi;
+import org.glavo.purefx.internal.ffi.win32.WindowsABI;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.Linker;
 import java.lang.foreign.MemoryLayout;
@@ -106,7 +106,7 @@ enum DialogMethod {
     private static final class Native {
         /// Unbound vtable methods with explicit receiver.
         static final java.lang.invoke.MethodHandle[] METHODS = java.util.Arrays.stream(values())
-                .map(method -> Linker.nativeLinker().downcallHandle(method.signature, WindowsAbi.options()))
+                .map(method -> Linker.nativeLinker().downcallHandle(method.signature, WindowsABI.options()))
                 .toArray(java.lang.invoke.MethodHandle[]::new);
     }
 }

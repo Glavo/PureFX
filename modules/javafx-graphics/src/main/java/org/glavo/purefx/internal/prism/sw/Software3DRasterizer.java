@@ -266,7 +266,7 @@ final class Software3DRasterizer implements PureSWContext.Batch, PureRasterWorke
                     int color = shader.shade(a, b, c, i * scale, j * scale, k * scale);
                     if (color == 0) continue;
                     if (depth != null && shader.opaque()) depth[index] = z;
-                    pixels[index] = Argb.over(color, pixels[index]);
+                    pixels[index] = ARGB.over(color, pixels[index]);
                 }
             }
         }

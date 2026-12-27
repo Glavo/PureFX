@@ -34,7 +34,7 @@ import static java.lang.foreign.ValueLayout.*;
 record Win32ScreenCapture(Win32Displays topology) implements ScreenCaptureCapability {
     /// Captures the exact monitor pixel rectangle.
     @Override public CompletableFuture<@Nullable CapturedFrame> captureDisplay(long id) {
-        for (var d : topology.displays()) if (d.displayId() == id)
+        for (var d : topology.displays()) if (d.displayID() == id)
             return CompletableFuture.supplyAsync(() -> capture(d.physicalBounds(), d.scaleFactor()));
         return CompletableFuture.completedFuture(null);
     }

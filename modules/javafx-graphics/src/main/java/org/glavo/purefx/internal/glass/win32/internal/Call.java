@@ -20,7 +20,7 @@
 
 package org.glavo.purefx.internal.glass.win32.internal;
 
-import org.glavo.purefx.internal.ffi.win32.WindowsAbi;
+import org.glavo.purefx.internal.ffi.win32.WindowsABI;
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.Linker;
@@ -29,7 +29,7 @@ import java.lang.foreign.MemorySegment;
 import java.lang.foreign.SymbolLookup;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
-import static org.glavo.purefx.internal.glass.win32.internal.Win32Abi.*;
+import static org.glavo.purefx.internal.glass.win32.internal.Win32ABI.*;
 import java.util.LinkedHashSet;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -357,7 +357,7 @@ enum Call {
 
         @SuppressWarnings("restricted")
         private static SymbolLookup core() {
-            WindowsAbi.requireSupported();
+            WindowsABI.requireSupported();
             SymbolLookup lookup = SymbolLookup.libraryLookup(SYSTEM.resolve("user32.dll"), Arena.global());
             for (String library : new String[]{"kernel32", "gdi32", "imm32", "oleaut32", "shell32", "ole32", "advapi32"}) {
                 lookup = lookup.or(SymbolLookup.libraryLookup(SYSTEM.resolve(library + ".dll"), Arena.global()));
@@ -405,7 +405,7 @@ enum Call {
             var address = Libraries.find(this);
             if (address.isEmpty() && !optional()) throw new UnsatisfiedLinkError(name());
             resolved = address.map(symbol -> {
-                var handle = Linker.nativeLinker().downcallHandle(symbol, descriptor, WindowsAbi.options());
+                var handle = Linker.nativeLinker().downcallHandle(symbol, descriptor, WindowsABI.options());
                 var exact = ADDRESS.byteSize() == 8 ? handle
                         : MethodHandles.explicitCastArguments(handle, signature(descriptor, JAVA_LONG).toMethodType());
                 return new Binding(exact, adapt(exact));
@@ -499,10 +499,10 @@ enum Call {
         var upcalls = new LinkedHashSet<String>();
         add(upcalls, PROCEDURE);
         add(upcalls, MONITOR);
-        for (var method : UiaMethod.values()) {
-            if (method == UiaMethod.FIND) {
+        for (var method : UIAMethod.values()) {
+            if (method == UIAMethod.FIND) {
                 for (int width : new int[]{8, 4}) {
-                    var find = entry(UiaMethod.findSignature(width));
+                    var find = entry(UIAMethod.findSignature(width));
                     upcalls.add(find);
                     downcalls.add(find);
                 }

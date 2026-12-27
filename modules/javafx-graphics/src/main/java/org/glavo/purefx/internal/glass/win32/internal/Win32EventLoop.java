@@ -21,7 +21,7 @@
 package org.glavo.purefx.internal.glass.win32.internal;
 
 import org.glavo.purefx.internal.glass.spi.internal.PlatformAlarms;
-import org.glavo.purefx.internal.ffi.win32.WindowsAbi;
+import org.glavo.purefx.internal.ffi.win32.WindowsABI;
 import org.glavo.purefx.internal.glass.spi.dialog.FileDialogCapability;
 import org.glavo.purefx.internal.glass.spi.host.HostEventLoop;
 import org.glavo.purefx.internal.glass.spi.host.SystemAppearanceCapability;
@@ -51,7 +51,7 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 import static org.glavo.purefx.internal.glass.win32.internal.Call.*;
-import static org.glavo.purefx.internal.glass.win32.internal.Win32Abi.*;
+import static org.glavo.purefx.internal.glass.win32.internal.Win32ABI.*;
 import static java.lang.foreign.MemorySegment.NULL;
 import static java.lang.foreign.ValueLayout.*;
 
@@ -129,7 +129,7 @@ public final class Win32EventLoop implements HostEventLoop, AutoCloseable {
     }
 
     public int startDrag(org.glavo.purefx.internal.glass.spi.clipboard.DataTransfer data, int actions) {
-        return ole() ? OleTransfer.drag(data, actions) : 0;
+        return ole() ? OLETransfer.drag(data, actions) : 0;
     }
 
     /// Installed only on the first clipboard request.
@@ -165,10 +165,10 @@ public final class Win32EventLoop implements HostEventLoop, AutoCloseable {
 
     /// Registers the callback before constructing the private HWND_MESSAGE window.
     public Win32EventLoop() {
-        WindowsAbi.requireSupported();
+        WindowsABI.requireSupported();
         try {
             // A process that already selected its DPI context can refuse this request.
-            Win32Dpi.initialize();
+            Win32DPI.initialize();
             instance = GetModuleHandleW.handle(NULL);
             className = arena.allocateFrom("PureFX-" + CLASS_IDS.incrementAndGet(), StandardCharsets.UTF_16LE);
             windowClass = registerClass();
@@ -191,7 +191,7 @@ public final class Win32EventLoop implements HostEventLoop, AutoCloseable {
             var method = MethodHandles.lookup().findVirtual(Win32EventLoop.class, "procedure",
                     MethodType.methodType(long.class, MemorySegment.class, int.class, long.class, long.class));
             var stub = Linker.nativeLinker().upcallStub(MethodHandles.explicitCastArguments(
-                    method.bindTo(this), PROCEDURE.toMethodType()), PROCEDURE, arena, WindowsAbi.options());
+                    method.bindTo(this), PROCEDURE.toMethodType()), PROCEDURE, arena, WindowsABI.options());
             var layout = CURRENT.wndClass;
             var wc = arena.allocate(layout);
             wc.set(JAVA_INT, 0, (int) layout.byteSize());
@@ -659,11 +659,11 @@ public final class Win32EventLoop implements HostEventLoop, AutoCloseable {
     }
 
     /// Returns direct child HWNDs of an owned window in top-to-bottom Z-order.
-    public @Unmodifiable List<Long> childOrder(long parentHwnd) {
+    public @Unmodifiable List<Long> childOrder(long parentHWND) {
         checkOwner();
-        if (!windows.containsKey(parentHwnd)) throw new IllegalArgumentException("Unknown window");
+        if (!windows.containsKey(parentHWND)) throw new IllegalArgumentException("Unknown window");
         var order = new ArrayList<Long>();
-        var current = GetWindow.pointer(MemorySegment.ofAddress(parentHwnd), 5); // GW_CHILD
+        var current = GetWindow.pointer(MemorySegment.ofAddress(parentHWND), 5); // GW_CHILD
         while (current.address() != 0) {
             order.add(current.address());
             current = GetWindow.pointer(current, 2); // GW_HWNDNEXT

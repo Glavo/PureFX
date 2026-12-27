@@ -57,17 +57,17 @@ public final class BidiParagraph {
     /// Returns the paragraph direction at a UTF-16 offset, including after hard separators.
     public TextDirection baseDirectionAt(int index) {
         Objects.checkIndex(index, length);
-        return isPureLtr() || reset[index] < 2 ? TextDirection.LTR : TextDirection.RTL;
+        return isPureLTR() || reset[index] < 2 ? TextDirection.LTR : TextDirection.RTL;
     }
 
     /// Returns the resolved level before any soft line breaks.
     public byte levelAt(int index) {
         Objects.checkIndex(index, length);
-        return isPureLtr() ? 0 : levels[index];
+        return isPureLTR() ? 0 : levels[index];
     }
 
     /// Whether all resolved levels are zero with an LTR base.
-    public boolean isPureLtr() {
+    public boolean isPureLTR() {
         return direction == TextDirection.LTR && levels.length == 0;
     }
 
@@ -76,7 +76,7 @@ public final class BidiParagraph {
     public @Unmodifiable List<BidiRun> visualRuns(int start, int end) {
         Objects.checkFromToIndex(start, end, length);
         if (start == end) return List.of();
-        if (isPureLtr()) return List.of(new BidiRun(start, end, (byte) 0));
+        if (isPureLTR()) return List.of(new BidiRun(start, end, (byte) 0));
 
         int tail = end;
         while (tail > start && (reset[tail - 1] & 1) != 0) tail--;

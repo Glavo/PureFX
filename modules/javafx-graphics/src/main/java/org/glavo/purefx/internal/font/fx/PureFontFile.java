@@ -42,7 +42,7 @@ public final class PureFontFile extends PrismFontFile {
                     || code >= 0x2028 && code <= 0x202e || code >= 0x2066 && code <= 0x206f) {
                 return INVISIBLE_GLYPH_ID;
             }
-            return Character.isValidCodePoint(code) ? face.glyphId(code) : MISSING_GLYPH;
+            return Character.isValidCodePoint(code) ? face.glyphID(code) : MISSING_GLYPH;
         }
     };
 
@@ -59,7 +59,7 @@ public final class PureFontFile extends PrismFontFile {
         FontMetrics m = face.metrics();
         super(file == null ? "memory:" + NEXT_ID.incrementAndGet() : file, face.faceIndex(), count, embedded,
                 registered, family, style, full, name(face.postScriptName(), full), bold, italic, face.glyphCount(),
-                face.hasCffOutlines(), face.unitsPerEm(), -m.ascent(), -m.descent(), m.lineGap(), styleMetrics(face));
+                face.hasCFFOutlines(), face.unitsPerEm(), -m.ascent(), -m.descent(), m.lineGap(), styleMetrics(face));
         this.face = face;
     }
 

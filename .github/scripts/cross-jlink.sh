@@ -40,7 +40,7 @@ link_runtime() {
     for module in "${modules[@]}"; do
         grep -Fx "Module: $module" "$dir/modules.txt"
     done
-    grep -F 'org/glavo/purefx/internal/prism/hal/PureGpuDevice.class' "$dir/modules.txt"
+    grep -F 'org/glavo/purefx/internal/prism/hal/PureGPUDevice.class' "$dir/modules.txt"
 }
 
 link_runtime linux x64 java '^ELF 64-bit .*x86-64'
