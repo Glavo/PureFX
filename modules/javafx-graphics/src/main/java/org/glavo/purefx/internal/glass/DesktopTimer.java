@@ -33,6 +33,7 @@ final class DesktopTimer extends Timer {
     private long interval;
     private boolean paused;
     private long generation;
+    private long activeTick;
 
     DesktopTimer(HostEventLoop loop, Runnable task) {
         super(task);
@@ -47,6 +48,23 @@ final class DesktopTimer extends Timer {
         _resume(1);
         return 1;
     }
+    @Override public synchronized void stop() {
+        long tick = activeTick;
+        super.stop();
+        if (tick == 0 || loop.isPlatformThread()) return;
+
+        // Release the timer monitor while waiting so the callback can still pause the timer.
+        boolean interrupted = false;
+        while (activeTick == tick) {
+            try {
+                wait();
+            } catch (InterruptedException ex) {
+                interrupted = true;
+            }
+        }
+        if (interrupted) Thread.currentThread().interrupt();
+    }
+
     @Override protected void _stop(long timer) { _pause(timer); task = null; }
     @Override protected void _pause(long timer) {
         paused = true;
@@ -74,10 +92,18 @@ final class DesktopTimer extends Timer {
         Runnable current;
         synchronized (this) {
             if (generation != token) return;
+            activeTick = token;
             current = task;
             cancel = null;
         }
-        try { current.run(); }
-        finally { arm(token); }
+        try {
+            current.run();
+        } finally {
+            synchronized (this) {
+                activeTick = 0;
+                notifyAll();
+                arm(token);
+            }
+        }
     }
 }
