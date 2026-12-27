@@ -60,11 +60,11 @@ final class DesktopView extends View {
     }
 
     void detach() {
-        if (ime != null) {
+        if (ime != null && owner.surface.lifecycleState() != SurfaceLifecycleState.CLOSED) {
             ime.setListener(null);
             ime.setActive(false, IMEInputMode.TEXT);
-            ime = null;
         }
+        ime = null;
         owner = null;
         previous = null;
     }

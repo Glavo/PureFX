@@ -256,7 +256,7 @@ public final class PureGlassWindow extends Window implements SurfaceEventListene
         surface.setFocusable(value);
     }
     @Override protected boolean _requestFocus(long ptr, int event) {
-        if (!focusable || event == WindowEvent.FOCUS_LOST) return false;
+        if (closing || !focusable || event == WindowEvent.FOCUS_LOST) return false;
         surface.requestFocus();
         return true;
     }
@@ -273,7 +273,7 @@ public final class PureGlassWindow extends Window implements SurfaceEventListene
             notifyFocusUngrab();
         }
     }
-    @Override protected void _toFront(long ptr) { surface.toFront(); }
+    @Override protected void _toFront(long ptr) { if (!closing) surface.toFront(); }
     @Override protected void _toBack(long ptr) { surface.toBack(); }
     @Override protected void _setLevel(long ptr, int level) {
         surface.setAlwaysOnTop(level != Level.NORMAL);
