@@ -28,6 +28,7 @@ final class PureSWContext {
     final TileBins bins = new TileBins();
     private RasterCommands active;
     private int[] snapshot;
+    private PureSWRTTexture readback;
 
     // A change of destination is a dependency barrier. Later writes cannot
     // overtake commands sampling the previous contents of a render target.
@@ -50,6 +51,26 @@ final class PureSWContext {
         return snapshot;
     }
 
+    PureSWRTTexture acquireReadback(PureSWResourceFactory factory, int w, int h) {
+        PureSWRTTexture output = readback;
+        readback = null;
+        if (output != null) {
+            output.lock();
+            if (!output.isSurfaceLost() && output.getContentWidth() == w && output.getContentHeight() == h) {
+                return output;
+            }
+            output.unlock();
+            output.dispose();
+        }
+        return factory.createRTTexture(w, h, com.sun.prism.Texture.WrapMode.CLAMP_TO_ZERO);
+    }
+
+    void releaseReadback(PureSWRTTexture output) {
+        if (readback != null) readback.dispose();
+        output.unlock();
+        readback = output;
+    }
+
     void trimScratchMemory() {
         flush();
         paths.clear();
@@ -57,5 +78,9 @@ final class PureSWContext {
         gradients.clear();
         bins.clear();
         snapshot = null;
+        if (readback != null) {
+            readback.dispose();
+            readback = null;
+        }
     }
 }

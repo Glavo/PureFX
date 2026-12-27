@@ -403,4 +403,39 @@ class RasterCommandsTest {
         g.clear(Color.BLUE);
         assertArrayEquals(new int[]{WHITE, BLUE, BLUE, WHITE}, target.getPixels());
     }
+
+    @Test
+    void readbackFlushesAndReusesAnUnlockedRegion() {
+        var target = target(4, 2);
+        var g = target.createGraphics();
+        g.clear(Color.RED);
+        var view = new Rectangle(-1, 1, 3, 1);
+        var first = g.readBack(view);
+        assertArrayEquals(new int[]{0, RED, RED}, first.getPixels());
+        g.releaseReadBackBuffer(first);
+        assertFalse(first.isLocked());
+        g.clear(Color.BLUE);
+        var second = g.readBack(view);
+        assertSame(first, second);
+        assertArrayEquals(new int[]{0, BLUE, BLUE}, second.getPixels());
+        g.releaseReadBackBuffer(second);
+        factory.trimScratchMemory();
+        assertTrue(first.isSurfaceLost());
+    }
+
+    @Test
+    void blitCopiesBeforeFurtherSourceWritesAndSupportsSubregionReads() {
+        var from = target(3, 2);
+        var to = target(5, 4);
+        var g = from.createGraphics();
+        g.clear(Color.RED);
+        g.setPaint(Color.BLUE);
+        g.fillRect(1, 1, 1, 1);
+        g.blit(from, to, 1, 1, 3, 2, 2, 1, 4, 2);
+        g.clear();
+        var bytes = java.nio.ByteBuffer.allocate(8);
+        assertTrue(to.readPixels(bytes, 2, 1, 2, 1));
+        assertEquals(0xff0000ff, bytes.getInt());
+        assertEquals(0x0000ffff, bytes.getInt());
+    }
 }

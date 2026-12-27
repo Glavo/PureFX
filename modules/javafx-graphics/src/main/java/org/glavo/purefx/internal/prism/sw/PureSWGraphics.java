@@ -39,7 +39,7 @@ public final class PureSWGraphics implements ReadbackGraphics, GlyphMaskCache.Si
     private final PureSWContext context;
     private final RasterCommands batch;
     private final Affine2D tx = new Affine2D();
-    private final Rectangle full, clip = new Rectangle();
+    private final Rectangle full, clip = new Rectangle(), blitBounds = new Rectangle();
     private Rectangle requested = new Rectangle();
     private boolean clipExposed;
     private final RectBounds bounds = new RectBounds();
@@ -379,7 +379,8 @@ public final class PureSWGraphics implements ReadbackGraphics, GlyphMaskCache.Si
         var src = (PureSWRTTexture)source;
         int[] data = src.getPixels();
         if (src == dest) data = dest.factory.context.snapshot(data);
-        var p = dest.commands().rect(new Rectangle(dest.getContentWidth(), dest.getContentHeight()),
+        blitBounds.setBounds(0, 0, dest.getContentWidth(), dest.getContentHeight());
+        var p = dest.commands().rect(blitBounds,
                 CompositeMode.SRC, false, x, y, r, b, 0, 0, 0);
         if (p != null) p.image(src, data, BaseTransform.IDENTITY_TRANSFORM, 255, x, y, r - x, b - y,
                 sx, sy, sr - sx, sb - sy, 1, 1);
@@ -388,13 +389,23 @@ public final class PureSWGraphics implements ReadbackGraphics, GlyphMaskCache.Si
     @Override public boolean canReadBack() { return true; }
 
     @Override public RTTexture readBack(Rectangle view) {
-        var output = target.factory.createRTTexture(Math.max(1, view.width), Math.max(1, view.height), WrapMode.CLAMP_TO_ZERO);
-        if (output != null && !view.isEmpty()) {
-            blit(target, output, view.x, view.y, view.x + view.width, view.y + view.height, 0, 0, view.width, view.height);
-            output.flush();
+        int width = Math.max(1, view.width), height = Math.max(1, view.height);
+        var output = context.acquireReadback(target.factory, width, height);
+        if (output == null) return null;
+        int[] src = target.getPixels(), dst = output.getPixels();
+        int start = Math.max(0, view.x), end = Math.min(full.width, view.x + view.width);
+        int top = Math.max(0, view.y), bottom = Math.min(full.height, view.y + view.height);
+        if (end - start != width || bottom - top != height) java.util.Arrays.fill(dst, 0);
+        if (start < end) {
+            for (int y = top; y < bottom; y++) {
+                System.arraycopy(src, y * target.getPhysicalWidth() + start,
+                        dst, (y - view.y) * width + start - view.x, end - start);
+            }
         }
         return output;
     }
 
-    @Override public void releaseReadBackBuffer(RTTexture view) { view.dispose(); }
+    @Override public void releaseReadBackBuffer(RTTexture view) {
+        if (view != null) context.releaseReadback((PureSWRTTexture) view);
+    }
 }
