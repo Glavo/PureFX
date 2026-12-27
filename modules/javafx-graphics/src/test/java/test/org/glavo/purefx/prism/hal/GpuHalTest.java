@@ -23,6 +23,7 @@ package test.org.glavo.purefx.prism.hal;
 import org.glavo.purefx.internal.prism.hal.*;
 import org.glavo.purefx.internal.prism.hal.gl.GlBindings;
 import org.glavo.purefx.internal.prism.hal.gl.ProgramBinaryCache;
+import org.glavo.purefx.internal.prism.shader.PureShaderCatalog;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.io.TempDir;
@@ -79,6 +80,28 @@ class GpuHalTest {
         assertArrayEquals(data, binary.bytes());
         Files.write(directory.resolve(key), data);
         assertNull(cache.load(key));
+    }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "PUREFX_TEST_GL", matches = "gl|gles")
+    void linksEveryPackagedProgram() {
+        try (var device = PureGpuHalProvider.open(System.getenv("PUREFX_TEST_GL"), null)) {
+            var profile = device.info().gles() ? "essl300" : "glsl330";
+            String quad = PureShaderCatalog.get("PrismVertex").source(profile);
+            String mesh = PureShaderCatalog.get("PhongVertex").source(profile);
+            for (String name : PureShaderCatalog.names()) {
+                if (name.endsWith("Vertex")) continue;
+                var fragment = PureShaderCatalog.get(name);
+                boolean phong = name.matches("Phong[0-3]_[0-9]+");
+                var layout = phong ? Layout.MESH : Layout.QUAD;
+                try (var pipeline = device.createPipeline(phong ? mesh : quad, fragment.source(profile),
+                        layout, fragment.samplers())) {
+                    assertEquals(layout, pipeline.layout(), name);
+                } catch (RuntimeException failure) {
+                    throw new AssertionError("Failed to link " + name, failure);
+                }
+            }
+        }
     }
 
     @Test

@@ -70,6 +70,7 @@ sourceSets.main {
 
 configureCssMetadataTest()
 tasks.test {
+    inputs.property("gpuProfile", providers.environmentVariable("PUREFX_TEST_GL").orElse(""))
     jvmArgs("--enable-native-access=javafx.graphics,ALL-UNNAMED")
     systemProperty("javafx.toolkit", "test.com.sun.javafx.pgstub.StubToolkit")
 }
