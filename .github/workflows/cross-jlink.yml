@@ -1,0 +1,23 @@
+name: Cross-link PureFX runtimes
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cross-jlink:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Build the platform-independent archive once
+        run: bash gradlew assembleJmods
+      - name: Link and inspect all three runtimes on Linux
+        run: bash .github/scripts/cross-jlink.sh build/distributions/purefx-jmods-*.zip
