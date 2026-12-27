@@ -19,17 +19,42 @@ allprojects {
     }
 }
 
-val assembleSDK = tasks.register<Zip>("assembleSDK") {
-    group = "build"
-    archiveBaseName.set("purefx-sdk")
+val sdkContents = copySpec {
     into("legal") {
         from("LICENSE", "ADDITIONAL_LICENSE_INFO", "ASSEMBLY_EXCEPTION")
     }
 }
+val jmodFiles = files()
 
-val assembleJMODs = tasks.register<Zip>("assembleJMODs") {
+val createSDK = tasks.register<Sync>("createSDK") {
+    group = "build"
+    description = "Sync the unpacked PureFX SDK to build/sdk."
+    into(layout.buildDirectory.dir("sdk"))
+    with(sdkContents)
+}
+
+val createJMODs = tasks.register("createJMODs") {
+    group = "build"
+    description = "Create all PureFX modules in build/jmods."
+    dependsOn(jmodFiles)
+}
+
+tasks.register("assembleLocal") {
+    group = "build"
+    description = "Create the SDK and JMODs for local testing without building ZIP archives."
+    dependsOn(createSDK, createJMODs)
+}
+
+tasks.register<Zip>("assembleSDK") {
+    group = "build"
+    archiveBaseName.set("purefx-sdk")
+    with(sdkContents)
+}
+
+tasks.register<Zip>("assembleJMODs") {
     group = "build"
     archiveBaseName.set("purefx-jmods")
+    from(jmodFiles)
 }
 
 tasks.check {
@@ -60,14 +85,11 @@ subprojects {
         centralBundle.configure { dependsOn("$modulePath:publishPurefxPublicationToStagingRepository") }
         pluginManager.withPlugin("java") {
             val jar = tasks.named<Jar>("jar")
-            assembleSDK.configure {
-                from(jar) { into("lib") }
-                from(legal) { into("legal/$module") }
-            }
+            sdkContents.from(jar) { into("lib") }
+            sdkContents.from(legal) { into("legal/$module") }
         }
     }
     pluginManager.withPlugin("purefx.java-module") {
-        val jmod = tasks.named("createJMOD")
-        assembleJMODs.configure { from(jmod) }
+        jmodFiles.from(tasks.named("createJMOD"))
     }
 }

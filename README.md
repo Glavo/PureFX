@@ -59,6 +59,18 @@ java --enable-native-access=javafx.graphics --module-path sdk/lib:out -m example
 
 PureFX also publishes universal cross-platform `purefx-sdk` and `purefx-jmods` archives for direct CLI compilation and `jlink` custom runtimes.
 
+### Local SDK and JMODs
+
+Run `./gradlew assembleLocal` with JDK 25 to build both directories without creating ZIP archives.
+You can also run either task separately.
+
+| Task | Output | Usage |
+| --- | --- | --- |
+| `createSDK` | `build/sdk/` | Pass `--module-path build/sdk/lib` to `javac` or `java`. |
+| `createJMODs` | `build/jmods/` | Pass `--module-path build/jmods` to `jlink`. |
+
+For release ZIPs, use `assembleSDK` and `assembleJMODs`.
+
 ## Migrating from OpenJFX
 
 Replace the Maven group `org.openjfx` with `org.glavo.purefx` and drop all OS classifiers (`win`, `linux`, `mac`, etc.). JavaFX packages and JPMS module names stay unchanged.
