@@ -26,25 +26,61 @@
 package com.sun.javafx.iio.jpeg;
 
 import com.sun.javafx.iio.ImageFrame;
+import com.sun.javafx.iio.ImageMetadata;
+import com.sun.javafx.iio.ImageStorage.ImageType;
 import com.sun.javafx.iio.common.ImageLoaderImpl;
+import com.sun.javafx.iio.common.ImageTools;
+import org.glavo.purefx.internal.iio.jpeg.JpegDecoder;
+
+import java.io.IOException;
 import java.io.InputStream;
+import java.nio.ByteBuffer;
 
 public final class JPEGImageLoader extends ImageLoaderImpl {
+    private JpegDecoder decoder;
 
-    JPEGImageLoader(InputStream input) {
+    JPEGImageLoader(InputStream input) throws IOException {
         super(JPEGDescriptor.getInstance());
         if (input == null) {
             throw new IllegalArgumentException("input == null!");
         }
+        decoder = new JpegDecoder(input);
     }
 
     @Override
-    public void dispose() {
+    public synchronized void dispose() {
+        decoder = null;
     }
 
     @Override
     public ImageFrame load(int imageIndex, double width, double height, boolean preserveAspectRatio,
-                           boolean smooth, float screenPixelScale, float imagePixelScale) {
-        throw new UnsupportedOperationException("Pending Phase 1B pure-Java implementation");
+                           boolean smooth, float screenPixelScale, float imagePixelScale) throws IOException {
+        ImageTools.validateMaxDimensions(width, height, imagePixelScale);
+        if (imageIndex != 0) {
+            return null;
+        }
+
+        JpegDecoder image;
+        synchronized (this) {
+            if (decoder == null) {
+                throw new IllegalStateException("JPEG loader is disposed or has already been used");
+            }
+            image = decoder;
+            decoder = null;
+        }
+        int[] size = ImageTools.computeDimensions(image.width(), image.height(),
+                (int) (width * imagePixelScale), (int) (height * imagePixelScale), preserveAspectRatio);
+        ImageMetadata metadata = new ImageMetadata(null, true, null, null, null, null, null,
+                size[0], size[1], null, null, null);
+        updateImageMetadata(metadata);
+        updateImageProgress(0);
+        ByteBuffer pixels = ByteBuffer.wrap(image.decode(size[0], size[1], this::updateImageProgress));
+        if (image.width() != size[0] || image.height() != size[1]) {
+            pixels = ImageTools.scaleImage(pixels, image.width(), image.height(), image.bands(),
+                    size[0], size[1], smooth);
+        }
+        updateImageProgress(100);
+        return new ImageFrame(image.bands() == 1 ? ImageType.GRAY : ImageType.RGB, pixels,
+                size[0], size[1], size[0] * image.bands(), imagePixelScale, metadata);
     }
 }
