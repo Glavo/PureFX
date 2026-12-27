@@ -67,6 +67,15 @@ public final class PureFontFile extends PrismFontFile {
         return value == null || value.isBlank() ? fallback : value;
     }
 
+    private static float letterHeight(FontFace face, char letter, float fallback) {
+        int glyph = face.glyphID(letter);
+        if (glyph != 0) {
+            float height = PureGlyph.bounds(face, glyph, face.unitsPerEm()).getHeight();
+            if (height > 0) return height / face.unitsPerEm();
+        }
+        return fallback;
+    }
+
     private static float[] styleMetrics(FontFace face) {
         FontMetrics m = face.metrics();
         float em = face.unitsPerEm();
@@ -74,8 +83,8 @@ public final class PureFontFile extends PrismFontFile {
         boolean typo = os2 != null && os2.byteSize() >= 74 && s16(os2, 68) > 0;
         // PrismMetrics uses a downward y axis and stores style measurements in ems.
         return new float[] {
-                m.xHeight() > 0 ? m.xHeight() / em : 0.5f,
-                m.capHeight() > 0 ? m.capHeight() / em : 0.7f,
+                m.xHeight() > 0 ? m.xHeight() / em : letterHeight(face, 'x', 0.5f),
+                m.capHeight() > 0 ? m.capHeight() / em : letterHeight(face, 'H', 0.7f),
                 -(typo ? s16(os2, 68) : m.ascent()) / em,
                 -(typo ? s16(os2, 70) : m.descent()) / em,
                 (typo ? s16(os2, 72) : m.lineGap()) / em,
