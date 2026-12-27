@@ -1,0 +1,223 @@
+/*
+ * Copyright (c) 2026 Glavo
+ *
+ * This code is free software; you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License version 2 only, as
+ * published by the Free Software Foundation. Glavo designates this
+ * particular file as subject to the "Classpath" exception as provided
+ * in the LICENSE file that accompanied this code.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT
+ * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+ * FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License
+ * version 2 for more details (a copy is included in the LICENSE file that
+ * accompanied this code).
+ *
+ * You should have received a copy of the GNU General Public License version
+ * 2 along with this work; if not, write to the Free Software Foundation,
+ * Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA.
+ */
+
+package org.glavo.purefx.internal.prism.sw;
+
+import com.sun.javafx.geom.Rectangle;
+import com.sun.prism.CompositeMode;
+import java.util.Arrays;
+
+import static org.glavo.purefx.internal.prism.sw.TileBins.CAPACITY;
+
+/// A render target owns its commands. A batch never retains unlocked texture wrappers.
+final class RasterCommands {
+    private static final int RECT = 0, ROUND = 1, PATH = 2, GLYPH = 3;
+    private static final ThreadLocal<byte[]> STRIP = ThreadLocal.withInitial(() -> new byte[TileBins.SIZE * TileBins.SIZE]);
+
+    private final PureSWRTTexture target;
+    private final PureSWContext context;
+    private final int stride;
+    private int[] pixels;
+    int size;
+    final int[] left = new int[CAPACITY], top = new int[CAPACITY], right = new int[CAPACITY], bottom = new int[CAPACITY];
+    private final int[] kind = new int[CAPACITY], channels = new int[CAPACITY], alpha = new int[CAPACITY];
+    private final boolean[] antialias = new boolean[CAPACITY], aligned = new boolean[CAPACITY];
+    private final double[] x0 = new double[CAPACITY], y0 = new double[CAPACITY];
+    private final double[] x1 = new double[CAPACITY], y1 = new double[CAPACITY];
+    private final double[] rx = new double[CAPACITY], ry = new double[CAPACITY], inset = new double[CAPACITY];
+    private final CompositeMode[] modes = new CompositeMode[CAPACITY];
+    private final RasterPaint[] paints = new RasterPaint[CAPACITY];
+    private final PathCoverageCache.Coverage[] paths = new PathCoverageCache.Coverage[CAPACITY];
+    private final byte[][] glyphs = new byte[CAPACITY][];
+
+    RasterCommands(PureSWRTTexture target) {
+        this.target = target;
+        context = target.factory.context;
+        stride = target.getPhysicalWidth();
+    }
+
+    private int add(int type, Rectangle clip, int l, int t, int r, int b, CompositeMode mode, boolean aa) {
+        l = Math.max(l, clip.x);
+        t = Math.max(t, clip.y);
+        r = Math.min(r, clip.x + clip.width);
+        b = Math.min(b, clip.y + clip.height);
+        if (l >= r || t >= b) return -1;
+        context.activate(this);
+        if (size == CAPACITY) flush();
+        if (size == 0) pixels = (int[]) target.data();
+        int i = size++;
+        target.damage.add(l, t, r, b);
+        left[i] = l;
+        top[i] = t;
+        right[i] = r;
+        bottom[i] = b;
+        kind[i] = type;
+        modes[i] = mode;
+        antialias[i] = aa;
+        if (paints[i] == null) paints[i] = new RasterPaint();
+        return i;
+    }
+
+    RasterPaint rect(Rectangle clip, CompositeMode mode, boolean aa, double l, double t, double r, double b,
+                     double radiusX, double radiusY, double stroke) {
+        if (!(l < r && t < b)) return null;
+        int type = radiusX > 0 && radiusY > 0 || stroke > 0 ? ROUND : RECT;
+        int i = add(type, clip, (int)Math.floor(l), (int)Math.floor(t), (int)Math.ceil(r), (int)Math.ceil(b), mode, aa);
+        if (i < 0) return null;
+        x0[i] = l;
+        y0[i] = t;
+        x1[i] = r;
+        y1[i] = b;
+        rx[i] = Math.min((r - l) * .5, radiusX);
+        ry[i] = Math.min((b - t) * .5, radiusY);
+        inset[i] = stroke;
+        aligned[i] = l == (int)l && t == (int)t && r == (int)r && b == (int)b;
+        return paints[i];
+    }
+
+    RasterPaint path(Rectangle clip, CompositeMode mode, PathCoverageCache.Coverage coverage) {
+        if (coverage == null) return null;
+        int i = add(PATH, clip, coverage.left, coverage.top, coverage.right, coverage.bottom, mode, true);
+        if (i < 0) return null;
+        paths[i] = coverage;
+        return paints[i];
+    }
+
+    RasterPaint glyph(Rectangle clip, CompositeMode mode, int x, int y, int w, int h, byte[] mask, int count, int opacity) {
+        int i = add(GLYPH, clip, x, y, x + w, y + h, mode, true);
+        if (i < 0) return null;
+        x0[i] = x;
+        y0[i] = y;
+        x1[i] = x + w;
+        glyphs[i] = mask;
+        channels[i] = count;
+        alpha[i] = opacity;
+        return paints[i];
+    }
+
+    void flush() {
+        if (size == 0) return;
+        try {
+            context.bins.render(this, stride, target.getPhysicalHeight());
+        } finally {
+            for (int i = 0; i < size; i++) {
+                paints[i].release();
+                paths[i] = null;
+                glyphs[i] = null;
+            }
+            pixels = null;
+            size = 0;
+        }
+    }
+
+    boolean replaces(int i) {
+        if (kind[i] != RECT || !aligned[i]) return false;
+        return modes[i] == CompositeMode.SRC || modes[i] == CompositeMode.CLEAR ||
+                modes[i] == CompositeMode.SRC_OVER && paints[i].solid() && paints[i].color >>> 24 == 255;
+    }
+
+    void render(int i, int l, int t, int r, int b) {
+        RasterPaint paint = paints[i];
+        CompositeMode mode = modes[i];
+        if (kind[i] == RECT && aligned[i]) {
+            if (paint.solid() && (mode == CompositeMode.SRC_OVER || replaces(i))) {
+                int c = mode == CompositeMode.CLEAR ? 0 : paint.color;
+                if (mode == CompositeMode.SRC_OVER && c >>> 24 != 255) {
+                    for (int y = t; y < b; y++) {
+                        int end = y * stride + r;
+                        for (int p = y * stride + l; p < end; p++) pixels[p] = Argb.over(c, pixels[p]);
+                    }
+                } else {
+                    for (int y = t; y < b; y++) Arrays.fill(pixels, y * stride + l, y * stride + r, c);
+                }
+                return;
+            }
+            if (paint.copy() && (mode == CompositeMode.SRC || mode == CompositeMode.SRC_OVER)) {
+                var src = paint.texture;
+                int sx = src.offsetX, sy = src.offsetY;
+                if (l + sx >= 0 && t + sy >= 0 && r + sx <= src.width && b + sy <= src.height) {
+                    for (int y = t; y < b; y++) {
+                        int pos = (y + sy) * src.stride + l + sx;
+                        int dest = y * stride + l;
+                        if (mode == CompositeMode.SRC) System.arraycopy(src.pixels, pos, pixels, dest, r - l);
+                        else for (int x = l; x < r; x++, dest++) pixels[dest] = Argb.over(src.pixels[pos++], pixels[dest]);
+                    }
+                    return;
+                }
+            }
+        }
+        byte[] strip = null;
+        if (kind[i] == PATH) {
+            strip = STRIP.get();
+            paths[i].copy(l, t, r - l, b - t, strip);
+        }
+        int index = 0;
+        for (int y = t; y < b; y++) {
+            int pos = y * stride + l;
+            for (int x = l; x < r; x++, pos++) {
+                int coverage = 255;
+                if (kind[i] == PATH) {
+                    coverage = strip[index++] & 255;
+                } else if (kind[i] == GLYPH) {
+                    int count = channels[i];
+                    int off = ((y - (int)y0[i]) * (int)(x1[i] - x0[i]) + x - (int)x0[i]) * count;
+                    byte[] mask = glyphs[i];
+                    coverage = mask[off] & 255;
+                    if (count == 4) {
+                        int color = coverage | (mask[off + 1] & 255) << 8 | (mask[off + 2] & 255) << 16 | mask[off + 3] << 24;
+                        if (color != 0) pixels[pos] = Argb.blend(mode, Argb.scale(color, alpha[i]), pixels[pos], 255);
+                        continue;
+                    }
+                    if (count == 3) {
+                        int g = mask[off + 1] & 255, blue = mask[off + 2] & 255;
+                        if (mode == CompositeMode.SRC_OVER) {
+                            pixels[pos] = GlyphMaskCache.blendLCD(pixels[pos], paint.sample(x + .5, y + .5), coverage, g, blue);
+                            continue;
+                        }
+                        coverage = (coverage + g + blue + 1) / 3;
+                    }
+                } else if (kind[i] == ROUND || !aligned[i]) {
+                    double area = coverage(i, x, y, 0);
+                    if (inset[i] > 0) area -= coverage(i, x, y, inset[i]);
+                    coverage = Math.clamp((int)(area * 255 + .5), 0, 255);
+                }
+                if (coverage != 0) pixels[pos] = Argb.blend(mode, paint.sample(x + .5, y + .5), pixels[pos], coverage);
+            }
+        }
+    }
+
+    private double coverage(int i, int x, int y, double d) {
+        double l = x0[i] + d, r = x1[i] - d, t = y0[i] + d, b = y1[i] - d;
+        if (l >= r || t >= b || x + 1 <= l || x >= r || y + 1 <= t || y >= b) return 0;
+        double cx = x + .5, cy = y + .5;
+        double a = rx[i] - d, h = ry[i] - d;
+        double dx = a - Math.min(cx - l, r - cx), dy = h - Math.min(cy - t, b - cy);
+        if (a > 0 && h > 0 && dx > 0 && dy > 0) {
+            double u = dx / a, v = dy / h;
+            double error = u*u + v*v - 1;
+            if (!antialias[i]) return error <= 0 ? 1 : 0;
+            double gx = u / a, gy = v / h;
+            double distance = error / (2 * Math.sqrt(gx*gx + gy*gy));
+            return Math.clamp(.5 - distance, 0, 1);
+        }
+        if (!antialias[i]) return cx >= l && cx < r && cy >= t && cy < b ? 1 : 0;
+        return (Math.min(x + 1, r) - Math.max(x, l)) * (Math.min(y + 1, b) - Math.max(y, t));
+    }
+}

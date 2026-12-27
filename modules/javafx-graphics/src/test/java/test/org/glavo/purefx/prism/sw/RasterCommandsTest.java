@@ -1,0 +1,406 @@
+/*
+ * Copyright (c) 2026 Glavo
+ *
+ * This code is free software; you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License version 2 only, as
+ * published by the Free Software Foundation. Glavo designates this
+ * particular file as subject to the "Classpath" exception as provided
+ * in the LICENSE file that accompanied this code.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT
+ * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+ * FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License
+ * version 2 for more details (a copy is included in the LICENSE file that
+ * accompanied this code).
+ *
+ * You should have received a copy of the GNU General Public License version
+ * 2 along with this work; if not, write to the Free Software Foundation,
+ * Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA.
+ */
+
+package test.org.glavo.purefx.prism.sw;
+
+import com.sun.javafx.geom.Path2D;
+import com.sun.javafx.geom.Rectangle;
+import com.sun.javafx.geom.transform.BaseTransform;
+import com.sun.prism.BasicStroke;
+import com.sun.prism.CompositeMode;
+import com.sun.prism.Graphics;
+import com.sun.prism.Image;
+import com.sun.prism.PixelFormat;
+import com.sun.prism.Texture;
+import com.sun.prism.Texture.WrapMode;
+import com.sun.prism.paint.Color;
+import com.sun.prism.paint.Gradient;
+import com.sun.prism.paint.ImagePattern;
+import com.sun.prism.paint.LinearGradient;
+import com.sun.prism.paint.RadialGradient;
+import com.sun.prism.paint.Stop;
+import org.glavo.purefx.internal.prism.sw.IntDamageRegion;
+import org.glavo.purefx.internal.prism.sw.PureSWRTTexture;
+import org.glavo.purefx.internal.prism.sw.PureSWResourceFactory;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+
+import java.nio.IntBuffer;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class RasterCommandsTest {
+    private static final int RED = 0xffff0000, GREEN = 0xff00ff00, BLUE = 0xff0000ff, WHITE = 0xffffffff;
+    private static final List<Stop> STOPS = List.of(new Stop(Color.RED, 0), new Stop(Color.BLUE, 1));
+    private final PureSWResourceFactory factory = new PureSWResourceFactory(null);
+    private final List<Texture> textures = new ArrayList<>();
+
+    @AfterEach
+    void dispose() {
+        textures.forEach(Texture::dispose);
+        factory.dispose();
+    }
+
+    private PureSWRTTexture target(int w, int h) {
+        var target = factory.createRTTexture(w, h, WrapMode.CLAMP_TO_EDGE);
+        textures.add(target);
+        return target;
+    }
+
+    private Texture source(WrapMode wrap, int width, int... pixels) {
+        Texture texture = factory.createTexture(PixelFormat.INT_ARGB_PRE, Texture.Usage.DYNAMIC,
+                wrap, width, pixels.length / width);
+        textures.add(texture);
+        upload(texture, pixels);
+        return texture;
+    }
+
+    private static void upload(Texture texture, int... pixels) {
+        int width = texture.getContentWidth();
+        texture.update(IntBuffer.wrap(pixels), PixelFormat.INT_ARGB_PRE, 0, 0, 0, 0,
+                width, texture.getContentHeight(), width * Integer.BYTES, false);
+    }
+
+    @Test
+    void compositeModesRespectExtraAlphaAndCoverage() {
+        var target = target(7, 1);
+        Graphics g = target.createGraphics();
+        g.clear(Color.BLUE);
+        g.setExtraAlpha(128f / 255);
+        g.setPaint(Color.RED);
+        g.setCompositeMode(CompositeMode.SRC_OVER);
+        g.fillRect(0, 0, 1, 1);
+        g.setCompositeMode(CompositeMode.SRC);
+        g.fillRect(1, 0, 1, 1);
+        g.setCompositeMode(CompositeMode.ADD);
+        g.fillRect(2, 0, 1, 1);
+        g.setCompositeMode(CompositeMode.DST_OUT);
+        g.fillRect(3, 0, 1, 1);
+        g.setCompositeMode(CompositeMode.CLEAR);
+        g.fillRect(4, 0, 1.5f, 1);
+        g.setExtraAlpha(1);
+        g.setCompositeMode(CompositeMode.SRC);
+        g.fillRect(6.5f, 0, .5f, 1);
+        assertArrayEquals(new int[]{0xff80007f, 0x80800000, 0xff8000ff, 0x7f00007f, 0, 0x7f00007f, 0xff80007f},
+                target.getPixels());
+    }
+
+    @Test
+    void roundShapesHaveAntialiasedEdgesAndHollowStrokes() {
+        var target = target(64, 16);
+        Graphics g = target.createGraphics();
+        g.setPaint(Color.WHITE);
+        g.fillRoundRect(0, 0, 16, 16, 12, 12);
+        g.fillEllipse(16, 0, 16, 16);
+        g.setStroke(new BasicStroke(2, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 1));
+        g.drawEllipse(33, 1, 14, 14);
+        g.setAntialiasedShape(false);
+        g.fillEllipse(48, 0, 16, 16);
+        int[] p = target.getPixels();
+        assertEquals(0, p[0]);
+        assertEquals(WHITE, p[8]);
+        assertPartialWhite(p[64 + 1]);
+        assertEquals(0, p[16]);
+        assertPartialWhite(p[2 * 64 + 18]);
+        assertEquals(WHITE, p[8 * 64 + 24]);
+        assertEquals(WHITE, p[40]);
+        assertEquals(0, p[8 * 64 + 40]);
+        assertEquals(WHITE, p[2 * 64 + 50]);
+    }
+
+    private static void assertPartialWhite(int pixel) {
+        int alpha = pixel >>> 24;
+        assertTrue(alpha > 0 && alpha < 255);
+        assertEquals(alpha * 0x01010101, pixel);
+    }
+
+    @Test
+    void gradientsUsePixelCentersAndFoldNegativeAndPositiveOffsets() {
+        var target = target(9, 4);
+        Graphics g = target.createGraphics();
+        int[] spread = {Gradient.PAD, Gradient.REPEAT, Gradient.REFLECT};
+        for (int y = 0; y < spread.length; y++) {
+            g.setPaint(new LinearGradient(2.5f, 0, 6.5f, 0, null, false, spread[y], STOPS));
+            g.fillRect(0, y, 9, 1);
+        }
+        g.setPaint(new RadialGradient(4.5f, 3.5f, 0, 0, 4, null, false, Gradient.PAD, STOPS));
+        g.fillRect(0, 3, 9, 1);
+        int[] p = target.getPixels();
+        assertEquals(RED, p[1]);
+        assertEquals(0xff800080, p[4]);
+        assertEquals(BLUE, p[7]);
+        assertEquals(0xff4000bf, p[9 + 1]);
+        assertEquals(0xffbf0040, p[9 + 7]);
+        assertEquals(0xffbf0040, p[18 + 1]);
+        assertEquals(0xff4000bf, p[18 + 7]);
+        assertEquals(BLUE, p[27]);
+        assertEquals(RED, p[27 + 4]);
+        assertEquals(0xff800080, p[27 + 6]);
+    }
+
+    @Test
+    void imagePatternRepeatsInLocalCoordinates() {
+        var target = target(6, 1);
+        Graphics g = target.createGraphics();
+        var image = Image.fromIntArgbPreData(new int[]{RED, BLUE}, 2, 1);
+        g.setPaint(new ImagePattern(image, 0, 0, 2, 1, false, false));
+        g.translate(1, 0);
+        g.fillRect(-1, 0, 6, 1);
+        assertArrayEquals(new int[]{BLUE, RED, BLUE, RED, BLUE, RED}, target.getPixels());
+    }
+
+    @Test
+    void shortTextureOverloadCropsOversizedBackingStoreWithoutScaling() {
+        var target = target(4, 3);
+        Graphics g = target.createGraphics();
+        g.clear(Color.WHITE);
+        int[] padded = new int[64 * 32];
+        Arrays.fill(padded, BLUE);
+        padded[0] = RED;
+        padded[1] = GREEN;
+        padded[64] = 0;
+        padded[65] = 0x80800000;
+        Texture src = source(WrapMode.CLAMP_TO_EDGE, 64, padded);
+        src.setLinearFiltering(true);
+        g.setCompositeMode(CompositeMode.SRC);
+        g.drawTexture(src, 1, 1, 2, 2);
+        assertArrayEquals(new int[]{
+                WHITE, WHITE, WHITE, WHITE,
+                WHITE, RED, GREEN, WHITE,
+                WHITE, 0, 0x80800000, WHITE
+        }, target.getPixels());
+    }
+
+    @Test
+    void textureCommandsCaptureFilteringAndWrapAtSubmission() {
+        var target = target(4, 4);
+        Graphics g = target.createGraphics();
+        Texture edge = source(WrapMode.CLAMP_TO_EDGE, 2, RED, BLUE);
+        Texture repeat = source(WrapMode.REPEAT, 2, RED, BLUE);
+        Texture zero = source(WrapMode.CLAMP_TO_ZERO, 2, RED, BLUE);
+        edge.setLinearFiltering(false);
+        g.drawTexture(edge, 0, 0, 4, 1, 0, 0, 2, 1);
+        edge.setLinearFiltering(true);
+        g.drawTexture(edge, 0, 1, 4, 2, 0, 0, 2, 1);
+        g.drawTexture(repeat, 0, 2, 4, 3, -1, 0, 3, 1);
+        g.drawTexture(zero, 0, 3, 4, 4, -1, 0, 3, 1);
+        assertArrayEquals(new int[]{
+                RED, RED, BLUE, BLUE,
+                RED, 0xffbf0040, 0xff4000bf, BLUE,
+                BLUE, RED, BLUE, RED,
+                0, RED, BLUE, 0
+        }, target.getPixels());
+    }
+
+    @Test
+    void axisAlignedStrokesHonorButtAndSquareCaps() {
+        var target = target(5, 3);
+        Graphics g = target.createGraphics();
+        g.setPaint(Color.RED);
+        g.setStroke(new BasicStroke(1, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 1));
+        g.drawLine(4, .5f, 1, .5f);
+        g.setPaint(Color.GREEN);
+        g.setStroke(new BasicStroke(1, BasicStroke.CAP_SQUARE, BasicStroke.JOIN_MITER, 1));
+        g.drawLine(2.5f, .5f, 2.5f, 2.5f);
+        assertArrayEquals(new int[]{
+                0, RED, GREEN, RED, 0,
+                0, 0, GREEN, 0, 0,
+                0, 0, GREEN, 0, 0
+        }, target.getPixels());
+    }
+
+    @Test
+    void rawTextureCoordinatesSupportReflectionRotationAndVerticalOpacity() {
+        var target = target(6, 2);
+        Graphics g = target.createGraphics();
+        Texture quad = source(WrapMode.CLAMP_TO_EDGE, 2, RED, GREEN, BLUE, WHITE);
+        g.drawTextureRaw(quad, 0, 0, 2, 2, 1, 0, 0, 1);
+        g.drawMappedTextureRaw(quad, 2, 0, 4, 2, 0, 1, 0, 0, 1, 1, 1, 0);
+        g.drawTextureVO(quad, 0, 1, 4, 0, 6, 2, 0, 0, 2, 2);
+        assertArrayEquals(new int[]{
+                GREEN, RED, BLUE, RED, 0x40400000, 0x40004000,
+                WHITE, BLUE, WHITE, GREEN, 0xbf0000bf, 0xbfbfbfbf
+        }, target.getPixels());
+    }
+
+    @Test
+    void nineSlicePreservesCornersAndStretchesCenter() {
+        var target = target(5, 4);
+        Graphics g = target.createGraphics();
+        Texture src = source(WrapMode.CLAMP_TO_EDGE, 3,
+                RED, GREEN, BLUE,
+                GREEN, WHITE, RED,
+                BLUE, RED, GREEN);
+        src.setLinearFiltering(false);
+        g.drawTexture9Slice(src, 0, 0, 5, 4, 0, 0, 3, 3, 1, 1, 4, 3, 1, 1, 2, 2);
+        assertArrayEquals(new int[]{
+                RED, GREEN, GREEN, GREEN, BLUE,
+                GREEN, WHITE, WHITE, WHITE, RED,
+                GREEN, WHITE, WHITE, WHITE, RED,
+                BLUE, RED, RED, RED, GREEN
+        }, target.getPixels());
+    }
+
+    @Test
+    void minificationFiltersImpulsesAndInvalidatesReducedPixelsAfterUpload() {
+        var target = target(4, 2);
+        Graphics g = target.createGraphics();
+        Texture impulse = source(WrapMode.CLAMP_TO_EDGE, 6, 0, 0, WHITE, 0, 0, 0);
+        impulse.setLinearFiltering(true);
+        g.drawTexture(impulse, 0, 0, 4, 1, 0, 0, 6, 1);
+        int[] data = new int[8 * 4];
+        data[0] = WHITE;
+        data[4] = RED;
+        Texture reduced = source(WrapMode.CLAMP_TO_EDGE, 8, data);
+        reduced.setLinearFiltering(true);
+        g.drawTexture(reduced, 0, 1, 2, 2, 0, 0, 8, 4);
+        Arrays.fill(data, BLUE);
+        upload(reduced, data);
+        g.drawTexture(reduced, 2, 1, 4, 2, 0, 0, 8, 4);
+        // At x = 1.75 the Catmull-Rom weight of the impulse is 0.8671875.
+        assertArrayEquals(new int[]{0, 0xdddddddd, 0, 0, 0x10101010, 0x10100000, BLUE, BLUE},
+                target.getPixels());
+    }
+
+    @Test
+    void sourceWritesCannotOvertakeQueuedReads() {
+        var target = target(4, 1);
+        var offscreen = target(1, 1);
+        Graphics g = target.createGraphics();
+        Graphics other = offscreen.createGraphics();
+        Texture texture = source(WrapMode.CLAMP_TO_EDGE, 1, RED);
+        g.drawTexture(texture, 0, 0, 1, 1);
+        upload(texture, GREEN);
+        g.drawTexture(texture, 1, 0, 1, 1);
+        other.clear(Color.BLUE);
+        g.drawTexture(offscreen, 2, 0, 1, 1);
+        other.clear(Color.WHITE);
+        g.drawTexture(offscreen, 3, 0, 1, 1);
+        assertArrayEquals(new int[]{RED, GREEN, BLUE, WHITE}, target.getPixels());
+    }
+
+    @Test
+    void selfSamplingSnapshotsAcrossTileBoundaries() {
+        var target = target(67, 1);
+        Graphics g = target.createGraphics();
+        g.clear(Color.BLUE);
+        g.setPaint(Color.RED);
+        g.fillRect(30, 0, 2, 1);
+        g.drawTexture(target, 1, 0, 67, 1, 0, 0, 66, 1);
+        g.drawTexture(target, 33, 0, 67, 1, 0, 0, 34, 1);
+        int[] expected = new int[67];
+        Arrays.fill(expected, BLUE);
+        expected[31] = expected[32] = expected[64] = expected[65] = RED;
+        assertArrayEquals(expected, target.getPixels());
+    }
+
+    @Test
+    void clipStaysInDeviceCoordinatesAcrossTransformChanges() {
+        var target = target(5, 4);
+        Graphics g = target.createGraphics();
+        g.setClipRect(new Rectangle(2, 1, 2, 2));
+        g.setTransform(0, 1, -1, 0, 4, 0);
+        g.setPaint(Color.RED);
+        g.fillRect(0, 0, 3, 4);
+        g.setClipRect(null);
+        g.setTransform(BaseTransform.IDENTITY_TRANSFORM);
+        g.setPaint(Color.GREEN);
+        g.fillRect(0, 0, 1, 1);
+        assertArrayEquals(new int[]{
+                GREEN, 0, 0, 0, 0,
+                0, 0, RED, RED, 0,
+                0, 0, RED, RED, 0,
+                0, 0, 0, 0, 0
+        }, target.getPixels());
+    }
+
+    @Test
+    void damageUnionsHalfOpenRectanglesAndResetsBetweenFrames() {
+        var damage = new IntDamageRegion();
+        var bounds = new Rectangle();
+        damage.add(0, 0, 0, 10);
+        assertTrue(damage.isEmpty());
+        damage.add(31, 4, 33, 9);
+        damage.add(2, 7, 25, 32);
+        damage.add(0, 0, 64, 0);
+        damage.copyTo(bounds);
+        assertEquals(new Rectangle(2, 4, 31, 28), bounds);
+        damage.clear();
+        assertTrue(damage.isEmpty());
+        damage.add(64, 0, 65, 1);
+        damage.copyTo(bounds);
+        assertEquals(new Rectangle(64, 0, 1, 1), bounds);
+    }
+
+    @Test
+    void largeBatchesMatchSerialStripsAcrossTileAndCommandBoundaries() {
+        int width = 271, height = 261;
+        var whole = target(width, height);
+        var strips = target(width, height);
+        drawScene(whole.createGraphics());
+        factory.trimScratchMemory();
+        Graphics g = strips.createGraphics();
+        for (int y = 0; y < height; y += 31) {
+            g.setClipRect(new Rectangle(0, y, width, Math.min(31, height - y)));
+            drawScene(g);
+            g.sync();
+        }
+        assertArrayEquals(strips.getPixels(), whole.getPixels());
+    }
+
+    private static void drawScene(Graphics g) {
+        g.setPaint(Color.BLUE);
+        g.fillRect(0, 0, 271, 261);
+        g.setPaint(new LinearGradient(0, 0, 1, 1, null, true, Gradient.PAD, STOPS));
+        g.fillRoundRect(1, 3, 270, 258, 42, 36);
+        g.setExtraAlpha(.4f);
+        for (int i = 0; i < 270; i++) {
+            g.setPaint((i & 1) == 0 ? Color.WHITE : Color.RED);
+            g.fillRect(i, i % 11, 5, 248);
+        }
+        g.setExtraAlpha(1);
+        g.setPaint(Color.GREEN);
+        g.fillRect(32, 64, 64, 32);
+        var path = new Path2D();
+        path.moveTo(0, 261);
+        path.lineTo(135, 0);
+        path.lineTo(271, 261);
+        path.closePath();
+        g.setPaint(new Color(1, 1, 1, .25f));
+        g.fill(path);
+    }
+
+    @Test
+    void restoringAnOuterClipPreservesItsBounds() {
+        var target = target(4, 1);
+        Graphics g = target.createGraphics();
+        g.clear(Color.WHITE);
+        g.setClipRect(new Rectangle(1, 0, 2, 1));
+        Rectangle parent = g.getClipRectNoClone();
+        g.setClipRect(new Rectangle(2, 0, 1, 1));
+        g.clear(Color.RED);
+        g.setClipRect(parent);
+        g.clear(Color.BLUE);
+        assertArrayEquals(new int[]{WHITE, BLUE, BLUE, WHITE}, target.getPixels());
+    }
+}

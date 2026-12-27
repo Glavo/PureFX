@@ -18,34 +18,16 @@
  * Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA.
  */
 
-package org.glavo.purefx.internal.prism;
+package org.glavo.purefx.internal.prism.sw;
 
-import com.sun.prism.null3d.NULL3DPipeline;
+import com.sun.prism.PixelFormat;
 
-/** Supplies inert resources for headless startup until the software rasterizer is available. */
-final class PlaceholderSWPipeline extends NULL3DPipeline {
-    @Override
-    public boolean is3DSupported() {
-        return false;
+final class PureSWMaskTexture extends PureSWTexture {
+    PureSWMaskTexture(PureSWResourceFactory factory, WrapMode wrap, int width, int height) {
+        super(factory, PixelFormat.BYTE_ALPHA, wrap, width, height, new byte[width * height]);
     }
 
-    @Override
-    public boolean isMSAASupported() {
-        return false;
-    }
-
-    @Override
-    public boolean supportsShaderType(ShaderType type) {
-        return false;
-    }
-
-    @Override
-    public boolean supportsShaderModel(ShaderModel model) {
-        return false;
-    }
-
-    @Override
-    public boolean isEffectSupported() {
-        return false;
+    PureSWMaskTexture(PureSWTexture source, WrapMode wrap) {
+        super(source, wrap);
     }
 }

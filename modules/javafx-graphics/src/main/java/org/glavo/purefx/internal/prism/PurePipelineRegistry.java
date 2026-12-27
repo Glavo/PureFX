@@ -21,6 +21,7 @@
 package org.glavo.purefx.internal.prism;
 
 import com.sun.prism.GraphicsPipeline;
+import org.glavo.purefx.internal.prism.sw.PureSWPipeline;
 
 public final class PurePipelineRegistry {
     private PurePipelineRegistry() {
@@ -28,7 +29,7 @@ public final class PurePipelineRegistry {
 
     public static GraphicsPipeline create(String name) {
         return switch (name) {
-            case "sw" -> new PlaceholderSWPipeline();
+            case "sw" -> new PureSWPipeline();
             case "d3d11", "vk", "mtl", "gl", "gles" -> null;
             default -> null;
         };
