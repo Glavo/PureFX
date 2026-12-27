@@ -61,6 +61,12 @@ public final class ShaderCompiler {
             }
         }
         compiler.emit(PrismShaders.vertex(false));
+        compiler.emit(PrismShaders.vertex(true));
+        for (int lights = 0; lights <= 3; lights++) {
+            for (int maps = 0; maps < 16; maps++) {
+                compiler.emit(PrismShaders.phong(lights, maps));
+            }
+        }
         compiler.finish();
     }
 
