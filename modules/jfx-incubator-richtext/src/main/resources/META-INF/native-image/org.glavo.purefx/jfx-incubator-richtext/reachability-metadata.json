@@ -1,0 +1,33 @@
+{
+  "reflection": [
+    {
+      "type": "jfx.incubator.scene.control.richtext.Marker"
+    },
+    {
+      "type": "jfx.incubator.scene.control.richtext.RichTextArea"
+    },
+    {
+      "type": "jfx.incubator.scene.control.richtext.model.EmbeddedImage"
+    },
+    {
+      "type": "jfx.incubator.scene.control.richtext.model.RichParagraph"
+    },
+    {
+      "type": "jfx.incubator.scene.control.richtext.model.RichTextFormatHandler"
+    },
+    {
+      "type": "jfx.incubator.scene.control.richtext.model.StyleAttributeMap"
+    },
+    {
+      "type": "jfx.incubator.scene.control.richtext.model.StyledTextModel"
+    },
+    {
+      "type": "jfx.incubator.scene.control.richtext.skin.RichTextAreaSkin"
+    }
+  ],
+  "resources": [
+    {
+      "glob": "com/sun/jfx/incubator/scene/control/richtext/rtf/charsets/**"
+    }
+  ]
+}

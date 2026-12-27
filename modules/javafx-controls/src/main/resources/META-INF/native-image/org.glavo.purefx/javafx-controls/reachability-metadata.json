@@ -1,0 +1,203 @@
+{
+  "reflection": [
+    {
+      "type": "com.sun.javafx.scene.control.skin.Utils",
+      "methods": [
+        {
+          "name": "getResource",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "javafx.scene.control.Control"
+    },
+    {
+      "type": "javafx.scene.control.Labeled"
+    },
+    {
+      "type": "javafx.scene.control.TableColumnBase"
+    },
+    {
+      "type": "javafx.scene.control.skin.AccordionSkin",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "javafx.scene.control.skin.ButtonBarSkin",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "javafx.scene.control.skin.ButtonSkin",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "javafx.scene.control.skin.CheckBoxSkin",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "javafx.scene.control.skin.ChoiceBoxSkin",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "javafx.scene.control.skin.ColorPickerSkin",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "javafx.scene.control.skin.ComboBoxListViewSkin",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "javafx.scene.control.skin.ContextMenuSkin",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "javafx.scene.control.skin.DateCellSkin",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "javafx.scene.control.skin.DatePickerSkin",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "javafx.scene.control.skin.HyperlinkSkin",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "javafx.scene.control.skin.LabelSkin",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "javafx.scene.control.skin.ListCellSkin",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "javafx.scene.control.skin.ListViewSkin",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "javafx.scene.control.skin.MenuBarSkin",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "javafx.scene.control.skin.MenuButtonSkin",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "javafx.scene.control.skin.PaginationSkin",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "javafx.scene.control.skin.ProgressBarSkin",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "javafx.scene.control.skin.ProgressIndicatorSkin",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "javafx.scene.control.skin.RadioButtonSkin",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "javafx.scene.control.skin.ScrollBarSkin",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "javafx.scene.control.skin.ScrollPaneSkin",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "javafx.scene.control.skin.SeparatorSkin",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "javafx.scene.control.skin.SliderSkin",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "javafx.scene.control.skin.SpinnerSkin",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "javafx.scene.control.skin.SplitMenuButtonSkin",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "javafx.scene.control.skin.SplitPaneSkin",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "javafx.scene.control.skin.TableCellSkin",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "javafx.scene.control.skin.TableRowSkin",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "javafx.scene.control.skin.TableViewSkin",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "javafx.scene.control.skin.TabPaneSkin",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "javafx.scene.control.skin.TextAreaSkin",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "javafx.scene.control.skin.TextFieldSkin",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "javafx.scene.control.skin.TitledPaneSkin",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "javafx.scene.control.skin.ToggleButtonSkin",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "javafx.scene.control.skin.ToolBarSkin",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "javafx.scene.control.skin.TooltipSkin",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "javafx.scene.control.skin.TreeCellSkin",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "javafx.scene.control.skin.TreeTableCellSkin",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "javafx.scene.control.skin.TreeTableRowSkin",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "javafx.scene.control.skin.TreeTableViewSkin",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "javafx.scene.control.skin.TreeViewSkin",
+      "allPublicConstructors": true
+    }
+  ],
+  "resources": [
+    {
+      "glob": "com/sun/javafx/scene/control/skin/**"
+    },
+    {
+      "bundle": "com/sun/javafx/scene/control/skin/resources/controls"
+    },
+    {
+      "bundle": "com/sun/javafx/scene/control/skin/resources/controls-nt"
+    }
+  ]
+}

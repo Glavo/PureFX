@@ -11,6 +11,7 @@ val publishedJars = configurations.create("publishedJars") {
 }
 
 dependencies {
+    testImplementation("com.google.code.gson:gson:2.14.0")
     for (module in rootProject.subprojects) {
         if (module.projectDir.parentFile.name == "modules" && module.name != "purefx-bom") {
             publishedJars(project(path = module.path, configuration = "runtimeElements"))
@@ -29,6 +30,10 @@ val architectureInputs = objects.newInstance<ArchitectureInputs>()
 architectureInputs.jars.from(publishedJars)
 
 tasks.test {
+    val sources = rootProject.file("modules/javafx-graphics/src/main/java/org/glavo/purefx/internal")
+    inputs.files(fileTree(sources) { include("**/*.java") })
+    systemProperty("purefx.sources", sources.absolutePath)
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
     jvmArgumentProviders.add(architectureInputs)
 }
 

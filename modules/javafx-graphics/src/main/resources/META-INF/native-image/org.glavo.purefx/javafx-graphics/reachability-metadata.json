@@ -1,0 +1,607 @@
+{
+  "reflection": [
+    {
+      "type": "com.sun.glass.ui.HeaderButtonOverlay"
+    },
+    {
+      "type": "com.sun.javafx.stage.EmbeddedWindow"
+    },
+    {
+      "type": "javafx.animation.Interpolator"
+    },
+    {
+      "type": "javafx.animation.KeyValue"
+    },
+    {
+      "type": "javafx.css.CssParser"
+    },
+    {
+      "type": "javafx.css.Rule"
+    },
+    {
+      "type": "javafx.css.StyleableBooleanProperty"
+    },
+    {
+      "type": "javafx.css.StyleableDoubleProperty"
+    },
+    {
+      "type": "javafx.css.StyleableFloatProperty"
+    },
+    {
+      "type": "javafx.css.StyleableIntegerProperty"
+    },
+    {
+      "type": "javafx.css.StyleableLongProperty"
+    },
+    {
+      "type": "javafx.css.StyleableObjectProperty"
+    },
+    {
+      "type": "javafx.css.StyleableStringProperty"
+    },
+    {
+      "type": "javafx.print.Printer"
+    },
+    {
+      "type": "javafx.scene.AmbientLight"
+    },
+    {
+      "type": "javafx.scene.Camera"
+    },
+    {
+      "type": "javafx.scene.DirectionalLight"
+    },
+    {
+      "type": "javafx.scene.Group"
+    },
+    {
+      "type": "javafx.scene.LightBase"
+    },
+    {
+      "type": "javafx.scene.Node"
+    },
+    {
+      "type": "javafx.scene.ParallelCamera"
+    },
+    {
+      "type": "javafx.scene.Parent"
+    },
+    {
+      "type": "javafx.scene.PerspectiveCamera"
+    },
+    {
+      "type": "javafx.scene.PointLight"
+    },
+    {
+      "type": "javafx.scene.Scene"
+    },
+    {
+      "type": "javafx.scene.SpotLight"
+    },
+    {
+      "type": "javafx.scene.SubScene"
+    },
+    {
+      "type": "javafx.scene.canvas.Canvas"
+    },
+    {
+      "type": "javafx.scene.effect.Effect"
+    },
+    {
+      "type": "javafx.scene.image.Image"
+    },
+    {
+      "type": "javafx.scene.image.ImageView"
+    },
+    {
+      "type": "javafx.scene.input.Clipboard"
+    },
+    {
+      "type": "javafx.scene.input.Dragboard"
+    },
+    {
+      "type": "javafx.scene.input.TouchPoint"
+    },
+    {
+      "type": "javafx.scene.layout.Pane"
+    },
+    {
+      "type": "javafx.scene.layout.Region"
+    },
+    {
+      "type": "javafx.scene.paint.Material"
+    },
+    {
+      "type": "javafx.scene.shape.Arc"
+    },
+    {
+      "type": "javafx.scene.shape.ArcTo"
+    },
+    {
+      "type": "javafx.scene.shape.Box"
+    },
+    {
+      "type": "javafx.scene.shape.Circle"
+    },
+    {
+      "type": "javafx.scene.shape.ClosePath"
+    },
+    {
+      "type": "javafx.scene.shape.CubicCurve"
+    },
+    {
+      "type": "javafx.scene.shape.CubicCurveTo"
+    },
+    {
+      "type": "javafx.scene.shape.Cylinder"
+    },
+    {
+      "type": "javafx.scene.shape.Ellipse"
+    },
+    {
+      "type": "javafx.scene.shape.HLineTo"
+    },
+    {
+      "type": "javafx.scene.shape.Line"
+    },
+    {
+      "type": "javafx.scene.shape.LineTo"
+    },
+    {
+      "type": "javafx.scene.shape.Mesh"
+    },
+    {
+      "type": "javafx.scene.shape.MeshView"
+    },
+    {
+      "type": "javafx.scene.shape.MoveTo"
+    },
+    {
+      "type": "javafx.scene.shape.Path"
+    },
+    {
+      "type": "javafx.scene.shape.PathElement"
+    },
+    {
+      "type": "javafx.scene.shape.Polygon"
+    },
+    {
+      "type": "javafx.scene.shape.Polyline"
+    },
+    {
+      "type": "javafx.scene.shape.QuadCurve"
+    },
+    {
+      "type": "javafx.scene.shape.QuadCurveTo"
+    },
+    {
+      "type": "javafx.scene.shape.Rectangle"
+    },
+    {
+      "type": "javafx.scene.shape.SVGPath"
+    },
+    {
+      "type": "javafx.scene.shape.Shape"
+    },
+    {
+      "type": "javafx.scene.shape.Shape3D"
+    },
+    {
+      "type": "javafx.scene.shape.Sphere"
+    },
+    {
+      "type": "javafx.scene.shape.TriangleMesh"
+    },
+    {
+      "type": "javafx.scene.shape.VLineTo"
+    },
+    {
+      "type": "javafx.scene.text.Font"
+    },
+    {
+      "type": "javafx.scene.text.Text"
+    },
+    {
+      "type": "javafx.scene.text.TextFlow"
+    },
+    {
+      "type": "javafx.scene.transform.Transform"
+    },
+    {
+      "type": "javafx.stage.PopupWindow"
+    },
+    {
+      "type": "javafx.stage.Stage"
+    },
+    {
+      "type": "javafx.stage.Window"
+    },
+    {
+      "type": "org.glavo.purefx.internal.glass.macos.internal.MacosObjc",
+      "methods": [
+        {
+          "name": "failedCallback",
+          "parameterTypes": [
+            "java.lang.Object",
+            "java.lang.Throwable"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.glavo.purefx.internal.glass.macos.internal.MacosObjc$Callback",
+      "methods": [
+        {
+          "name": "run",
+          "parameterTypes": [
+            "java.lang.Object[]"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.glavo.purefx.internal.glass.win32.internal.OleTransfer$Method",
+      "methods": [
+        {
+          "name": "dispatch",
+          "parameterTypes": [
+            "java.lang.Object[]"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.glavo.purefx.internal.glass.win32.internal.UiaMethod",
+      "methods": [
+        {
+          "name": "dispatch",
+          "parameterTypes": [
+            "java.lang.Object[]"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.glavo.purefx.internal.glass.win32.internal.Win32Displays",
+      "methods": [
+        {
+          "name": "monitor",
+          "parameterTypes": [
+            "java.lang.foreign.MemorySegment",
+            "java.lang.foreign.MemorySegment",
+            "java.lang.foreign.MemorySegment",
+            "long"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.glavo.purefx.internal.glass.win32.internal.Win32EventLoop",
+      "methods": [
+        {
+          "name": "procedure",
+          "parameterTypes": [
+            "java.lang.foreign.MemorySegment",
+            "int",
+            "long",
+            "long"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.glavo.purefx.internal.glass.xdg.internal.wayland.WaylandHost",
+      "methods": [
+        {
+          "name": "route",
+          "parameterTypes": [
+            "java.lang.foreign.MemorySegment",
+            "java.lang.foreign.MemorySegment",
+            "int",
+            "java.lang.foreign.MemorySegment",
+            "java.lang.foreign.MemorySegment"
+          ]
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "glob": "com/sun/glass/ui/**"
+    },
+    {
+      "glob": "com/sun/prism/es2/glsl/**"
+    },
+    {
+      "glob": "org/glavo/purefx/internal/text/unicode/**"
+    },
+    {
+      "glob": "com/sun/javafx/tk/quantum/**"
+    },
+    {
+      "glob": "com/sun/javafx/font/**"
+    },
+    {
+      "glob": "org/glavo/purefx/internal/prism/shader/**"
+    },
+    {
+      "glob": "org/glavo/purefx/internal/font/**"
+    },
+    {
+      "bundle": "com.sun.javafx.tk.quantum.QuantumMessagesBundle"
+    },
+    {
+      "bundle": "com/sun/glass/ui/win/themes"
+    }
+  ],
+  "foreign": {
+    "downcalls": [
+      {"returnType": "char", "parameterTypes": ["void*", "void*", "long long"]},
+      {"returnType": "char", "parameterTypes": ["void*", "void*", "void*", "void*"]},
+      {"returnType": "char", "parameterTypes": ["void*", "void*", "void*"]},
+      {"returnType": "char", "parameterTypes": ["void*", "void*"]},
+      {"returnType": "char", "parameterTypes": []},
+      {"returnType": "double", "parameterTypes": ["void*", "void*"]},
+      {"returnType": "float", "parameterTypes": ["void*", "void*"]},
+      {"returnType": "int", "parameterTypes": ["int", "int", "int"], "options": {"firstVariadicArg": 2}},
+      {"returnType": "int", "parameterTypes": ["int", "int", "void*", "int"]},
+      {"returnType": "int", "parameterTypes": ["int", "int", "void*"]},
+      {"returnType": "int", "parameterTypes": ["int", "int"]},
+      {"returnType": "int", "parameterTypes": ["int", "long long", "int"]},
+      {"returnType": "int", "parameterTypes": ["int", "long long"]},
+      {"returnType": "int", "parameterTypes": ["int", "void*", "int"]},
+      {"returnType": "int", "parameterTypes": ["int", "void*", "void*"]},
+      {"returnType": "int", "parameterTypes": ["int", "void*"]},
+      {"returnType": "int", "parameterTypes": ["int"]},
+      {"returnType": "int", "parameterTypes": ["void*", "char", "char", "int", "int", "short", "short", "char"]},
+      {"returnType": "int", "parameterTypes": ["void*", "char", "char"]},
+      {"returnType": "int", "parameterTypes": ["void*", "char", "int", "int", "int", "char", "int", "void*"]},
+      {"returnType": "int", "parameterTypes": ["void*", "char", "int", "int", "int", "int", "int"]},
+      {"returnType": "int", "parameterTypes": ["void*", "char", "int", "int", "short", "short", "short", "short", "char", "char", "int", "void*"]},
+      {"returnType": "int", "parameterTypes": ["void*", "char", "int", "int", "short", "short", "short", "short", "short", "short", "int", "int", "void*"]},
+      {"returnType": "int", "parameterTypes": ["void*", "char", "int", "int", "short", "short"]},
+      {"returnType": "int", "parameterTypes": ["void*", "char", "int", "int", "void*"]},
+      {"returnType": "int", "parameterTypes": ["void*", "char", "int", "int"]},
+      {"returnType": "int", "parameterTypes": ["void*", "char", "int", "short", "short", "short", "short", "int"]},
+      {"returnType": "int", "parameterTypes": ["void*", "char", "short", "void*"]},
+      {"returnType": "int", "parameterTypes": ["void*", "double", "double", "void*"]},
+      {"returnType": "int", "parameterTypes": ["void*", "double"]},
+      {"returnType": "int", "parameterTypes": ["void*", "int", "char", "int"]},
+      {"returnType": "int", "parameterTypes": ["void*", "int", "char"]},
+      {"returnType": "int", "parameterTypes": ["void*", "int", "int", "char"]},
+      {"returnType": "int", "parameterTypes": ["void*", "int", "int", "int", "int", "int", "int"]},
+      {"returnType": "int", "parameterTypes": ["void*", "int", "int", "int", "int", "int", "void*"]},
+      {"returnType": "int", "parameterTypes": ["void*", "int", "int", "int", "int", "int"]},
+      {"returnType": "int", "parameterTypes": ["void*", "int", "int", "int", "int", "void*", "int", "int", "int"]},
+      {"returnType": "int", "parameterTypes": ["void*", "int", "int", "int", "int"]},
+      {"returnType": "int", "parameterTypes": ["void*", "int", "int", "int", "short", "short", "short", "short", "short", "short", "short", "short"]},
+      {"returnType": "int", "parameterTypes": ["void*", "int", "int", "int", "void*"]},
+      {"returnType": "int", "parameterTypes": ["void*", "int", "int", "int"]},
+      {"returnType": "int", "parameterTypes": ["void*", "int", "int", "short", "short", "short", "short", "short", "short", "short", "short", "char", "char", "char", "int", "int"]},
+      {"returnType": "int", "parameterTypes": ["void*", "int", "int", "short", "short"]},
+      {"returnType": "int", "parameterTypes": ["void*", "int", "int", "void*"]},
+      {"returnType": "int", "parameterTypes": ["void*", "int", "int"], "options": {"captureCallState": true}},
+      {"returnType": "int", "parameterTypes": ["void*", "int", "int"]},
+      {"returnType": "int", "parameterTypes": ["void*", "int", "long long", "long long"]},
+      {"returnType": "int", "parameterTypes": ["void*", "int", "short", "void*"]},
+      {"returnType": "int", "parameterTypes": ["void*", "int", "short"]},
+      {"returnType": "int", "parameterTypes": ["void*", "int", "void*", "int", "long long"]},
+      {"returnType": "int", "parameterTypes": ["void*", "int", "void*", "int", "void*", "int", "int", "void*", "void*", "void*"]},
+      {"returnType": "int", "parameterTypes": ["void*", "int", "void*", "int", "void*"]},
+      {"returnType": "int", "parameterTypes": ["void*", "int", "void*", "int"]},
+      {"returnType": "int", "parameterTypes": ["void*", "int", "void*", "long long"]},
+      {"returnType": "int", "parameterTypes": ["void*", "int", "void*", "void*"]},
+      {"returnType": "int", "parameterTypes": ["void*", "int", "void*"]},
+      {"returnType": "int", "parameterTypes": ["void*", "int"]},
+      {"returnType": "int", "parameterTypes": ["void*", "long long", "int"], "options": {"captureCallState": true}},
+      {"returnType": "int", "parameterTypes": ["void*", "long long", "long long", "void*"]},
+      {"returnType": "int", "parameterTypes": ["void*", "long long", "void*", "void*", "void*", "void*", "void*", "int", "int", "void*", "void*"]},
+      {"returnType": "int", "parameterTypes": ["void*", "long long"]},
+      {"returnType": "int", "parameterTypes": ["void*", "short", "short", "int", "void*", "void*", "void*", "void*"]},
+      {"returnType": "int", "parameterTypes": ["void*", "void*", "int", "int", "int", "int", "int"]},
+      {"returnType": "int", "parameterTypes": ["void*", "void*", "int", "int", "int", "void*"]},
+      {"returnType": "int", "parameterTypes": ["void*", "void*", "int", "int", "int"]},
+      {"returnType": "int", "parameterTypes": ["void*", "void*", "int", "int", "void*"]},
+      {"returnType": "int", "parameterTypes": ["void*", "void*", "int", "int"]},
+      {"returnType": "int", "parameterTypes": ["void*", "void*", "int", "struct(int, int, int, int)", "void*"]},
+      {"returnType": "int", "parameterTypes": ["void*", "void*", "int", "void*", "long long", "void*"]},
+      {"returnType": "int", "parameterTypes": ["void*", "void*", "int", "void*", "void*", "void*"]},
+      {"returnType": "int", "parameterTypes": ["void*", "void*", "int", "void*", "void*"]},
+      {"returnType": "int", "parameterTypes": ["void*", "void*", "int", "void*"]},
+      {"returnType": "int", "parameterTypes": ["void*", "void*", "int"]},
+      {"returnType": "int", "parameterTypes": ["void*", "void*", "long long", "long long", "int", "void*"]},
+      {"returnType": "int", "parameterTypes": ["void*", "void*", "long long", "void*", "void*", "void*"]},
+      {"returnType": "int", "parameterTypes": ["void*", "void*", "long long", "void*", "void*"]},
+      {"returnType": "int", "parameterTypes": ["void*", "void*", "void*", "int", "int"]},
+      {"returnType": "int", "parameterTypes": ["void*", "void*", "void*", "int", "void*", "void*"]},
+      {"returnType": "int", "parameterTypes": ["void*", "void*", "void*", "int", "void*"]},
+      {"returnType": "int", "parameterTypes": ["void*", "void*", "void*", "int"]},
+      {"returnType": "int", "parameterTypes": ["void*", "void*", "void*", "long long"]},
+      {"returnType": "int", "parameterTypes": ["void*", "void*", "void*", "void*", "void*", "void*", "void*"]},
+      {"returnType": "int", "parameterTypes": ["void*", "void*", "void*", "void*", "void*", "void*"]},
+      {"returnType": "int", "parameterTypes": ["void*", "void*", "void*", "void*"]},
+      {"returnType": "int", "parameterTypes": ["void*", "void*", "void*"]},
+      {"returnType": "int", "parameterTypes": ["void*", "void*"]},
+      {"returnType": "int", "parameterTypes": ["void*"], "options": {"captureCallState": true}},
+      {"returnType": "int", "parameterTypes": ["void*"]},
+      {"returnType": "int", "parameterTypes": []},
+      {"returnType": "long long", "parameterTypes": ["int", "void*", "long long", "long long"]},
+      {"returnType": "long long", "parameterTypes": ["int", "void*", "long long"], "options": {"captureCallState": true}},
+      {"returnType": "long long", "parameterTypes": ["void*", "int", "long long", "long long"]},
+      {"returnType": "long long", "parameterTypes": ["void*", "int", "long long"]},
+      {"returnType": "long long", "parameterTypes": ["void*", "long long", "int", "void*"]},
+      {"returnType": "long long", "parameterTypes": ["void*", "long long", "long long", "void*"]},
+      {"returnType": "long long", "parameterTypes": ["void*", "void*", "long long"]},
+      {"returnType": "long long", "parameterTypes": ["void*", "void*", "void*"]},
+      {"returnType": "long long", "parameterTypes": ["void*", "void*"]},
+      {"returnType": "long long", "parameterTypes": ["void*"]},
+      {"returnType": "short", "parameterTypes": ["int"]},
+      {"returnType": "short", "parameterTypes": ["void*", "void*"]},
+      {"returnType": "short", "parameterTypes": ["void*"]},
+      {"returnType": "struct(double, double)", "parameterTypes": ["void*", "void*", "struct(double, double)", "void*"]},
+      {"returnType": "struct(double, double)", "parameterTypes": ["void*", "void*", "struct(double, double)"]},
+      {"returnType": "struct(double, double)", "parameterTypes": ["void*", "void*"]},
+      {"returnType": "struct(double, double)", "parameterTypes": ["void*"]},
+      {"returnType": "struct(long long, long long, long long)", "parameterTypes": ["void*", "void*"]},
+      {"returnType": "struct(struct(double, double), struct(double, double))", "parameterTypes": ["void*", "void*", "struct(struct(double, double), struct(double, double))", "void*"]},
+      {"returnType": "struct(struct(double, double), struct(double, double))", "parameterTypes": ["void*", "void*", "struct(struct(double, double), struct(double, double))"]},
+      {"returnType": "struct(struct(double, double), struct(double, double))", "parameterTypes": ["void*", "void*"]},
+      {"returnType": "void", "parameterTypes": ["char"]},
+      {"returnType": "void", "parameterTypes": ["float", "float", "float", "float"]},
+      {"returnType": "void", "parameterTypes": ["int", "int", "int", "char", "int", "void*"]},
+      {"returnType": "void", "parameterTypes": ["int", "int", "int", "int", "int", "int", "int", "int", "int", "int"]},
+      {"returnType": "void", "parameterTypes": ["int", "int", "int", "int", "int", "int", "int", "int", "void*"]},
+      {"returnType": "void", "parameterTypes": ["int", "int", "int", "int", "int", "int", "void*"]},
+      {"returnType": "void", "parameterTypes": ["int", "int", "int", "int", "int"]},
+      {"returnType": "void", "parameterTypes": ["int", "int", "int", "int"]},
+      {"returnType": "void", "parameterTypes": ["int", "int", "int", "void*"]},
+      {"returnType": "void", "parameterTypes": ["int", "int", "int"]},
+      {"returnType": "void", "parameterTypes": ["int", "int", "void*", "int"]},
+      {"returnType": "void", "parameterTypes": ["int", "int", "void*", "void*", "void*"]},
+      {"returnType": "void", "parameterTypes": ["int", "int", "void*", "void*"]},
+      {"returnType": "void", "parameterTypes": ["int", "int", "void*"]},
+      {"returnType": "void", "parameterTypes": ["int", "int"]},
+      {"returnType": "void", "parameterTypes": ["int", "long long", "long long", "void*"]},
+      {"returnType": "void", "parameterTypes": ["int", "long long", "void*", "int"]},
+      {"returnType": "void", "parameterTypes": ["int", "void*"]},
+      {"returnType": "void", "parameterTypes": ["int"]},
+      {"returnType": "void", "parameterTypes": ["void*", "int", "int", "int", "int", "int"]},
+      {"returnType": "void", "parameterTypes": ["void*", "int", "int", "int", "int", "void*", "int", "void*", "int", "void*"]},
+      {"returnType": "void", "parameterTypes": ["void*", "int", "int", "int", "int"]},
+      {"returnType": "void", "parameterTypes": ["void*", "int", "int", "int"]},
+      {"returnType": "void", "parameterTypes": ["void*", "int", "int", "void*", "void*", "void*"]},
+      {"returnType": "void", "parameterTypes": ["void*", "int", "int", "void*", "void*"]},
+      {"returnType": "void", "parameterTypes": ["void*", "int", "int", "void*"]},
+      {"returnType": "void", "parameterTypes": ["void*", "int", "void*", "int", "int", "void*", "int", "void*"]},
+      {"returnType": "void", "parameterTypes": ["void*", "int", "void*", "int", "void*"]},
+      {"returnType": "void", "parameterTypes": ["void*", "int", "void*", "void*"]},
+      {"returnType": "void", "parameterTypes": ["void*", "int", "void*"]},
+      {"returnType": "void", "parameterTypes": ["void*", "int"]},
+      {"returnType": "void", "parameterTypes": ["void*", "long long", "int"]},
+      {"returnType": "void", "parameterTypes": ["void*", "long long"]},
+      {"returnType": "void", "parameterTypes": ["void*", "struct(struct(double, double), struct(double, double))", "void*"]},
+      {"returnType": "void", "parameterTypes": ["void*", "void*", "char"]},
+      {"returnType": "void", "parameterTypes": ["void*", "void*", "double"]},
+      {"returnType": "void", "parameterTypes": ["void*", "void*", "int", "float", "char"]},
+      {"returnType": "void", "parameterTypes": ["void*", "void*", "int", "int", "int", "int", "void*", "int", "void*"]},
+      {"returnType": "void", "parameterTypes": ["void*", "void*", "int", "int"]},
+      {"returnType": "void", "parameterTypes": ["void*", "void*", "int", "void*", "int", "int", "void*", "int"]},
+      {"returnType": "void", "parameterTypes": ["void*", "void*", "int", "void*", "int", "int", "void*"]},
+      {"returnType": "void", "parameterTypes": ["void*", "void*", "int", "void*", "int", "int"]},
+      {"returnType": "void", "parameterTypes": ["void*", "void*", "int", "void*", "int", "void*"]},
+      {"returnType": "void", "parameterTypes": ["void*", "void*", "int", "void*", "void*", "int", "int"]},
+      {"returnType": "void", "parameterTypes": ["void*", "void*", "int"]},
+      {"returnType": "void", "parameterTypes": ["void*", "void*", "long long", "int"]},
+      {"returnType": "void", "parameterTypes": ["void*", "void*", "long long", "long long", "long long", "void*", "long long"]},
+      {"returnType": "void", "parameterTypes": ["void*", "void*", "long long", "long long", "long long"]},
+      {"returnType": "void", "parameterTypes": ["void*", "void*", "long long"]},
+      {"returnType": "void", "parameterTypes": ["void*", "void*", "struct(double, double)"]},
+      {"returnType": "void", "parameterTypes": ["void*", "void*", "struct(double, double, double, double)"]},
+      {"returnType": "void", "parameterTypes": ["void*", "void*", "struct(double, double, double, double, double, double)"]},
+      {"returnType": "void", "parameterTypes": ["void*", "void*", "struct(long long, long long, long long, long long)"]},
+      {"returnType": "void", "parameterTypes": ["void*", "void*", "struct(struct(double, double), struct(double, double))", "char"]},
+      {"returnType": "void", "parameterTypes": ["void*", "void*", "struct(struct(double, double), struct(double, double))", "void*"]},
+      {"returnType": "void", "parameterTypes": ["void*", "void*", "struct(struct(double, double), struct(double, double))"]},
+      {"returnType": "void", "parameterTypes": ["void*", "void*", "void*", "char"]},
+      {"returnType": "void", "parameterTypes": ["void*", "void*", "void*", "int", "int", "void*"]},
+      {"returnType": "void", "parameterTypes": ["void*", "void*", "void*", "int"]},
+      {"returnType": "void", "parameterTypes": ["void*", "void*", "void*", "long long", "long long", "long long", "struct(long long, long long, long long)", "void*", "long long", "long long", "struct(long long, long long, long long)"]},
+      {"returnType": "void", "parameterTypes": ["void*", "void*", "void*", "long long", "long long", "struct(long long, long long, long long)", "struct(long long, long long, long long)", "void*", "long long", "long long", "long long"]},
+      {"returnType": "void", "parameterTypes": ["void*", "void*", "void*", "long long", "long long"]},
+      {"returnType": "void", "parameterTypes": ["void*", "void*", "void*", "long long"]},
+      {"returnType": "void", "parameterTypes": ["void*", "void*", "void*", "void*", "void*", "void*"]},
+      {"returnType": "void", "parameterTypes": ["void*", "void*", "void*", "void*", "void*"]},
+      {"returnType": "void", "parameterTypes": ["void*", "void*", "void*", "void*"]},
+      {"returnType": "void", "parameterTypes": ["void*", "void*", "void*"]},
+      {"returnType": "void", "parameterTypes": ["void*", "void*"]},
+      {"returnType": "void", "parameterTypes": ["void*"]},
+      {"returnType": "void", "parameterTypes": []},
+      {"returnType": "void*", "parameterTypes": ["int", "int", "int", "int", "void*"]},
+      {"returnType": "void*", "parameterTypes": ["int", "int", "int", "int"]},
+      {"returnType": "void*", "parameterTypes": ["int", "int"]},
+      {"returnType": "void*", "parameterTypes": ["int", "long long"]},
+      {"returnType": "void*", "parameterTypes": ["int", "void*", "int"]},
+      {"returnType": "void*", "parameterTypes": ["int", "void*", "void*", "int", "int", "int", "int", "int", "void*", "void*", "void*", "void*"]},
+      {"returnType": "void*", "parameterTypes": ["int", "void*", "void*"]},
+      {"returnType": "void*", "parameterTypes": ["int", "void*"]},
+      {"returnType": "void*", "parameterTypes": ["int"]},
+      {"returnType": "void*", "parameterTypes": ["long long", "long long", "long long", "long long", "long long", "void*", "int", "void*", "void*", "char", "int"]},
+      {"returnType": "void*", "parameterTypes": ["short", "int", "int"]},
+      {"returnType": "void*", "parameterTypes": ["struct(int, int)", "int"]},
+      {"returnType": "void*", "parameterTypes": ["struct(int, int)"]},
+      {"returnType": "void*", "parameterTypes": ["struct(struct(double, double), struct(double, double))", "int", "int", "int"]},
+      {"returnType": "void*", "parameterTypes": ["void*", "int", "int", "int"], "options": {"firstVariadicArg": 4}},
+      {"returnType": "void*", "parameterTypes": ["void*", "int", "int"]},
+      {"returnType": "void*", "parameterTypes": ["void*", "int", "struct(double, double)", "int"]},
+      {"returnType": "void*", "parameterTypes": ["void*", "int", "void*", "int", "int", "void*"]},
+      {"returnType": "void*", "parameterTypes": ["void*", "int", "void*", "void*"]},
+      {"returnType": "void*", "parameterTypes": ["void*", "int", "void*"]},
+      {"returnType": "void*", "parameterTypes": ["void*", "int"]},
+      {"returnType": "void*", "parameterTypes": ["void*", "long long", "int", "int", "int", "long long"]},
+      {"returnType": "void*", "parameterTypes": ["void*", "long long", "long long", "long long", "long long", "void*", "int"]},
+      {"returnType": "void*", "parameterTypes": ["void*", "long long", "void*"]},
+      {"returnType": "void*", "parameterTypes": ["void*", "short", "char"]},
+      {"returnType": "void*", "parameterTypes": ["void*", "void*", "double"]},
+      {"returnType": "void*", "parameterTypes": ["void*", "void*", "int", "int"]},
+      {"returnType": "void*", "parameterTypes": ["void*", "void*", "int", "void*", "int"]},
+      {"returnType": "void*", "parameterTypes": ["void*", "void*", "int", "void*", "void*", "int"]},
+      {"returnType": "void*", "parameterTypes": ["void*", "void*", "int"]},
+      {"returnType": "void*", "parameterTypes": ["void*", "void*", "long long", "long long"]},
+      {"returnType": "void*", "parameterTypes": ["void*", "void*", "long long", "struct(double, double)", "long long", "double", "long long", "void*", "short", "long long", "long long"]},
+      {"returnType": "void*", "parameterTypes": ["void*", "void*", "long long", "void*", "void*", "char"]},
+      {"returnType": "void*", "parameterTypes": ["void*", "void*", "long long"]},
+      {"returnType": "void*", "parameterTypes": ["void*", "void*", "struct(struct(double, double), struct(double, double))", "long long", "long long", "char"]},
+      {"returnType": "void*", "parameterTypes": ["void*", "void*", "struct(struct(double, double), struct(double, double))", "long long", "void*", "void*"]},
+      {"returnType": "void*", "parameterTypes": ["void*", "void*", "struct(struct(double, double), struct(double, double))"]},
+      {"returnType": "void*", "parameterTypes": ["void*", "void*", "void*", "int", "void*"]},
+      {"returnType": "void*", "parameterTypes": ["void*", "void*", "void*", "long long"]},
+      {"returnType": "void*", "parameterTypes": ["void*", "void*", "void*", "struct(double, double)"]},
+      {"returnType": "void*", "parameterTypes": ["void*", "void*", "void*", "void*", "void*", "int"]},
+      {"returnType": "void*", "parameterTypes": ["void*", "void*", "void*", "void*", "void*"]},
+      {"returnType": "void*", "parameterTypes": ["void*", "void*", "void*", "void*"]},
+      {"returnType": "void*", "parameterTypes": ["void*", "void*", "void*"]},
+      {"returnType": "void*", "parameterTypes": ["void*", "void*"]},
+      {"returnType": "void*", "parameterTypes": ["void*"]},
+      {"returnType": "void*", "parameterTypes": []}
+    ],
+    "upcalls": [
+      {"returnType": "char", "parameterTypes": ["void*", "void*", "void*"]},
+      {"returnType": "char", "parameterTypes": ["void*", "void*"]},
+      {"returnType": "int", "parameterTypes": ["void*", "double", "double", "void*"]},
+      {"returnType": "int", "parameterTypes": ["void*", "double"]},
+      {"returnType": "int", "parameterTypes": ["void*", "int", "int", "int"]},
+      {"returnType": "int", "parameterTypes": ["void*", "int", "int"]},
+      {"returnType": "int", "parameterTypes": ["void*", "int", "struct(int, int)", "void*"]},
+      {"returnType": "int", "parameterTypes": ["void*", "int", "void*"]},
+      {"returnType": "int", "parameterTypes": ["void*", "int"]},
+      {"returnType": "int", "parameterTypes": ["void*", "void*", "int", "struct(int, int)", "void*"]},
+      {"returnType": "int", "parameterTypes": ["void*", "void*", "int", "struct(int, int, int, int)", "void*"]},
+      {"returnType": "int", "parameterTypes": ["void*", "void*", "int", "void*", "void*"]},
+      {"returnType": "int", "parameterTypes": ["void*", "void*", "void*", "int"]},
+      {"returnType": "int", "parameterTypes": ["void*", "void*", "void*", "long long"]},
+      {"returnType": "int", "parameterTypes": ["void*", "void*", "void*"]},
+      {"returnType": "int", "parameterTypes": ["void*", "void*"]},
+      {"returnType": "int", "parameterTypes": ["void*"]},
+      {"returnType": "long long", "parameterTypes": ["void*", "int", "long long", "long long"]},
+      {"returnType": "long long", "parameterTypes": ["void*", "void*", "struct(double, double)"]},
+      {"returnType": "long long", "parameterTypes": ["void*", "void*", "void*", "long long"]},
+      {"returnType": "long long", "parameterTypes": ["void*", "void*", "void*"]},
+      {"returnType": "struct(long long, long long)", "parameterTypes": ["void*", "void*"]},
+      {"returnType": "struct(struct(double, double), struct(double, double))", "parameterTypes": ["void*", "void*", "struct(long long, long long)", "void*"]},
+      {"returnType": "struct(struct(double, double), struct(double, double))", "parameterTypes": ["void*", "void*"]},
+      {"returnType": "void", "parameterTypes": ["void*", "long long"]},
+      {"returnType": "void", "parameterTypes": ["void*", "void*", "char"]},
+      {"returnType": "void", "parameterTypes": ["void*", "void*", "void*", "struct(double, double)", "long long"]},
+      {"returnType": "void", "parameterTypes": ["void*", "void*", "void*", "struct(long long, long long)", "struct(long long, long long)"]},
+      {"returnType": "void", "parameterTypes": ["void*", "void*", "void*", "struct(long long, long long)"]},
+      {"returnType": "void", "parameterTypes": ["void*", "void*", "void*"]},
+      {"returnType": "void", "parameterTypes": ["void*", "void*"]},
+      {"returnType": "void", "parameterTypes": ["void*"]},
+      {"returnType": "void*", "parameterTypes": ["void*", "void*", "long long"]},
+      {"returnType": "void*", "parameterTypes": ["void*", "void*", "struct(double, double)"]},
+      {"returnType": "void*", "parameterTypes": ["void*", "void*", "struct(long long, long long)", "void*"]},
+      {"returnType": "void*", "parameterTypes": ["void*", "void*", "void*", "long long", "long long"]},
+      {"returnType": "void*", "parameterTypes": ["void*", "void*"]}
+    ]
+  }
+}
