@@ -486,7 +486,7 @@ public class Scene implements EventTarget {
                                             while ((rootWindow != null) && (rootWindow instanceof PopupWindow)) {
                                                 rootWindow = ((PopupWindow)rootWindow).getOwnerWindow();
                                             }
-                                            if (rootWindow != null) {
+                                            if (rootWindow != null && rootWindow.getScene() != null) {
                                                 return rootWindow.getScene().getInputMethodStateManager();
                                             }
                                             return null;
@@ -2384,7 +2384,11 @@ public class Scene implements EventTarget {
         // This needs to be done before the focus owner is switched as it
         // generates event that needs to be delivered to the old focus owner.
         if (focusOwner.oldFocusOwner != null) {
-            getInputMethodStateManager().focusOwnerWillChangeForScene(this);
+            // A popup can move focus before it is attached to its owner.
+            InputMethodStateManager manager = getInputMethodStateManager();
+            if (manager != null) {
+                manager.focusOwnerWillChangeForScene(this);
+            }
         }
 
         // Store the current focusVisible state of the focus owner in case it needs to be
@@ -4400,7 +4404,8 @@ public class Scene implements EventTarget {
         }
 
         private InputMethodRequests getClientRequests() {
-            return getInputMethodStateManager().getInputMethodRequests();
+            InputMethodStateManager manager = getInputMethodStateManager();
+            return manager == null ? null : manager.getInputMethodRequests();
         }
     }
 

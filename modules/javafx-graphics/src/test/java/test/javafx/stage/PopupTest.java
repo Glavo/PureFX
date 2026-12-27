@@ -95,6 +95,18 @@ public class PopupTest {
     }
 
     @Test
+    public void testFocusChangeBeforeOwnerIsSet() {
+        Popup popup = new Popup();
+        Rectangle first = new Rectangle(10, 10);
+        Rectangle second = new Rectangle(10, 10);
+        popup.getContent().addAll(first, second);
+        first.requestFocus();
+        assertEquals(first, popup.getScene().getFocusOwner());
+        second.requestFocus();
+        assertEquals(second, popup.getScene().getFocusOwner());
+    }
+
+    @Test
     public void testShow() {
         // test showing popup with visible parent
         Popup p1 = new Popup();
