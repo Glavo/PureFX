@@ -30,12 +30,6 @@
  * as well as APIs for animation, css, concurrency, geometry, printing, and
  * windowing.
  *
- * <p><b>Note:</b> The JavaFX classes must be loaded from a set of
- * named {@code javafx.*} modules on the <em>module path</em>.
- * Loading the JavaFX classes from the classpath is not supported.
- * See {@link javafx.application.Platform#startup(Runnable) Platform.startup}
- * for more information.
- *
  * @moduleGraph
  * @since 9
  */
@@ -44,6 +38,8 @@ module javafx.graphics {
     requires java.xml;
 
     requires transitive javafx.base;
+
+    uses org.glavo.purefx.internal.glass.PurePlatformProvider;
 
     exports javafx.animation;
     exports javafx.application;
@@ -68,9 +64,6 @@ module javafx.graphics {
     exports com.sun.glass.ui to
         javafx.media,
         javafx.swing,
-        javafx.web;
-    exports com.sun.glass.utils to
-        javafx.media,
         javafx.web;
     exports com.sun.javafx.application to
         java.base,

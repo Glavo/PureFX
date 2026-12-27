@@ -92,7 +92,6 @@ public abstract class Application {
     private boolean initialActiveEventReceived = false;
     private String initialOpenedFiles[] = null;
 
-    private static boolean loaded = false;
     private static Application application;
     private static Thread eventThread;
     private static final boolean disableThreadChecks = ((Supplier<Boolean>) () -> {
@@ -100,22 +99,6 @@ public abstract class Application {
                     System.getProperty("glass.disableThreadChecks", "false");
             return "true".equalsIgnoreCase(str);
     }).get();
-
-    // May be called on any thread.
-    protected static synchronized void loadNativeLibrary(final String libname) {
-        // load the native library of the specified libname.
-        // the platform default by convention is "glass", all others should have a suffix, ie glass-x11
-        if (!loaded) {
-            com.sun.glass.utils.NativeLibLoader.loadLibrary(libname);
-            loaded = true;
-        }
-    }
-
-    // May be called on any thread.
-    protected static synchronized void loadNativeLibrary() {
-        // use the "platform default" name of "glass"
-        loadNativeLibrary("glass");
-    }
 
     private static volatile Map deviceDetails = null;
 

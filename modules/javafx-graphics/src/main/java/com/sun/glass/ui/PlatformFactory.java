@@ -24,7 +24,7 @@
  */
 package com.sun.glass.ui;
 
-import java.util.Locale;
+import org.glavo.purefx.internal.glass.PurePlatformRegistry;
 
 import com.sun.glass.ui.delegate.ClipboardDelegate;
 import com.sun.glass.ui.delegate.MenuBarDelegate;
@@ -35,16 +35,7 @@ public abstract class PlatformFactory {
     private static PlatformFactory instance;
     public static synchronized PlatformFactory getPlatformFactory() {
         if (instance == null) {
-            try {
-                String platform = Platform.determinePlatform();
-                String factory = "com.sun.glass.ui." +  platform.toLowerCase(Locale.ROOT) + "."+ platform + "PlatformFactory";
-                // System.out.println("Loading Glass Factory " + factory);
-                Class c = Class.forName(factory);
-                instance = (PlatformFactory) c.getDeclaredConstructor().newInstance();
-            } catch (Exception e) {
-                e.printStackTrace();
-                System.out.println("Failed to load Glass factory class");
-            }
+            instance = PurePlatformRegistry.create(Platform.determinePlatform());
         }
         return instance;
     }
