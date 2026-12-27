@@ -28,6 +28,7 @@ import com.sun.javafx.scene.text.TextSpan;
 import com.sun.javafx.text.GlyphLayout;
 import com.sun.javafx.text.GlyphLayoutManager;
 import com.sun.javafx.text.PrismTextLayout;
+import com.sun.javafx.text.ScriptMapper;
 import com.sun.javafx.text.TextRun;
 import java.text.Bidi;
 import java.util.BitSet;
@@ -97,29 +98,40 @@ public final class PureGlyphLayout extends GlyphLayout {
                 continue;
             }
             var fonts = new Faces(font.getFontResource());
+            // System fonts without requested features use Prism's nominal advances for simple text.
+            boolean shapeFont = font.getFeatures() != 0 || font.getFontResource().isEmbeddedFont();
+            boolean complex = false;
             int script = DEFAULT_SCRIPT;
             int slot = -1;
             byte level = 0;
             for (int p = start; p < end;) {
-                int cp = text.codePointAt(p);
+                int cp = Character.codePointAt(chars, p, end);
                 int next = Math.min(end, GraphemeBreaker.nextBoundary(text, p));
                 byte currentLevel = bidi.levelAt(p);
                 boolean delimiter = cp == '\r' || cp == '\n' || cp == '\t';
                 if (Character.isIdeographic(cp)) flags |= FLAGS_HAS_CJK;
                 int tag = UnicodeProperties.openTypeScriptTag(cp).value();
-                int currentSlot = delimiter ? 0 : fonts.slot(text, p, next, (currentLevel & 1) != 0);
                 // Prism chooses a color renderer based on the first glyph in the run.
                 boolean emoji = UnicodeProperties.isEmojiPresentation(cp) || UnicodeProperties.isExtendedPictographic(cp)
                         || (next > p + 1 && text.charAt(next - 1) == 0x20e3);
+                boolean shape = !delimiter && (shapeFont || emoji || (currentLevel & 1) != 0
+                        || ScriptMapper.isComplexCharCode(cp) || next - p > Character.charCount(cp));
+                // Simple runs use the composite mapper, including its per-glyph fallback slots.
+                int currentSlot = shape ? fonts.slot(text, p, next, (currentLevel & 1) != 0) : 0;
                 if (p > start && (delimiter || emoji || level != currentLevel || slot != currentSlot
                         || script != DEFAULT_SCRIPT && tag != DEFAULT_SCRIPT && tag != script)) {
-                    layout.addTextRun(new TextRun(start, p - start, level, true, script, span, slot, false));
+                    layout.addTextRun(new TextRun(start, p - start, level, complex, script, span, slot, false));
+                    complex = false;
                     start = p;
                     script = DEFAULT_SCRIPT;
                 }
                 slot = currentSlot;
                 level = currentLevel;
                 if (tag != DEFAULT_SCRIPT) script = tag;
+                if (shape) {
+                    complex = true;
+                    flags |= FLAGS_HAS_COMPLEX;
+                }
                 if (delimiter || emoji) {
                     var run = new TextRun(p, next - p, level, !delimiter, script, span, slot, false);
                     if (cp == '\t') {
@@ -130,19 +142,19 @@ public final class PureGlyphLayout extends GlyphLayout {
                     }
                     layout.addTextRun(run);
                     start = next;
+                    complex = false;
                     script = DEFAULT_SCRIPT;
                 }
                 p = next;
             }
             if (start < end) {
-                layout.addTextRun(new TextRun(start, end - start, level, true, script, span, slot, false));
+                layout.addTextRun(new TextRun(start, end - start, level, complex, script, span, slot, false));
             }
         }
         if (text.isEmpty() || text.endsWith("\r") || text.endsWith("\n")) {
             layout.addTextRun(new TextRun(end, 0, (byte) 0, false, 0, span, 0, false));
         }
-        // Even Latin text may need contextual substitutions, ligatures and kerning.
-        return flags | FLAGS_ANALYSIS_VALID | FLAGS_HAS_COMPLEX;
+        return flags | FLAGS_ANALYSIS_VALID;
     }
 
     private static FontEntry entry(FontResource resource, int slot) {
