@@ -59,7 +59,7 @@ PureFX/
 │   ├── javafx-controls/          # JPMS: javafx.controls
 │   ├── javafx-fxml/              # JPMS: javafx.fxml
 │   ├── javafx-swing/             # JPMS: javafx.swing
-│   ├── javafx-swt/               # Non-JPMS / automatic-module compatible SWT bridge
+│   ├── javafx-swt/               # Modular bridge to the host SWT class path
 │   ├── jfx-incubator-input/      # JPMS: jfx.incubator.input
 │   ├── jfx-incubator-richtext/   # JPMS: jfx.incubator.richtext
 │   └── purefx-bom/               # Gradle/Maven BOM + optional upstream substitution metadata
@@ -79,7 +79,7 @@ PureFX/
 - **Pure Java Gradle 9 Build**: No MSVC, Xcode, GCC, CMake, Ninja, `fxc.exe`, `xcrun metal`, or `glslang` needed on build machines. Any host OS with JDK 25 produces byte-identical, platform-independent outputs.
 - **Configuration Cache Clean**: Every build, shader-generation, test, `jmod`, and SDK packaging task must pass `./gradlew check --configuration-cache`.
 - **Standard JAR + JPMS Duality**:
-  - Every published module (except `javafx-swt`, matching Eclipse SWT's non-modular ecosystem) includes a valid `module-info.java`.
+  - Every published Java module includes a valid `module-info.java`.
   - PureFX relaxes unnecessary classpath restrictions so applications can run on **either** the module path or the classpath without artificial launch blockers, while still fully supporting `jlink` and named-module execution.
 - **Native Access Boundary**: All FFM downcall/upcall and `MemorySegment.reinterpret` usage is encapsulated inside `javafx.graphics` (specifically non-exported internal packages `org.glavo.purefx.internal.ffi.*`, `org.glavo.purefx.internal.glass.*`, and `org.glavo.purefx.internal.prism.hal.*`). On Java 25+, users should pass `--enable-native-access=javafx.graphics` (or `--enable-native-access=ALL-UNNAMED` on the classpath) to avoid restricted-method warnings.
 

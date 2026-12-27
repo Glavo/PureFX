@@ -15,7 +15,7 @@ PureFX collapses this into **two clean Prism pipelines** sharing a common resour
 │  JavaFX SceneGraph (NGNode, QuantumToolkit, Canvas, Decora Effects, 3D) │
 ├───────────────────────────────────┬─────────────────────────────────────┤
 │  PureGpuPipeline (Hardware)       │  PureSWPipeline (Software Fallback) │
-│  BaseShaderContext / Graphics     │  Tiled Pure-Java 2D + Optional 3D   │
+│  BaseShaderContext / Graphics     │  Tiled Pure-Java 2D + Phong 3D     │
 │  Unified 2D + Decora + 3D Phong   │  Sparse Strips + Damage Coalescing  │
 ├───────────────────────────────────┼─────────────────────────────────────┤
 │  Modernized JSL -> Pure Shader IR │  Pure-Java Decora (JSW + Fast Paths)│
@@ -89,12 +89,10 @@ The internal SPI lives in `org.glavo.purefx.internal.prism.hal`.
 
 ### 3.2 Backend Selection & Fallback Order
 
-Phase 2B defaults to `sw`. Use `-Dprism.order=gl` or `-Dprism.order=gles`
-to try an accelerated backend with software fallback. See the
-[verification results](phase-2b-baseline.md) for platform support and test commands.
-
-The following table describes the intended automatic selection order after
-the remaining HALs are available.
+PureFX chooses a backend from the active Glass host and pointer width.
+Use `-Dprism.order=sw` for software or an ordered list such as
+`-Dprism.order=vk,gl,sw`. A single native GPU choice also tries GL before
+software fallback. See the [verification results](phase-3-baseline.md).
 
 | Platform | Primary | Secondary | Fallback |
 | :--- | :--- | :--- | :--- |
@@ -122,8 +120,8 @@ the remaining HALs are available.
 
 #### Metal (`pure-gpu-metal`)
 - Direct FFM Objective-C runtime calls into `Metal.framework` and `QuartzCore.framework` (`CAMetalLayer`).
-- Compiles MSL source at runtime via `newLibraryWithSource:options:error:` (zero `xcrun metal` build dependency) and caches compiled `MTLRenderPipelineState` objects; optionally leverages `MTLBinaryArchive` on macOS 11+.
-- Feature-gates APIs introduced after macOS 10.11 (e.g., `displaySyncEnabled` on 10.13+, `MTLBinaryArchive` on 11+) via `respondsToSelector:` so macOS 10.11–10.15 remain functional.
+- Compiles MSL source at runtime via `newLibraryWithSource:options:error:` (zero `xcrun metal` build dependency) and caches compiled `MTLRenderPipelineState` objects in memory.
+- Checks optional selectors via `respondsToSelector:`. Older macOS releases require a compatible JDK and hardware.
 
 #### Unified OpenGL 3.3 Core & OpenGL ES 3.0 (`pure-gpu-gl`)
 - **Single Shared Driver**: OpenGL 3.3 Core and OpenGL ES 3.0 share ~90% of command recording (VAO, UBO, FBO, instanced draws, blend/scissor, `glTexSubImage2D`), differing only in shader headers (`#version 330 core` vs `#version 300 es`), minor texture swizzle/format details, and context bootstrap.
@@ -159,8 +157,9 @@ Instead of porting upstream's slow, single-threaded C Pisces implementation (`na
 6. **Decora Software Effects**:
    - Uses `jslc`'s pure-Java `JSW` effect peers out of the box for 100% functional parity with all `javafx.scene.effect.*` nodes.
    - Replaces the hottest effect peers (`BoxBlur`, `GaussianBlur`, `DropShadow`, `InnerShadow`, `ColorAdjust`) with separable, tile-parallel, allocation-free Java implementations (optionally leveraging Java 25 auto-vectorizable loops).
-7. **Software 3D Support (Staged)**:
-   - Initially `PureSWPipeline.is3DSupported()` may mirror upstream `SWPipeline` (`false`) to reach Phase 1 rapidly; later stages can enable a tiled 64 × 64 pure-Java Z-buffer 3D rasterizer (adapted from `oruto-3d`'s `Software3dRasterizer`) so JavaFX 3D `MeshView`/`PhongMaterial` works even on headless servers and GPU-less VMs.
+7. **Software 3D**
+   - `PureSWPipeline` rasterizes depth-tested triangles in 64 × 64 tiles. Meshes use perspective-correct interpolation and Blinn–Phong shading. Translucent triangles are sorted back to front and read the depth buffer without writing to it.
+   - The software pipeline supports headless 3D snapshots with single-sample rendering. Intersecting translucent surfaces can expose the limits of triangle sorting.
 
 ---
 
