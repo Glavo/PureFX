@@ -32,7 +32,10 @@ tasks.test {
     jvmArgumentProviders.add(architectureInputs)
 }
 
-val smoke = sourceSets.create("smoke")
+val smoke = sourceSets.create("smoke") {
+    resources.srcDir(rootProject.layout.projectDirectory.dir("modules/javafx-graphics/src/test/resources"))
+    resources.include("test/org/glavo/purefx/font/slice.ttf", "test/com/sun/javafx/iio/jpeg/prog.jpg")
+}
 val smokeModules = listOf("javafx.base", "javafx.graphics", "javafx.controls", "javafx.fxml")
 dependencies {
     for (module in smokeModules) {
@@ -61,7 +64,7 @@ tasks.register<Exec>("headlessSmoke") {
     dependsOn(linkHeadless, smoke.classesTaskName)
     timeout.set(Duration.ofSeconds(45))
     commandLine(runtime.get().file("bin/java$suffix").asFile, "-Dglass.platform=headless",
-        "-Dprism.order=sw", "-cp", smoke.output.classesDirs.asPath, "HeadlessSmoke")
+        "-Dprism.order=sw", "-cp", smoke.output.asPath, "HeadlessSmoke")
 }
 
 tasks.register<JavaExec>("classpathSmoke") {
