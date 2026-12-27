@@ -30,17 +30,33 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class PipelineOrderTest {
     @Test
     void platformDefaults() {
-        assertEquals(List.of("d3d11", "vk", "gl", "sw"), PurePipelineRegistry.order("win32", 8, null));
+        assertEquals(List.of("d3d11", "gl", "sw"), PurePipelineRegistry.order("win32", 8, null));
         assertEquals(List.of("gl", "d3d11", "sw"), PurePipelineRegistry.order("win32", 4, null));
         assertEquals(List.of("vk", "gl", "gles", "sw"), PurePipelineRegistry.order("xdg", 8, null));
         assertEquals(List.of("mtl", "gl", "sw"), PurePipelineRegistry.order("macos", 8, null));
-        assertEquals(List.of("sw"), PurePipelineRegistry.order("headless", 8, null));
+        assertEquals(List.of("sw"), PurePipelineRegistry.order("Headless", 8, null));
+        assertEquals(List.of("sw"), PurePipelineRegistry.order("headless", 4, null));
     }
 
     @Test
-    void explicitOrder() {
-        assertEquals(List.of("sw"), PurePipelineRegistry.order("win32", 8, "sw"));
-        assertEquals(List.of("vk", "gl", "sw"), PurePipelineRegistry.order("win32", 8, " VK,gl, GL, "));
-        assertEquals(List.of("mtl", "gl", "sw"), PurePipelineRegistry.order("macos", 8, "mtl"));
+    void explicitOrderDoesNotAppendFallbacks() {
+        for (String name : List.of("d3d11", "vk", "mtl", "gl", "gles", "sw")) {
+            assertEquals(List.of(name), PurePipelineRegistry.order(name));
+        }
+        assertEquals(List.of("vk", "gl"), PurePipelineRegistry.order(" VK,gl, GL, "));
+        assertEquals(List.of(), PurePipelineRegistry.order(" ,unknown, "));
+        assertEquals(List.of(), PurePipelineRegistry.order(""));
+    }
+
+    @Test
+    void aliasesPreserveFirstOccurrence() {
+        assertEquals(List.of("d3d11", "sw"), PurePipelineRegistry.order(" D3D , sw "));
+        assertEquals(List.of("mtl", "gl", "gles", "sw"),
+                PurePipelineRegistry.parseOrder("mtl,es2,sw", false, false));
+        assertEquals(List.of("gl", "gles", "sw"), PurePipelineRegistry.parseOrder("es2,sw", false, false));
+        assertEquals(List.of("gles", "sw"), PurePipelineRegistry.parseOrder("es2,sw", true, false));
+        assertEquals(List.of("gl", "vk", "mtl", "d3d11", "sw"),
+                PurePipelineRegistry.order("OpenGL, Vulkan, gl, Metal, vk, D3D11, d3d, mtl, sw"));
+        assertEquals(List.of("sw"), PurePipelineRegistry.order("unknown, J2D, sw"));
     }
 }

@@ -69,13 +69,15 @@ If a third-party library pulls in `org.openjfx:javafx-*` transitively, rewrite i
 
 | Host | Default `prism.order` |
 | --- | --- |
-| Windows (x64 / ARM64) | `d3d11, vk, gl, sw` |
+| Windows (x64 / ARM64) | `d3d11, gl, sw` |
 | Windows (x86 with Encore JDK) | `gl, d3d11, sw` |
 | Linux / FreeBSD (Wayland / X11) | `vk, gl, gles, sw` |
 | macOS | `mtl, gl, sw` |
 | Headless | `sw` |
 
-Override selection with `-Dprism.order=vk,gl,sw` (or `-Dprism.order=sw`), add `-Dprism.verbose=true` to inspect backend probing, or run offscreen without a display server using `-Dglass.platform=headless -Dprism.order=sw`.
+An explicit `-Dprism.order` replaces the defaults. Include `sw` for software fallback, as in `-Dprism.order=d3d,sw` or `-Dprism.order=es2,sw`. See [backend selection](docs/rendering-and-shaders.md#32-backend-selection--fallback-order) for aliases and diagnostics.
+
+Use `-Dglass.platform=headless -Dprism.order=sw` to run offscreen without a display server.
 
 ## Documentation
 

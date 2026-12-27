@@ -20,12 +20,13 @@
 
 package org.glavo.purefx.internal.prism;
 
+import com.sun.javafx.PlatformUtil;
 import com.sun.prism.GraphicsPipeline;
+import org.glavo.purefx.internal.glass.PurePlatformRegistry;
 import org.glavo.purefx.internal.prism.gpu.PureGPUPipeline;
 import org.glavo.purefx.internal.prism.sw.PureSWPipeline;
-import org.glavo.purefx.internal.glass.PurePlatformRegistry;
 
-import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 
@@ -35,24 +36,49 @@ public final class PurePipelineRegistry {
 
     public static List<String> order(String override) {
         String platform = System.getProperty("glass.platform", PurePlatformRegistry.defaultPlatform());
-        return order(platform.toLowerCase(Locale.ROOT), PurePlatformRegistry.pointerSize(), override);
+        return order(platform, PurePlatformRegistry.pointerSize(), override);
     }
 
     public static List<String> order(String platform, long pointerSize, String override) {
-        if (override == null) {
-            return switch (platform) {
-                case "win32" -> pointerSize == 4 ? List.of("gl", "d3d11", "sw") : List.of("d3d11", "vk", "gl", "sw");
-                case "xdg" -> List.of("vk", "gl", "gles", "sw");
-                case "macos" -> List.of("mtl", "gl", "sw");
-                default -> List.of("sw");
-            };
+        if (override != null) {
+            boolean embedded = PlatformUtil.isEmbedded() || PlatformUtil.isAndroid() || PlatformUtil.isIOS();
+            return parseOrder(override, embedded, Boolean.getBoolean("prism.verbose"));
         }
-        var names = new java.util.ArrayList<>(Arrays.stream(override.split(","))
-                .map(String::strip).filter(name -> !name.isEmpty())
-                .map(name -> name.toLowerCase(Locale.ROOT)).distinct().toList());
-        if (names.size() == 1 && List.of("d3d11", "vk", "mtl").contains(names.getFirst())) names.add("gl");
-        if (!names.contains("sw") && (names.contains("gl") || names.contains("gles")
-                || names.contains("d3d11") || names.contains("vk") || names.contains("mtl"))) names.add("sw");
+        return switch (platform.toLowerCase(Locale.ROOT)) {
+            case "win32" -> pointerSize == 4 ? List.of("gl", "d3d11", "sw") : List.of("d3d11", "gl", "sw");
+            case "xdg" -> List.of("vk", "gl", "gles", "sw");
+            case "macos" -> List.of("mtl", "gl", "sw");
+            default -> List.of("sw");
+        };
+    }
+
+    /// Expands aliases in place. An explicit order never inherits the host defaults.
+    public static List<String> parseOrder(String override, boolean embedded, boolean verbose) {
+        var names = new LinkedHashSet<String>();
+        for (String token : override.split(",")) {
+            String name = token.strip().toLowerCase(Locale.ROOT);
+            if (name.isEmpty()) continue;
+            List<String> targets = switch (name) {
+                case "d3d11", "vk", "mtl", "gl", "gles", "sw" -> List.of(name);
+                case "d3d" -> List.of("d3d11");
+                case "vulkan" -> List.of("vk");
+                case "metal" -> List.of("mtl");
+                case "opengl" -> List.of("gl");
+                case "es2" -> embedded ? List.of("gles") : List.of("gl", "gles");
+                case "j2d" -> {
+                    System.err.println("WARNING: Ignoring the obsolete prism-j2d pipeline. Use -Dprism.order=sw instead.");
+                    yield List.of();
+                }
+                default -> {
+                    if (verbose) System.out.println("Ignoring unknown Prism pipeline: " + name);
+                    yield List.of();
+                }
+            };
+            if (verbose && !targets.isEmpty() && !name.equals(targets.getFirst())) {
+                System.out.println("Prism pipeline alias: " + name + " -> " + String.join(", ", targets));
+            }
+            names.addAll(targets);
+        }
         return List.copyOf(names);
     }
 

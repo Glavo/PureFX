@@ -253,11 +253,8 @@ public final class PrismSettings {
         poolDebug = getBoolean(systemProperties, "prism.pooldebug", false);
 
         if (verbose) {
-            System.out.print("Prism pipeline init order: ");
-            for (String s : tryOrder) {
-                System.out.print(s+" ");
-            }
-            System.out.println("");
+            System.out.println("Prism pipeline init order: " + String.join(", ", tryOrder));
+            if (noFallback) System.out.println("Prism toolkit fallback disabled");
             if (rOrder != null) {
                 System.out.println("Requested rasterizer preference order: "+rOrder);
             }

@@ -1,8 +1,8 @@
 # Phase 2B verification
 
-Software rendering remains the default. Use `-Dprism.order=gl` for OpenGL
-3.3 Core or `-Dprism.order=gles` for OpenGL ES 3.0 on EGL. Prism appends
-`sw` when either backend is requested without an explicit software fallback.
+Phase 2B used software rendering by default. For current [backend selection](rendering-and-shaders.md#32-backend-selection--fallback-order),
+use `-Dprism.order=gl` for OpenGL 3.3 Core or `-Dprism.order=gles` for
+OpenGL ES 3.0 on EGL. Append `,sw` to allow software fallback.
 For a modular application, pass `--enable-native-access=javafx.graphics`.
 Class path applications use `--enable-native-access=ALL-UNNAMED`.
 Use `-Dprism.verbose=true` to check the selected pipeline, renderer and version.

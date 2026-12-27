@@ -195,6 +195,9 @@ public abstract class GraphicsPipeline {
                                             installedPipeline);
         }
         for (String name : PrismSettings.tryOrder) {
+            if (PrismSettings.verbose) {
+                System.out.println("Trying Prism pipeline: " + name);
+            }
             GraphicsPipeline pipeline = PurePipelineRegistry.create(name);
             if (pipeline == null) {
                 if (PrismSettings.verbose) {
@@ -210,9 +213,13 @@ public abstract class GraphicsPipeline {
                     installedPipeline = pipeline;
                     return pipeline;
                 }
+                if (PrismSettings.verbose) {
+                    System.out.println("Prism pipeline declined initialization: " + name);
+                }
             } catch (RuntimeException | LinkageError ex) {
                 if (PrismSettings.verbose) {
-                    ex.printStackTrace();
+                    System.out.println("Failed to initialize Prism pipeline " + name + ": " + ex);
+                    if (PrismSettings.debug) ex.printStackTrace();
                 }
             }
             pipeline.dispose();

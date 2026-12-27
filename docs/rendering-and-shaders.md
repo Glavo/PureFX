@@ -89,21 +89,36 @@ The internal SPI lives in `org.glavo.purefx.internal.prism.hal`.
 
 ### 3.2 Backend Selection & Fallback Order
 
-PureFX chooses a backend from the active Glass host and pointer width.
-Use `-Dprism.order=sw` for software or an ordered list such as
-`-Dprism.order=vk,gl,sw`. A single native GPU choice also tries GL before
-software fallback. See the [verification results](phase-3-baseline.md).
+When `prism.order` is unset, PureFX selects the default order by Glass host and pointer width.
+An explicit list replaces the defaults. For example, `-Dprism.order=vk` requires Vulkan,
+while `-Dprism.order=vk,gl,sw` allows OpenGL and software fallback.
+See the [verification results](phase-3-baseline.md).
 
 | Platform | Primary | Secondary | Fallback |
 | :--- | :--- | :--- | :--- |
-| **Windows x64 / ARM64 (Vista SP2–Win11)** | `d3d11` | `vk`, `gl` (OpenGL 3.3 Core) | `sw` (GDI present) |
+| **Windows x64 / ARM64 (Vista SP2–Win11)** | `d3d11` | `gl` (OpenGL 3.3 Core) | `sw` (GDI present) |
 | **Windows x86 (WinXP–Win11, Encore JDK)** | `gl` (OpenGL 3.3 Core if driver supports) | `d3d11` (Vista SP2+ only, optional) | `sw` (GDI present) |
 | **Windows x86 (Non-Encore JDK)** | *(Headless platform only)* | — | `sw` (offscreen) |
 | **Linux / FreeBSD (XDG Wayland / X11)** | `vk` | `gl` (GL 3.3) / `gles` (GLES 3.0) | `sw` (SHM / XCB putImage) |
-| **macOS 10.11+ (ARM64 / x64)** | `mtl` | `gl` (OpenGL 3.3 Core) | `sw` (`CALayer` / `CGImage`) |
-| **macOS 10.9–10.10 (Pre-Metal x64)** | `gl` (OpenGL 3.3 Core) | — | `sw` (`CALayer` / `CGImage`) |
-| **Embedded / KMS / Future Android** | `gles` (GLES 3.0) | `vk` | `sw` |
+| **macOS** | `mtl` (Metal on 10.11+) | `gl` (OpenGL 3.3 Core) | `sw` (`CALayer` / `CGImage`) |
 | **Headless** | `sw` | — | — |
+
+Names are case-insensitive. Prism trims each comma-separated entry, expands aliases
+in place and tries each backend once, in order. Vulkan is opt-in on Windows.
+
+| Alias | Backends |
+| --- | --- |
+| `d3d` | `d3d11` |
+| `vulkan` | `vk` |
+| `metal` | `mtl` |
+| `opengl` | `gl` |
+| `es2` | `gl,gles` on desktops, `gles` on embedded platforms |
+
+Prism skips unknown entries and warns about the retired `j2d` pipeline.
+Use `-Dprism.verbose=true` to see alias expansion, ignored names, the resolved
+order, each attempt, the selected pipeline and GPU adapter details.
+As in OpenJFX, `-Dprism.noFallback=true` disables toolkit fallback after all
+candidates fail. It preserves every entry in `prism.order`, including an explicit `sw`.
 
 ### 3.3 Backend-Specific Implementation Notes
 
