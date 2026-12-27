@@ -46,7 +46,7 @@ This roadmap sequences PureFX into incremental, testable milestones so that ever
 **Objective**: Run real interactive desktop JavaFX applications across Windows, Linux (Wayland & X11), FreeBSD, and macOS with both software and first hardware GPU acceleration.
 
 ### Key Deliverables
-- **Modernized `purefx-jslc` + Pure-Java Shader IR**: Compiles all 73 JSL shaders and 3D Phong shaders into SPIR-V, HLSL SM 5.0, MSL, GLSL 330 Core, and ESSL 300 at build time.
+- **Modernized `purefx-jslc` + Pure-Java Shader IR**: Compiles all 62 JSL templates and 3D Phong shaders into SPIR-V, HLSL SM 5.0, MSL, GLSL 330 Core, and ESSL 300 at build time.
 - **Unified Hardware Prism Pipeline (`PureGpuPipeline`)**: Single `BaseShaderContext` / `BaseShaderFactory` / `BaseShaderGraphics` + 3D `MeshView` implementation talking to the internal `PureGpuHal` SPI.
 - **First GPU HAL — Unified OpenGL 3.3 Core / GLES 3.0 (`pure-gpu-gl`)**: Immediately enables hardware acceleration across Windows (including WinXP drivers supporting GL 3.3), Linux/FreeBSD (EGL/GLX), macOS (10.x+), and embedded GLES 3.0 targets.
 - **Desktop Glass Hosts (Zero-Bundle FFM)**:

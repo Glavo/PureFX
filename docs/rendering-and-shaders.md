@@ -45,7 +45,8 @@ Retaining `BaseShaderContext` / `BaseShaderFactory` / `BaseShaderGraphics` / `Me
 
 ### 2.1 The Problem with Upstream `jslc`
 
-OpenJFX relies on **73 JSL shaders** (32 in `jsl-prism` and 41 in `jsl-decora`) plus a small set of 3D Phong and pass-through vertex shaders. In upstream OpenJFX:
+The two OpenJFX shader directories contain 73 files, including 62 JSL templates
+and 11 generator or support files. The upstream compiler has several limitations.
 
 - `HLSLBackend` emits legacy **D3D9 Shader Model 3.0** (`sampler2D`, `tex2D`, no constant buffers), incompatible with D3D11 SM 5.0.
 - `GLSLBackend` emits legacy **GLSL 1.20** (`gl_TexCoord[0]`, `gl_FragColor`, `gl_Color`), incompatible with OpenGL 3.3 Core, OpenGL ES 3.0, and Vulkan.
@@ -56,15 +57,15 @@ OpenJFX relies on **73 JSL shaders** (32 in `jsl-prism` and 41 in `jsl-decora`) 
 PureFX replaces the legacy hardware backends of `jslc` with a single **JSL AST â†’ Pure-Java Shader IR** lowering pass (adapted from `oruto-shader`), running entirely on JDK 25 during the Gradle build with **zero external shader compilers**:
 
 1. **Input**:
-   - All 73 upstream `.jsl` files (`jsl-prism` and `jsl-decora`).
+   - The 30 Prism and 32 Decora templates expand to 216 and 73 fragment shaders respectively.
    - Built-in 2D quad/passthrough vertex shader and 3D Phong vertex/fragment shader variants authored directly in the typed Java Shader IR.
 2. **Uniform & Binding Normalization**:
-   - Every JSL `param` is packed deterministically into a `std140`-validated uniform buffer layout (`PureShaderLayout`), generating static Java reflection/offset constants at build time (zero runtime string-based uniform lookup overhead).
+   - The build assigns integer parameter IDs and generates std140 byte offsets in `PureShaderLayout`. The GL driver resolves block and sampler names once at program setup.
    - Samplers are assigned sequential binding slots compatible across Vulkan descriptor sets, D3D11 SRV/Sampler registers, Metal texture/sampler indices, and GL texture units.
 3. **Generated Build Outputs** (bundled as classpath resources inside `javafx.graphics`):
-   - **Binary SPIR-V 1.1/1.3** (`.spv`) for Vulkan
-   - **HLSL SM 5.0** (`.hlsl`) for D3D11
-   - **MSL** (`.metal`) for Metal
+   - **Binary SPIR-V 1.3** (`.spv`) for Vulkan
+   - **HLSL SM 5.0** (`.hlsl5`) for D3D11
+   - **MSL** (`.msl`) for Metal
    - **GLSL 330 Core** (`.glsl330`) for OpenGL 3.3 Core
    - **ESSL 300** (`.essl300`) for OpenGL ES 3.0
    - **JSW Java classes** (for Decora software fallback)
@@ -76,19 +77,24 @@ PureFX replaces the legacy hardware backends of `jslc` with a single **JSL AST â
 
 ### 3.1 Minimal GPU HAL Contract
 
-All hardware backends implement a compact internal SPI (`org.glavo.purefx.internal.prism.hal`) exposing only what Prism needs:
+The internal SPI lives in `org.glavo.purefx.internal.prism.hal`.
 
-- Device/adapter probing (`GpuAdapterInfo`: vendor/device ID, integrated/discrete/software kind, max texture size, MSAA, 3D/LCD support)
-- Window `SwapChain` / `Surface` creation, resize, VSync pacing, and dirty-rect present
-- `GpuTexture` (2D textures & render targets: `BGRA8`/`RGBA8`/`R8`/depth-stencil, mipmaps, linear/nearest wrap/clamp)
-- `GpuBuffer` (dynamic vertex/index rings, `std140` uniform buffers)
-- `GpuPipeline` (shader module pair, vertex layout, blend/composite mode, depth/stencil/cull state)
-- Command recording (`RenderPass`, scissor/viewport, clear, draw indexed, copy/blit, readback for `snapshot`)
-- Explicit fence-tracked resource disposal (`ResourceLifecycleTracker`)
+- `PureGpuHalProvider` opens a device and exposes adapter details through `GpuAdapterInfo`.
+- `PureGpuSurface` handles window resizing, VSync and presentation with damage hints.
+- `PureGpuTexture` supports sampled images, render targets, depth and multisample resolve.
+- `PureGpuBuffer` provides vertex, index and uniform storage.
+- `PureGpuPipelineState` pairs shaders with a vertex layout.
+- `PureGpuCommandEncoder` controls render passes, scissor, viewport, blending, depth testing, culling, indexed drawing, blits and readback.
+- `ResourceLifecycleTracker` releases remaining resources in reverse order on the owning thread.
 
 ### 3.2 Backend Selection & Fallback Order
 
-Users can override via `-Dprism.order=...` (preserving familiar JavaFX tuning flags, e.g., `d3d11`, `vk`, `mtl`, `gl`, `gles`, `sw`). Default auto-selection order:
+Phase 2B defaults to `sw`. Use `-Dprism.order=gl` or `-Dprism.order=gles`
+to try an accelerated backend with software fallback. See the
+[verification results](phase-2b-baseline.md) for platform support and test commands.
+
+The following table describes the intended automatic selection order after
+the remaining HALs are available.
 
 | Platform | Primary | Secondary | Fallback |
 | :--- | :--- | :--- | :--- |
