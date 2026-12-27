@@ -195,10 +195,7 @@ public abstract class WebView2Engine implements WebViewEngine {
             var dir = a.allocateFrom(profile.toAbsolutePath().toString(), UTF_16LE);
             try (var handler = step("4e8a3389-c9d8-4bd2-b6b5-124fee6cc14d",
                     env -> createController(env, MemorySegment.ofAddress(hwnd)))) {
-                if (path.endsWith("WebView2Loader.dll"))
-                    check((int)call("ipppp", symbol(lib, "CreateCoreWebView2EnvironmentWithOptions"),
-                            NULL, dir, NULL, handler.self));
-                else check((int)call("ibippp", symbol(lib, "CreateWebViewEnvironmentWithOptionsInternal"),
+                check((int)call("ibippp", symbol(lib, "CreateWebViewEnvironmentWithOptionsInternal"),
                         (byte)1, 0, dir, NULL, handler.self));
             }
         } catch (IOException e) { close(); throw new IllegalStateException(e); }

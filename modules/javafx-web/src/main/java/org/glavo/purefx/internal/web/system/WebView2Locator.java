@@ -57,25 +57,7 @@ public final class WebView2Locator {
                 ? out.getString(0, UTF_16LE) : "";
     }
 
-    /// A standalone loader is usable only if it reports an installed browser runtime.
-    private static boolean hasRuntime(Path loader, Path system) {
-        if (!loader.isAbsolute() || !Files.isRegularFile(loader)) return false;
-        try (var arena = Arena.ofConfined()) {
-            var library = SymbolLookup.libraryLookup(loader, arena);
-            var version = symbol(library, "GetAvailableCoreWebView2BrowserVersionString");
-            var free = symbol(SymbolLookup.libraryLookup(system.resolve("ole32.dll"), arena), "CoTaskMemFree");
-            var out = arena.allocate(ADDRESS);
-            int result = (int) call("ipp", version, NULL, out);
-            var text = out.get(ADDRESS, 0);
-            if (text.address() == 0) return false;
-            call("vp", free, text);
-            return result >= 0;
-        } catch (IllegalArgumentException | UnsatisfiedLinkError ignored) {
-            return false;
-        }
-    }
-
-    /// Probes the registered runtime before considering an application-supplied loader.
+    /// Check the Edge Update registry and standard Evergreen installation roots.
     public static Path locateRuntime() {
         if (!System.getProperty("os.name").startsWith("Windows") || ADDRESS.byteSize() != 8) return null;
         String arch = System.getProperty("os.arch").equals("aarch64") ? "arm64" : "x64";
@@ -106,13 +88,21 @@ public final class WebView2Locator {
         } catch (IllegalArgumentException | UnsatisfiedLinkError ignored) {
             return null;
         }
-        for (var dir : System.getProperty("java.library.path", "").split(";")) {
-            if (dir.isBlank()) continue;
-            var loader = Path.of(dir, "WebView2Loader.dll");
-            if (hasRuntime(loader, system)) return loader;
+        for (String variable : List.of("ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA")) {
+            String folder = System.getenv(variable);
+            if (folder == null || folder.isBlank()) continue;
+            var dir = Path.of(folder, "Microsoft", "EdgeWebView", "Application");
+            if (!Files.isDirectory(dir)) continue;
+            try (var entries = Files.list(dir)) {
+                var runtime = entries.filter(Files::isDirectory)
+                        .filter(path -> path.getFileName().toString().matches("[0-9]+(\\.[0-9]+)*"))
+                        .sorted(java.util.Comparator.comparing((Path path) ->
+                                Runtime.Version.parse(path.getFileName().toString())).reversed())
+                        .map(path -> resolve(dir, path.getFileName().toString(), arch))
+                        .filter(java.util.Objects::nonNull).findFirst();
+                if (runtime.isPresent()) return runtime.get();
+            } catch (java.io.IOException | IllegalArgumentException ignored) {}
         }
-        return ProcessHandle.current().info().command().map(Path::of)
-                .map(path -> path.resolveSibling("WebView2Loader.dll"))
-                .filter(path -> hasRuntime(path, system)).orElse(null);
+        return null;
     }
 }

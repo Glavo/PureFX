@@ -23,7 +23,6 @@ package org.glavo.purefx.internal.web.system;
 import java.lang.foreign.*;
 import org.glavo.purefx.internal.web.WebViewHostCallbacks;
 import java.util.ArrayDeque;
-import java.util.List;
 import java.util.concurrent.locks.LockSupport;
 import static java.lang.foreign.MemorySegment.NULL;
 import static java.lang.foreign.ValueLayout.*;

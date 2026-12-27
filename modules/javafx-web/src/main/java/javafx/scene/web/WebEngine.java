@@ -294,7 +294,7 @@ public final class WebEngine {
         location.set(next.url());
         title.set(null);
         worker.begin();
-        if (browser != null || !provider.needsWindow()) start();
+        if (view == null || browser != null || !provider.needsWindow()) start();
     }
 
     private void start() {
@@ -318,7 +318,7 @@ public final class WebEngine {
         }
         File directory = getUserDataDirectory();
         var config = new WebViewConfig(directory == null ? null : directory.toPath(), getUserAgent(),
-                view != null && !view.getPageFill().isOpaque(), false, false);
+                view != null && (view.getPageFill() == null || !view.getPageFill().isOpaque()), false, false);
         var host = new Host();
         browser = provider.create(config, host);
         host.owner = browser;

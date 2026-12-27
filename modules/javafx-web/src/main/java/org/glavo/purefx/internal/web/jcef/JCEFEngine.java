@@ -46,6 +46,7 @@ final class JCEFEngine implements WebViewEngine {
     private static final String BROWSER = "browser.CefBrowser";
     private static final String ROUTER = "browser.CefMessageRouter";
     private static final String SHIM = """
+            window.resizeTo = (w,h) => window.purefx.postMessage("resize", w + "," + h);
             window.purefx = {postMessage(channel,payload) {
                 window.cefQuery({request:JSON.stringify({channel:String(channel),payload:String(payload)})});
             }};
@@ -59,6 +60,9 @@ final class JCEFEngine implements WebViewEngine {
     private volatile boolean closed;
     private boolean ready;
     private volatile boolean contextMenu = true;
+    private boolean javaScript = true;
+    private String userAgent;
+    private Object devTools;
     private volatile int width = 800, height = 600;
     private volatile float scale = 1;
     private volatile Point origin = new Point();
@@ -97,6 +101,7 @@ final class JCEFEngine implements WebViewEngine {
 
     JCEFEngine(WebViewConfig config, WebViewHostCallbacks host) {
         this.host = host;
+        userAgent = config.userAgent();
         pixels = new CEFPixels(host);
         client = call("CefApp", application(config), "createClient", NONE);
         try {
@@ -201,7 +206,7 @@ final class JCEFEngine implements WebViewEngine {
         loading = busy;
         var state = new WebViewState(url, title, busy, busy ? 0 : 1, false, false);
         fx(() -> {
-            if (!busy) execute(SHIM);
+            if (!busy && javaScript) execute(SHIM);
             host.onStateChanged(state);
         });
     }
@@ -240,8 +245,23 @@ final class JCEFEngine implements WebViewEngine {
         submit(() -> execute(WebViewBridgeScripts.dispatch(channel, payload)));
     }
 
+    private void command(String method, String parameters) {
+        if (devTools == null) devTools = call(BROWSER, browser, "getDevToolsClient", NONE);
+        call("browser.CefDevToolsClient", devTools, "executeDevToolsMethod",
+                new Class<?>[]{String.class, String.class}, method, parameters);
+    }
+
     @Override public void configure(boolean js, String agent, boolean menu, double zoom) {
         contextMenu = menu;
+        if (js != javaScript) {
+            javaScript = js;
+            submit(() -> command("Emulation.setScriptExecutionDisabled", "{\"value\":" + !js + "}"));
+        }
+        if (!Objects.equals(userAgent, agent)) {
+            userAgent = agent;
+            submit(() -> command("Emulation.setUserAgentOverride", "{\"userAgent\":"
+                    + WebViewBridgeScripts.escapeJsString(Objects.toString(agent, "")) + "}"));
+        }
         if (zoom > 0) submit(() -> call(BROWSER, browser, "setZoomLevel", new Class<?>[]{double.class},
                 Math.log(zoom) / Math.log(1.2)));
     }
@@ -319,6 +339,7 @@ final class JCEFEngine implements WebViewEngine {
         pixels.close();
         commands.clear();
         pending.values().forEach(f -> f.cancel(false));
+        if (devTools != null) call("browser.CefDevToolsClient", devTools, "close", NONE);
         call(BROWSER, browser, "close", new Class<?>[]{boolean.class}, true);
         call("CefClient", client, "dispose", NONE);
     }
