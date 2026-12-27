@@ -1,0 +1,278 @@
+/*
+ * Copyright (c) 2012, 2025, Oracle and/or its affiliates. All rights reserved.
+ * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
+ *
+ * This code is free software; you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License version 2 only, as
+ * published by the Free Software Foundation.  Oracle designates this
+ * particular file as subject to the "Classpath" exception as provided
+ * by Oracle in the LICENSE file that accompanied this code.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT
+ * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+ * FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+ * version 2 for more details (a copy is included in the LICENSE file that
+ * accompanied this code).
+ *
+ * You should have received a copy of the GNU General Public License version
+ * 2 along with this work; if not, write to the Free Software Foundation,
+ * Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA.
+ *
+ * Please contact Oracle, 500 Oracle Parkway, Redwood Shores, CA 94065 USA
+ * or visit www.oracle.com if you need additional information or have any
+ * questions.
+ */
+
+package test.util;
+
+import static org.junit.jupiter.api.Assertions.fail;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import javafx.application.Application;
+import javafx.application.Platform;
+import javafx.stage.Window;
+import org.junit.jupiter.api.Assertions;
+
+/**
+ * Utility methods for life-cycle testing
+ */
+public class Util {
+    /** Default startup timeout value in seconds */
+    public static final int STARTUP_TIMEOUT = 15;
+    /** Test timeout value in milliseconds */
+    public static final int TIMEOUT = 10000;
+
+    private static interface Future {
+        public abstract boolean await(long timeout, TimeUnit unit);
+    }
+
+    public static void throwError(Throwable testError) {
+        if (testError != null) {
+            if (testError instanceof Error) {
+                throw (Error)testError;
+            } else if (testError instanceof RuntimeException) {
+                throw (RuntimeException)testError;
+            } else {
+                fail(testError);
+            }
+        } else {
+            fail("Unexpected exception");
+        }
+    }
+
+    public static void sleep(long msec) {
+        try {
+            Thread.sleep(msec);
+        } catch (InterruptedException ex) {
+            fail(ex);
+        }
+    }
+
+    public static boolean await(final CountDownLatch latch) {
+        try {
+            return latch.await(TIMEOUT, TimeUnit.MILLISECONDS);
+        } catch (InterruptedException ex) {
+            throw new AssertionError(ex);
+        }
+    }
+
+    private static Future submit(final Runnable r, final CountDownLatch delayLatch) {
+        final Throwable[] testError = new Throwable[1];
+        final CountDownLatch latch = new CountDownLatch(1);
+
+        Platform.runLater(() -> {
+            try {
+                if (delayLatch != null) {
+                    delayLatch.await();
+                }
+                r.run();
+            } catch (Throwable th) {
+                testError[0] = th;
+            } finally {
+                latch.countDown();
+            }
+        });
+
+        Future future = (timeout, unit) -> {
+            try {
+                if (!latch.await(timeout, unit)) {
+                    return false;
+                }
+            } catch (InterruptedException ex) {
+                fail(ex);
+            }
+
+            if (testError[0] != null) {
+                if (testError[0] instanceof Error) {
+                    throw (Error)testError[0];
+                } else if (testError[0] instanceof RuntimeException) {
+                    throw (RuntimeException)testError[0];
+                } else {
+                    fail(testError[0].getCause());
+                }
+            }
+
+            return true;
+        };
+
+        return future;
+    }
+
+    public static void runAndWait(Runnable... runnables) {
+        runAndWait(false, runnables);
+    }
+
+    public static void runAndWait(boolean delay, Runnable... runnables) {
+        List<Future> futures = new ArrayList(runnables.length);
+        int i = 0;
+        CountDownLatch delayLatch = delay ? new CountDownLatch(1) : null;
+        for (Runnable r : runnables) {
+            futures.add(submit(r, delayLatch));
+        }
+        if (delayLatch != null) {
+            delayLatch.countDown();
+        }
+
+        int count = TIMEOUT / 100;
+        while (!futures.isEmpty() && count-- > 0) {
+            Iterator<Future> it = futures.iterator();
+            while (it.hasNext()) {
+                Future future = it.next();
+                if (future.await(0, TimeUnit.MILLISECONDS)) {
+                    it.remove();
+                }
+            }
+            if (!futures.isEmpty()) {
+                Util.sleep(100);
+            }
+        }
+
+        if (!futures.isEmpty()) {
+            fail("Exceeded timeout limit of " + TIMEOUT + " msec");
+        }
+    }
+
+    public static ArrayList<String> createApplicationLaunchCommand(
+            String testAppName,
+            String testPldrName) throws IOException {
+
+        return createApplicationLaunchCommand(testAppName, testPldrName, null);
+    }
+
+    public static ArrayList<String> createApplicationLaunchCommand(
+            String testAppName,
+            String testPldrName,
+            String[] jvmArgs) throws IOException {
+
+        var cmd = new ArrayList<String>();
+        cmd.add(java.nio.file.Path.of(System.getProperty("java.home"), "bin", "java").toString());
+        cmd.add("--enable-native-access=ALL-UNNAMED");
+        cmd.add("-Dprism.order=sw");
+        String backend = System.getProperty("purefx.xdg.backend");
+        if (backend != null) cmd.add("-Dpurefx.xdg.backend=" + backend);
+        if (jvmArgs != null) cmd.addAll(List.of(jvmArgs));
+        cmd.add("-cp");
+        cmd.add(System.getProperty("purefx.system.classpath"));
+        cmd.add(Child.class.getName());
+        cmd.add(testAppName);
+        return cmd;
+    }
+
+    // Launch on the class path without relying on the JDK's JavaFX module launcher.
+    public static final class Child {
+        public static void main(String[] args) throws Exception {
+            Class.forName(args[0]).getMethod("main", String[].class)
+                    .invoke(null, (Object) java.util.Arrays.copyOfRange(args, 1, args.length));
+        }
+    }
+
+    public static <T extends Application> void launch (
+            CountDownLatch startupLatch,
+            Class<T> applicationClass,
+            String... args) {
+        launch(startupLatch, STARTUP_TIMEOUT, applicationClass, args);
+    }
+
+    /**
+     * Launches an FX application, at the same time ensuring that it has been
+     * actually launched within the specified time.
+     * <p>
+     * The application being started must call {@link java.util.concurrent.CountdownLatch#countDown()} once to signal
+     * its successful start (for example, by setting a handler for {@link javafx.stage.WindowEvent.WINDOW_SHOWN} event
+     * on its primary Stage).
+     *
+     * @param startupLatch - a latch used to communicate successful start of the application
+     * @param timeoutSeconds - timeout in seconds after which the test fails
+     * @param applicationClass - application to launch
+     * @param args - command line arguments
+     */
+    public static <T extends Application> void launch (
+            CountDownLatch startupLatch,
+            int timeoutSeconds,
+            Class<T> applicationClass,
+            String... args) {
+
+        new Thread(() -> {
+            Application.launch(applicationClass, args);
+        }).start();
+
+        String msg = "Failed to launch FX application " + applicationClass + " within " + timeoutSeconds + " sec.";
+        try {
+            Assertions.assertTrue(startupLatch.await(timeoutSeconds, TimeUnit.SECONDS), msg);
+        } catch (InterruptedException e) {
+            fail(e);
+        }
+    }
+
+    /**
+     * Starts the JavaFX runtime, invoking the specified Runnable on the JavaFX application thread.
+     * This Runnable must call {@link java.util.concurrent.CountDownLatch#countDown()} once to signal
+     * its successful start, otherwise an exception will be thrown when no such signal is received
+     * within {@link #STARTUP_TIMEOUT} (15 seconds).
+     *
+     * @param startupLatch - a latch used to communicate successful start of the application
+     * @param r - code to invoke on the application thread.
+     */
+    public static void startup(CountDownLatch startupLatch, Runnable r) {
+        Platform.startup(r);
+        try {
+            String msg = "Timeout waiting for FX runtime to start";
+            Assertions.assertTrue(startupLatch.await(STARTUP_TIMEOUT, TimeUnit.SECONDS), msg);
+        } catch (InterruptedException e) {
+            fail(e);
+        }
+    }
+
+    /**
+     * This synchronous method first hides all the open {@code Window}s in the platform thread,
+     * then invokes {@link Platform.exit()}.
+     */
+    public static void shutdown() {
+        runAndWait(() -> {
+            List.
+                copyOf(Window.getWindows()).
+                forEach(Window::hide);
+            Platform.exit();
+        });
+    }
+
+    /**
+     * Calls CountDownLatch.await() with the specified timeout (in seconds).
+     * Throws an exception if await() returns false or the process gets interrupted.
+     */
+    public static void waitForLatch(CountDownLatch latch, int seconds, String msg) {
+        try {
+            Assertions.assertTrue(latch.await(seconds, TimeUnit.SECONDS), "Timeout: " + msg);
+        } catch (InterruptedException e) {
+            fail(e);
+        }
+    }
+
+    /**
+     * Makes double click of the mouse left button.
+     */
+}
