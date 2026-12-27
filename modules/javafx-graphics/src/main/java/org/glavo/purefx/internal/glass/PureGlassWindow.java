@@ -117,6 +117,10 @@ public final class PureGlassWindow extends Window implements SurfaceEventListene
     @Override protected boolean _close(long ptr) {
         if (closing) return true;
         closing = true;
+        // A transient relationship alone does not destroy owned windows on every host.
+        for (Window child : Window.getWindowsClone()) {
+            if (child.getOwner() == this) child.close();
+        }
         if (DesktopApplication.current().grabbed == this) _ungrabFocus(ptr);
         if (surface.lifecycleState() != SurfaceLifecycleState.CLOSED) {
             surface.setEventListener(null);
