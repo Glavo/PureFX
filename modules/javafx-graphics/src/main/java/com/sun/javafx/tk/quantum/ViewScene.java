@@ -76,7 +76,8 @@ class ViewScene extends GlassScene {
         super.setStage(stage);
         if (stage != null) {
             WindowStage wstage  = (WindowStage)stage;
-            if (wstage.needsUpdateWindow() || GraphicsPipeline.getPipeline().isUploading()) {
+            if (wstage.needsUpdateWindow() || GraphicsPipeline.getPipeline().isUploading()
+                    || wstage.getPlatformWindow() instanceof com.sun.glass.ui.headless.HeadlessWindow) {
                 if (Pixels.getNativeFormat() != Pixels.Format.BYTE_BGRA_PRE ||
                     ByteOrder.nativeOrder() != ByteOrder.LITTLE_ENDIAN) {
                     throw new UnsupportedOperationException(UNSUPPORTED_FORMAT);
