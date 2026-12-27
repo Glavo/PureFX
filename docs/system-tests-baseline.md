@@ -104,7 +104,7 @@ two-JAR JavaFX manifest, startup, preloaders, classpath launch, JPMS access
 checks, reflection, JavaBeans, FXML and scripting. The two script applications
 provide their own ScriptEngineFactory implementations and run without Nashorn.
 All of testapp5 (five JavaScript callbacks) and testapp7 (WebView storage
-and threading) require javafx.web. Neither belongs to this distribution.
+and threading) require javafx.web. They remain outside this historical baseline.
 
 Linux X11 SW passed 61 launcher tests with zero failures or skips.
 The missing-display child is Linux-only. It explicitly selects XDG and

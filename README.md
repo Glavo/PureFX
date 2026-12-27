@@ -11,7 +11,7 @@ Instead of shipping platform-specific `.dll`, `.so`, and `.dylib` binaries, Pure
 - **Pure-Java typography and codecs**: Built-in font parsing (TTF/OTF/TTC/WOFF/WOFF2, variable & color fonts), OpenType complex shaping, and pure-Java JPEG/PNG/GIF/BMP decoding—consistent across platforms without DirectWrite, CoreText, FreeType, Pango, or `libjpeg`.
 - **Small footprint & AOT-ready**: Core modules do not require `java.desktop` (`requires static`), ship GraalVM 25 `native-image` reachability metadata, and include a built-in headless backend for CI and servers.
 - **Broad platform reach**: Targets modern desktops as well as legacy systems (including 32-bit Windows via [Encore JDK](https://github.com/Glavo/encore-jdk) `stdcall` FFM, with automatic headless fallback on non-Encore 32-bit JVMs, and older macOS).
-- **Drop-in JavaFX compatibility**: Preserves standard `javafx.*` packages and JPMS module names (`javafx.base`, `javafx.graphics`, `javafx.controls`, `javafx.fxml`, `javafx.swing`, `javafx.swt`, `jfx.incubator.input`, `jfx.incubator.richtext`). `javafx.media` and `javafx.web` are outside the initial release.
+- **Drop-in JavaFX compatibility**: Preserves standard `javafx.*` packages and JPMS module names (`javafx.base`, `javafx.graphics`, `javafx.controls`, `javafx.fxml`, `javafx.swing`, `javafx.swt`, `javafx.web`, `jdk.jsobject`, `jfx.incubator.input`, `jfx.incubator.richtext`). `javafx.media` is outside the initial release.
 
 ## Quick Start
 
@@ -96,7 +96,7 @@ Use `-Dglass.platform=headless -Dprism.order=sw` to run offscreen without a disp
 - [Architecture & Module Layout](docs/architecture.md)
 - [Rendering, Shaders & Software Rasterizer](docs/rendering-and-shaders.md)
 - [Platform Hosts & Typography](docs/platform-and-windowing.md)
-- [Optional Modules (`javafx.swing`, `javafx.swt`, future `web`/`media`)](docs/optional-modules-and-interop.md)
+- [Optional Modules (`javafx.swing`, `javafx.swt`, `web`, future `media`)](docs/optional-modules-and-interop.md)
 - [GraalVM Native Image & FXML](docs/native-image.md)
 - [Verification Status & Known Limits](docs/phase-3-baseline.md)
 - [Building & Releasing](docs/releasing.md)

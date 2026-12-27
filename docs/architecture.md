@@ -29,8 +29,8 @@
   - `javafx.swt`
   - `jfx.incubator.input`
   - `jfx.incubator.richtext`
-- **Deferred (Not Implemented Initially)**:
-  - `javafx.web` (and `jdk.jsobject`) — planned later via pluggable system WebView and JCEF providers; see [Optional Modules & Interop](optional-modules-and-interop.md).
+  - `javafx.web` and `jdk.jsobject` support [system WebView and JCEF providers](optional-modules-and-interop.md).
+- **Deferred**:
   - `javafx.media` — deferred; unsupported platforms will fail cleanly.
 
 ### 1.3 Licensing and Provenance

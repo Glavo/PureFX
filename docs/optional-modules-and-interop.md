@@ -1,6 +1,6 @@
 # Optional Modules and Ecosystem Interop
 
-This document describes PureFX's compatibility strategy for `javafx.swing`, `javafx.swt`, and `javafx.print`, as well as the deferred architecture for `javafx.web` and `javafx.media`.
+This document describes PureFX's compatibility strategy for `javafx.swing`, `javafx.swt`, `javafx.print` and `javafx.web`, and the proposed architecture for `javafx.media`.
 
 ---
 
@@ -40,36 +40,71 @@ Upstream `J2DPrinterJob` bridges `javafx.print` to `java.awt.print` / `javax.pri
 
 ---
 
-## 4. Deferred Module: `javafx.web`
+## 4. `javafx.web`
 
-`javafx.web` (and `jdk.jsobject`) are **excluded from initial releases** to avoid dragging WebKit's massive C++ dependency tree into PureFX. When implemented in a later phase, `javafx.web` will use a pluggable pure-Java provider SPI (`PureWebEngineProvider` discovered via `ServiceLoader`):
+Use `org.glavo.purefx:javafx-web` on the module path. It brings in `jdk-jsobject`.
+JDK 25 can use its system `jdk.jsobject` or the PureFX JAR on `--upgrade-module-path`.
+JDK 26 and later resolve the PureFX JAR on the ordinary module path. For `jlink`,
+place `build/jmods` before `$JAVA_HOME/jmods`. Neither `java.desktop` nor
+`javafx.media` is required for the system engines.
 
-### 4.1 Planned Provider Priority
+```sh
+java --module-path build/sdk/lib --add-modules javafx.web \
+    --enable-native-access=javafx.graphics,javafx.web -cp out example.Browser
+```
 
-1. **JCEF Provider (Opt-In / Auto-Detected when Present)**:
-   - Detects JetBrains Runtime (JBR) bundled JCEF or user-packaged `jcef` (`jcefmaven` / classpath JCEF) at runtime.
-   - Uses Off-Screen Rendering (OSR) frames composited directly into the JavaFX scene graph (via `PixelBuffer` or GPU shared textures), supporting JavaFX clipping, transforms, opacity, overlays, and `Node.snapshot(...)` without native airspace issues.
-2. **System WebView Provider (Zero-Bundle FFM, Adapted from `oruto-webview-system`)**:
-   - **Windows**: Microsoft Edge **WebView2** (probing Evergreen `EmbeddedBrowserWebView.dll` via FFM COM without bundling `WebView2Loader.dll`; supports both native child window and Windows Graphics Capture OSR to DXGI shared texture).
-   - **macOS**: **`WKWebView`** via FFM Objective-C bridge.
-   - **Linux / FreeBSD**: Optional system **`WebKitGTK`** probe via FFM where installed.
-3. **Unsupported Platforms**:
-   - Platforms lacking both JCEF and a supported system WebView (e.g., WinXP, headless servers, minimal Linux/BSD containers) cleanly report unavailability (`UnsupportedOperationException`) without affecting the rest of PureFX.
+On the class path use `--enable-native-access=ALL-UNNAMED`. No browser binaries
+are packaged. `-Dpurefx.web.backend=auto` uses the first available option in
+the following table. A specific ID restricts selection to that engine.
 
-### 4.2 Explicit Semantic Boundaries vs. Upstream WebKit
+| ID | Runtime requirement | Presentation |
+| --- | --- | --- |
+| `jcef` | JBR with JCEF or a compatible JCEF runtime providing `CefRenderingWithHandler`, `java.desktop` and a display | Offscreen BGRA |
+| `webview2-osr` | Windows x64/ARM64, Evergreen WebView2 and Windows Graphics Capture | D3D11 shared textures, BGRA fallback |
+| `webview2` | Windows x64/ARM64 and WebView2 | Child HWND |
+| `wkwebview` | macOS with WebKit | Child NSView |
+| `webkitgtk` | X11 on Linux or FreeBSD with WebKitGTK 4.1 or 6.0 | Child X11 window |
 
-Because both system WebViews and JCEF execute web content out-of-process over asynchronous IPC, PureFX's future `javafx.web` must clearly document unavoidable differences from upstream in-process WebKit:
+Resolve `jcef` with `--add-modules=jcef` if needed. PureFX uses the JBR launch
+configuration or an existing CefApp. The application owns any pre-existing
+CefApp. JCEF requires its own compatible native runtime and may require
+XWayland for its AWT component even when Glass uses Wayland. PureFX never
+starts GTK on the Wayland backend. Use `-Dpurefx.xdg.backend=x11` with
+XWayland for WebKitGTK. Creating a browser without an available engine
+throws `UnsupportedOperationException` and leaves other JavaFX controls usable.
 
-- **Supported Well**: Navigation, HTML/URL loading, custom resource schemes, history, zoom, console/alert/confirm/prompt handlers, user-agent, cookies/storage, and JS evaluation (`executeScript` with bounded synchronous wait or async PureFX extension APIs).
-- **Constrained / Best-Effort**:
-  - `WebEngine.getDocument()` (synchronous live `org.w3c.dom.Document` proxy) and re-entrant synchronous Java↔JS `JSObject` round-trips cannot be implemented without deadlock risk over async multi-process engines; these APIs will be explicitly scoped as limited or unsupported depending on the provider.
-  - Native child-window WebView hosts (non-OSR) are subject to OS airspace rules (always painted above JavaFX nodes) unless OSR composition is active.
+Automatic selection uses WebView2 OSR with D3D11. Forcing it on another
+pipeline allows pixel readback. OSR supports scene transforms, opacity, clips,
+effects, overlays and snapshots. Native children draw above scene content,
+use rectangular clipping and cannot be captured by `Node.snapshot`. They
+need a visible attached `WebView`. System navigation requested before
+attachment is queued. Hiding or detaching the window releases the browser
+and reattaching reloads the document. In-page state may be lost.
 
----
+### Scripting and editing
+
+- `getDocument()` returns `null`. Use `executeScript` for page queries.
+  Scripts run through a nested FX event loop with a default 5000 ms deadline
+  configurable with `-Dpurefx.web.scriptTimeoutMillis`. Timeouts, stale handles
+  and reentrant synchronous script calls throw `JSException`.
+- Return values include strings, numbers, booleans, null, the string
+  `undefined` and page-scoped `JSObject` handles. A `Consumer<String>` set as a
+  member becomes a one-way function. Only expose callbacks to trusted pages.
+  Arbitrary Java object reflection and a live mutable W3C DOM are unsupported.
+- `HTMLEditor` uses an editable HTML body and browser editing commands. Its
+  toolbar exposes common formatting and list operations. Command availability
+  depends on the browser. Printing uses the offscreen view.
+- Browser profiles, cache paths and user agents can be fixed at browser startup.
+  Set them before attaching the view. JCEF settings may be shared across views.
+  Do not use the script property as a security boundary for untrusted content.
+
+Run `./gradlew :javafx-web:test` for the headless mock or use a desktop
+smoke test with an installed engine, for example
+`./gradlew :javafx-web:webSmoke "-Ppurefx.web.backend=webview2-osr" "-Ppurefx.gpu.backend=d3d11"`.
 
 ## 5. Deferred Module: `javafx.media`
 
-`javafx.media` is also **excluded from initial releases**.
+`javafx.media` is **excluded from initial releases**.
 
 - Upstream `javafx.media` bundles GStreamer, GLib, libffi, and platform codec glue.
 - If added in a later phase, it will follow the same zero-bundle, provider-SPI pattern (FFM bindings to native OS media frameworks such as Windows Media Foundation, macOS AVFoundation, or system GStreamer/FFmpeg libraries where present, returning clean unsupported errors elsewhere).

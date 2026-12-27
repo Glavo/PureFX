@@ -16,7 +16,7 @@ bash gradlew -p internal/migration-tests check
 mvn -B -f internal/migration-tests/pom.xml verify
 ```
 
-The SDK contains `lib/` and `legal/`. The JMOD ZIP has eight entries.
+The SDK contains `lib/` and `legal/`. The JMOD ZIP has ten entries.
 To link a custom runtime, unpack it to `purefx-jmods/` and use the target
 JDK's JMODs alongside the PureFX modules.
 
