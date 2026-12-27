@@ -69,8 +69,10 @@ public final class PureGlassWindow extends Window implements SurfaceEventListene
                 var controls = bar.captionControlsInset();
                 var inset = new javafx.geometry.Dimension2D(controls.width(), controls.height());
                 var empty = new javafx.geometry.Dimension2D(0, 0);
-                headerButtonMetrics.set(new HeaderButtonMetrics(controls.x() == 0 ? inset : empty,
-                        controls.x() == 0 ? empty : inset, controls.height()));
+                var metrics = new HeaderButtonMetrics(controls.x() == 0 ? inset : empty,
+                        controls.x() == 0 ? empty : inset, controls.height());
+                headerButtonHeightProperty().subscribe(height ->
+                        headerButtonMetrics.set(height.doubleValue() == 0 ? HeaderButtonMetrics.EMPTY : metrics));
             }
         }
         if ((mask & POPUP) != 0) _setFocusable(getNativeHandle(), false);
