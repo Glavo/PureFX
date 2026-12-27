@@ -81,3 +81,6 @@
 --add-exports javafx.graphics/org.glavo.purefx.internal.font.internal=ALL-UNNAMED
 --add-exports javafx.graphics/org.glavo.purefx.internal.text=ALL-UNNAMED
 --add-exports javafx.graphics/org.glavo.purefx.internal.text.unicode=ALL-UNNAMED
+--add-exports javafx.graphics/org.glavo.purefx.internal.prism.sw=ALL-UNNAMED
+--add-exports javafx.graphics/org.glavo.purefx.internal.prism.sw.effect=ALL-UNNAMED
+--add-exports javafx.graphics/com.sun.scenario.effect.impl.sw.java=ALL-UNNAMED
