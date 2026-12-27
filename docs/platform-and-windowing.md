@@ -69,7 +69,7 @@ PureFX completely drops GTK (`native-glass/gtk`), targeting XDG desktop standard
 - **Pure-Java D-Bus Integration**:
   - Connects directly to the session D-Bus socket (`UnixDomainSocketAddress` in Java 25 `java.nio.channels`) without linking `libdbus` or GLib!
   - Powers:
-    - **XDG Desktop Portals**: Native file chooser (`org.freedesktop.portal.FileChooser`), dark/light theme & accent color (`org.freedesktop.portal.Settings` for JavaFX `Platform.Preferences`), URI opening, and Wayland `Robot` screen capture (`org.freedesktop.portal.ScreenCast` where permitted).
+    - **XDG Desktop Portals**: Native file chooser (`org.freedesktop.portal.FileChooser`), dark/light theme & accent color (`org.freedesktop.portal.Settings` for JavaFX `Platform.Preferences`), URI opening, and Wayland `Robot` still capture via `org.freedesktop.portal.Screenshot` where permitted. ScreenCast and PipeWire support remain planned.
     - **Accessibility**: Lazy `AT-SPI2` bridge over D-Bus.
 
 ### 3.3 macOS Host (`pure-macos`)
