@@ -25,8 +25,6 @@ import org.glavo.purefx.internal.glass.xdg.internal.*;
 import org.glavo.purefx.internal.glass.spi.clipboard.DataTransfer;
 import org.glavo.purefx.internal.glass.spi.host.WindowDescriptor;
 import org.glavo.purefx.internal.glass.spi.surface.*;
-import org.glavo.purefx.internal.glass.xdg.internal.XdgConnection;
-import org.glavo.purefx.internal.glass.spi.surface.NativeSurfaceKind;
 import java.lang.foreign.*;
 import java.lang.invoke.*;
 import java.util.*;
@@ -332,7 +330,8 @@ public final class WaylandHost implements XdgDisplay {
         closing = true;
         @Nullable RuntimeException first = null;
         try (arena) {
-            try {
+            // The seat's cursor theme still owns a wl_surface and buffers on this display.
+            try (transfers; seat) {
                 for (var surface : List.copyOf(surfaces.values()).reversed()) {
                     try {
                         surface.close();
@@ -342,9 +341,7 @@ public final class WaylandHost implements XdgDisplay {
                     }
                 }
             } finally {
-                try (transfers; seat) {
-                    disconnect(display);
-                }
+                disconnect(display);
             }
         }
         if (first != null) throw first;
