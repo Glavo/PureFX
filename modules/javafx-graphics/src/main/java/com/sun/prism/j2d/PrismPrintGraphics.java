@@ -30,40 +30,19 @@ import com.sun.prism.PresentableState;
 import com.sun.prism.PrinterGraphics;
 
 public final class PrismPrintGraphics
-    extends J2DPrismGraphics
+    extends PrintGraphicsBase
     implements PrinterGraphics {
 
-    static class PrintResourceFactory extends J2DResourceFactory {
-        PrintResourceFactory() {
-            super(null);
-        }
-
-        @Override
-        J2DPrismGraphics createJ2DPrismGraphics(J2DPresentable target,
-                                                java.awt.Graphics2D g2d) {
-            J2DPrismGraphics pg = new PrismPrintGraphics(target, g2d);
-            Rectangle cr = new Rectangle(0, 0, target.getContentWidth(),
-                                         target.getContentHeight());
-            pg.setClipRect(cr);
-            return pg;
-        }
-    }
-
-    static class PagePresentable extends J2DPresentable {
+    static class PagePresentable extends PrintSurface {
         private int width;
         private int height;
 
-        static J2DResourceFactory factory = new PrintResourceFactory();
+        private static final PrintResourceFactory factory = new PrintResourceFactory();
 
         PagePresentable(int width, int height) {
             super(null, factory);
             this.width = width;
             this.height = height;
-        }
-
-        @Override
-        public java.awt.image.BufferedImage createBuffer(int w, int h) {
-            throw new UnsupportedOperationException("cannot create new buffers for image");
         }
 
         @Override
@@ -128,7 +107,7 @@ public final class PrismPrintGraphics
         setClipRect(new Rectangle(0,0,width,height));
     }
 
-    PrismPrintGraphics(J2DPresentable target, java.awt.Graphics2D g2d) {
+    PrismPrintGraphics(PrintSurface target, java.awt.Graphics2D g2d) {
         super(target, g2d);
     }
 }

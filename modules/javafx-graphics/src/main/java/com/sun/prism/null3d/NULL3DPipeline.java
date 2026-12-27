@@ -29,27 +29,11 @@ import com.sun.glass.ui.Screen;
 import com.sun.javafx.PlatformUtil;
 import com.sun.prism.GraphicsPipeline;
 import com.sun.prism.ResourceFactory;
-import com.sun.prism.impl.PrismSettings;
 
 import java.util.List;
 import java.util.HashMap;
 
 public class NULL3DPipeline extends GraphicsPipeline {
-
-    static {
-        if (PrismSettings.verbose) {
-            System.out.println("NULL3DPipeline enabled !");
-        }
-    }
-
-    static NULL3DPipeline theInstance;
-
-    public static NULL3DPipeline getInstance() {
-        if (theInstance == null) {
-            theInstance = new NULL3DPipeline();
-        }
-        return theInstance;
-    }
 
     @Override
     public boolean init() {
@@ -59,6 +43,9 @@ public class NULL3DPipeline extends GraphicsPipeline {
 
     @Override
     public void dispose() {
+        factories.values().forEach(ResourceFactory::dispose);
+        factories.clear();
+        super.dispose();
     }
 
     private final HashMap<Integer, DummyResourceFactory> factories =

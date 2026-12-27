@@ -25,7 +25,9 @@
 
 package com.sun.prism.impl;
 
+import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Properties;
 import java.util.StringTokenizer;
 import com.sun.javafx.PlatformUtil;
@@ -50,7 +52,6 @@ public final class PrismSettings {
     public static final boolean cacheComplexShapes;
     public static final boolean useNewImageLoader;
     public static final List<String> tryOrder;
-    public static final String defaultPipeline;
     public static final int prismStatFrequency;
     public static final RasterizerType rasterizerSpec;
     public static final String refType;
@@ -201,29 +202,12 @@ public final class PrismSettings {
         /* Force GPU, if GPU is PS 3 capable, disable GPU qualification check. */
         forceGPU = getBoolean(systemProperties, "prism.forceGPU", false);
 
-        String[] tryOrderArr;
-        if (PlatformUtil.isWindows()) {
-            tryOrderArr = new String[] { "d3d", "sw" };
-        } else if (PlatformUtil.isMac()) {
-            tryOrderArr = new String[] { "mtl", "es2", "sw" };
-        } else if (PlatformUtil.isIOS()) {
-            tryOrderArr = new String[] { "es2" };
-        } else if (PlatformUtil.isAndroid()) {
-                tryOrderArr = new String[] { "es2" };
-        } else if (PlatformUtil.isLinux()) {
-            tryOrderArr = new String[] { "es2", "sw" };
-        } else {
-            tryOrderArr = new String[] { "sw" };
-        }
-
-        defaultPipeline = tryOrderArr[0];
-
-        String order = systemProperties.getProperty("prism.order");
-        if (order != null) {
-            tryOrderArr = split(order, ",");
-        }
-
-        tryOrder = List.of(tryOrderArr);
+        String order = systemProperties.getProperty("prism.order", "sw");
+        tryOrder = Arrays.stream(order.split(","))
+                .map(String::strip)
+                .filter(name -> !name.isEmpty())
+                .map(name -> name.toLowerCase(Locale.ROOT))
+                .toList();
 
         RasterizerType rSpec = null;
         String rOrder = systemProperties.getProperty("prism.rasterizerorder");

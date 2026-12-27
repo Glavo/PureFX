@@ -30,10 +30,9 @@ import com.sun.javafx.font.FontFactory;
 import com.sun.javafx.font.PrismFontFactory;
 import com.sun.prism.impl.PrismSettings;
 
-import java.lang.reflect.Method;
+import org.glavo.purefx.internal.prism.PurePipelineRegistry;
 import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -194,78 +193,30 @@ public abstract class GraphicsPipeline {
             throw new IllegalStateException("pipeline already created:"+
                                             installedPipeline);
         }
-        for (String prefix : PrismSettings.tryOrder) {
-            // Warn if j2d pipeline is specified
-            if ("j2d".equals(prefix)) {
-                System.err.println(
-                    "WARNING: The prism-j2d pipeline should not be used as the software");
-                System.err.println(
-                    "fallback pipeline. It is no longer tested nor intended to be used for");
-                System.err.println(
-                    "on-screen rendering. Please use the prism-sw pipeline instead by setting");
-                System.err.println(
-                    "the \"prism.order\" system property to \"sw\" rather than \"j2d\".");
-            }
-
-            if (PrismSettings.verbose) {
-                if ("j2d".equals(prefix) || "sw".equals(prefix)) {
-                    System.err.println("*** Fallback to Prism SW pipeline");
+        for (String name : PrismSettings.tryOrder) {
+            GraphicsPipeline pipeline = PurePipelineRegistry.create(name);
+            if (pipeline == null) {
+                if (PrismSettings.verbose) {
+                    System.out.println("Unavailable Prism pipeline: " + name);
                 }
+                continue;
             }
-
-            String className =
-                "com.sun.prism."+prefix+"."+prefix.toUpperCase()+"Pipeline";
             try {
-                if (PrismSettings.verbose) {
-                    System.out.println("Prism pipeline name = " + className);
-                }
-                Class klass = Class.forName(className);
-                if (PrismSettings.verbose) {
-                    System.out.println("(X) Got class = " + klass);
-                }
-                Method m = klass.getMethod("getInstance", (Class[])null);
-                GraphicsPipeline newPipeline = (GraphicsPipeline)
-                    m.invoke(null, (Object[])null);
-                if (newPipeline != null && newPipeline.init()) {
+                if (pipeline.init()) {
                     if (PrismSettings.verbose) {
-                        System.out.println("Initialized prism pipeline: " +
-                                           klass.getName());
+                        System.out.println("Initialized Prism pipeline: " + name);
                     }
-                    installedPipeline = newPipeline;
-                    return installedPipeline;
+                    installedPipeline = pipeline;
+                    return pipeline;
                 }
-                if (newPipeline != null) {
-                    newPipeline.dispose();
-                    newPipeline = null;
-                }
+            } catch (RuntimeException | LinkageError ex) {
                 if (PrismSettings.verbose) {
-                    System.err.println("GraphicsPipeline.createPipeline: error" +
-                                       " initializing pipeline " + className);
-                    if (newPipeline == null) {
-                        System.err.println("Reason: could not create an instance");
-                    } else {
-                        System.err.println("Reason: could not initialize the instance");
-                    }
-                }
-            } catch (Throwable t) {
-                if (PrismSettings.verbose) {
-                    System.err.println("GraphicsPipeline.createPipeline " +
-                                       "failed for " + className);
-                    t.printStackTrace();
+                    ex.printStackTrace();
                 }
             }
+            pipeline.dispose();
         }
-        StringBuffer sBuf = new StringBuffer("Graphics Device initialization failed for :  ");
-        final Iterator<String> orderIterator =
-                PrismSettings.tryOrder.iterator();
-        if (orderIterator.hasNext()) {
-            sBuf.append(orderIterator.next());
-            while (orderIterator.hasNext()) {
-                sBuf.append(", ");
-                sBuf.append(orderIterator.next());
-            }
-        }
-        System.err.println(sBuf);
+        System.err.println("Graphics device initialization failed for: " + String.join(", ", PrismSettings.tryOrder));
         return null;
     }
 
