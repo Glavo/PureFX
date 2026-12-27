@@ -3,7 +3,7 @@ plugins {
     id("org.glavo.gradle-wrapper-neo") version "0.4.0"
 }
 
-group = "org.glavo.loka"
+group = "org.glavo.purefx"
 version = "27.0.1.1-pure.1" + "-SNAPSHOT"
 
 repositories {
