@@ -9,7 +9,7 @@ dependencies {
     implementation(project(":javafx-base"))
     api(project(":javafx-graphics"))
     compileOnly(libs.swt) { isTransitive = false }
-    testImplementation(libs.swt) { isTransitive = false }
+    testImplementation(libs.hostSWT) { isTransitive = false }
 }
 
 val readSWT = "--add-reads=javafx.swt=ALL-UNNAMED"
@@ -30,6 +30,7 @@ tasks.javadoc {
 }
 
 tasks.test {
+    if (providers.systemProperty("os.name").get().startsWith("Mac")) jvmArgs("-XstartOnFirstThread")
     jvmArgs("--enable-native-access=javafx.graphics,ALL-UNNAMED")
     enabled = providers.gradleProperty("purefx.swt.test").orNull == "true"
 }

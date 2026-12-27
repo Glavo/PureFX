@@ -3,6 +3,22 @@ pluginManagement {
 }
 
 dependencyResolutionManagement {
+    versionCatalogs {
+        create("libs") {
+            val arch = when (providers.systemProperty("os.arch").get()) {
+                "aarch64", "arm64" -> "aarch64"
+                else -> "x86_64"
+            }
+            val platform = providers.systemProperty("os.name").get().let {
+                when {
+                    it.startsWith("Mac") -> "cocoa.macosx.$arch"
+                    it.startsWith("Linux") -> "gtk.linux.$arch"
+                    else -> "win32.win32.x86_64"
+                }
+            }
+            library("hostSWT", "org.eclipse.platform", "org.eclipse.swt.$platform").versionRef("swt")
+        }
+    }
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         mavenCentral()

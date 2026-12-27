@@ -117,7 +117,7 @@ val swtRuntime = configurations.create("swtRuntime") { isCanBeConsumed = false }
 dependencies {
     add(swingRuntime.name, project(":javafx-swing"))
     add(swtRuntime.name, project(":javafx-swt"))
-    add(swtRuntime.name, libs.swt.get().copy().apply { isTransitive = false })
+    add(swtRuntime.name, libs.hostSWT.get().copy().apply { isTransitive = false })
 }
 
 for ((name, runtimeFiles) in mapOf("swing" to swingRuntime, "swt" to swtRuntime)) {
@@ -128,6 +128,9 @@ for ((name, runtimeFiles) in mapOf("swing" to swingRuntime, "swt" to swtRuntime)
             classpath = app.runtimeClasspath + runtimeFiles
             mainClass.set("org.glavo.purefx.smoke.$gallery")
             jvmArgs("--enable-native-access=ALL-UNNAMED", "-Dprism.order=sw")
+            if (name == "swt" && providers.systemProperty("os.name").get().startsWith("Mac")) {
+                jvmArgs("-XstartOnFirstThread")
+            }
             if (name == "swing") jvmArgs("--add-opens=jdk.unsupported.desktop/jdk.swing.interop=ALL-UNNAMED")
             if (mode == "Smoke") {
                 args("--verify")
