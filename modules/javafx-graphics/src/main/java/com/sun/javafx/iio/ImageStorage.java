@@ -25,19 +25,16 @@
 
 package com.sun.javafx.iio;
 
-import com.sun.javafx.PlatformUtil;
 import com.sun.javafx.iio.ImageFormatDescription.Signature;
 import com.sun.javafx.iio.bmp.BMPImageLoaderFactory;
 import com.sun.javafx.iio.common.ImageTools;
 import com.sun.javafx.iio.gif.GIFImageLoaderFactory;
-import com.sun.javafx.iio.ios.IosImageLoaderFactory;
 import com.sun.javafx.iio.jpeg.JPEGImageLoaderFactory;
 import com.sun.javafx.iio.png.PNGImageLoaderFactory;
 import com.sun.javafx.logging.PlatformLogger;
 import com.sun.javafx.util.DataURI;
 import com.sun.javafx.util.Logging;
 
-import java.io.BufferedInputStream;
 import java.io.ByteArrayInputStream;
 import java.io.EOFException;
 import java.io.IOException;
@@ -46,7 +43,6 @@ import java.io.SequenceInputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map.Entry;
-import java.util.Optional;
 
 /**
  * A convenience class for simple image loading. Factories for creating loaders
@@ -166,10 +162,6 @@ public class ImageStorage {
          */
         INT_ARGB_PRE
     }
-//    /**
-//     * A mapping of lower case file extensions to loader factories.
-//     */
-//    private static HashMap<String, ImageLoaderFactory> loaderFactoriesByExtension;
     /**
      * A mapping of format signature byte sequences to loader factories.
      */
@@ -179,10 +171,7 @@ public class ImageStorage {
      */
     private final HashMap<String, ImageLoaderFactory> loaderFactoriesByMimeSubtype;
     private final ImageLoaderFactory[] loaderFactories;
-    private Optional<ImageLoaderFactory> j2dImageLoaderFactory;
     private int maxSignatureLength;
-
-    private static final boolean isIOS = PlatformUtil.isIOS();
 
     private static class InstanceHolder {
         static final ImageStorage INSTANCE = new ImageStorage();
@@ -193,23 +182,13 @@ public class ImageStorage {
     }
 
     public ImageStorage() {
-        if (isIOS) {
-            //On iOS we have single factory/ native loader
-            //for all image formats
-            loaderFactories = new ImageLoaderFactory[]{
-                IosImageLoaderFactory.getInstance()
-            };
-        } else {
-            loaderFactories = new ImageLoaderFactory[]{
-                GIFImageLoaderFactory.getInstance(),
-                JPEGImageLoaderFactory.getInstance(),
-                PNGImageLoaderFactory.getInstance(),
-                BMPImageLoaderFactory.getInstance()
-                // Note: append ImageLoadFactory for any new format here.
-            };
-        }
+        loaderFactories = new ImageLoaderFactory[] {
+            GIFImageLoaderFactory.getInstance(),
+            JPEGImageLoaderFactory.getInstance(),
+            PNGImageLoaderFactory.getInstance(),
+            BMPImageLoaderFactory.getInstance()
+        };
 
-//        loaderFactoriesByExtension = new HashMap(numExtensions);
         loaderFactoriesBySignature = new HashMap<>(loaderFactories.length);
         loaderFactoriesByMimeSubtype = new HashMap<>(loaderFactories.length);
 
@@ -261,18 +240,12 @@ public class ImageStorage {
 
     /**
      * Registers an image loader factory. The factory replaces any other factory
-     * previously registered for the file extensions (converted to lower case),
-     * MIME subtype, and signature indicated by the format description.
+     * previously registered for the same MIME subtype or signature.
      *
      * @param factory the factory to register.
      */
     public void addImageLoaderFactory(ImageLoaderFactory factory) {
         ImageFormatDescription desc = factory.getFormatDescription();
-//        String[] extensions = desc.getExtensions();
-//        for (int j = 0; j < extensions.length; j++) {
-//            loaderFactoriesByExtension.put(extensions[j].toLowerCase(), factory);
-//        }
-
         for (final Signature signature: desc.getSignatures()) {
             loaderFactoriesBySignature.put(signature, factory);
         }
@@ -335,7 +308,7 @@ public class ImageStorage {
         ImageFrame[] images = null;
 
         try {
-            loader = findImageLoader(input, listener);
+            loader = getLoaderBySignature(input, listener);
 
             if (loader != null) {
                 // Images loaded from an InputStream always have an image pixel scale of 1, since we
@@ -415,31 +388,8 @@ public class ImageStorage {
                             loader = factory.createImageLoader(theStream);
                         }
                     } else {
-                        // If we don't have a built-in loader factory we try to find an ImageIO loader
-                        // that can load the content of the data URI.
-                        ImageLoader imageLoader = tryCreateJ2DImageLoader(new ByteArrayInputStream(dataUri.getData()));
-
-                        if (imageLoader == null) {
-                            throw new IllegalArgumentException(
-                                "Unsupported MIME subtype: image/" + dataUri.getMimeSubtype());
-                        }
-
-                        // If the specified MIME type doesn't agree with any of the supported MIME types of
-                        // the J2DImageLoader, we log a warning but continue to load the image.
-                        boolean imageTypeMismatch = imageLoader.getFormatDescription().getMIMESubtypes().stream()
-                                .noneMatch(dataUri.getMimeSubtype()::equals);
-
-                        if (imageTypeMismatch) {
-                            var logger = Logging.getJavaFXLogger();
-                            if (logger.isLoggable(PlatformLogger.Level.WARNING)) {
-                                logger.warning(String.format(
-                                    "Image format '%s' does not match MIME type '%s/%s' in URI '%s'",
-                                    imageLoader.getFormatDescription().getFormatName(),
-                                    dataUri.getMimeType(), dataUri.getMimeSubtype(), dataUri));
-                            }
-                        }
-
-                        loader = imageLoader;
+                        throw new IllegalArgumentException(
+                            "Unsupported MIME subtype: image/" + dataUri.getMimeSubtype());
                     }
                 } else {
                     // Use Mac Retina conventions for >= 1.5f (rounded to the next integer scale)
@@ -485,7 +435,7 @@ public class ImageStorage {
                         }
                     }
 
-                    loader = findImageLoader(theStream, listener);
+                    loader = getLoaderBySignature(theStream, listener);
                 }
             } catch (Exception e) {
                 throw new ImageStorageException(e.getMessage(), e);
@@ -558,51 +508,6 @@ public class ImageStorage {
         return images;
     }
 
-    private ImageLoader findImageLoader(InputStream stream, ImageLoadListener listener) throws IOException {
-        if (isIOS) {
-            return IosImageLoaderFactory.getInstance().createImageLoader(stream);
-        }
-
-        // We need a stream that supports the mark and reset methods, since J2DImageLoader
-        // is used as a fallback after our built-in loader selection has already consumed
-        // part of the input stream.
-        if (!stream.markSupported()) {
-            stream = new BufferedInputStream(stream);
-        }
-
-        stream.mark(Integer.MAX_VALUE);
-        ImageLoader loader = getLoaderBySignature(stream, listener);
-
-        if (loader == null) {
-            stream.reset();
-            loader = tryCreateJ2DImageLoader(stream);
-        }
-
-        return loader;
-    }
-
-//    private static ImageLoader getLoaderByExtension(String input, ImageLoadListener listener) {
-//        ImageLoader loader = null;
-//
-//        int dotIndex = input.lastIndexOf(".");
-//        if (dotIndex != -1) {
-//            String extension = input.substring(dotIndex + 1).toLowerCase();
-//            Set extensions = loaderFactoriesByExtension.keySet();
-//            if (extensions.contains(extension)) {
-//                ImageLoaderFactory factory = loaderFactoriesByExtension.get(extension);
-//                InputStream stream = ImageTools.createInputStream(input);
-//                if (stream != null) {
-//                    loader = factory.createImageLoader(stream);
-//                    if (listener != null) {
-//                        loader.addListener(listener);
-//                    }
-//                }
-//            }
-//        }
-//
-//        return loader;
-//    }
-
     private ImageLoader getLoaderBySignature(InputStream stream, ImageLoadListener listener) throws IOException {
         byte[] header = new byte[getMaxSignatureLength()];
 
@@ -628,27 +533,5 @@ public class ImageStorage {
 
         // not found
         return null;
-    }
-
-    /**
-     * Tries to create an {@link com.sun.javafx.iio.java2d.J2DImageLoader} for the specified input stream.
-     * This might fail in the future if the {@code java.desktop} module is not present on the module path.
-     * At present, this will not fail because JavaFX requires the {@code java.desktop} module.
-     */
-    private synchronized ImageLoader tryCreateJ2DImageLoader(InputStream stream) throws IOException {
-        if (j2dImageLoaderFactory == null) {
-            try {
-                Class<?> factoryClass = Class.forName("com.sun.javafx.iio.java2d.J2DImageLoaderFactory");
-                j2dImageLoaderFactory = Optional.of((ImageLoaderFactory)factoryClass.getMethod("getInstance").invoke(null));
-            } catch (NoClassDefFoundError | ReflectiveOperationException e) {
-                j2dImageLoaderFactory = Optional.empty();
-            }
-        }
-
-        if (j2dImageLoaderFactory.isEmpty()) {
-            return null;
-        }
-
-        return j2dImageLoaderFactory.get().createImageLoader(stream);
     }
 }
