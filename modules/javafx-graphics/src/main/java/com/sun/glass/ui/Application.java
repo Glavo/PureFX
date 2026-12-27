@@ -142,6 +142,11 @@ public abstract class Application {
     // runLoop never exits until app terminates
     protected abstract void runLoop(Runnable launchable);
 
+    /** Returns whether the embedding event loop should keep polling Glass. */
+    public boolean dispatchEmbeddedEvents() {
+        return false;
+    }
+
     // should return after loop termination completion
     protected void finishTerminating() {
         // To make sure application object is not used outside of the run loop

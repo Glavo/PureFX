@@ -157,6 +157,15 @@ public final class XDGEventLoop implements HostEventLoop, AutoCloseable {
     }
 
     @Override public void runNestedLoop(java.util.function.BooleanSupplier active) {
+        dispatch(active, false);
+    }
+
+    /// Runs one nonblocking iteration while SWT owns the main loop.
+    public void dispatchPending() {
+        dispatch(() -> true, true);
+    }
+
+    private void dispatch(java.util.function.BooleanSupplier active, boolean singlePass) {
         check();
         boolean previous = running;
         var driver = Objects.requireNonNull(display);
@@ -190,7 +199,7 @@ public final class XDGEventLoop implements HostEventLoop, AutoCloseable {
                 int ready = -1, error = 0, events = 0;
                 try {
                     fds.set(JAVA_SHORT, 4, (short) (write ? 5 : 1));
-                    ready = libc.poll(fds, 2, active.getAsBoolean() ? timeout() : 0);
+                    ready = libc.poll(fds, 2, !singlePass && active.getAsBoolean() ? timeout() : 0);
                     if (ready < 0) error = XDGCall.errno();
                     else events = fds.get(JAVA_SHORT, 6);
                     // A callback may start another loop and consume the same wake byte.
@@ -205,6 +214,7 @@ public final class XDGEventLoop implements HostEventLoop, AutoCloseable {
                 }
                 if (ready < 0 && error != 4) throw new IllegalStateException("poll failed: " + error);
                 if ((events & 56) != 0) throw new IllegalStateException("XDG display disconnected");
+                if (singlePass) break;
             }
         } finally {
             running = previous;

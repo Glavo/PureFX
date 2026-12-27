@@ -336,12 +336,22 @@ public class FXCanvas extends Canvas {
         System.setProperty("javafx.embed.eventProc", eventProcStr);
 
         final CountDownLatch startupLatch = new CountDownLatch(1);
-        Platform.startup(() -> {
-            startupLatch.countDown();
-        });
+        // The FX thread must not call a static lambda on FXCanvas while its initializer waits here.
+        Platform.startup(startupLatch::countDown);
 
         try {
             startupLatch.await();
+            if ("gtk".equals(SWT.getPlatform())) {
+                Display display = Display.getCurrent();
+                display.asyncExec(new Runnable() {
+                    @Override public void run() {
+                        Application app = Application.GetApplication();
+                        if (app != null && app.dispatchEmbeddedEvents() && !display.isDisposed()) {
+                            display.timerExec(8, this);
+                        }
+                    }
+                });
+            }
         } catch (InterruptedException ex) {
             throw new RuntimeException(ex);
         }

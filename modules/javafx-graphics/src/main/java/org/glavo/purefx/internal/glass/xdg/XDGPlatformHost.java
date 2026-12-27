@@ -163,6 +163,9 @@ public final class XDGPlatformHost implements PlatformHost {
     @Override public long nanoTime() { return System.nanoTime(); }
     /// Platform loop.
     @Override public HostEventLoop eventLoop() { return loop; }
+
+    /// Dispatches pending display events and timers on the embedding UI thread.
+    public void dispatchPending() { loop.dispatchPending(); }
     /// Creates a hidden window on the platform thread.
     @Override public WindowSurface createWindow(WindowDescriptor descriptor) {
         loop.check();

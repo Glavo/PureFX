@@ -70,7 +70,7 @@ final class DesktopApplication extends HeadlessApplication {
     }
 
     @Override protected void runLoop(Runnable launchable) {
-        embedded = platform.equals("win32") && Boolean.getBoolean("javafx.embed.isEventThread")
+        embedded = Boolean.getBoolean("javafx.embed.isEventThread")
                 && "FXCanvas".equals(System.getProperty("com.sun.javafx.application.type"));
         Runnable start = () -> {
             setEventThread(Thread.currentThread());
@@ -100,7 +100,7 @@ final class DesktopApplication extends HeadlessApplication {
                 if (topology != null) topology.setListener(Screen::notifySettingsChanged);
                 if (appearance != null) appearance.setListener(_ -> notifyPreferencesChanged(getPlatformPreferences()));
                 if (embedded) {
-                    // SWT dispatches the message-only HWND on this thread.
+                    // SWT owns the UI thread and dispatches native events.
                     launchable.run();
                     return;
                 }
@@ -113,6 +113,12 @@ final class DesktopApplication extends HeadlessApplication {
         if (embedded) start.run();
         else if (platform.equals("macos")) MacOSPlatformHost.runOnMainThread(start);
         else Thread.ofPlatform().stackSize(8L << 20).name("Glass " + platform).start(start);
+    }
+
+    @Override public boolean dispatchEmbeddedEvents() {
+        if (!embedded || terminating || !(host instanceof XDGPlatformHost xdg)) return false;
+        xdg.dispatchPending();
+        return !terminating;
     }
 
     private void closeHost() {
