@@ -1,156 +1,92 @@
 # PureFX
 
-PureFX implements JavaFX on JDK 25. The same JARs run on Windows,
-Linux, FreeBSD and macOS. Glass and Prism call system libraries through
-the Foreign Function & Memory API. The headless renderer needs neither
-a display server nor `java.desktop`.
+**PureFX** is a pure-Java fork of OpenJFX for **Java 25** with **zero bundled native libraries**.
 
-The initial distribution includes `javafx.base`, `javafx.graphics`,
-`javafx.controls`, `javafx.fxml`, `javafx.swing`, `javafx.swt`,
-`jfx.incubator.input` and `jfx.incubator.richtext`. Media and WebView are
-outside this release. See [test coverage and limitations](docs/phase-3-baseline.md).
+Instead of shipping platform-specific `.dll`, `.so`, and `.dylib` binaries, PureFX implements typography, text shaping, image codecs, shader compilation, and software rendering in pure Java, and binds directly to OS windowing and GPU libraries via the Java 25 Foreign Function & Memory (FFM) API. The exact same JARs, SDK, and `jmods` run across Windows, Linux, FreeBSD, and macOS.
 
-## Quick start
+## Why PureFX
 
-Use a JDK 25 installation without bundled JavaFX. From a checkout, run
-`bash gradlew publishToMavenLocal` on Unix or `.\gradlew publishToMavenLocal`
-on Windows. The examples below use that local snapshot. For a published
-version use its release number and Maven Central.
+- **One universal distribution**: No OS or CPU-architecture Maven classifiers, and no per-platform SDK or `jmods` archives—build once and run or `jlink` anywhere.
+- **Modern native backends, zero GTK**: Direct FFM bindings for **Win32**, **Wayland / X11 + D-Bus Portals** (Linux & FreeBSD, no GTK), and **Cocoa** (macOS), paired with **D3D11**, **Vulkan**, **Metal**, **OpenGL 3.3**, **OpenGL ES 3.0**, and a multi-threaded pure-Java **software rasterizer** (2D + 3D).
+- **Pure-Java typography and codecs**: Built-in font parsing (TTF/OTF/TTC/WOFF/WOFF2, variable & color fonts), OpenType complex shaping, and pure-Java JPEG/PNG/GIF/BMP decoding—consistent across platforms without DirectWrite, CoreText, FreeType, Pango, or `libjpeg`.
+- **Small footprint & AOT-ready**: Core modules do not require `java.desktop` (`requires static`), ship GraalVM 25 `native-image` reachability metadata, and include a built-in headless backend for CI and servers.
+- **Broad platform reach**: Targets modern desktops as well as legacy systems (including 32-bit Windows via [Encore JDK](https://github.com/Glavo/encore-jdk) `stdcall` FFM, with automatic headless fallback on non-Encore 32-bit JVMs, and older macOS).
+- **Drop-in JavaFX compatibility**: Preserves standard `javafx.*` packages and JPMS module names (`javafx.base`, `javafx.graphics`, `javafx.controls`, `javafx.fxml`, `javafx.swing`, `javafx.swt`, `jfx.incubator.input`, `jfx.incubator.richtext`). `javafx.media` and `javafx.web` are outside the initial release.
 
-### Gradle Kotlin DSL
+## Quick Start
+
+Requires **JDK 25** without bundled JavaFX. Until the first Maven Central release is published, install the local snapshot from a checkout with `./gradlew publishToMavenLocal` (Windows: `.\gradlew publishToMavenLocal`).
+
+### Gradle (Kotlin DSL)
 
 ```kotlin
-plugins { application }
-
-repositories {
-    mavenLocal()
-    mavenCentral()
-}
-
 dependencies {
     implementation(platform("org.glavo.purefx:purefx-bom:27.0.1.1-pure.1-SNAPSHOT"))
     implementation("org.glavo.purefx:javafx-controls")
-}
-
-java.toolchain.languageVersion = JavaLanguageVersion.of(25)
-application {
-    mainModule = "example"
-    mainClass = "example.Hello"
-    applicationDefaultJvmArgs = listOf("--enable-native-access=javafx.graphics")
 }
 ```
 
 ### Maven
 
 ```xml
-<properties>
-  <maven.compiler.release>25</maven.compiler.release>
-</properties>
+<dependencyManagement>
+  <dependencies>
+    <dependency>
+      <groupId>org.glavo.purefx</groupId>
+      <artifactId>purefx-bom</artifactId>
+      <version>27.0.1.1-pure.1-SNAPSHOT</version>
+      <type>pom</type>
+      <scope>import</scope>
+    </dependency>
+  </dependencies>
+</dependencyManagement>
+
 <dependencies>
   <dependency>
     <groupId>org.glavo.purefx</groupId>
     <artifactId>javafx-controls</artifactId>
-    <version>27.0.1.1-pure.1-SNAPSHOT</version>
   </dependency>
 </dependencies>
 ```
 
-### JitPack
+### Running
 
-To build against the latest commit on `main` via [JitPack](https://jitpack.io/#Glavo/PureFX),
-use the following Gradle repositories and dependencies. Replace
-`main-SNAPSHOT` with a commit hash or tag to pin a revision.
-
-```kotlin
-repositories {
-    mavenCentral()
-    maven("https://jitpack.io") {
-        content { includeGroup("com.github.Glavo.PureFX") }
-    }
-}
-
-dependencies {
-    implementation("com.github.Glavo.PureFX:javafx-controls:main-SNAPSHOT")
-}
-```
-
-For Maven, add `https://jitpack.io` to your repositories and use the same
-group ID and version. The `com.github.Glavo.PureFX` group includes all
-eight modules and `purefx-bom`.
-
-### Application
-
-Create `src/main/java/module-info.java` and `src/main/java/example/Hello.java`.
-
-```java
-module example {
-    requires javafx.controls;
-    exports example to javafx.graphics;
-}
-```
-
-```java
-package example;
-
-import javafx.application.Application;
-import javafx.scene.Scene;
-import javafx.scene.control.Label;
-import javafx.stage.Stage;
-
-public final class Hello extends Application {
-    @Override public void start(Stage stage) {
-        stage.setScene(new Scene(new Label("Hello, PureFX"), 320, 160));
-        stage.show();
-    }
-
-    public static void main(String[] args) {
-        launch(args);
-    }
-}
-```
-
-Run the Gradle application with `gradle run`. To use the SDK directly,
-unpack it in `sdk/` and run these commands from the example directory.
+Pass `--enable-native-access=javafx.graphics` on the module path (or `--enable-native-access=ALL-UNNAMED` on the classpath) so Java 25 permits FFM calls to system libraries without warnings:
 
 ```sh
-javac --module-path sdk/lib -d out src/main/java/module-info.java src/main/java/example/Hello.java
 java --enable-native-access=javafx.graphics --module-path sdk/lib:out -m example/example.Hello
 ```
 
-On Windows use `"sdk/lib;out"` for the module path. For a class-path
-launcher use `--enable-native-access=ALL-UNNAMED` and a main class that
-does not extend `Application`. SWT hosts supply their own SWT libraries.
-See [optional modules](docs/optional-modules-and-interop.md).
+PureFX also publishes universal cross-platform `purefx-sdk` and `purefx-jmods` archives for direct CLI compilation and `jlink` custom runtimes.
 
-## Replacing OpenJFX
+## Migrating from OpenJFX
 
-Keep the JavaFX package and module names. Replace the Maven group with
-`org.glavo.purefx` and remove OS classifiers. Mixing both implementations
-creates duplicate JavaFX modules. Apply Gradle dependency substitution
-to transitive OpenJFX dependencies, or exclude them from the Maven
-dependency and declare the corresponding PureFX modules explicitly.
+Replace the Maven group `org.openjfx` with `org.glavo.purefx` and drop all OS classifiers (`win`, `linux`, `mac`, etc.). JavaFX packages and JPMS module names stay unchanged.
 
-The [FormsFX example](internal/migration-tests/README.md) exercises both
-[Gradle substitution](internal/migration-tests/build.gradle.kts) and
-[Maven exclusions](internal/migration-tests/pom.xml) on the module path.
+If a third-party library pulls in `org.openjfx:javafx-*` transitively, rewrite it with Gradle `dependencySubstitution` or Maven `<exclusion>` so both implementations are not placed on the module path together. See the working [FormsFX migration example](internal/migration-tests/README.md) ([Gradle](internal/migration-tests/build.gradle.kts) / [Maven](internal/migration-tests/pom.xml)).
 
-## Rendering
+## Rendering Backends
 
-| Host | Default Prism order |
+| Host | Default `prism.order` |
 | --- | --- |
-| Windows x64 / ARM64 | `d3d11,vk,gl,sw` |
-| Windows x86 with Encore JDK | `gl,d3d11,sw` |
-| Linux / FreeBSD with X11 or Wayland | `vk,gl,gles,sw` |
-| macOS | `mtl,gl,sw` |
+| Windows (x64 / ARM64) | `d3d11, vk, gl, sw` |
+| Windows (x86 with Encore JDK) | `gl, d3d11, sw` |
+| Linux / FreeBSD (Wayland / X11) | `vk, gl, gles, sw` |
+| macOS | `mtl, gl, sw` |
 | Headless | `sw` |
 
-Choose a pipeline with `-Dprism.order=sw` or a list such as
-`-Dprism.order=vk,gl,sw`. Add `-Dprism.verbose=true` to diagnose fallback.
-For offscreen rendering use `-Dglass.platform=headless -Dprism.order=sw`.
-The [rendering design](docs/rendering-and-shaders.md) covers shader
-formats, caching and platform requirements.
+Override selection with `-Dprism.order=vk,gl,sw` (or `-Dprism.order=sw`), add `-Dprism.verbose=true` to inspect backend probing, or run offscreen without a display server using `-Dglass.platform=headless -Dprism.order=sw`.
 
-* [Native Image and FXML](docs/native-image.md)
-* [Legacy systems and verification](docs/phase-3-baseline.md)
-* [Build and release](docs/releasing.md)
-* [License](LICENSE) — GPL version 2 with the Classpath Exception
+## Documentation
+
+- [Architecture & Module Layout](docs/architecture.md)
+- [Rendering, Shaders & Software Rasterizer](docs/rendering-and-shaders.md)
+- [Platform Hosts & Typography](docs/platform-and-windowing.md)
+- [Optional Modules (`javafx.swing`, `javafx.swt`, future `web`/`media`)](docs/optional-modules-and-interop.md)
+- [GraalVM Native Image & FXML](docs/native-image.md)
+- [Verification Status & Known Limits](docs/phase-3-baseline.md)
+- [Building & Releasing](docs/releasing.md)
+
+## License
+
+PureFX is licensed under the **GNU General Public License, version 2, with the Classpath Exception**—see [LICENSE](LICENSE) and [ASSEMBLY_EXCEPTION](ASSEMBLY_EXCEPTION).
