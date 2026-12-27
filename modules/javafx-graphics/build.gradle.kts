@@ -54,6 +54,7 @@ sourceSets.main {
 
 configureCssMetadataTest()
 tasks.test {
+    jvmArgs("--enable-native-access=javafx.graphics,ALL-UNNAMED")
     systemProperty("javafx.toolkit", "test.com.sun.javafx.pgstub.StubToolkit")
 }
 

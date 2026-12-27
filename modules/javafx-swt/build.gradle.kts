@@ -24,5 +24,6 @@ tasks.compileJava {
 }
 
 tasks.test {
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
     enabled = providers.gradleProperty("purefx.swt.test").orNull == "true"
 }

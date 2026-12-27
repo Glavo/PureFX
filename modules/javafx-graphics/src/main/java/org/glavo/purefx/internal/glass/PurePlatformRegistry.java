@@ -28,6 +28,16 @@ import java.util.ServiceLoader;
 public final class PurePlatformRegistry {
     private PurePlatformRegistry() {}
 
+    public static String defaultPlatform() {
+        String os = System.getProperty("os.name");
+        if (os.startsWith("Windows")) return org.glavo.purefx.internal.ffi.win32.WindowsAbi.isSupported() ? "win32" : "headless";
+        if (os.startsWith("Mac")) return "macos";
+        if ((os.equals("Linux") || os.equals("FreeBSD")) &&
+                (!System.getenv().getOrDefault("WAYLAND_DISPLAY", "").isBlank()
+                        || !System.getenv().getOrDefault("DISPLAY", "").isBlank())) return "xdg";
+        return "headless";
+    }
+
     public static PlatformFactory create(String platform) {
         return switch (platform) {
             case "headless" -> new HeadlessPlatformFactory();
@@ -42,6 +52,7 @@ public final class PurePlatformRegistry {
                 return provider.createFactory();
             }
         }
-        throw new UnsupportedOperationException("No Glass provider for " + platform + ". Use -Dglass.platform=headless.");
+        if (!platform.equals(defaultPlatform())) return new HeadlessPlatformFactory();
+        return new DesktopFactory(platform);
     }
 }

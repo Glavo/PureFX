@@ -48,7 +48,8 @@ public class HeadlessPixels extends Pixels {
 
     @Override
     protected void _fillDirectByteBuffer(ByteBuffer bb) {
-        bb.put(this.bytes);
+        if (bytes != null) bb.put(bytes.duplicate().rewind().limit(getWidth() * getHeight() * 4));
+        else bb.order(java.nio.ByteOrder.LITTLE_ENDIAN).asIntBuffer().put(ints.duplicate().rewind().limit(getWidth() * getHeight()));
     }
 
     @Override
