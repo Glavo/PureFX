@@ -51,8 +51,22 @@ public class PlatformExitTest {
     @Test
     public void testPlatformExit() throws Exception {
 
-        final ArrayList<String> cmd =
-                Util.createApplicationLaunchCommand(testAppName, null);
+        runApplication(Util.createApplicationLaunchCommand(testAppName, null));
+    }
+
+    // The JDK launcher requires a named javafx.graphics for Application subclasses.
+    public static final class ClasspathMain {
+        public static void main(String[] args) {
+            PlatformExitApp.main(args);
+        }
+    }
+
+    @Test
+    public void testClasspathExit() throws Exception {
+        runApplication(Util.createClasspathLaunchCommand(ClasspathMain.class.getName()));
+    }
+
+    private void runApplication(ArrayList<String> cmd) throws Exception {
 
         ProcessBuilder builder = new ProcessBuilder(cmd);
         builder.redirectErrorStream(true);

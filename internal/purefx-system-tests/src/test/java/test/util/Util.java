@@ -177,23 +177,38 @@ public class Util {
         return createApplicationLaunchCommand(testAppName, testPldrName, null);
     }
 
+    private static ArrayList<String> javaCommand() {
+        var cmd = new ArrayList<String>();
+        cmd.add(java.nio.file.Path.of(System.getProperty("java.home"), "bin", "java").toString());
+        cmd.add("-Dprism.order=" + System.getProperty("prism.order", "sw"));
+        String backend = System.getProperty("purefx.xdg.backend");
+        if (backend != null) cmd.add("-Dpurefx.xdg.backend=" + backend);
+        return cmd;
+    }
+
+    public static ArrayList<String> createClasspathLaunchCommand(String main) {
+        var cmd = javaCommand();
+        cmd.add("--enable-native-access=ALL-UNNAMED");
+        cmd.add("-cp");
+        cmd.add(System.getProperty("purefx.system.classpath") + java.io.File.pathSeparator
+                + System.getProperty("purefx.system.modulePath"));
+        cmd.add(main);
+        return cmd;
+    }
+
     public static ArrayList<String> createApplicationLaunchCommand(
             String testAppName,
             String testPldrName,
             String[] jvmArgs) throws IOException {
 
-        final ArrayList<String> cmd = new ArrayList<>();
-        cmd.add(java.nio.file.Path.of(System.getProperty("java.home"), "bin", "java").toString());
+        final ArrayList<String> cmd = javaCommand();
         cmd.add("--enable-native-access=javafx.graphics,ALL-UNNAMED");
-        cmd.add("-Dprism.order=" + System.getProperty("prism.order", "sw"));
-        String backend = System.getProperty("purefx.xdg.backend");
-        if (backend != null) cmd.add("-Dpurefx.xdg.backend=" + backend);
         if (!testAppName.startsWith("--module=")) {
             cmd.add("--module-path=" + System.getProperty("purefx.system.modulePath"));
             cmd.add("--add-modules=ALL-MODULE-PATH");
+            cmd.add("--add-exports=javafx.graphics/com.sun.javafx.application=ALL-UNNAMED");
+            cmd.add("--add-exports=javafx.controls/com.sun.javafx.scene.control=ALL-UNNAMED");
         }
-        cmd.add("--add-exports=javafx.graphics/com.sun.javafx.application=ALL-UNNAMED");
-        cmd.add("--add-exports=javafx.controls/com.sun.javafx.scene.control=ALL-UNNAMED");
         cmd.add("-cp");
         cmd.add(System.getProperty("purefx.system.classpath"));
         if (testPldrName != null) cmd.add("-Djavafx.preloader=" + testPldrName);

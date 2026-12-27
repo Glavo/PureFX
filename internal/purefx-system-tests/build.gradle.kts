@@ -112,3 +112,43 @@ tasks.test {
     if (systemTests) dependsOn(coreSystemTest, launcherSystemTest)
     if (robotTests) dependsOn(robotTest)
 }
+
+// The legacy launcher resolves jar2.jar relative to the application JAR.
+val testapp1 = sourceSets.create("testapp1") { compileClasspath = modules }
+val testapp1Jar = tasks.register<Jar>("testapp1Jar") {
+    from(testapp1.output)
+    include("testapp/**", "com/javafx/main/**")
+    archiveFileName.set("testapp1.jar")
+    manifest.attributes(mapOf(
+        "Main-Class" to "com.javafx.main.Main",
+        "JavaFX-Version" to "2.2",
+        "JavaFX-Application-Class" to "testapp.HelloWorld",
+        "JavaFX-Class-Path" to "jar2.jar"
+    ))
+}
+val testapp1Library = tasks.register<Jar>("testapp1Library") {
+    from(testapp1.output)
+    include("pkg2/**")
+    archiveFileName.set("jar2.jar")
+}
+launcherSystemTest.configure {
+    inputs.files(testapp1Jar, testapp1Library)
+    systemProperty("launchertest.testapp1.jar", testapp1Jar.get().archiveFile.get().asFile.absolutePath)
+}
+
+// Each fixture defines a different module named mymod. Keep their module paths disjoint.
+for (app in listOf("testapp2", "testapp3", "testapp4", "testapp6", "testscriptapp1", "testscriptapp2")) {
+    val fixture = sourceSets.create(app) {
+        java.setSrcDirs(listOf("src/$app/java/mymod"))
+        resources.setSrcDirs(listOf("src/$app/resources/mymod"))
+        compileClasspath = modules
+    }
+    val jar = tasks.register<Jar>("${app}Jar") {
+        from(fixture.output)
+        archiveFileName.set("$app.jar")
+    }
+    launcherSystemTest.configure {
+        inputs.file(jar.flatMap { it.archiveFile })
+        systemProperty("launchertest.$app.module.path", jar.get().archiveFile.get().asFile.absolutePath)
+    }
+}
