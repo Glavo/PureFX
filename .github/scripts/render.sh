@@ -3,14 +3,28 @@ set -euo pipefail
 
 gradle=(bash gradlew --configuration-cache --max-workers=1 --continue)
 profiles=(sw "$BACKEND")
+full=${FULL_SYSTEM_TESTS:-false}
 if [[ $RUNNER_OS == Linux ]]; then
     export XDG_RUNTIME_DIR="$RUNNER_TEMP/xdg"
     mkdir -m 700 "$XDG_RUNTIME_DIR"
     export DISPLAY=:99
     Xvfb :99 -screen 0 1600x1000x24 &
+    for _ in {1..50}; do
+        xprop -root >/dev/null 2>&1 && break
+        sleep 0.1
+    done
+    openbox --sm-disable &
+    for _ in {1..50}; do
+        xprop -root _NET_SUPPORTING_WM_CHECK | grep -q "window id" && break
+        sleep 0.1
+    done
+    xprop -root _NET_SUPPORTING_WM_CHECK | grep -q "window id"
     if [[ $HOST == wayland ]]; then
         export WAYLAND_DISPLAY=wayland-purefx
-        weston --backend=headless-backend.so --socket="$WAYLAND_DISPLAY" --width=1600 --height=1000 --idle-time=0 &
+        # Nested Weston provides a keyboard seat for activation and focus tests.
+        renderer=--use-pixman
+        if weston --help | grep -- '--renderer' >/dev/null; then renderer=--renderer=pixman; fi
+        weston --backend=x11-backend.so --socket="$WAYLAND_DISPLAY" --width=1400 --height=900 --idle-time=0 "$renderer" &
         for _ in {1..60}; do
             [[ -S $XDG_RUNTIME_DIR/$WAYLAND_DISPLAY ]] && break
             sleep 0.5
@@ -27,11 +41,25 @@ else
     profiles+=(gl)
 fi
 
-"${gradle[@]}" :purefx-smoke:nativeHeadlessSmoke
+if [[ $full == true ]]; then
+    profiles=("$BACKEND")
+else
+    "${gradle[@]}" :purefx-smoke:nativeHeadlessSmoke
+fi
+
 for profile in "${profiles[@]}"; do
-    tests=(:purefx-smoke:desktopSmoke :purefx-smoke:nativeDesktopSmoke :purefx-system-tests:test)
-    if [[ $profile != sw ]]; then
-        tests+=(:purefx-smoke:gpuSmoke :purefx-smoke:nativeGPUSmoke)
+    tests=(:purefx-system-tests:coreSystemTest :purefx-system-tests:launcherSystemTest :purefx-system-tests:robotTest)
+    if [[ $full == true ]]; then
+        tests+=(-Ppurefx.system.screenshots=true)
+    else
+        tests+=(--tests test.robot.helloworld.RectangleTest --tests test.robot.painttest.ImagePaintTest)
+        tests+=(:purefx-smoke:desktopSmoke :purefx-smoke:nativeDesktopSmoke)
+        if [[ $profile != sw ]]; then
+            tests+=(:purefx-smoke:gpuSmoke :purefx-smoke:nativeGPUSmoke)
+        fi
     fi
-    "${gradle[@]}" -Ppurefx.system.test=true "-Ppurefx.gpu.backend=$profile" "${tests[@]}"
+    if [[ $profile == sw && $HOST != wayland ]]; then
+        tests+=(:javafx-swt:test :purefx-smoke:swtSmoke -Ppurefx.swt.test=true)
+    fi
+    "${gradle[@]}" -Ppurefx.system.test=true -Ppurefx.robot.test=true "-Ppurefx.gpu.backend=$profile" "${tests[@]}"
 done

@@ -25,7 +25,9 @@
 package test.util;
 
 import org.junit.jupiter.api.extension.ExtensionContext;
+import org.junit.jupiter.api.extension.TestExecutionExceptionHandler;
 import org.junit.jupiter.api.extension.TestWatcher;
+import org.opentest4j.TestAbortedException;
 
 /**
  * This TestWatcher writes a base-64 encoded PNG screenshot of the desktop to {@code stderr}
@@ -47,9 +49,27 @@ import org.junit.jupiter.api.extension.TestWatcher;
  * WARNING: using this utility may significantly increase the size of your logs!
  * Make sure there is plenty of free disk space.
  */
-public class ScreenCaptureTestWatcher implements TestWatcher {
+public class ScreenCaptureTestWatcher implements TestWatcher, TestExecutionExceptionHandler {
 
     private static final String PROPERTY = "test.screenshot";
+
+    @Override
+    public void handleTestExecutionException(ExtensionContext extensionContext, Throwable err) throws Throwable {
+        if (!(err instanceof TestAbortedException) && Boolean.getBoolean("purefx.system.screenshots")
+                && Util.supportsScreenCapture()) {
+            try {
+                byte[] png = ScreenshotCapture.takeScreenshot();
+                var directory = java.nio.file.Files.createDirectories(java.nio.file.Path.of("screenshots"));
+                String name = extensionContext.getRequiredTestClass().getSimpleName() + "-"
+                        + extensionContext.getRequiredTestMethod().getName();
+                var file = java.nio.file.Files.createTempFile(directory, name + "-", ".png");
+                java.nio.file.Files.write(file, png);
+            } catch (Exception | AssertionError failure) {
+                err.addSuppressed(failure);
+            }
+        }
+        throw err;
+    }
 
     @Override
     public void testFailed(ExtensionContext extensionContext, Throwable err) {

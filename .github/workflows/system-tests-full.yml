@@ -1,0 +1,59 @@
+name: Desktop system tests
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 2 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        display: [x11, wayland]
+        backend: [sw, vk, gl]
+        include:
+          - os: windows-latest
+            backend: sw
+          - os: windows-latest
+            backend: d3d11
+          - os: macos-latest
+            backend: sw
+          - os: macos-latest
+            backend: mtl
+          - os: macos-latest
+            backend: gl
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '25'
+          distribution: temurin
+          cache: gradle
+      - name: Install Mesa and virtual displays
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb x11-utils openbox libxcb-xtest0 libgtk-3-0t64 weston mesa-vulkan-drivers libegl-mesa0 libgl1-mesa-dri libxkbcommon-x11-0
+      - name: Run system tests
+        shell: bash
+        env:
+          FULL_SYSTEM_TESTS: 'true'
+          HOST: ${{ matrix.display }}
+          BACKEND: ${{ matrix.backend }}
+        run: bash .github/scripts/render.sh
+      - name: Upload test reports and failure screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: system-${{ matrix.os }}-${{ matrix.display }}-${{ matrix.backend }}
+          path: |
+            internal/purefx-system-tests/build/test-results/**/*.xml
+            internal/purefx-system-tests/build/work/**/screenshots/*.png
+            modules/javafx-swt/build/test-results/**/*.xml

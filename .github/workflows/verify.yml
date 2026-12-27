@@ -43,7 +43,7 @@ jobs:
           - os: macos-latest
             backend: mtl
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 55
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v4
       - uses: graalvm/setup-graalvm@v1
@@ -55,7 +55,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y xvfb weston mesa-vulkan-drivers libegl-mesa0 libgl1-mesa-dri libxkbcommon-x11-0
+          sudo apt-get install -y xvfb x11-utils openbox libxcb-xtest0 libgtk-3-0t64 weston mesa-vulkan-drivers libegl-mesa0 libgl1-mesa-dri libxkbcommon-x11-0
       - name: Exercise native and JVM rendering
         shell: bash
         env:

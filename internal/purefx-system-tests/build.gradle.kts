@@ -82,6 +82,10 @@ fun systemTest(name: String, configure: Test.() -> Unit) = tasks.register<Test>(
     jvmArgumentProviders.add(paths)
     jvmArgs("--enable-native-access=javafx.graphics,ALL-UNNAMED")
     systemProperty("prism.order", backend.get())
+    if (providers.gradleProperty("purefx.system.screenshots").orNull == "true") {
+        systemProperty("junit.jupiter.extensions.autodetection.enabled", "true")
+        systemProperty("purefx.system.screenshots", "true")
+    }
     xdg.orNull?.let { systemProperty("purefx.xdg.backend", it) }
     workingDir = layout.buildDirectory.dir("work/$name").get().asFile
     doFirst { workingDir.mkdirs() }
