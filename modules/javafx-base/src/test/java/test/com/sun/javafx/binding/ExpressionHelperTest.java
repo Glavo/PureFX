@@ -45,6 +45,7 @@ import javafx.beans.property.StringProperty;
 import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
 import javafx.beans.value.ObservableValueStub;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import com.sun.javafx.binding.ExpressionHelper;
@@ -66,9 +67,11 @@ public class ExpressionHelperTest {
     private ObservableValueStub observable;
     private InvalidationListenerMock[] invalidationListener;
     private ChangeListenerMock<Object>[] changeListener;
+    private Thread.UncaughtExceptionHandler previousHandler;
 
     @BeforeEach
     public void setUp() {
+        previousHandler = Thread.currentThread().getUncaughtExceptionHandler();
         helper = null;
         observable = new ObservableValueStub(DATA_1);
         invalidationListener = new InvalidationListenerMock[] {
@@ -77,6 +80,11 @@ public class ExpressionHelperTest {
         changeListener = new ChangeListenerMock[] {
                 new ChangeListenerMock<>(UNDEFINED), new ChangeListenerMock<>(UNDEFINED), new ChangeListenerMock<>(UNDEFINED), new ChangeListenerMock<>(UNDEFINED)
         };
+    }
+
+    @AfterEach
+    public void restoreExceptionHandler() {
+        Thread.currentThread().setUncaughtExceptionHandler(previousHandler);
     }
 
     @Test
@@ -907,6 +915,36 @@ public class ExpressionHelperTest {
 
         assertEquals(DATA_2, newValueRef.get(), "listenerB should observe the new non-null value," +
                 " even if listenerA removed some change listeners during the notification");
+    }
+
+    @Test
+    public void shouldKeepTheLatestValueAfterReentrantInvalidation() {
+        var property = new SimpleObjectProperty<>(DATA_1);
+        var received = new AtomicReference<>(UNDEFINED);
+        property.addListener(obs -> {
+            if (property.get() == DATA_2) {
+                property.set(DATA_1);
+            }
+        });
+        property.addListener((obs, oldValue, newValue) -> received.set(newValue));
+
+        property.set(DATA_2);
+        assertEquals(DATA_1, received.get());
+    }
+
+    @Test
+    public void shouldPreserveChangeValueWhenLastChangeListenerIsRemovedDuringInvalidation() {
+        var property = new SimpleObjectProperty<>(DATA_1);
+        var received = new AtomicReference<>(UNDEFINED);
+        ChangeListener<Object> listener = (obs, oldValue, newValue) -> received.set(newValue);
+        property.addListener(obs -> property.removeListener(listener));
+        property.addListener(obs -> {});
+        property.addListener(listener);
+
+        property.set(DATA_2);
+        assertEquals(DATA_2, received.get());
+        property.set(DATA_1);
+        assertEquals(DATA_2, received.get());
     }
 
     @Test

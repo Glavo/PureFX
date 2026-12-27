@@ -371,6 +371,7 @@ public abstract class ExpressionHelper<T> extends ExpressionHelperBase {
                     currentValue = observable.getValue();
                 }
 
+                final T valueBeforeInvalidation = currentValue;
                 for (int i = 0; i < curInvalidationSize; i++) {
                     try {
                         curInvalidationList[i].invalidated(observable);
@@ -379,12 +380,10 @@ public abstract class ExpressionHelper<T> extends ExpressionHelperBase {
                     }
                 }
                 if (curChangeSize > 0) {
-                    final boolean changed = (currentValue == null)? (oldValue != null) : !currentValue.equals(oldValue);
+                    // Keep reentrant updates unless removing the last listener cleared the cached value.
+                    final T newValue = changeSize == 0 ? valueBeforeInvalidation : currentValue;
+                    final boolean changed = (newValue == null)? (oldValue != null) : !newValue.equals(oldValue);
                     if (changed) {
-                        // Capture currentValue, to pass down the same value to all listeners, given that
-                        // currentValue could be nullified if all the change listeners are removed. If that happens
-                        // during the notification loop, the pending listeners should still receive the correct value.
-                        final T newValue = currentValue;
                         for (int i = 0; i < curChangeSize; i++) {
                             try {
                                 curChangeList[i].changed(observable, oldValue, newValue);
