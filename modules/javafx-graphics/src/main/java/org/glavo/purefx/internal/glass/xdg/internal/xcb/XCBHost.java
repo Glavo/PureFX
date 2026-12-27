@@ -247,7 +247,7 @@ public final class XCBHost implements XDGDisplay {
             return;
         }
         if (type >= 29 && type <= 31) { selection.event(type, event); return; }
-        int offset = type >= 2 && type <= 8 ? 12 : type == 22 || type == 18 || type == 19 ? 8 : 4;
+        int offset = type >= 2 && type <= 8 ? 12 : type == 18 || type == 19 || type == 21 || type == 22 ? 8 : 4;
         @Nullable var window = windows.get(event.get(JAVA_INT, offset));
         if (window == null) return;
         if (type == 2 || type == 3) {

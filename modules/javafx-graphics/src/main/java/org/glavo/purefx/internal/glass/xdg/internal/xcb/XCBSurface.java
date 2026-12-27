@@ -194,7 +194,12 @@ abstract class XCBSurface extends XDGSurface {
             case 4, 5, 6, 7, 8 -> pointer(type, e);
             case 9, 10 -> events().onFocusChanged(type == 9);
             case 12 -> { if (u16(e, 16) == 0) repaint(); }
-            case 18, 19 -> visible(type == 19);
+            case 18 -> visible(false);
+            case 19, 21 -> { // MapNotify, ReparentNotify
+                if (type == 19) visible(true);
+                // The WM may have moved the frame without resizing the client.
+                if (this instanceof XCBWindowSurface) events().onMoved();
+            }
             case 22 -> {
                 // Earlier ConfigureNotify events can arrive after a newer client resize.
                 var size = new Size(u16(e, 20) / host.scale, u16(e, 22) / host.scale);
