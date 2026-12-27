@@ -25,7 +25,6 @@
 
 package com.sun.javafx.css;
 
-import com.sun.javafx.util.Utils;
 import javafx.css.StyleableBooleanProperty;
 import javafx.css.StyleableDoubleProperty;
 import javafx.css.StyleableFloatProperty;
@@ -40,16 +39,8 @@ public final class StyleablePropertyHelper {
 
     private StyleablePropertyHelper() {}
 
-    static {
-        Utils.forceInit(StyleableBooleanProperty.class);
-        Utils.forceInit(StyleableDoubleProperty.class);
-        Utils.forceInit(StyleableFloatProperty.class);
-        Utils.forceInit(StyleableIntegerProperty.class);
-        Utils.forceInit(StyleableLongProperty.class);
-        Utils.forceInit(StyleableObjectProperty.class);
-        Utils.forceInit(StyleableStringProperty.class);
-    }
-
+    // Each property class registers its accessor before an instance can reach equalsEndValue.
+    // Forcing sibling classes here would invert their initialization locks.
     private static Accessor booleanAccessor;
     private static Accessor doubleAccessor;
     private static Accessor floatAccessor;
