@@ -49,7 +49,8 @@ public final class PureGPUResourceFactory extends BaseShaderFactory {
         return texture instanceof GPUTexture t && t.context == context;
     }
     @Override public int getMaximumTextureSize() {
-        return Math.min(device.info().maxTextureSize(), PrismSettings.maxTextureSize);
+        // Report usable content dimensions even for padded CLAMP_TO_ZERO render targets.
+        return Math.min(device.info().maxTextureSize() - 2, PrismSettings.maxTextureSize);
     }
     @Override public boolean isFormatSupported(PixelFormat format) {
         return format != PixelFormat.MULTI_YCbCr_420 && format != PixelFormat.BYTE_APPLE_422;
@@ -80,7 +81,7 @@ public final class PureGPUResourceFactory extends BaseShaderFactory {
     private GPUTexture allocate(PixelFormat format, WrapMode wrap, int w, int h, boolean mipmap,
                                 boolean target, int samples) {
         int border = wrap == WrapMode.CLAMP_TO_ZERO ? 1 : 0;
-        int limit = getMaximumTextureSize() - border * 2;
+        int limit = getMaximumTextureSize();
         if (checkDisposed() || !isFormatSupported(format) || w <= 0 || h <= 0 || w > limit || h > limit) return null;
         int pw = w + border * 2, ph = h + border * 2;
         long bytes = target ? pool.estimateRTTextureSize(pw, ph, true) * samples
