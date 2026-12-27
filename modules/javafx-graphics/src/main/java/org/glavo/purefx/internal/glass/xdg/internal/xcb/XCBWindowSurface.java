@@ -41,6 +41,7 @@ final class XCBWindowSurface extends XCBSurface implements WindowSurface, Window
         return new Rect((xy >> 16) / scale, (short) xy / scale, size.width(), size.height());
     }
 
+    private boolean mappedOnce;
     private boolean resizable;
     private int minW, minH, maxW, maxH;
 
@@ -132,7 +133,8 @@ final class XCBWindowSurface extends XCBSurface implements WindowSurface, Window
 
     /// Sets properties and applies initial placement hints before the first map.
     XCBWindowSurface(XCBHost host, WindowDescriptor descriptor) {
-        super(host, descriptor.initialLogicalSize(), false);
+        // Apply pre-map sizes synchronously, before the WM can redirect ConfigureWindow.
+        super(host, descriptor.initialLogicalSize());
         api.words(id, "WM_PROTOCOLS", 4, api.atom("WM_DELETE_WINDOW"));
         if (!descriptor.decorated()) setTitlebarMode(TitlebarMode.MERGED);
         resizable = descriptor.resizable();
@@ -209,6 +211,12 @@ final class XCBWindowSurface extends XCBSurface implements WindowSurface, Window
 
     /// Requests mapping or unmapping.
     @Override public void setVisible(boolean visible) {
+        if (visible && !mappedOnce) {
+            try (var a = Arena.ofConfined()) {
+                api.request("change_window_attributes", id, 1 << 9, a.allocateFrom(ValueLayout.JAVA_INT, 0));
+            }
+            mappedOnce = true;
+        }
         visible(visible);
         api.request(visible ? "map_window" : "unmap_window", id);
         api.request("flush");

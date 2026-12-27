@@ -59,7 +59,7 @@ abstract class XCBSurface extends XDGSurface {
     private @Nullable @Unmodifiable List<Rect> regions;
 
     /// Allocates an unmapped window with the root visual.
-    XCBSurface(XCBHost host, Size size, boolean popup) {
+    XCBSurface(XCBHost host, Size size) {
         super(host.loop, size, host.scale);
         this.host = host;
         api = host.api;
@@ -70,7 +70,7 @@ abstract class XCBSurface extends XDGSurface {
         try (var a = Arena.ofConfined()) {
             int events = 0x7f | 1 << 15 | 1 << 17 | 1 << 21 | 1 << 22;
             api.request("create_window", 0, id, api.root, 0, 0, extent.width(), extent.height(), 0,
-                    1, 0, 0xa00, a.allocateFrom(JAVA_INT, popup ? 1 : 0, events));
+                    1, 0, 0xa00, a.allocateFrom(JAVA_INT, 1, events));
             api.request("create_gc", gc, id, 0, MemorySegment.NULL);
         }
         xdnd = new XCBXDND(this);

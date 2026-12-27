@@ -37,7 +37,7 @@ final class XCBPopupSurface extends XCBSurface implements PopupSurface {
 
     /// Places the popup before mapping.
     XCBPopupSurface(XCBWindowSurface owner, PopupAnchor anchor, Size size) {
-        super(owner.host, size, true);
+        super(owner.host, size);
         this.owner = owner;
         this.anchor = anchor;
         api.words(id, "WM_TRANSIENT_FOR", 33, owner.id);
