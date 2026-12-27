@@ -203,11 +203,14 @@ public final class PrismSettings {
         forceGPU = getBoolean(systemProperties, "prism.forceGPU", false);
 
         String order = systemProperties.getProperty("prism.order", "sw");
-        tryOrder = Arrays.stream(order.split(","))
+        var requested = Arrays.stream(order.split(","))
                 .map(String::strip)
                 .filter(name -> !name.isEmpty())
                 .map(name -> name.toLowerCase(Locale.ROOT))
                 .toList();
+        tryOrder = !requested.contains("sw") && (requested.contains("gl") || requested.contains("gles"))
+                ? java.util.stream.Stream.concat(requested.stream(), java.util.stream.Stream.of("sw")).toList()
+                : requested;
 
         RasterizerType rSpec = null;
         String rOrder = systemProperties.getProperty("prism.rasterizerorder");

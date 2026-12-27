@@ -30,6 +30,9 @@ import com.sun.glass.ui.Pixels;
 import com.sun.glass.ui.Screen;
 import com.sun.glass.ui.View;
 import com.sun.glass.ui.Window;
+import org.glavo.purefx.internal.glass.PureGlassWindow;
+import org.glavo.purefx.internal.prism.gpu.PureGpuPipeline;
+import org.glavo.purefx.internal.glass.spi.surface.NativeHandleCapability;
 
 /**
  * PresentableState is intended to provide for a shadow copy of View/Window
@@ -41,6 +44,13 @@ public abstract class PresentableState {
 
     /** The underlying Window and View */
     protected Window window;
+    private NativeHandleCapability nativeSurface;
+
+    /// Borrowed until the window closes, captured during the Glass scene update.
+    public final NativeHandleCapability getNativeSurface() {
+        return nativeSurface;
+    }
+
     protected View view;
 
     // Captured state
@@ -360,7 +370,12 @@ public abstract class PresentableState {
             viewWidth = viewHeight = -1;
             window = null;
         }
+        nativeSurface = null;
         if (window != null) {
+            if (window instanceof PureGlassWindow desktop && !view.isClosed()
+                    && GraphicsPipeline.getPipeline() instanceof PureGpuPipeline) {
+                nativeSurface = desktop.snapshotSurface();
+            }
             windowX = window.getX();
             windowY = window.getY();
             windowAlpha = window.getAlpha();
