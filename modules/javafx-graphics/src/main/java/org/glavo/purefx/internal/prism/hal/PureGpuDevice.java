@@ -22,6 +22,8 @@ package org.glavo.purefx.internal.prism.hal;
 
 import org.glavo.purefx.internal.glass.spi.surface.NativeHandleCapability;
 
+import org.glavo.purefx.internal.prism.shader.PureShaderCatalog;
+
 import java.util.List;
 
 /// Render-thread device. Closing it releases all remaining resources.
@@ -30,8 +32,18 @@ public interface PureGpuDevice extends AutoCloseable {
     PureGpuTexture createTexture(PureGpuTexture.Format format, int width, int height, boolean renderTarget, int samples);
     PureGpuSurface createSurface(NativeHandleCapability handle, int width, int height);
     PureGpuBuffer createBuffer(PureGpuBuffer.Kind kind, int capacity);
-    PureGpuPipelineState createPipeline(String vertexSource, String fragmentSource,
-                                        PureGpuPipelineState.Layout layout, List<String> samplers);
+    default PureGpuPipelineState createPipeline(String vertexName, String fragmentName, PureGpuPipelineState.Layout layout) {
+        var vertex = PureShaderCatalog.get(vertexName);
+        var fragment = PureShaderCatalog.get(fragmentName);
+        var profile = info().gles() ? "essl300" : "glsl330";
+        return createPipeline(vertex.source(profile), fragment.source(profile), layout, fragment.samplers());
+    }
+
+    default PureGpuPipelineState createPipeline(String vertexSource, String fragmentSource,
+                                                PureGpuPipelineState.Layout layout, List<String> samplers) {
+        throw new UnsupportedOperationException("This device requires catalog shaders");
+    }
+
     PureGpuCommandEncoder encoder();
     @Override void close();
 }

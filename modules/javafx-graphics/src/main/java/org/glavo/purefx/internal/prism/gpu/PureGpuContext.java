@@ -32,7 +32,6 @@ import com.sun.prism.impl.ps.BaseShaderContext;
 import com.sun.prism.paint.Color;
 import com.sun.prism.ps.Shader;
 import org.glavo.purefx.internal.prism.hal.*;
-import org.glavo.purefx.internal.prism.shader.PureShaderCatalog;
 import org.glavo.purefx.internal.prism.shader.PureShaderLayout;
 
 import java.nio.ByteBuffer;
@@ -48,7 +47,6 @@ final class PureGpuContext extends BaseShaderContext {
     final PureGpuDevice device;
     final PureGpuCommandEncoder encoder;
     private final HashMap<String, PureGpuPipelineState> pipelines = new HashMap<>();
-    private final String profile;
     private final ByteBuffer staging = bytes(QUADS * 4 * 32);
     private final PureGpuBuffer vertices, indices;
     private final PureGpuBuffer[] uniforms = new PureGpuBuffer[2];
@@ -72,7 +70,6 @@ final class PureGpuContext extends BaseShaderContext {
         super(screen, factory, QUADS);
         this.device = device;
         encoder = device.encoder();
-        profile = device.info().gles() ? "essl300" : "glsl330";
         vertices = device.createBuffer(VERTEX, staging.capacity());
         indices = device.createBuffer(INDEX, QUADS * 12);
         for (int v = 0; v < QUADS * 4; v += 4) {
@@ -168,10 +165,8 @@ final class PureGpuContext extends BaseShaderContext {
 
     void bind(PureShaderLayout fragment, Layout layout, ByteBuffer vertexData, ByteBuffer fragmentData,
               GpuTexture[] images, Cull cull, boolean wireframe) {
-        var pipeline = pipelines.computeIfAbsent(fragment.name(), _ -> {
-            var vertex = PureShaderCatalog.get(layout == Layout.QUAD ? "PrismVertex" : "PhongVertex");
-            return device.createPipeline(vertex.source(profile), fragment.source(profile), layout, fragment.samplers());
-        });
+        var pipeline = pipelines.computeIfAbsent(fragment.name(), name ->
+                device.createPipeline(layout == Layout.QUAD ? "PrismVertex" : "PhongVertex", name, layout));
         encoder.bindPipeline(pipeline, layout == Layout.MESH ? Blend.SRC_OVER : blend, depth, cull, wireframe);
         uniform(0, vertexData);
         uniform(1, fragmentData);
