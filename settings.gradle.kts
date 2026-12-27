@@ -38,7 +38,7 @@ for (module in listOf(
 include(":purefx-jslc")
 project(":purefx-jslc").projectDir = file("tools/purefx-jslc")
 
-for (module in listOf("purefx-arch-checks", "purefx-benchmarks", "purefx-smoke", "purefx-system-tests")) {
+for (module in listOf("purefx-arch-checks", "purefx-benchmarks", "purefx-manual-tests", "purefx-smoke", "purefx-system-tests")) {
     include(":$module")
     project(":$module").projectDir = file("internal/$module")
 }
