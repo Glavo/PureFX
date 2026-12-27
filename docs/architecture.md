@@ -81,7 +81,7 @@ PureFX/
 - **Standard JAR + JPMS Duality**:
   - Every published module (except `javafx-swt`, matching Eclipse SWT's non-modular ecosystem) includes a valid `module-info.java`.
   - PureFX relaxes unnecessary classpath restrictions so applications can run on **either** the module path or the classpath without artificial launch blockers, while still fully supporting `jlink` and named-module execution.
-- **Native Access Boundary**: All FFM downcall/upcall and `MemorySegment.reinterpret` usage is encapsulated inside `javafx.graphics` (specifically internal `com.sun.purefx.*` / `com.sun.glass.ui.pure.*` / `com.sun.prism.pure.*` packages). On Java 25+, users should pass `--enable-native-access=javafx.graphics` (or `--enable-native-access=ALL-UNNAMED` on the classpath) to avoid restricted-method warnings.
+- **Native Access Boundary**: All FFM downcall/upcall and `MemorySegment.reinterpret` usage is encapsulated inside `javafx.graphics` (specifically non-exported internal packages `org.glavo.purefx.internal.ffi.*`, `org.glavo.purefx.internal.glass.*`, and `org.glavo.purefx.internal.prism.hal.*`). On Java 25+, users should pass `--enable-native-access=javafx.graphics` (or `--enable-native-access=ALL-UNNAMED` on the classpath) to avoid restricted-method warnings.
 
 ---
 
@@ -150,7 +150,8 @@ Because PureFX contains zero native libraries, each GitHub Release publishes **o
 To track OpenJFX 27 → 28 → 29 with minimal merge friction:
 
 1. **Strict Isolation of PureFX Code**: Keep upstream `javafx.base`, `javafx.controls`, `javafx.fxml`, `jfx.incubator.*`, and public `javafx.scene.*` classes as close to verbatim upstream as possible. Only apply minimal, well-commented patches (e.g., removing reflection lookups, replacing `NativeLibLoader` calls, guarding `java.desktop` optionality).
-2. **Replace, Don't Patch Legacy Native Layers**: Remove upstream `com.sun.glass.ui.{win,mac,gtk,ios,android,monocle}`, `com.sun.prism.{d3d,es2,mtl,j2d}`, `com.sun.pisces`, `com.sun.javafx.font.{directwrite,coretext,freetype}`, and `com.sun.scenario.effect.impl.sw.sse`. Place PureFX replacements in clearly separated packages (`com.sun.glass.ui.pure.*`, `com.sun.prism.pure.*`, `com.sun.javafx.font.pure.*`, `com.sun.purefx.*`).
+2. **Replace, Don't Patch Legacy Native Layers**: Remove upstream `com.sun.glass.ui.{win,mac,gtk,ios,android,monocle}`, `com.sun.prism.{d3d,es2,mtl,j2d}`, `com.sun.pisces`, `com.sun.javafx.font.{directwrite,coretext,freetype}`, and `com.sun.scenario.effect.impl.sw.sse`. Place all PureFX-authored and Oruto-adapted internal implementations strictly under non-exported `org.glavo.purefx.internal.*` packages (`org.glavo.purefx.internal.glass.*`, `org.glavo.purefx.internal.prism.*`, `org.glavo.purefx.internal.font.*`, `org.glavo.purefx.internal.text.*`, `org.glavo.purefx.internal.iio.*`, `org.glavo.purefx.internal.ffi.*`), keeping `javafx.*` and `com.sun.*` reserved for upstream OpenJFX classes and thin compatibility facades.
+   - Keep subpackages under `org.glavo.purefx.internal.*` disjoint across modules to prevent JPMS split packages (e.g., `tools/purefx-jslc` uses `org.glavo.purefx.internal.jslc.*` and `org.glavo.purefx.internal.shader.*`). Reserve `org.glavo.purefx.*` (outside `.internal.*`) for any future public PureFX extension APIs.
 3. **Track Upstream Baseline Explicitly**: Record the exact upstream OpenJFX tag/commit imported into each PureFX release so future upgrades can inspect a bounded diff of `javafx.*` API and scene-graph changes.
 
 ---

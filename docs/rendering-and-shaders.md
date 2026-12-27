@@ -76,7 +76,7 @@ PureFX replaces the legacy hardware backends of `jslc` with a single **JSL AST â
 
 ### 3.1 Minimal GPU HAL Contract
 
-All hardware backends implement a compact internal SPI (`com.sun.prism.pure.hal`) exposing only what Prism needs:
+All hardware backends implement a compact internal SPI (`org.glavo.purefx.internal.prism.hal`) exposing only what Prism needs:
 
 - Device/adapter probing (`GpuAdapterInfo`: vendor/device ID, integrated/discrete/software kind, max texture size, MSAA, 3D/LCD support)
 - Window `SwapChain` / `Surface` creation, resize, VSync pacing, and dirty-rect present
