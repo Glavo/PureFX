@@ -21,12 +21,16 @@
 package test.org.glavo.purefx.font;
 
 import com.sun.javafx.font.FontResource;
+import org.glavo.purefx.internal.ffi.win32.WindowsABI;
 import org.glavo.purefx.internal.font.FontCollection;
 import org.glavo.purefx.internal.font.FontDirectoryScanner;
 import org.glavo.purefx.internal.font.FontException;
 import org.glavo.purefx.internal.font.fx.PureFontFactory;
 import org.glavo.purefx.internal.font.fx.PureFontFile;
+import org.glavo.purefx.internal.glass.win32.internal.Win32Appearance;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.ByteArrayInputStream;
@@ -39,6 +43,7 @@ import java.util.List;
 
 import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static test.org.glavo.purefx.font.WebFontDecoderTest.*;
 
 class PureFontFactoryTest {
@@ -138,6 +143,20 @@ class PureFontFactoryTest {
         var missing = isolated.getFontResource(linked.getFontNames()[0], linked.getFontFiles()[0], false);
         assertEquals(0, missing.getAdvance(0, 20));
         assertEquals(0, isolated.getFallbacks(null).getFonts().length);
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void systemUsesWindowsMessageFont() {
+        assumeTrue(WindowsABI.isSupported());
+        var family = Win32Appearance.messageFontFamily();
+        assertNotNull(family);
+        var system = new PureFontFactory();
+        for (boolean bold : new boolean[]{false, true}) {
+            var expected = system.getFontResource(family, bold, false, false);
+            assertNotNull(expected, family);
+            assertSame(expected, system.getFontResource("System", bold, false, false));
+        }
     }
 
     @Test

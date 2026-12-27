@@ -20,24 +20,58 @@
 
 package org.glavo.purefx.internal.glass.win32.internal;
 
+import org.glavo.purefx.internal.ffi.win32.WindowsABI;
 import org.glavo.purefx.internal.glass.spi.host.ColorScheme;
 import org.glavo.purefx.internal.glass.spi.host.SystemAppearance;
 import org.glavo.purefx.internal.glass.spi.host.SystemAppearanceCapability;
 import java.lang.foreign.Arena;
+import java.lang.foreign.MemorySegment;
 import java.util.function.Consumer;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
 
 import static org.glavo.purefx.internal.glass.win32.internal.Call.*;
+import static org.glavo.purefx.internal.glass.win32.internal.Win32ABI.NON_CLIENT_METRICS;
+import static java.lang.foreign.MemoryLayout.PathElement.groupElement;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.nio.charset.StandardCharsets.UTF_16LE;
 
 /// Application theme and accessibility settings of the current Windows user.
 @NotNullByDefault
-final class Win32Appearance implements SystemAppearanceCapability {
+public final class Win32Appearance implements SystemAppearanceCapability {
+    private static final int SPI_GETNONCLIENTMETRICS = 0x0029;
+
     /// Last observed settings.
     private SystemAppearance current = read();
     /// Optional platform-thread observer.
     private @Nullable Consumer<SystemAppearance> listener;
+
+    Win32Appearance() {}
+
+    /// Returns the current user's message font family, or null if Windows cannot provide it.
+    public static @Nullable String messageFontFamily() {
+        if (!WindowsABI.isSupported() || !Win32Appearance.class.getModule().isNativeAccessEnabled()) return null;
+        try (var arena = Arena.ofConfined()) {
+            var metrics = arena.allocate(NON_CLIENT_METRICS);
+            if (!readMetrics(metrics, (int) metrics.byteSize())
+                    && !readMetrics(metrics, (int) NON_CLIENT_METRICS.byteOffset(groupElement("iPaddedBorderWidth")))) {
+                return null;
+            }
+            var font = groupElement("lfMessageFont");
+            var face = groupElement("lfFaceName");
+            long offset = NON_CLIENT_METRICS.byteOffset(font, face);
+            long length = NON_CLIENT_METRICS.select(font, face).byteSize();
+            String family = metrics.asSlice(offset, length).getString(0, UTF_16LE);
+            return family.isBlank() ? null : family;
+        } catch (LinkageError | UnsupportedOperationException unavailable) {
+            return null;
+        }
+    }
+
+    private static boolean readMetrics(MemorySegment metrics, int size) {
+        metrics.set(JAVA_INT, 0, size);
+        return SystemParametersInfoW.number(SPI_GETNONCLIENTMETRICS, size, metrics, 0) != 0;
+    }
 
     /// Falls back to light colors and normal motion when settings are inaccessible.
     private static SystemAppearance read() {

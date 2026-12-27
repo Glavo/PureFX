@@ -34,6 +34,22 @@ public final class Win32ABI {
     static final ValueLayout PTR_INT = (ADDRESS.byteSize() == 8 ? JAVA_LONG : JAVA_INT).withName("INT_PTR");
     /// Two signed coordinates passed by value.
     public static final StructLayout POINT_LAYOUT = structLayout(JAVA_INT.withName("x"), JAVA_INT.withName("y"));
+    /// LOGFONTW has the same layout on all Windows architectures.
+    private static final StructLayout LOG_FONT = structLayout(
+            JAVA_INT.withName("lfHeight"), JAVA_INT.withName("lfWidth"), JAVA_INT.withName("lfEscapement"),
+            JAVA_INT.withName("lfOrientation"), JAVA_INT.withName("lfWeight"),
+            JAVA_BYTE.withName("lfItalic"), JAVA_BYTE.withName("lfUnderline"), JAVA_BYTE.withName("lfStrikeOut"),
+            JAVA_BYTE.withName("lfCharSet"), JAVA_BYTE.withName("lfOutPrecision"), JAVA_BYTE.withName("lfClipPrecision"),
+            JAVA_BYTE.withName("lfQuality"), JAVA_BYTE.withName("lfPitchAndFamily"),
+            sequenceLayout(32, JAVA_CHAR).withName("lfFaceName"));
+    /// NONCLIENTMETRICSW includes the padded border width starting with Windows Vista.
+    public static final StructLayout NON_CLIENT_METRICS = structLayout(
+            JAVA_INT.withName("cbSize"), JAVA_INT.withName("iBorderWidth"),
+            JAVA_INT.withName("iScrollWidth"), JAVA_INT.withName("iScrollHeight"),
+            JAVA_INT.withName("iCaptionWidth"), JAVA_INT.withName("iCaptionHeight"), LOG_FONT.withName("lfCaptionFont"),
+            JAVA_INT.withName("iSmCaptionWidth"), JAVA_INT.withName("iSmCaptionHeight"), LOG_FONT.withName("lfSmCaptionFont"),
+            JAVA_INT.withName("iMenuWidth"), JAVA_INT.withName("iMenuHeight"), LOG_FONT.withName("lfMenuFont"),
+            LOG_FONT.withName("lfStatusFont"), LOG_FONT.withName("lfMessageFont"), JAVA_INT.withName("iPaddedBorderWidth"));
     /// Layouts used by the current process.
     public static final Win32ABI CURRENT = of((int) ADDRESS.byteSize());
 

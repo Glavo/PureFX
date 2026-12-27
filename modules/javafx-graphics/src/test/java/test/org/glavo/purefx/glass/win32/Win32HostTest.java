@@ -36,6 +36,7 @@ import java.lang.foreign.ValueLayout;
 import java.util.ArrayList;
 import java.util.List;
 
+import static java.lang.foreign.MemoryLayout.PathElement.groupElement;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -59,6 +60,14 @@ class Win32HostTest {
         if (ValueLayout.ADDRESS.byteSize() == 8) assertEquals(0, WindowsABI.options().length);
         else if (WindowsABI.isSupported()) assertEquals(1, WindowsABI.options().length);
         else assertThrows(UnsupportedOperationException.class, WindowsABI::options);
+    }
+
+    @Test
+    void nonClientMetricsLayout() {
+        var metrics = Win32ABI.NON_CLIENT_METRICS;
+        assertEquals(504, metrics.byteSize());
+        assertEquals(500, Win32ABI.offset(metrics, "iPaddedBorderWidth"));
+        assertEquals(436, metrics.byteOffset(groupElement("lfMessageFont"), groupElement("lfFaceName")));
     }
 
     @Test

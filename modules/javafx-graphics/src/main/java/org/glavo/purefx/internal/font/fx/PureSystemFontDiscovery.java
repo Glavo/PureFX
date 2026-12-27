@@ -23,6 +23,7 @@ package org.glavo.purefx.internal.font.fx;
 import org.glavo.purefx.internal.ffi.FontConfig;
 import org.glavo.purefx.internal.font.FontDirectoryScanner;
 import org.glavo.purefx.internal.font.FontDirectoryScanner.Entry;
+import org.glavo.purefx.internal.glass.win32.internal.Win32Appearance;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -42,11 +43,14 @@ record PureSystemFontDiscovery(List<Entry> faces, Map<String, String> aliases) {
 
     static PureSystemFontDiscovery discover() {
         List<Path> roots = new ArrayList<>();
+        Map<String, String> aliases = Map.of();
         roots.add(systemDirectory());
         String home = System.getProperty("user.home");
         if (WINDOWS) {
             String local = System.getenv("LOCALAPPDATA");
             if (local != null) roots.add(Path.of(local, "Microsoft", "Windows", "Fonts"));
+            String family = Win32Appearance.messageFontFamily();
+            if (family != null) aliases = Map.of("system", family);
         } else if (MAC) {
             // The recursive scan includes Supplemental.
             roots.add(Path.of("/Library/Fonts"));
@@ -69,12 +73,13 @@ record PureSystemFontDiscovery(List<Entry> faces, Map<String, String> aliases) {
                 roots.add(Path.of(home, ".fonts"));
             }
         }
-        return new PureSystemFontDiscovery(FontDirectoryScanner.scan(roots.toArray(Path[]::new)), Map.of());
+        return new PureSystemFontDiscovery(FontDirectoryScanner.scan(roots.toArray(Path[]::new)), aliases);
     }
 
     List<String> candidates(String alias) {
         var names = new ArrayList<String>();
-        String configured = aliases.get(alias.equals("system") ? "sans-serif" : alias);
+        String configured = aliases.get(alias);
+        if (configured == null && alias.equals("system")) configured = aliases.get("sans-serif");
         if (configured != null) names.add(configured);
         switch (alias) {
             case "system", "sans-serif" -> {
