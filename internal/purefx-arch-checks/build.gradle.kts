@@ -1,3 +1,5 @@
+import java.time.Duration
+
 plugins {
     id("purefx.java-plain")
 }
@@ -28,4 +30,44 @@ architectureInputs.jars.from(publishedJars)
 
 tasks.test {
     jvmArgumentProviders.add(architectureInputs)
+}
+
+val smoke = sourceSets.create("smoke")
+val smokeModules = listOf("javafx.base", "javafx.graphics", "javafx.controls", "javafx.fxml")
+dependencies {
+    for (module in smokeModules) {
+        add(smoke.implementationConfigurationName, project(":" + module.replace('.', '-')))
+    }
+}
+
+val runtime = rootProject.layout.buildDirectory.dir("test-jlink-no-desktop")
+val jmods = rootProject.layout.buildDirectory.dir("jmods")
+val jdk = javaToolchains.launcherFor(java.toolchain).get().metadata.installationPath
+val suffix = if (File.separatorChar == '\\') ".exe" else ""
+
+val linkHeadless = tasks.register<Exec>("linkHeadless") {
+    dependsOn(":assembleJmods")
+    inputs.dir(jmods)
+    outputs.dir(runtime)
+    val destination = runtime.get().asFile
+    commandLine(jdk.file("bin/jlink$suffix").asFile,
+        "--module-path", jdk.dir("jmods").asFile.path + File.pathSeparator + jmods.get().asFile,
+        "--add-modules", smokeModules.joinToString(","), "--output", destination)
+    doFirst { destination.deleteRecursively() }
+}
+
+tasks.register<Exec>("headlessSmoke") {
+    group = "verification"
+    dependsOn(linkHeadless, smoke.classesTaskName)
+    timeout.set(Duration.ofSeconds(45))
+    commandLine(runtime.get().file("bin/java$suffix").asFile, "-Dglass.platform=headless",
+        "-Dprism.order=sw", "-cp", smoke.output.classesDirs.asPath, "HeadlessSmoke")
+}
+
+tasks.register<JavaExec>("classpathSmoke") {
+    group = "verification"
+    timeout.set(Duration.ofSeconds(45))
+    classpath = smoke.runtimeClasspath
+    mainClass.set("HeadlessSmoke")
+    jvmArgs("--limit-modules=java.base,java.xml", "-Dglass.platform=headless", "-Dprism.order=sw")
 }
