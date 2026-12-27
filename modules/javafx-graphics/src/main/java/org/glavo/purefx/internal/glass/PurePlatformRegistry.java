@@ -56,7 +56,12 @@ public final class PurePlatformRegistry {
                 return provider.createFactory();
             }
         }
-        if (!platform.equals(defaultPlatform())) return new HeadlessPlatformFactory();
+        if (!platform.equals(defaultPlatform())) {
+            if ("xdg".equals(platform)) {
+                throw new UnsupportedOperationException("The XDG Glass platform requires DISPLAY or WAYLAND_DISPLAY");
+            }
+            return new HeadlessPlatformFactory();
+        }
         return new DesktopFactory(platform);
     }
 }
