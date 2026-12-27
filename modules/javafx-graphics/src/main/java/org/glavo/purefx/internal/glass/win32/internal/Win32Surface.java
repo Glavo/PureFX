@@ -177,6 +177,8 @@ abstract class Win32Surface implements Surface, NativeHandleCapability, Hibernat
         if (state == SurfaceLifecycleState.CLOSED) return false;
         switch (message) {
             case 0x0003 -> { // WM_MOVE
+                // A minimized HWND reports the icon rectangle, not the restored window bounds.
+                if ((GetWindowLongW.number(hwnd, -16) & 0x20000000) != 0) return false;
                 onMoved();
                 if (listener != null) listener.onMoved();
                 return false;
