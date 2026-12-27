@@ -49,15 +49,16 @@ public class HeadlessWindow extends Window {
     private int originalX, originalY, originalWidth, originalHeight;
     private boolean visible;
 
-    private final ByteBuffer frameBuffer;
+    private final IntBuffer frameBuffer;
     private HeadlessView currentView;
     private HeadlessRobot robot;
 
-    private final int stride = 1000;
+    private final int stride;
 
     public HeadlessWindow(HeadlessWindowManager wm, Window owner, Screen screen, ByteBuffer frameBuffer, int styleMask) {
         super(owner, screen, styleMask);
-        this.frameBuffer = frameBuffer;
+        this.frameBuffer = frameBuffer.asIntBuffer();
+        this.stride = getScreen().getWidth();
         this.windowManager = wm;
     }
 
@@ -293,10 +294,8 @@ public class HeadlessWindow extends Window {
     }
 
     public Color getColor(int lx, int ly) {
-        int mx = lx;
-        int my = ly;
-        int idx = stride * my + mx;
-        int rgba = frameBuffer.asIntBuffer().get(idx);
+        if (lx < 0 || lx >= stride || ly < 0 || ly >= frameBuffer.capacity() / stride) return Color.TRANSPARENT;
+        int rgba = frameBuffer.get(stride * ly + lx);
         int a = (rgba >> 24) & 0xFF;
         int r = (rgba >> 16) & 0xFF;
         int g = (rgba >> 8) & 0xFF;
@@ -307,41 +306,34 @@ public class HeadlessWindow extends Window {
     }
 
     public void getScreenCapture(int x, int y, int width, int height, int[] data, boolean scaleToFit) {
-        for (int i = 0; i < height; i++) {
-            for (int j = 0; j < width; j++) {
-                int idx = i * width + j;
-                int fidx = (y + i) * stride + x + j;
-                int val = frameBuffer.asIntBuffer().get(fidx);
-                data[idx] = val;
-            }
+        int left = Math.max(0, x);
+        int right = Math.min(stride, x + width);
+        int bottom = Math.min(frameBuffer.capacity() / stride, y + height);
+        if (left >= right) return;
+        for (int row = Math.max(0, y); row < bottom; row++) {
+            frameBuffer.get(row * stride + left, data, (row - y) * width + left - x, right - left);
         }
     }
 
     void blit(Pixels pixels) {
-        int pW = pixels.getWidth();
-        int pH = pixels.getHeight();
-        int offsetX = this.getX();
-        int offsetY = this.getY();
-
-        IntBuffer intBuffer = (IntBuffer) pixels.getBuffer();
-
-        for (int i = 0; i < pixels.getHeight(); i++) {
-            int rowIdx = offsetY + i;
-            for (int j = 0; j < pixels.getWidth(); j++) {
-                int idx = rowIdx * stride + offsetX + j;
-                int val = intBuffer.get(i * pixels.getWidth() + j);
-                frameBuffer.asIntBuffer().put(idx, val);
-            }
+        int x = getX(), y = getY();
+        int width = pixels.getWidth();
+        int left = Math.max(0, x);
+        int right = Math.min(stride, x + width);
+        int bottom = Math.min(frameBuffer.capacity() / stride, y + pixels.getHeight());
+        if (left >= right) return;
+        IntBuffer source = (IntBuffer) pixels.getBuffer();
+        for (int row = Math.max(0, y); row < bottom; row++) {
+            frameBuffer.put(row * stride + left, source, (row - y) * width + left - x, right - left);
         }
     }
 
-    void clearRect(int x0, int w0, int y0, int h0) {
-        for (int i = 0; i < h0; i++) {
-            int rowIdx = y0 + i;
-            for (int j = 0; j < w0; j++) {
-                int idx = rowIdx * stride + x0 + j;
-                frameBuffer.asIntBuffer().put(idx, 0);
-            }
+    void clearRect(int x, int width, int y, int height) {
+        int left = Math.max(0, x);
+        int right = Math.min(stride, x + width);
+        int bottom = Math.min(frameBuffer.capacity() / stride, y + height);
+        for (int row = Math.max(0, y); row < bottom; row++) {
+            for (int col = left; col < right; col++) frameBuffer.put(row * stride + col, 0);
         }
     }
 

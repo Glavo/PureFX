@@ -22,6 +22,12 @@ package org.glavo.purefx.smoke;
 
 import javafx.application.Application;
 import javafx.application.Platform;
+import javafx.animation.AnimationTimer;
+import javafx.scene.Group;
+import javafx.scene.paint.Color;
+import javafx.scene.robot.Robot;
+import javafx.stage.Stage;
+import javafx.stage.StageStyle;
 import javafx.scene.Scene;
 import javafx.scene.image.Image;
 import javafx.scene.image.PixelFormat;
@@ -53,7 +59,7 @@ public final class SnapshotProbe {
                 var image = capture(directory, "modena", controls);
                 SnapshotScenes.checkControls(controls, image);
                 capture(directory, "tiles", SnapshotScenes.tiles());
-                done.complete(null);
+                checkUpload(done);
             } catch (Throwable failure) {
                 done.completeExceptionally(failure);
             }
@@ -63,6 +69,37 @@ public final class SnapshotProbe {
         } finally {
             Platform.exit();
         }
+    }
+
+    // Sample the Glass framebuffer after an asynchronous upload, including an off-screen edge.
+    private static void checkUpload(CompletableFuture<Void> done) {
+        Platform.setImplicitExit(false);
+        var stage = new Stage(StageStyle.UNDECORATED);
+        var scene = new Scene(new Group(), 128, 96, Color.CORNFLOWERBLUE);
+        stage.setScene(scene);
+        stage.setX(940);
+        stage.setY(40);
+        stage.show();
+        var robot = new Robot();
+        new AnimationTimer() {
+            final long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+
+            @Override public void handle(long now) {
+                try {
+                    Color pixel = robot.getPixelColor(stage.getX() + 12, stage.getY() + 12);
+                    if (!Color.CORNFLOWERBLUE.equals(pixel)) {
+                        if (System.nanoTime() < deadline) return;
+                        throw new AssertionError("Headless upload returned " + pixel);
+                    }
+                    stop();
+                    stage.hide();
+                    done.complete(null);
+                } catch (Throwable error) {
+                    stop();
+                    done.completeExceptionally(error);
+                }
+            }
+        }.start();
     }
 
     // The linked runtime intentionally exports only public APIs to this probe.
