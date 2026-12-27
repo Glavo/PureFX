@@ -55,6 +55,29 @@ application {
 </dependencies>
 ```
 
+### JitPack
+
+To build against the latest commit on `main` via [JitPack](https://jitpack.io/#Glavo/PureFX),
+use the following Gradle repositories and dependencies. Replace
+`main-SNAPSHOT` with a commit hash or tag to pin a revision.
+
+```kotlin
+repositories {
+    mavenCentral()
+    maven("https://jitpack.io") {
+        content { includeGroup("com.github.Glavo.PureFX") }
+    }
+}
+
+dependencies {
+    implementation("com.github.Glavo.PureFX:javafx-controls:main-SNAPSHOT")
+}
+```
+
+For Maven, add `https://jitpack.io` to your repositories and use the same
+group ID and version. The `com.github.Glavo.PureFX` group includes all
+eight modules and `purefx-bom`.
+
 ### Application
 
 Create `src/main/java/module-info.java` and `src/main/java/example/Hello.java`.

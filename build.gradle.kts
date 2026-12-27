@@ -7,10 +7,16 @@ val upstream = providers.gradleProperty("purefx.upstream.version").get()
 val revision = providers.gradleProperty("purefx.revision").get()
 
 val release = providers.gradleProperty("purefx.release").orNull == "true"
+val jitpack = providers.environmentVariable("JITPACK").orNull == "true"
 
 allprojects {
-    group = "org.glavo.purefx"
-    version = "$upstream-pure.$revision" + if (release) "" else "-SNAPSHOT"
+    if (jitpack) {
+        group = providers.environmentVariable("GROUP").get() + "." + providers.environmentVariable("ARTIFACT").get()
+        version = providers.environmentVariable("VERSION").get()
+    } else {
+        group = "org.glavo.purefx"
+        version = "$upstream-pure.$revision" + if (release) "" else "-SNAPSHOT"
+    }
 }
 
 val assembleSDK = tasks.register<Zip>("assembleSDK") {
