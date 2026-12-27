@@ -146,6 +146,10 @@ final class D3D11Device implements PureGPUDevice {
     @Override public GPUAdapterInfo info() { return info; }
     @Override public PureGPUCommandEncoder encoder() { return commands; }
 
+    @Override public PureGPUTexture importDXGI(long handle, int width, int height) {
+        return new D3D11Texture(this, handle, width, height);
+    }
+
     @Override public PureGPUBuffer createBuffer(PureGPUBuffer.Kind kind, int capacity) {
         return resources.track(new D3D11Buffer(this, kind, capacity));
     }

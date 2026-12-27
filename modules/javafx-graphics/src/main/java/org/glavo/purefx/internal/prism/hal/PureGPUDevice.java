@@ -45,5 +45,10 @@ public interface PureGPUDevice extends AutoCloseable {
     }
 
     PureGPUCommandEncoder encoder();
+
+    /// Borrows a shared BGRA image until the returned texture is closed.
+    default PureGPUTexture importDXGI(long handle, int width, int height) {
+        throw new UnsupportedOperationException("DXGI sharing unavailable");
+    }
     @Override void close();
 }

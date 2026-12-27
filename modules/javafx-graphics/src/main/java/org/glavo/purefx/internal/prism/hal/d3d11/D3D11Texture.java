@@ -40,6 +40,23 @@ final class D3D11Texture extends D3D11Resource implements PureGPUTexture {
     private COM image, multisample, srv, rtv, depth, dsv;
     boolean dirty;
 
+    D3D11Texture(D3D11Device device, long handle, int width, int height) {
+        super(device);
+        this.format = Format.BGRA8;
+        this.width = width;
+        this.height = height;
+        this.samples = 1;
+        dxgi = 87;
+        try (var arena = Arena.ofConfined()) {
+            var iid = ints(arena, 0x6f15aaf2, 0x4e89d208, 0x9548b49a, 0x9c4fd335);
+            image = create(OpenSharedResource, device.ptr(), MemorySegment.ofAddress(handle), iid);
+            srv = create(CreateShaderResourceView, device.ptr(), image.ptr(), NULL);
+        } catch (RuntimeException | Error failure) {
+            destroy();
+            throw failure;
+        }
+    }
+
     D3D11Texture(D3D11Device device, Format format, int width, int height, boolean target, int samples) {
         super(device);
         this.format = format;

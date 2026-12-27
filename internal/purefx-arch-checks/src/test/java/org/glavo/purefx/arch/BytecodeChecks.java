@@ -60,7 +60,7 @@ final class BytecodeChecks {
     private BytecodeChecks(String name) {
         internal = name.startsWith(INTERNAL);
         backend = name.startsWith(INTERNAL + "ffi/") || name.startsWith(INTERNAL + "glass/")
-                || name.startsWith(INTERNAL + "prism/hal/");
+                || name.startsWith(INTERNAL + "prism/hal/") || name.startsWith(INTERNAL + "web/system/");
     }
 
     static Set<String> violations(ClassModel model) {

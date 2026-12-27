@@ -94,6 +94,15 @@ public final class PureGlassWindow extends Window implements SurfaceEventListene
         }
     }
 
+    public static String platformName() {
+        return Application.GetApplication() instanceof DesktopApplication app ? app.host().name() : "headless";
+    }
+
+    public org.glavo.purefx.internal.glass.spi.nativeview.NativeViewHostCapability nativeViewHost() {
+        Application.checkEventThread();
+        return surface.queryCapability(org.glavo.purefx.internal.glass.spi.nativeview.NativeViewHostCapability.class);
+    }
+
     public NativeHandleCapability snapshotSurface() {
         Application.checkEventThread();
         return closing || isClosed() || handles == null ? null : handles.snapshot();

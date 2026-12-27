@@ -51,6 +51,7 @@ public enum Call {
     CreateDepthStencilState(21, JAVA_INT, ADDRESS, ADDRESS, ADDRESS),
     CreateRasterizerState(22, JAVA_INT, ADDRESS, ADDRESS, ADDRESS),
     CreateSamplerState(23, JAVA_INT, ADDRESS, ADDRESS, ADDRESS),
+    OpenSharedResource(28, JAVA_INT, ADDRESS, ADDRESS, ADDRESS, ADDRESS),
     CreateQuery(24, JAVA_INT, ADDRESS, ADDRESS, ADDRESS),
     VSSetConstantBuffers(7, null, ADDRESS, JAVA_INT, JAVA_INT, ADDRESS),
     PSSetShaderResources(8, null, ADDRESS, JAVA_INT, JAVA_INT, ADDRESS),

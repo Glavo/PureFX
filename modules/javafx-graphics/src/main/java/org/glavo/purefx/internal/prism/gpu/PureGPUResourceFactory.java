@@ -97,6 +97,17 @@ public final class PureGPUResourceFactory extends BaseShaderFactory {
                 : new GPUTexture(context, storage, format, wrap, border, w, h, mipmap);
     }
 
+    public Texture importDXGI(long handle, int width, int height) {
+        var texture = device.importDXGI(handle, width, height);
+        return new GPUTexture(context, new GPUTexture.Storage(context, pool, texture, 0),
+                PixelFormat.BYTE_BGRA_PRE, WrapMode.CLAMP_TO_EDGE, 0, width, height, false);
+    }
+
+    public void finishExternalDraw() {
+        context.flushVertexBuffer();
+        device.encoder().sync();
+    }
+
     @Override public Presentable createPresentable(PresentableState state) {
         if (checkDisposed() || state.getNativeSurface() == null) return null;
         return new GPUPresentable(this, context, state);

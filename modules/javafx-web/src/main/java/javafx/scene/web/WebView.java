@@ -65,6 +65,7 @@ import javafx.scene.image.WritableImage;
 import javafx.scene.shape.Rectangle;
 import javafx.geometry.Rectangle2D;
 import java.nio.ByteBuffer;
+import org.glavo.purefx.internal.interop.SharedTextureView;
 
 /**
  * {@code WebView} is a {@link javafx.scene.Node} that manages a
@@ -95,6 +96,7 @@ final public class WebView extends Parent {
     private final WebEngine engine;
     private final Rectangle background = new Rectangle();
     private final ImageView image = new ImageView();
+    final SharedTextureView shared = new SharedTextureView();
     private PixelBuffer<ByteBuffer> pixels;
     private final TKPulseListener pulse = this::sync;
     private Window window;
@@ -226,7 +228,7 @@ final public class WebView extends Parent {
         getStyleClass().add("web-view");
         engine = new WebEngine(this);
         background.setFill(DEFAULT_PAGE_FILL);
-        for (Node node : List.of(background, image)) {
+        for (Node node : List.of(background, image, shared)) {
             node.setManaged(false);
             node.setMouseTransparent(true);
             getChildren().add(node);
@@ -262,7 +264,13 @@ final public class WebView extends Parent {
         }
     }
 
+    void showShared(boolean active) {
+        image.setVisible(!active);
+        if (!active) shared.clear();
+    }
+
     void paint(int w, int h, ByteBuffer frame, Rectangle2D dirty) {
+        showShared(false);
         if (pixels == null || pixels.getWidth() != w || pixels.getHeight() != h) {
             pixels = new PixelBuffer<>(w, h, ByteBuffer.allocateDirect(Math.multiplyExact(w * 4, h)),
                     PixelFormat.getByteBgraPreInstance());
@@ -293,6 +301,7 @@ final public class WebView extends Parent {
             this.height.set(height);
             background.setWidth(width);
             background.setHeight(height);
+            shared.resize(width, height);
             image.setFitWidth(width);
             image.setFitHeight(height);
             sync();

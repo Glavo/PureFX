@@ -27,6 +27,7 @@ import javafx.scene.web.WebView;
 /// Platform-thread browser engine.
 public interface WebViewEngine extends AutoCloseable {
     default void attach(WebView view) {}
+    default void attach(org.glavo.purefx.internal.interop.NativeViewHost host) {}
     default void sync(WebView view) {}
     default void input(Event event) {}
     default void configure(boolean javaScript, String userAgent, boolean contextMenu, double zoom) {}

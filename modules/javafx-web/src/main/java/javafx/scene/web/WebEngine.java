@@ -41,6 +41,7 @@ import javafx.print.PrinterJob;
 import javafx.util.Callback;
 import netscape.javascript.JSException;
 import org.glavo.purefx.internal.web.*;
+import org.glavo.purefx.internal.interop.NativeViewHost;
 import org.w3c.dom.Document;
 
 import static org.glavo.purefx.internal.web.WebViewBridgeScripts.escapeJsString;
@@ -57,6 +58,7 @@ public final class WebEngine {
     private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper(this, "title");
     private final ScriptBridge scripts = new ScriptBridge();
     private WebViewEngine browser;
+    private NativeViewHost slot;
     private Page page;
     private WebHistory.Entry target;
     private boolean pending;
@@ -320,10 +322,16 @@ public final class WebEngine {
         browser = provider.create(config, host);
         host.owner = browser;
         try {
-            browser.attach(view);
+            if (provider.nativeChild()) {
+                slot = new NativeViewHost(view, provider.id(), config.transparentBackground());
+                browser.attach(slot);
+            } else {
+                browser.attach(view);
+            }
             configure();
         } catch (RuntimeException | Error e) {
             browser.close();
+            closeSlot();
             browser = null;
             throw e;
         }
@@ -338,7 +346,13 @@ public final class WebEngine {
             scale = outputScale;
             browser.resize(width, height, scale);
         }
+        if (slot != null) slot.sync(view);
         browser.sync(view);
+    }
+
+    private void closeSlot() {
+        if (slot != null) slot.close();
+        slot = null;
     }
 
     void detach() {
@@ -348,7 +362,8 @@ public final class WebEngine {
         width = height = scale = 0;
         generation++;
         scripts.reset();
-        old.close();
+        view.showShared(false);
+        try { old.close(); } finally { closeSlot(); }
         if (page != null && !pending) {
             pending = true;
             target = history.current();
@@ -416,7 +431,7 @@ public final class WebEngine {
 
     public void print(PrinterJob job) {
         checkThread();
-        if (view == null || provider.needsWindow() && !provider.id().endsWith("-osr")) {
+        if (view == null || provider.nativeChild()) {
             throw new UnsupportedOperationException("Printing requires an offscreen WebView");
         }
         job.printPage(view);
@@ -475,6 +490,16 @@ public final class WebEngine {
 
         @Override public void onStateChanged(WebViewState state) { dispatch(() -> changed(state)); }
         @Override public void onFailure(Throwable e) { dispatch(() -> fail(e)); }
+
+        @Override public void onTexture(int w, int h, java.util.function.LongSupplier handle,
+                                        java.util.function.Supplier<ByteBuffer> pixels, Runnable release) {
+            if (view == null || browser != owner) {
+                release.run();
+                return;
+            }
+            view.showShared(true);
+            view.shared.submit(w, h, handle, pixels, release);
+        }
 
         @Override public void onFrame(int w, int h, ByteBuffer pixels, Rectangle2D dirty) {
             if (view != null && browser == owner) view.paint(w, h, pixels, dirty);
