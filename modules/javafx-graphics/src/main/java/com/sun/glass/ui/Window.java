@@ -278,9 +278,13 @@ public abstract class Window {
            styleMask &= ~UNIFIED;
         }
 
-        if (((styleMask & TRANSPARENT) != 0)
-                && !Application.GetApplication().supportsTransparentWindows()) {
-            styleMask &= ~TRANSPARENT;
+        if ((styleMask & TRANSPARENT) != 0) {
+            Application app = Application.GetApplication();
+            boolean supported = (styleMask & POPUP) != 0
+                    ? app.supportsTransparentPopups() : app.supportsTransparentWindows();
+            if (!supported) {
+                styleMask &= ~TRANSPARENT;
+            }
         }
 
         this.owner = owner;

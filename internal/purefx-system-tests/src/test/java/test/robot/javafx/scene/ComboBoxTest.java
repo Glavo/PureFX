@@ -77,7 +77,6 @@ public class ComboBoxTest {
     // 4. Verify that the ComboBox functions correctly after adding back.
     @Test
     public void testComboBoxSceneChange1() throws Exception {
-        Thread.sleep(1000); // Wait for stage to layout
         comboBox.setOnShown(event -> {
             onShownCount++;
             showLatch.countDown();
@@ -124,7 +123,6 @@ public class ComboBoxTest {
     // 4. Verify that the ComboBox functions correctly after adding back.
     @Test
     public void testComboBoxSceneChange2() throws Exception {
-        Thread.sleep(1000); // Wait for stage to layout
         comboBox.setOnShown(event -> {
             onShownCount++;
             showLatch.countDown();
@@ -180,6 +178,7 @@ public class ComboBoxTest {
             onShownCount = 0;
             onSelectedCount = 0;
         });
+        Util.waitForIdle(scene);
     }
 
     @BeforeAll

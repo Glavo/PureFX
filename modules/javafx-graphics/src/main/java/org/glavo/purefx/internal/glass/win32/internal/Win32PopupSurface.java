@@ -41,7 +41,7 @@ final class Win32PopupSurface extends Win32Surface implements PopupSurface {
     /// Current logical placement request.
     private PopupAnchor anchor;
 
-    /// Creates WS_POPUP with WS_EX_TOOLWINDOW and WS_EX_NOACTIVATE directly at target monitor bounds.
+    /// Creates a layered tool window without activating it.
     Win32PopupSurface(Win32WindowSurface owner, PopupAnchor anchor, Size size) {
         super(owner.loop, createPopupHandle(owner, anchor, size));
         this.owner = owner;
@@ -58,7 +58,8 @@ final class Win32PopupSurface extends Win32Surface implements PopupSurface {
     /// Computes initial physical monitor bounds before HWND creation to avoid secondary-monitor DPI jumps.
     private static java.lang.foreign.MemorySegment createPopupHandle(Win32WindowSurface owner, PopupAnchor anchor, Size size) {
         var rect = computeBounds(owner, anchor, size);
-        return owner.loop.createHandle(0x08000080, 0x80000000, "", rect.x(), rect.y(), rect.width(), rect.height(), owner.hwnd);
+        int extended = WS_EX_NOACTIVATE | WS_EX_LAYERED | 0x80; // WS_EX_TOOLWINDOW
+        return owner.loop.createHandle(extended, 0x80000000, "", rect.x(), rect.y(), rect.width(), rect.height(), owner.hwnd);
     }
 
     /// Computes physical popup bounds clamped to the owner's monitor work area.

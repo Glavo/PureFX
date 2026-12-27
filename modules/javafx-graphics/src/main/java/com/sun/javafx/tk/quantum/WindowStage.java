@@ -586,7 +586,7 @@ public class WindowStage extends GlassStage {
     }
 
     public boolean needsUpdateWindow() {
-        return transparent && (Application.GetApplication().shouldUpdateWindow());
+        return platformWindow.isTransparentWindow() && Application.GetApplication().shouldUpdateWindow();
     }
 
     @Override public void setIconified(boolean iconified) {

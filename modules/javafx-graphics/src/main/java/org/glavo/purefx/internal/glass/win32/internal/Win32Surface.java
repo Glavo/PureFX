@@ -42,6 +42,10 @@ import static java.lang.foreign.ValueLayout.*;
 /// Common HWND lifecycle and input dispatch for primary windows and owned popups.
 @NotNullByDefault
 abstract class Win32Surface implements Surface, NativeHandleCapability, HibernationCapability {
+    static final int WS_EX_LAYERED = 0x00080000;
+    static final int WS_EX_NOACTIVATE = 0x08000000;
+    static final int GWL_EXSTYLE = -20;
+
     /// Software blits complete without platform message dispatch.
     @Override public boolean supportsIndependentSoftwarePresentation() { return true; }
 
@@ -164,6 +168,9 @@ abstract class Win32Surface implements Surface, NativeHandleCapability, Hibernat
         if (closing) return Long.MIN_VALUE;
         return switch (message) {
             case 0x0020 -> desktop.setCursorMessage(lParam);
+            // WM_MOUSEACTIVATE: preserve the owner's focus and deliver the button press.
+            case 0x0021 -> (GetWindowLongW.number(hwnd, GWL_EXSTYLE) & WS_EX_NOACTIVATE) != 0
+                    ? 3 /* MA_NOACTIVATE */ : Long.MIN_VALUE;
             case 0x003D -> (int) lParam == -25 && UiaReturnRawElementProvider.available()
                     && UiaHostProviderFromHwnd.available() ? uia.getObject(wParam, lParam) : Long.MIN_VALUE;
             case 0x0083 -> wParam != 0 ? frame.calculate(lParam) : Long.MIN_VALUE;

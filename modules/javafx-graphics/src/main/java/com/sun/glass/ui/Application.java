@@ -675,6 +675,10 @@ public abstract class Application {
         return _supportsTransparentWindows();
     }
 
+    protected boolean supportsTransparentPopups() {
+        return supportsTransparentWindows();
+    }
+
     public boolean hasTwoLevelFocus() {
         return false;
     }

@@ -271,6 +271,8 @@ final class DesktopApplication extends HeadlessApplication {
     @Override protected boolean _supportsInputMethods() { return host != null; }
     @Override protected boolean _supportsSystemMenu() { return host instanceof MacOSPlatformHost; }
     @Override protected boolean _supportsExtendedWindows() { return host != null; }
+    @Override protected boolean supportsTransparentPopups() { return host instanceof Win32PlatformHost; }
+    @Override public boolean shouldUpdateWindow() { return host instanceof Win32PlatformHost; }
     @Override protected int _getKeyCodeForChar(char c, int hint) {
         char upper = Character.toUpperCase(c);
         return upper >= 'A' && upper <= 'Z' || upper >= '0' && upper <= '9' ? upper : hint;

@@ -199,8 +199,7 @@ final class Win32WindowSurface extends Win32Surface implements WindowSurface, Wi
 
     private static final int WS_THICKFRAME = 0x40000;
     private static final int WS_MAXIMIZEBOX = 0x10000;
-    private static final int WS_EX_LAYERED = 0x80000;
-    private static final int GWL_STYLE = -16, GWL_EXSTYLE = -20;
+    private static final int GWL_STYLE = -16;
     private int minWidth, minHeight, maxWidth, maxHeight;
     private @Nullable IntRect restoredBounds;
     private int restoredStyle;
@@ -212,7 +211,7 @@ final class Win32WindowSurface extends Win32Surface implements WindowSurface, Wi
         requireLive();
         focusable = value;
         int style = GetWindowLongW.number(hwnd, GWL_EXSTYLE);
-        SetWindowLongW.number(hwnd, GWL_EXSTYLE, value ? style & ~0x08000000 : style | 0x08000000);
+        SetWindowLongW.number(hwnd, GWL_EXSTYLE, value ? style & ~WS_EX_NOACTIVATE : style | WS_EX_NOACTIVATE);
     }
 
     @Override public int clientX() { return clientOffset(0); }

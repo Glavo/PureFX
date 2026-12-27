@@ -70,6 +70,8 @@ final class DIBPresenter implements SoftwarePresentCapability, AutoCloseable {
 
     /// Repaints exposed pixels unless a concurrent frame will replace them.
     synchronized void repaint(MemorySegment dc) {
+        // Windows retains the last layered image across paint requests.
+        if (window instanceof Win32PopupSurface) return;
         if (acquired == null && bitmap != null) bitmap.blit(dc, window.presentationHandle(), 0, 0, bitmap.width, bitmap.height);
     }
 
@@ -245,13 +247,13 @@ final class DIBPresenter implements SoftwarePresentCapability, AutoCloseable {
             return id;
         }
 
-        /// Copies to the window DC on the presenting thread.
+        /// Submits the full frame on the presenting thread.
         @Override
         public void present() {
             present((IntRect) null);
         }
 
-        /// Copies only the clamped dirty rectangle to the window DC, or the full frame when null.
+        /// Layered windows require a complete image even for partial damage.
         @Override
         public void present(@Nullable IntRect physicalDamage) {
             synchronized (DIBPresenter.this) {
@@ -266,6 +268,17 @@ final class DIBPresenter implements SoftwarePresentCapability, AutoCloseable {
                     y = clamped.y();
                     w = clamped.width();
                     h = clamped.height();
+                }
+                if (window instanceof Win32PopupSurface) {
+                    // A queued frame must not resize a popup back to its previous dimensions.
+                    var extent = window.metrics().physicalSize();
+                    if (extent.width() != width() || extent.height() != height()) return;
+                    var size = scope.allocateFrom(JAVA_INT, width(), height());
+                    var origin = scope.allocate(Win32ABI.POINT_LAYOUT);
+                    var blend = scope.allocateFrom(JAVA_BYTE, (byte) 0, (byte) 0, (byte) 255, (byte) 1);
+                    UpdateLayeredWindow.check(window.hwnd, NULL, NULL, size, buffer.dc, origin, 0, blend, 2); // ULW_ALPHA
+                    lastPresentFull = true;
+                    return;
                 }
                 var dc = GetDC.handle(window.presentationHandle());
                 try {

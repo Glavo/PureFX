@@ -255,6 +255,7 @@ enum Call {
     CloseTouchInputHandle(JAVA_INT, ADDRESS),
     EnableWindow(JAVA_INT, ADDRESS, JAVA_INT),
     SetLayeredWindowAttributes(JAVA_INT, ADDRESS, JAVA_INT, JAVA_BYTE, JAVA_INT),
+    UpdateLayeredWindow(JAVA_INT, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, JAVA_INT, ADDRESS, JAVA_INT),
     SetCursorPos(JAVA_INT, JAVA_INT, JAVA_INT),
     SendInput(JAVA_INT, JAVA_INT, ADDRESS, JAVA_INT),
     SetProcessDpiAwareness(JAVA_INT, JAVA_INT),
