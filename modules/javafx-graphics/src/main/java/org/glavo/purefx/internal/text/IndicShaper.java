@@ -213,7 +213,8 @@ final class IndicShaper {
     private static boolean canEmit(FontFace face, int cp) {
         if (face.glyphID(cp) != 0) return true;
         int pair = split(cp);
-        return pair != 0 && canEmit(face, pair >>> 16) && canEmit(face, pair & 65535);
+        // Khmer split vowels retain the original character as their final glyph.
+        return pair != 0 && (pair & 65535) != cp && canEmit(face, pair >>> 16) && canEmit(face, pair & 65535);
     }
 
     /// Recursively decomposes multi-stage Indic split vowels (such as U+0CCB and U+0DDD).
@@ -236,7 +237,7 @@ final class IndicShaper {
             while (at > first && (b.featureMasks[at - 1] & ABOVE) != 0) at--;
             move(b, b.size - 1, at);
         }
-        if (!emitSplit(b, face, right, start, end, first, bits, o)) {
+        if (right == cp || !emitSplit(b, face, right, start, end, first, bits, o)) {
             add(b, face, right, start, end, bits, o);
         }
         return true;
