@@ -58,6 +58,8 @@ tasks.compileTestJava {
     options.compilerArgumentProviders.add(ModuleArguments(modules, testPatches(), exports.filterNot { it.startsWith("--add-opens") }))
 }
 tasks.test {
+    // Do not pick up native JavaFX libraries from another SDK on PATH.
+    systemProperty("java.library.path", "")
     classpath = tests.output + configurations.testRuntimeClasspath.get() + fixtures
     jvmArgumentProviders.add(ModuleArguments(modules, testPatches(), exports))
 }
