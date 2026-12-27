@@ -31,6 +31,9 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 /// Chooses the most specific available DPI API for each operation.
 @NotNullByDefault
 final class Win32Dpi {
+    private static final int OVERRIDE = Math.round(96 *
+            org.glavo.purefx.internal.glass.DesktopScale.override("glass.win.uiScale"));
+
     /// Static access only.
     private Win32Dpi() {}
 
@@ -46,6 +49,7 @@ final class Win32Dpi {
 
     /// Uses the screen DC on systems without a process DPI query.
     static int system() {
+        if (OVERRIDE > 0) return OVERRIDE;
         if (GetDpiForSystem.available()) {
             int dpi = GetDpiForSystem.number();
             if (dpi > 0) return dpi;
@@ -62,6 +66,7 @@ final class Win32Dpi {
 
     /// Returns the monitor's effective DPI or the supplied system DPI.
     static int monitor(MemorySegment monitor, Arena arena, int fallback) {
+        if (OVERRIDE > 0) return OVERRIDE;
         if (monitor.address() != 0 && GetDpiForMonitor.available()) {
             var dpi = arena.allocate(JAVA_INT, 2);
             if (GetDpiForMonitor.number(monitor, 0, dpi, dpi.asSlice(4)) == 0) {
@@ -74,6 +79,7 @@ final class Win32Dpi {
 
     /// Prefers the window's own awareness context over the nearest monitor.
     static int window(MemorySegment hwnd) {
+        if (OVERRIDE > 0) return OVERRIDE;
         if (GetDpiForWindow.available()) {
             int dpi = GetDpiForWindow.number(hwnd);
             if (dpi > 0) return dpi;

@@ -106,7 +106,8 @@ abstract class WaylandSurface extends XdgSurface {
 
     /// Prefers compositor-assigned fractional scale to integer output scales.
     void rescale() {
-        float factor = preferred;
+        float override = org.glavo.purefx.internal.glass.DesktopScale.override("glass.gtk.uiScale");
+        float factor = viewport.address() != 0 && override > 0 ? override : preferred;
         if (factor <= 0) {
             factor = 1;
             for (long output : outputs) factor = Math.max(factor, host.outputs.getOrDefault(output, 1));

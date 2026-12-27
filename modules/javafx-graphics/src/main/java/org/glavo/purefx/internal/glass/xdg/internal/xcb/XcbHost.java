@@ -106,6 +106,8 @@ public final class XcbHost implements XdgDisplay {
 
     /// Prefers configured font DPI over physical screen size.
     private float scaleFactor() {
+        float override = org.glavo.purefx.internal.glass.DesktopScale.override("glass.gtk.uiScale");
+        if (override > 0) return override;
         var resources = new String(api.property(api.root, 23, 31, false), StandardCharsets.ISO_8859_1);
         for (String line : resources.split("\n")) {
             if (!line.startsWith("Xft.dpi:")) continue;
