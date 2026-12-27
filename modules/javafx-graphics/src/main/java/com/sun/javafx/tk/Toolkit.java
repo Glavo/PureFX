@@ -66,7 +66,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Future;
 import com.sun.glass.ui.CommonDialogs.FileChooserResult;
 import com.sun.glass.ui.GlassRobot;
-import com.sun.glass.utils.NativeLibLoader;
+import com.sun.javafx.tk.quantum.QuantumToolkit;
 import com.sun.javafx.PlatformUtil;
 import com.sun.javafx.beans.event.AbstractNotifyListener;
 import com.sun.javafx.embed.HostInterface;
@@ -91,105 +91,27 @@ import java.util.Optional;
 
 
 public abstract class Toolkit {
-    private static String tk;
     private static Toolkit TOOLKIT;
     private static Thread fxUserThread = null;
-
-    private static final String QUANTUM_TOOLKIT     = "com.sun.javafx.tk.quantum.QuantumToolkit";
-    private static final String DEFAULT_TOOLKIT     = QUANTUM_TOOLKIT;
 
     private static final Map gradientMap = new WeakHashMap();
 
     private static final boolean verbose = Boolean.getBoolean("javafx.verbose");
 
-    private static final String[] msLibNames = {
-        "api-ms-win-core-console-l1-1-0",
-        "api-ms-win-core-console-l1-2-0",
-        "api-ms-win-core-datetime-l1-1-0",
-        "api-ms-win-core-debug-l1-1-0",
-        "api-ms-win-core-errorhandling-l1-1-0",
-        "api-ms-win-core-file-l1-1-0",
-        "api-ms-win-core-file-l1-2-0",
-        "api-ms-win-core-file-l2-1-0",
-        "api-ms-win-core-handle-l1-1-0",
-        "api-ms-win-core-heap-l1-1-0",
-        "api-ms-win-core-interlocked-l1-1-0",
-        "api-ms-win-core-libraryloader-l1-1-0",
-        "api-ms-win-core-localization-l1-2-0",
-        "api-ms-win-core-memory-l1-1-0",
-        "api-ms-win-core-namedpipe-l1-1-0",
-        "api-ms-win-core-processenvironment-l1-1-0",
-        "api-ms-win-core-processthreads-l1-1-0",
-        "api-ms-win-core-processthreads-l1-1-1",
-        "api-ms-win-core-profile-l1-1-0",
-        "api-ms-win-core-rtlsupport-l1-1-0",
-        "api-ms-win-core-string-l1-1-0",
-        "api-ms-win-core-synch-l1-1-0",
-        "api-ms-win-core-synch-l1-2-0",
-        "api-ms-win-core-sysinfo-l1-1-0",
-        "api-ms-win-core-timezone-l1-1-0",
-        "api-ms-win-core-util-l1-1-0",
-        "api-ms-win-crt-conio-l1-1-0",
-        "api-ms-win-crt-convert-l1-1-0",
-        "api-ms-win-crt-environment-l1-1-0",
-        "api-ms-win-crt-filesystem-l1-1-0",
-        "api-ms-win-crt-heap-l1-1-0",
-        "api-ms-win-crt-locale-l1-1-0",
-        "api-ms-win-crt-math-l1-1-0",
-        "api-ms-win-crt-multibyte-l1-1-0",
-        "api-ms-win-crt-private-l1-1-0",
-        "api-ms-win-crt-process-l1-1-0",
-        "api-ms-win-crt-runtime-l1-1-0",
-        "api-ms-win-crt-stdio-l1-1-0",
-        "api-ms-win-crt-string-l1-1-0",
-        "api-ms-win-crt-time-l1-1-0",
-        "api-ms-win-crt-utility-l1-1-0",
-        "ucrtbase",
-
-        // Finally load VS 2017 DLLs in the following order
-        "vcruntime140",
-        "vcruntime140_1",
-        "msvcp140",
-        "msvcp140_1",
-        "msvcp140_2"
-};
-
-    private static String lookupToolkitClass(String name) {
-        if ("prism".equalsIgnoreCase(name)) {
-            return QUANTUM_TOOLKIT;
-        } else if ("quantum".equalsIgnoreCase(name)) {
-            return QUANTUM_TOOLKIT;
-        }
-        return name;
-    }
-
-    public static synchronized void loadMSWindowsLibraries() {
-        for (String libName : msLibNames) {
-            try {
-                NativeLibLoader.loadLibrary(libName);
-            } catch (Throwable t) {
-                if (verbose) {
-                    System.err.println("Error: failed to load "
-                            + libName + ".dll : " + t);
-                }
-            }
-        }
-    }
-
-    private static String getDefaultToolkit() {
-        if (PlatformUtil.isWindows()) {
-            return DEFAULT_TOOLKIT;
-        } else if (PlatformUtil.isMac()) {
-            return DEFAULT_TOOLKIT;
-        } else if (PlatformUtil.isLinux()) {
-            return DEFAULT_TOOLKIT;
-        } else if (PlatformUtil.isIOS()) {
-            return DEFAULT_TOOLKIT;
-        } else if (PlatformUtil.isAndroid()) {
-           return DEFAULT_TOOLKIT;
+    private static Toolkit createToolkit(String name) throws ReflectiveOperationException {
+        if (name == null || "prism".equalsIgnoreCase(name) || "quantum".equalsIgnoreCase(name)
+                || QuantumToolkit.class.getName().equals(name)) {
+            return new QuantumToolkit();
         }
 
-        throw new UnsupportedOperationException(System.getProperty("os.name") + " is not supported");
+        // Explicit toolkit overrides include the unit tests' StubToolkit.
+        Class<?> type;
+        try {
+            type = Class.forName(name, false, Toolkit.class.getClassLoader());
+        } catch (ClassNotFoundException ex) {
+            type = Class.forName(name, false, Thread.currentThread().getContextClassLoader());
+        }
+        return type.asSubclass(Toolkit.class).getDeclaredConstructor().newInstance();
     }
 
     public static synchronized Toolkit getToolkit() {
@@ -201,55 +123,12 @@ public abstract class Toolkit {
         // java class, VersionInfo, created at build time.
         VersionInfo.setupSystemProperties();
 
-        // Load required Microsoft runtime DLLs on Windows platforms
-        if (PlatformUtil.isWindows()) {
-            loadMSWindowsLibraries();
-        }
-
-        boolean userSpecifiedToolkit = true;
-
-        // Check a system property to see if there is a specific toolkit to use.
-        String forcedToolkit = null;
-        forcedToolkit = System.getProperty("javafx.toolkit");
-
-        if (forcedToolkit == null) {
-            forcedToolkit = tk;
-        }
-        if (forcedToolkit == null) {
-            userSpecifiedToolkit = false;
-            forcedToolkit = getDefaultToolkit();
-        }
-
-        if (forcedToolkit.indexOf('.') == -1) {
-            // Turn a short name into a fully qualified classname
-            forcedToolkit = lookupToolkitClass(forcedToolkit);
-        }
-
-        boolean printToolkit = verbose || userSpecifiedToolkit;
-
+        String override = System.getProperty("javafx.toolkit");
         try {
-            Class clz = null;
-
-            try {
-                // try our priveledged loader first
-                final ClassLoader loader = Toolkit.class.getClassLoader();
-                clz = Class.forName(forcedToolkit, false, loader);
-            } catch (ClassNotFoundException e) {
-                // fall back and try the application class loader
-                final ClassLoader loader = Thread.currentThread().getContextClassLoader();
-                clz = Class.forName(forcedToolkit, false, loader);
-            }
-
-            // Check that clz is a subclass of Toolkit
-            if (!Toolkit.class.isAssignableFrom(clz)) {
-                throw new IllegalArgumentException("Unrecognized FX Toolkit class: "
-                        + forcedToolkit);
-            }
-
-            TOOLKIT = (Toolkit)clz.getDeclaredConstructor().newInstance();
+            TOOLKIT = createToolkit(override);
             if (TOOLKIT.init()) {
-                if (printToolkit) {
-                    System.out.println("JavaFX: using " + forcedToolkit);
+                if (verbose || override != null) {
+                    System.out.println("JavaFX: using " + TOOLKIT.getClass().getName());
                 }
                 return TOOLKIT;
             }
