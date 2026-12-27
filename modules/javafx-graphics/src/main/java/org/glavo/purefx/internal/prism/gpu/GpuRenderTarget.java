@@ -24,6 +24,7 @@ import com.sun.glass.ui.Screen;
 import com.sun.prism.Graphics;
 import com.sun.prism.PixelFormat;
 import com.sun.prism.RTTexture;
+import com.sun.prism.ReadbackRenderTarget;
 
 import java.nio.Buffer;
 import java.nio.ByteBuffer;
@@ -31,7 +32,7 @@ import java.nio.ByteOrder;
 import java.nio.IntBuffer;
 import java.util.Objects;
 
-final class GpuRenderTarget extends GpuTexture implements RTTexture {
+final class GpuRenderTarget extends GpuTexture implements RTTexture, ReadbackRenderTarget {
     private boolean opaque;
 
     GpuRenderTarget(PureGpuContext context, Storage storage, WrapMode wrap, int border, int width, int height) {
@@ -44,6 +45,7 @@ final class GpuRenderTarget extends GpuTexture implements RTTexture {
     @Override public boolean isOpaque() { return opaque; }
     @Override public void setOpaque(boolean opaque) { this.opaque = opaque; }
     @Override public boolean isVolatile() { return false; }
+    @Override public RTTexture getBackBuffer() { return this; }
     @Override public int[] getPixels() { return null; }
 
     @Override public boolean readPixels(Buffer pixels) {

@@ -60,6 +60,7 @@ public final class GpuProbe {
                 capture(directory, reference, "modena", controls);
                 capture(directory, reference, "tiles", SnapshotScenes.tiles());
                 capture(directory, reference, "paint", paint());
+                capture(directory, reference, "effects", effects());
                 if (reference != null) {
                     check3D(directory, SceneAntialiasing.DISABLED);
                     if (pipeline.isMSAASupported()) check3D(directory, SceneAntialiasing.BALANCED);
@@ -102,6 +103,40 @@ public final class GpuProbe {
         if (name.equals("tiles") ? total != 0 : mean > 1 || fraction > 0.015) {
             throw new AssertionError("Unexpected rendering difference for " + name);
         }
+    }
+
+    private static Scene effects() {
+        var root = new Group();
+        int index = 0;
+        for (var mode : BlendMode.values()) {
+            var backdrop = new Rectangle(32, 32, Color.ROYALBLUE);
+            var top = new Rectangle(32, 32, Color.SALMON);
+            top.setOpacity(0.6);
+            top.setBlendMode(mode);
+            var group = new Group(backdrop, top);
+            group.relocate(index % 8 * 64 + 16, index / 8 * 64 + 16);
+            root.getChildren().add(group);
+            index++;
+        }
+        var map = new FloatMap(4, 4);
+        map.setSamples(1, 1, 0.13f, -0.21f);
+        for (Effect effect : new Effect[] {
+                new Bloom(0.25), new BoxBlur(4, 6, 2), new ColorAdjust(0.28, 0.45, 0.22, 0.1),
+                new DisplacementMap(map), new Glow(0.35), new InnerShadow(6, Color.BLUE),
+                new Lighting(new Light.Point(30, 30, 20, Color.WHITE)),
+                new Lighting(new Light.Spot(30, 30, 20, 1, Color.WHITE)), new MotionBlur(40, 8),
+                new PerspectiveTransform(0, 0, 32, 3, 28, 30, 0, 32), new Reflection(0, 0.3, 0.6, 0),
+                new SepiaTone(0.86), new Shadow(5, Color.DARKORANGE)
+        }) {
+            var source = new Rectangle(32, 32, Color.SALMON);
+            source.setEffect(effect);
+            var group = new Group(source);
+            group.setTranslateX(index % 8 * 64 + 16);
+            group.setTranslateY(index / 8 * 64 + 16);
+            root.getChildren().add(group);
+            index++;
+        }
+        return new Scene(root, 512, 64 * ((index + 7) / 8), Color.WHITESMOKE);
     }
 
     private static Scene paint() {
