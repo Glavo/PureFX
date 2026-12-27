@@ -21,6 +21,7 @@
 package org.glavo.purefx.internal.prism.sw;
 
 import com.sun.glass.ui.Screen;
+import com.sun.javafx.font.FontResource;
 import com.sun.javafx.font.FontStrike;
 import com.sun.javafx.geom.*;
 import com.sun.javafx.geom.transform.Affine3D;
@@ -28,6 +29,7 @@ import com.sun.javafx.geom.transform.BaseTransform;
 import com.sun.javafx.geom.transform.GeneralTransform3D;
 import com.sun.javafx.scene.text.GlyphList;
 import com.sun.javafx.sg.prism.NGCamera;
+import com.sun.javafx.sg.prism.NGPerspectiveCamera;
 import com.sun.javafx.sg.prism.NGLightBase;
 import com.sun.javafx.sg.prism.NodePath;
 import com.sun.prism.*;
@@ -156,26 +158,44 @@ public final class PureSWGraphics implements ReadbackGraphics, GlyphMaskCache.Si
     }
 
     @Override public void clearQuad(float x1, float y1, float x2, float y2) {
-        RasterPaint p = quad(x1, y1, x2, y2, CompositeMode.CLEAR);
+        var tx = planeTransform();
+        if (tx == null) return;
+        RasterPaint p = quad(tx, x1, y1, x2, y2, CompositeMode.CLEAR);
         if (p != null) p.solid(0, 255);
         target.setOpaque(false);
     }
 
-    private boolean axisAligned() {
+    // A plane at constant clip depth projects to an affine transform, even
+    // under a perspective camera. Leave the model transform intact for meshes.
+    private BaseTransform planeTransform() {
+        if (!(camera instanceof NGPerspectiveCamera)) return tx;
+        var p = camera.getProjViewTx(null);
+        p.scale(camera.getViewWidth() / full.width, camera.getViewHeight() / full.height, 1).mul(tx);
+        // The camera rotates by pi around X, leaving round-off in the Y coefficients.
+        if (Math.abs(p.get(8)) > 1e-12 || Math.abs(p.get(9)) > 1e-12 ||
+                Math.abs(p.get(12)) > 1e-12 || Math.abs(p.get(13)) > 1e-12) return tx;
+        double w = p.get(15);
+        if (w <= 0 || Math.abs(p.get(11)) > w) return null;
+        double sx = full.width / (2 * w), sy = -full.height / (2 * w);
+        return BaseTransform.getInstance(sx * p.get(0), sy * p.get(4), sx * p.get(1), sy * p.get(5),
+                sx * (p.get(3) + w), sy * (p.get(7) - w));
+    }
+
+    private static boolean axisAligned(BaseTransform tx) {
         return tx.getMxy() == 0 && tx.getMyx() == 0;
     }
 
-    private RasterPaint quad(float x, float y, float x2, float y2, CompositeMode composite) {
-        if (axisAligned()) {
+    private RasterPaint quad(BaseTransform tx, float x, float y, float x2, float y2, CompositeMode composite) {
+        if (axisAligned(tx)) {
             double a = tx.getMxx() * x + tx.getMxt(), b = tx.getMyy() * y + tx.getMyt();
             double c = tx.getMxx() * x2 + tx.getMxt(), d = tx.getMyy() * y2 + tx.getMyt();
             return batch.rect(clip, composite, aa, Math.min(a, c), Math.min(b, d), Math.max(a, c), Math.max(b, d), 0, 0, 0);
         }
         rect.setRoundRect(Math.min(x, x2), Math.min(y, y2), Math.abs(x2 - x), Math.abs(y2 - y), 0, 0);
-        return batch.path(clip, composite, coverage(rect, null));
+        return batch.path(clip, composite, coverage(tx, rect, null));
     }
 
-    private PathCoverageCache.Coverage coverage(Shape shape, BasicStroke outline) {
+    private PathCoverageCache.Coverage coverage(BaseTransform tx, Shape shape, BasicStroke outline) {
         return context.paths.get(shape, outline, tx, full.width, full.height, aa);
     }
 
@@ -185,7 +205,7 @@ public final class PureSWGraphics implements ReadbackGraphics, GlyphMaskCache.Si
         }
     }
 
-    private void apply(RasterPaint p, float x, float y, float w, float h) {
+    private void apply(BaseTransform tx, RasterPaint p, float x, float y, float w, float h) {
         try {
             if (p == null) return;
             if (nodeBounds != null) {
@@ -207,14 +227,16 @@ public final class PureSWGraphics implements ReadbackGraphics, GlyphMaskCache.Si
     }
 
     private void path(Shape shape, BasicStroke outline) {
-        var coverage = coverage(shape, outline);
+        var tx = planeTransform();
+        if (tx == null) return;
+        var coverage = coverage(tx, shape, outline);
         if (coverage == null) return;
         preparePaint();
         var p = batch.path(clip, mode, coverage);
         if (paint.isProportional() && nodeBounds == null) {
             var b = shape.getBounds();
-            apply(p, b.getMinX(), b.getMinY(), b.getWidth(), b.getHeight());
-        } else apply(p, 0, 0, 1, 1);
+            apply(tx, p, b.getMinX(), b.getMinY(), b.getWidth(), b.getHeight());
+        } else apply(tx, p, 0, 0, 1, 1);
     }
 
     @Override public void fill(Shape shape) {
@@ -231,8 +253,10 @@ public final class PureSWGraphics implements ReadbackGraphics, GlyphMaskCache.Si
     }
 
     @Override public void fillQuad(float x, float y, float x2, float y2) {
+        var tx = planeTransform();
+        if (tx == null) return;
         preparePaint();
-        apply(quad(x, y, x2, y2, mode), x, y, x2 - x, y2 - y);
+        apply(tx, quad(tx, x, y, x2, y2, mode), x, y, x2 - x, y2 - y);
     }
 
     @Override public void fillRect(float x, float y, float w, float h) {
@@ -240,7 +264,7 @@ public final class PureSWGraphics implements ReadbackGraphics, GlyphMaskCache.Si
     }
 
     @Override public void drawLine(float x, float y, float x2, float y2) {
-        if (axisAligned() && (x == x2 || y == y2) && stroke.getDashArray() == null &&
+        if (axisAligned(tx) && (x == x2 || y == y2) && stroke.getDashArray() == null &&
                 stroke.getEndCap() != BasicStroke.CAP_ROUND && stroke.getType() == BasicStroke.TYPE_CENTERED) {
             float half = stroke.getLineWidth() * .5f;
             float cap = stroke.getEndCap() == BasicStroke.CAP_BUTT ? 0 : half;
@@ -270,8 +294,10 @@ public final class PureSWGraphics implements ReadbackGraphics, GlyphMaskCache.Si
 
     private void round(float x, float y, float w, float h, float aw, float ah, boolean outline, boolean oval) {
         if (w <= 0 || h <= 0) return;
+        var tx = planeTransform();
+        if (tx == null) return;
         double sx = Math.abs(tx.getMxx()), sy = Math.abs(tx.getMyy());
-        if (!axisAligned() || outline && (stroke.getDashArray() != null || sx != sy
+        if (!axisAligned(tx) || outline && (stroke.getDashArray() != null || sx != sy
                 || (aw <= 0 || ah <= 0) && stroke.getLineJoin() != BasicStroke.JOIN_MITER)) {
             if (oval) ellipse.setFrame(x, y, w, h);
             else rect.setRoundRect(x, y, w, h, aw, ah);
@@ -289,12 +315,19 @@ public final class PureSWGraphics implements ReadbackGraphics, GlyphMaskCache.Si
         double rx = aw > 0 && ah > 0 ? aw * sx * .5 + expand : 0;
         double ry = aw > 0 && ah > 0 ? ah * sy * .5 + expand : 0;
         preparePaint();
-        apply(batch.rect(clip, mode, aa, l - expand, t - expand, l + w*sx + expand, t + h*sy + expand,
+        apply(tx, batch.rect(clip, mode, aa, l - expand, t - expand, l + w*sx + expand, t + h*sy + expand,
                 rx, ry, border), x, y, w, h);
     }
 
     @Override public void drawString(GlyphList gl, FontStrike strike, float x, float y,
                                      Color selection, int start, int end) {
+        var tx = planeTransform();
+        if (tx == null) return;
+        if (strike.getAAMode() == FontResource.AA_LCD &&
+                (mode != CompositeMode.SRC_OVER || !(paint instanceof Color color) || !color.isOpaque()
+                        || alpha != 255 || !tx.is2D())) {
+            strike = strike.getFontResource().getStrike(strike.getSize(), strike.getTransform(), FontResource.AA_GREYSCALE);
+        }
         context.glyphs.draw(gl, strike, x, y, selection, start, end, tx, this);
     }
 
@@ -308,7 +341,7 @@ public final class PureSWGraphics implements ReadbackGraphics, GlyphMaskCache.Si
         RasterPaint p = batch.glyph(clip, mode, x, y, width, height, pixels, count, alpha);
         if (override != null || count == 4) {
             if (p != null) p.solid(override == null ? 0 : override.getIntArgbPre(), alpha);
-        } else apply(p, x, y, width, height);
+        } else apply(planeTransform(), p, x, y, width, height);
     }
 
     private Object sourceData(PureSWTexture source) {
@@ -328,9 +361,11 @@ public final class PureSWGraphics implements ReadbackGraphics, GlyphMaskCache.Si
 
     @Override public void drawTextureVO(Texture texture, float top, float bottom, float x, float y, float x2, float y2,
                                         float sx, float sy, float sx2, float sy2) {
+        var tx = planeTransform();
+        if (tx == null) return;
         var source = (PureSWTexture)texture;
         Object data = sourceData(source);
-        var p = quad(x, y, x2, y2, mode);
+        var p = quad(tx, x, y, x2, y2, mode);
         if (p != null) p.image(source, data, tx, alpha, x, y, x2 - x, y2 - y,
                 sx, sy, sx2 - sx, sy2 - sy, top, bottom);
     }
@@ -343,9 +378,11 @@ public final class PureSWGraphics implements ReadbackGraphics, GlyphMaskCache.Si
 
     @Override public void drawMappedTextureRaw(Texture texture, float x, float y, float x2, float y2,
                                                float u, float v, float u1, float v1, float u2, float v2, float u3, float v3) {
+        var tx = planeTransform();
+        if (tx == null) return;
         var source = (PureSWTexture)texture;
         Object data = sourceData(source);
-        var p = quad(x, y, x2, y2, mode);
+        var p = quad(tx, x, y, x2, y2, mode);
         if (p != null) p.mapped(source, data, tx, alpha, x, y, x2 - x, y2 - y, u, v, u1, v1, u2, v2, u3, v3);
     }
 
