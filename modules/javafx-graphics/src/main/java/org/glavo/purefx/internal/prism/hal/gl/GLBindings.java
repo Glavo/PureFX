@@ -34,7 +34,7 @@ import static java.lang.foreign.ValueLayout.*;
 /// Strictly typed `invokeExact` FFM bindings for shared OpenGL 3.3 Core and OpenGL ES 3.0 commands.
 ///
 /// Required symbol addresses are verified eagerly during device creation, while unbound downcall
-/// handles are created lazily and shared per C signature so hot draw paths stay zero-allocation.
+/// handles live in lazy per-signature `static final` holders so HotSpot C2 constant-folds `invokeExact`.
 @NotNullByDefault
 public final class GLBindings {
     /// Native pointer width for GL buffer offsets and sizes.
@@ -163,66 +163,253 @@ public final class GLBindings {
     /// Downcall linker shared by all handles.
     private static final Linker LINKER = Linker.nativeLinker();
 
-    /// Unique OpenGL command signatures, linked lazily without binding fixed addresses.
-    private enum Signature {
-        VOID_VOID(FunctionDescriptor.ofVoid()),
-        VOID_INT(FunctionDescriptor.ofVoid(JAVA_INT)),
-        VOID_BYTE(FunctionDescriptor.ofVoid(JAVA_BYTE)),
-        VOID_INT_INT(FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT)),
-        VOID_INT_INT_INT(FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, JAVA_INT)),
-        VOID_INT_INT_INT_INT(FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT)),
-        VOID_INT_INT_INT_INT_INT(FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT)),
-        VOID_INT_INT_INT_INT_INT_INT_INT_INT_INT_INT(FunctionDescriptor.ofVoid(
-                JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT,
-                JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT)),
-        VOID_INT_PTR(FunctionDescriptor.ofVoid(JAVA_INT, ADDRESS)),
-        VOID_INT_INT_PTR(FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, ADDRESS)),
-        VOID_INT_INT_PTR_PTR(FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, ADDRESS, ADDRESS)),
-        VOID_INT_INT_INT_PTR(FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS)),
-        VOID_INT_INT_PTR_INT(FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, ADDRESS, JAVA_INT)),
-        VOID_INT_INT_PTR_PTR_PTR(FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, ADDRESS, ADDRESS, ADDRESS)),
-        VOID_INT_INT_INT_INT_INT_INT_PTR(FunctionDescriptor.ofVoid(
-                JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS)),
-        VOID_INT_INT_INT_INT_INT_INT_INT_INT_PTR(FunctionDescriptor.ofVoid(
-                JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS)),
-        VOID_INT_INT_INT_BYTE_INT_PTR(FunctionDescriptor.ofVoid(
-                JAVA_INT, JAVA_INT, JAVA_INT, JAVA_BYTE, JAVA_INT, ADDRESS)),
-        VOID_FLOAT_FLOAT_FLOAT_FLOAT(FunctionDescriptor.ofVoid(JAVA_FLOAT, JAVA_FLOAT, JAVA_FLOAT, JAVA_FLOAT)),
-        VOID_INT_SIZE_PTR_INT(FunctionDescriptor.ofVoid(JAVA_INT, GL_SIZEIPTR, ADDRESS, JAVA_INT)),
-        VOID_INT_SIZE_SIZE_PTR(FunctionDescriptor.ofVoid(JAVA_INT, GL_SIZEIPTR, GL_SIZEIPTR, ADDRESS)),
-        INT_VOID(FunctionDescriptor.of(JAVA_INT)),
-        INT_INT(FunctionDescriptor.of(JAVA_INT, JAVA_INT)),
-        INT_INT_PTR(FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS)),
-        PTR_INT(FunctionDescriptor.of(ADDRESS, JAVA_INT)),
-        PTR_INT_INT(FunctionDescriptor.of(ADDRESS, JAVA_INT, JAVA_INT));
+    private static final FunctionDescriptor DESC_VOID = FunctionDescriptor.ofVoid();
+    private static final FunctionDescriptor DESC_VOID_I = FunctionDescriptor.ofVoid(JAVA_INT);
+    private static final FunctionDescriptor DESC_VOID_B = FunctionDescriptor.ofVoid(JAVA_BYTE);
+    private static final FunctionDescriptor DESC_VOID_II = FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT);
+    private static final FunctionDescriptor DESC_VOID_III = FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, JAVA_INT);
+    private static final FunctionDescriptor DESC_VOID_IIII = FunctionDescriptor.ofVoid(
+            JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT);
+    private static final FunctionDescriptor DESC_VOID_IIIII = FunctionDescriptor.ofVoid(
+            JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT);
+    private static final FunctionDescriptor DESC_VOID_IIIIIIIIII = FunctionDescriptor.ofVoid(
+            JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT,
+            JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT);
+    private static final FunctionDescriptor DESC_VOID_IP = FunctionDescriptor.ofVoid(JAVA_INT, ADDRESS);
+    private static final FunctionDescriptor DESC_VOID_IIP = FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, ADDRESS);
+    private static final FunctionDescriptor DESC_VOID_IIPP = FunctionDescriptor.ofVoid(
+            JAVA_INT, JAVA_INT, ADDRESS, ADDRESS);
+    private static final FunctionDescriptor DESC_VOID_IIIP = FunctionDescriptor.ofVoid(
+            JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS);
+    private static final FunctionDescriptor DESC_VOID_IIPI = FunctionDescriptor.ofVoid(
+            JAVA_INT, JAVA_INT, ADDRESS, JAVA_INT);
+    private static final FunctionDescriptor DESC_VOID_IIPPP = FunctionDescriptor.ofVoid(
+            JAVA_INT, JAVA_INT, ADDRESS, ADDRESS, ADDRESS);
+    private static final FunctionDescriptor DESC_VOID_IIIIIIP = FunctionDescriptor.ofVoid(
+            JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS);
+    private static final FunctionDescriptor DESC_VOID_IIIIIIIIP = FunctionDescriptor.ofVoid(
+            JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS);
+    private static final FunctionDescriptor DESC_VOID_IIIBIP = FunctionDescriptor.ofVoid(
+            JAVA_INT, JAVA_INT, JAVA_INT, JAVA_BYTE, JAVA_INT, ADDRESS);
+    private static final FunctionDescriptor DESC_VOID_FFFF = FunctionDescriptor.ofVoid(
+            JAVA_FLOAT, JAVA_FLOAT, JAVA_FLOAT, JAVA_FLOAT);
+    private static final FunctionDescriptor DESC_VOID_ISIZEPI = FunctionDescriptor.ofVoid(
+            JAVA_INT, GL_SIZEIPTR, ADDRESS, JAVA_INT);
+    private static final FunctionDescriptor DESC_VOID_ISIZESIZEP = FunctionDescriptor.ofVoid(
+            JAVA_INT, GL_SIZEIPTR, GL_SIZEIPTR, ADDRESS);
+    private static final FunctionDescriptor DESC_INT = FunctionDescriptor.of(JAVA_INT);
+    private static final FunctionDescriptor DESC_INT_I = FunctionDescriptor.of(JAVA_INT, JAVA_INT);
+    private static final FunctionDescriptor DESC_INT_IP = FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS);
+    private static final FunctionDescriptor DESC_PTR_I = FunctionDescriptor.of(ADDRESS, JAVA_INT);
+    private static final FunctionDescriptor DESC_PTR_II = FunctionDescriptor.of(ADDRESS, JAVA_INT, JAVA_INT);
 
-        private final FunctionDescriptor descriptor;
-        private volatile @Nullable MethodHandle nativeHandle;
-        private volatile @Nullable MethodHandle wglHandle;
-
-        Signature(FunctionDescriptor descriptor) {
-            this.descriptor = descriptor;
+    /// Default-ABI lazy `static final` downcall holders (used on all 64-bit platforms and non-WGL 32-bit).
+    private static final class Sig {
+        static final class Void {
+            static final MethodHandle MH = bind(DESC_VOID, false);
         }
 
-        MethodHandle handle(boolean wgl) {
-            var existing = wgl ? wglHandle : nativeHandle;
-            return existing != null ? existing : resolve(wgl);
+        static final class VoidI {
+            static final MethodHandle MH = bind(DESC_VOID_I, false);
         }
 
-        private synchronized MethodHandle resolve(boolean wgl) {
-            var existing = wgl ? wglHandle : nativeHandle;
-            if (existing != null)
-                return existing;
-            var created = bind(descriptor, wgl);
-            if (wgl)
-                wglHandle = created;
-            else
-                nativeHandle = created;
-            return created;
+        static final class VoidB {
+            static final MethodHandle MH = bind(DESC_VOID_B, false);
+        }
+
+        static final class VoidII {
+            static final MethodHandle MH = bind(DESC_VOID_II, false);
+        }
+
+        static final class VoidIII {
+            static final MethodHandle MH = bind(DESC_VOID_III, false);
+        }
+
+        static final class VoidIIII {
+            static final MethodHandle MH = bind(DESC_VOID_IIII, false);
+        }
+
+        static final class VoidIIIII {
+            static final MethodHandle MH = bind(DESC_VOID_IIIII, false);
+        }
+
+        static final class VoidIIIIIIIIII {
+            static final MethodHandle MH = bind(DESC_VOID_IIIIIIIIII, false);
+        }
+
+        static final class VoidIP {
+            static final MethodHandle MH = bind(DESC_VOID_IP, false);
+        }
+
+        static final class VoidIIP {
+            static final MethodHandle MH = bind(DESC_VOID_IIP, false);
+        }
+
+        static final class VoidIIPP {
+            static final MethodHandle MH = bind(DESC_VOID_IIPP, false);
+        }
+
+        static final class VoidIIIP {
+            static final MethodHandle MH = bind(DESC_VOID_IIIP, false);
+        }
+
+        static final class VoidIIPI {
+            static final MethodHandle MH = bind(DESC_VOID_IIPI, false);
+        }
+
+        static final class VoidIIPPP {
+            static final MethodHandle MH = bind(DESC_VOID_IIPPP, false);
+        }
+
+        static final class VoidIIIIIIP {
+            static final MethodHandle MH = bind(DESC_VOID_IIIIIIP, false);
+        }
+
+        static final class VoidIIIIIIIIP {
+            static final MethodHandle MH = bind(DESC_VOID_IIIIIIIIP, false);
+        }
+
+        static final class VoidIIIBIP {
+            static final MethodHandle MH = bind(DESC_VOID_IIIBIP, false);
+        }
+
+        static final class VoidFFFF {
+            static final MethodHandle MH = bind(DESC_VOID_FFFF, false);
+        }
+
+        static final class VoidISizePI {
+            static final MethodHandle MH = bind(DESC_VOID_ISIZEPI, false);
+        }
+
+        static final class VoidISizeSizeP {
+            static final MethodHandle MH = bind(DESC_VOID_ISIZESIZEP, false);
+        }
+
+        static final class Int {
+            static final MethodHandle MH = bind(DESC_INT, false);
+        }
+
+        static final class IntI {
+            static final MethodHandle MH = bind(DESC_INT_I, false);
+        }
+
+        static final class IntIP {
+            static final MethodHandle MH = bind(DESC_INT_IP, false);
+        }
+
+        static final class PtrI {
+            static final MethodHandle MH = bind(DESC_PTR_I, false);
+        }
+
+        static final class PtrII {
+            static final MethodHandle MH = bind(DESC_PTR_II, false);
         }
     }
 
-    private final boolean wgl;
+    /// 32-bit Windows WGL `stdcall` lazy `static final` downcall holders (never loaded on 64-bit JVMs).
+    private static final class WglSig {
+        static final class Void {
+            static final MethodHandle MH = bind(DESC_VOID, true);
+        }
+
+        static final class VoidI {
+            static final MethodHandle MH = bind(DESC_VOID_I, true);
+        }
+
+        static final class VoidB {
+            static final MethodHandle MH = bind(DESC_VOID_B, true);
+        }
+
+        static final class VoidII {
+            static final MethodHandle MH = bind(DESC_VOID_II, true);
+        }
+
+        static final class VoidIII {
+            static final MethodHandle MH = bind(DESC_VOID_III, true);
+        }
+
+        static final class VoidIIII {
+            static final MethodHandle MH = bind(DESC_VOID_IIII, true);
+        }
+
+        static final class VoidIIIII {
+            static final MethodHandle MH = bind(DESC_VOID_IIIII, true);
+        }
+
+        static final class VoidIIIIIIIIII {
+            static final MethodHandle MH = bind(DESC_VOID_IIIIIIIIII, true);
+        }
+
+        static final class VoidIP {
+            static final MethodHandle MH = bind(DESC_VOID_IP, true);
+        }
+
+        static final class VoidIIP {
+            static final MethodHandle MH = bind(DESC_VOID_IIP, true);
+        }
+
+        static final class VoidIIPP {
+            static final MethodHandle MH = bind(DESC_VOID_IIPP, true);
+        }
+
+        static final class VoidIIIP {
+            static final MethodHandle MH = bind(DESC_VOID_IIIP, true);
+        }
+
+        static final class VoidIIPI {
+            static final MethodHandle MH = bind(DESC_VOID_IIPI, true);
+        }
+
+        static final class VoidIIPPP {
+            static final MethodHandle MH = bind(DESC_VOID_IIPPP, true);
+        }
+
+        static final class VoidIIIIIIP {
+            static final MethodHandle MH = bind(DESC_VOID_IIIIIIP, true);
+        }
+
+        static final class VoidIIIIIIIIP {
+            static final MethodHandle MH = bind(DESC_VOID_IIIIIIIIP, true);
+        }
+
+        static final class VoidIIIBIP {
+            static final MethodHandle MH = bind(DESC_VOID_IIIBIP, true);
+        }
+
+        static final class VoidFFFF {
+            static final MethodHandle MH = bind(DESC_VOID_FFFF, true);
+        }
+
+        static final class VoidISizePI {
+            static final MethodHandle MH = bind(DESC_VOID_ISIZEPI, true);
+        }
+
+        static final class VoidISizeSizeP {
+            static final MethodHandle MH = bind(DESC_VOID_ISIZESIZEP, true);
+        }
+
+        static final class Int {
+            static final MethodHandle MH = bind(DESC_INT, true);
+        }
+
+        static final class IntI {
+            static final MethodHandle MH = bind(DESC_INT_I, true);
+        }
+
+        static final class IntIP {
+            static final MethodHandle MH = bind(DESC_INT_IP, true);
+        }
+
+        static final class PtrI {
+            static final MethodHandle MH = bind(DESC_PTR_I, true);
+        }
+
+        static final class PtrII {
+            static final MethodHandle MH = bind(DESC_PTR_II, true);
+        }
+    }
+
+    private final boolean wglStdcall;
 
     private final MemorySegment glBindBufferBase;
     private final MemorySegment glGenRenderbuffers;
@@ -312,7 +499,7 @@ public final class GLBindings {
 
     /// Resolves symbols eagerly while allowing unit tests to skip live context version queries.
     GLBindings(GLPlatform platform, boolean verifyContext) {
-        wgl = platform instanceof WGLPlatform;
+        wglStdcall = !PTR_64 && platform instanceof WGLPlatform;
 
         glBindBufferBase = req(platform, "glBindBufferBase");
         glGenRenderbuffers = req(platform, "glGenRenderbuffers");
@@ -420,7 +607,7 @@ public final class GLBindings {
         return (major > 3 || (major == 3 && minor >= 3)) && (profileMask & 1) != 0;
     }
 
-    /// WGL commands use APIENTRY, including pointers obtained directly from the driver.
+    /// WGL commands on 32-bit Windows require `stdcall` options.
     private static MethodHandle bind(FunctionDescriptor descriptor, boolean wgl) {
         return wgl ? LINKER.downcallHandle(descriptor, WindowsABI.options())
                 : LINKER.downcallHandle(descriptor);
@@ -448,7 +635,10 @@ public final class GLBindings {
 
     void bindBufferBase(int target, int slot, int buffer) {
         try {
-            Signature.VOID_INT_INT_INT.handle(wgl).invokeExact(glBindBufferBase, target, slot, buffer);
+            if (wglStdcall)
+                WglSig.VoidIII.MH.invokeExact(glBindBufferBase, target, slot, buffer);
+            else
+                Sig.VoidIII.MH.invokeExact(glBindBufferBase, target, slot, buffer);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -456,7 +646,10 @@ public final class GLBindings {
 
     void genRenderbuffers(int count, MemorySegment buffers) {
         try {
-            Signature.VOID_INT_PTR.handle(wgl).invokeExact(glGenRenderbuffers, count, buffers);
+            if (wglStdcall)
+                WglSig.VoidIP.MH.invokeExact(glGenRenderbuffers, count, buffers);
+            else
+                Sig.VoidIP.MH.invokeExact(glGenRenderbuffers, count, buffers);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -464,7 +657,10 @@ public final class GLBindings {
 
     void deleteRenderbuffers(int count, MemorySegment buffers) {
         try {
-            Signature.VOID_INT_PTR.handle(wgl).invokeExact(glDeleteRenderbuffers, count, buffers);
+            if (wglStdcall)
+                WglSig.VoidIP.MH.invokeExact(glDeleteRenderbuffers, count, buffers);
+            else
+                Sig.VoidIP.MH.invokeExact(glDeleteRenderbuffers, count, buffers);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -472,7 +668,10 @@ public final class GLBindings {
 
     void bindRenderbuffer(int target, int buffer) {
         try {
-            Signature.VOID_INT_INT.handle(wgl).invokeExact(glBindRenderbuffer, target, buffer);
+            if (wglStdcall)
+                WglSig.VoidII.MH.invokeExact(glBindRenderbuffer, target, buffer);
+            else
+                Sig.VoidII.MH.invokeExact(glBindRenderbuffer, target, buffer);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -480,8 +679,12 @@ public final class GLBindings {
 
     void renderbufferStorageMultisample(int target, int samples, int internalFormat, int width, int height) {
         try {
-            Signature.VOID_INT_INT_INT_INT_INT.handle(wgl)
-                    .invokeExact(glRenderbufferStorageMultisample, target, samples, internalFormat, width, height);
+            if (wglStdcall)
+                WglSig.VoidIIIII.MH.invokeExact(glRenderbufferStorageMultisample, target, samples, internalFormat,
+                        width, height);
+            else
+                Sig.VoidIIIII.MH.invokeExact(glRenderbufferStorageMultisample, target, samples, internalFormat,
+                        width, height);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -489,8 +692,11 @@ public final class GLBindings {
 
     void framebufferRenderbuffer(int target, int attachment, int renderbufferTarget, int buffer) {
         try {
-            Signature.VOID_INT_INT_INT_INT.handle(wgl)
-                    .invokeExact(glFramebufferRenderbuffer, target, attachment, renderbufferTarget, buffer);
+            if (wglStdcall)
+                WglSig.VoidIIII.MH.invokeExact(glFramebufferRenderbuffer, target, attachment, renderbufferTarget,
+                        buffer);
+            else
+                Sig.VoidIIII.MH.invokeExact(glFramebufferRenderbuffer, target, attachment, renderbufferTarget, buffer);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -500,7 +706,10 @@ public final class GLBindings {
         if (glPolygonMode == null)
             throw new UnsupportedOperationException("glPolygonMode unavailable");
         try {
-            Signature.VOID_INT_INT.handle(wgl).invokeExact(glPolygonMode, face, mode);
+            if (wglStdcall)
+                WglSig.VoidII.MH.invokeExact(glPolygonMode, face, mode);
+            else
+                Sig.VoidII.MH.invokeExact(glPolygonMode, face, mode);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -508,7 +717,9 @@ public final class GLBindings {
 
     int getError() {
         try {
-            return (int) Signature.INT_VOID.handle(wgl).invokeExact(glGetError);
+            return wglStdcall
+                    ? (int) WglSig.Int.MH.invokeExact(glGetError)
+                    : (int) Sig.Int.MH.invokeExact(glGetError);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -516,7 +727,9 @@ public final class GLBindings {
 
     MemorySegment getString(int name) {
         try {
-            return (MemorySegment) Signature.PTR_INT.handle(wgl).invokeExact(glGetString, name);
+            return wglStdcall
+                    ? (MemorySegment) WglSig.PtrI.MH.invokeExact(glGetString, name)
+                    : (MemorySegment) Sig.PtrI.MH.invokeExact(glGetString, name);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -524,7 +737,9 @@ public final class GLBindings {
 
     MemorySegment getStringi(int name, int index) {
         try {
-            return (MemorySegment) Signature.PTR_INT_INT.handle(wgl).invokeExact(glGetStringi, name, index);
+            return wglStdcall
+                    ? (MemorySegment) WglSig.PtrII.MH.invokeExact(glGetStringi, name, index)
+                    : (MemorySegment) Sig.PtrII.MH.invokeExact(glGetStringi, name, index);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -532,7 +747,10 @@ public final class GLBindings {
 
     void getIntegerv(int pname, MemorySegment data) {
         try {
-            Signature.VOID_INT_PTR.handle(wgl).invokeExact(glGetIntegerv, pname, data);
+            if (wglStdcall)
+                WglSig.VoidIP.MH.invokeExact(glGetIntegerv, pname, data);
+            else
+                Sig.VoidIP.MH.invokeExact(glGetIntegerv, pname, data);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -540,7 +758,10 @@ public final class GLBindings {
 
     void enable(int cap) {
         try {
-            Signature.VOID_INT.handle(wgl).invokeExact(glEnable, cap);
+            if (wglStdcall)
+                WglSig.VoidI.MH.invokeExact(glEnable, cap);
+            else
+                Sig.VoidI.MH.invokeExact(glEnable, cap);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -548,7 +769,10 @@ public final class GLBindings {
 
     void disable(int cap) {
         try {
-            Signature.VOID_INT.handle(wgl).invokeExact(glDisable, cap);
+            if (wglStdcall)
+                WglSig.VoidI.MH.invokeExact(glDisable, cap);
+            else
+                Sig.VoidI.MH.invokeExact(glDisable, cap);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -556,7 +780,10 @@ public final class GLBindings {
 
     void viewport(int x, int y, int w, int h) {
         try {
-            Signature.VOID_INT_INT_INT_INT.handle(wgl).invokeExact(glViewport, x, y, w, h);
+            if (wglStdcall)
+                WglSig.VoidIIII.MH.invokeExact(glViewport, x, y, w, h);
+            else
+                Sig.VoidIIII.MH.invokeExact(glViewport, x, y, w, h);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -564,7 +791,10 @@ public final class GLBindings {
 
     void scissor(int x, int y, int w, int h) {
         try {
-            Signature.VOID_INT_INT_INT_INT.handle(wgl).invokeExact(glScissor, x, y, w, h);
+            if (wglStdcall)
+                WglSig.VoidIIII.MH.invokeExact(glScissor, x, y, w, h);
+            else
+                Sig.VoidIIII.MH.invokeExact(glScissor, x, y, w, h);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -572,7 +802,10 @@ public final class GLBindings {
 
     void clearColor(float r, float g, float b, float a) {
         try {
-            Signature.VOID_FLOAT_FLOAT_FLOAT_FLOAT.handle(wgl).invokeExact(glClearColor, r, g, b, a);
+            if (wglStdcall)
+                WglSig.VoidFFFF.MH.invokeExact(glClearColor, r, g, b, a);
+            else
+                Sig.VoidFFFF.MH.invokeExact(glClearColor, r, g, b, a);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -580,7 +813,10 @@ public final class GLBindings {
 
     void clear(int mask) {
         try {
-            Signature.VOID_INT.handle(wgl).invokeExact(glClear, mask);
+            if (wglStdcall)
+                WglSig.VoidI.MH.invokeExact(glClear, mask);
+            else
+                Sig.VoidI.MH.invokeExact(glClear, mask);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -588,7 +824,10 @@ public final class GLBindings {
 
     void blendFuncSeparate(int srgb, int drgb, int sa, int da) {
         try {
-            Signature.VOID_INT_INT_INT_INT.handle(wgl).invokeExact(glBlendFuncSeparate, srgb, drgb, sa, da);
+            if (wglStdcall)
+                WglSig.VoidIIII.MH.invokeExact(glBlendFuncSeparate, srgb, drgb, sa, da);
+            else
+                Sig.VoidIIII.MH.invokeExact(glBlendFuncSeparate, srgb, drgb, sa, da);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -596,7 +835,10 @@ public final class GLBindings {
 
     void blendEquationSeparate(int mrgb, int ma) {
         try {
-            Signature.VOID_INT_INT.handle(wgl).invokeExact(glBlendEquationSeparate, mrgb, ma);
+            if (wglStdcall)
+                WglSig.VoidII.MH.invokeExact(glBlendEquationSeparate, mrgb, ma);
+            else
+                Sig.VoidII.MH.invokeExact(glBlendEquationSeparate, mrgb, ma);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -604,7 +846,10 @@ public final class GLBindings {
 
     void pixelStorei(int pname, int param) {
         try {
-            Signature.VOID_INT_INT.handle(wgl).invokeExact(glPixelStorei, pname, param);
+            if (wglStdcall)
+                WglSig.VoidII.MH.invokeExact(glPixelStorei, pname, param);
+            else
+                Sig.VoidII.MH.invokeExact(glPixelStorei, pname, param);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -612,7 +857,10 @@ public final class GLBindings {
 
     void finish() {
         try {
-            Signature.VOID_VOID.handle(wgl).invokeExact(glFinish);
+            if (wglStdcall)
+                WglSig.Void.MH.invokeExact(glFinish);
+            else
+                Sig.Void.MH.invokeExact(glFinish);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -620,7 +868,10 @@ public final class GLBindings {
 
     void genBuffers(int n, MemorySegment buffers) {
         try {
-            Signature.VOID_INT_PTR.handle(wgl).invokeExact(glGenBuffers, n, buffers);
+            if (wglStdcall)
+                WglSig.VoidIP.MH.invokeExact(glGenBuffers, n, buffers);
+            else
+                Sig.VoidIP.MH.invokeExact(glGenBuffers, n, buffers);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -628,7 +879,10 @@ public final class GLBindings {
 
     void deleteBuffers(int n, MemorySegment buffers) {
         try {
-            Signature.VOID_INT_PTR.handle(wgl).invokeExact(glDeleteBuffers, n, buffers);
+            if (wglStdcall)
+                WglSig.VoidIP.MH.invokeExact(glDeleteBuffers, n, buffers);
+            else
+                Sig.VoidIP.MH.invokeExact(glDeleteBuffers, n, buffers);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -636,7 +890,10 @@ public final class GLBindings {
 
     void bindBuffer(int target, int buffer) {
         try {
-            Signature.VOID_INT_INT.handle(wgl).invokeExact(glBindBuffer, target, buffer);
+            if (wglStdcall)
+                WglSig.VoidII.MH.invokeExact(glBindBuffer, target, buffer);
+            else
+                Sig.VoidII.MH.invokeExact(glBindBuffer, target, buffer);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -645,11 +902,13 @@ public final class GLBindings {
     /// Allocates a buffer whose size fits GLsizeiptr.
     void bufferData(int target, long size, MemorySegment data, int usage) {
         try {
-            if (PTR_64)
-                Signature.VOID_INT_SIZE_PTR_INT.handle(wgl).invokeExact(glBufferData, target, size, data, usage);
-            else
-                Signature.VOID_INT_SIZE_PTR_INT.handle(wgl)
-                        .invokeExact(glBufferData, target, Math.toIntExact(size), data, usage);
+            if (PTR_64) {
+                Sig.VoidISizePI.MH.invokeExact(glBufferData, target, size, data, usage);
+            } else if (wglStdcall) {
+                WglSig.VoidISizePI.MH.invokeExact(glBufferData, target, Math.toIntExact(size), data, usage);
+            } else {
+                Sig.VoidISizePI.MH.invokeExact(glBufferData, target, Math.toIntExact(size), data, usage);
+            }
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -658,11 +917,15 @@ public final class GLBindings {
     /// Updates an addressable range of the bound buffer.
     void bufferSubData(int target, long offset, long size, MemorySegment data) {
         try {
-            if (PTR_64)
-                Signature.VOID_INT_SIZE_SIZE_PTR.handle(wgl).invokeExact(glBufferSubData, target, offset, size, data);
-            else
-                Signature.VOID_INT_SIZE_SIZE_PTR.handle(wgl).invokeExact(
-                        glBufferSubData, target, Math.toIntExact(offset), Math.toIntExact(size), data);
+            if (PTR_64) {
+                Sig.VoidISizeSizeP.MH.invokeExact(glBufferSubData, target, offset, size, data);
+            } else if (wglStdcall) {
+                WglSig.VoidISizeSizeP.MH.invokeExact(glBufferSubData, target, Math.toIntExact(offset),
+                        Math.toIntExact(size), data);
+            } else {
+                Sig.VoidISizeSizeP.MH.invokeExact(glBufferSubData, target, Math.toIntExact(offset),
+                        Math.toIntExact(size), data);
+            }
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -670,7 +933,10 @@ public final class GLBindings {
 
     void genVertexArrays(int n, MemorySegment arrays) {
         try {
-            Signature.VOID_INT_PTR.handle(wgl).invokeExact(glGenVertexArrays, n, arrays);
+            if (wglStdcall)
+                WglSig.VoidIP.MH.invokeExact(glGenVertexArrays, n, arrays);
+            else
+                Sig.VoidIP.MH.invokeExact(glGenVertexArrays, n, arrays);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -678,7 +944,10 @@ public final class GLBindings {
 
     void deleteVertexArrays(int n, MemorySegment arrays) {
         try {
-            Signature.VOID_INT_PTR.handle(wgl).invokeExact(glDeleteVertexArrays, n, arrays);
+            if (wglStdcall)
+                WglSig.VoidIP.MH.invokeExact(glDeleteVertexArrays, n, arrays);
+            else
+                Sig.VoidIP.MH.invokeExact(glDeleteVertexArrays, n, arrays);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -686,7 +955,10 @@ public final class GLBindings {
 
     void bindVertexArray(int array) {
         try {
-            Signature.VOID_INT.handle(wgl).invokeExact(glBindVertexArray, array);
+            if (wglStdcall)
+                WglSig.VoidI.MH.invokeExact(glBindVertexArray, array);
+            else
+                Sig.VoidI.MH.invokeExact(glBindVertexArray, array);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -694,7 +966,10 @@ public final class GLBindings {
 
     void enableVertexAttribArray(int index) {
         try {
-            Signature.VOID_INT.handle(wgl).invokeExact(glEnableVertexAttribArray, index);
+            if (wglStdcall)
+                WglSig.VoidI.MH.invokeExact(glEnableVertexAttribArray, index);
+            else
+                Sig.VoidI.MH.invokeExact(glEnableVertexAttribArray, index);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -702,9 +977,12 @@ public final class GLBindings {
 
     void vertexAttribPointer(int index, int size, int type, boolean normalized, int stride, long offset) {
         try {
-            Signature.VOID_INT_INT_INT_BYTE_INT_PTR.handle(wgl).invokeExact(
-                    glVertexAttribPointer, index, size, type, (byte) (normalized ? 1 : 0),
-                    stride, MemorySegment.ofAddress(offset));
+            if (wglStdcall)
+                WglSig.VoidIIIBIP.MH.invokeExact(glVertexAttribPointer, index, size, type,
+                        (byte) (normalized ? 1 : 0), stride, MemorySegment.ofAddress(offset));
+            else
+                Sig.VoidIIIBIP.MH.invokeExact(glVertexAttribPointer, index, size, type,
+                        (byte) (normalized ? 1 : 0), stride, MemorySegment.ofAddress(offset));
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -712,7 +990,10 @@ public final class GLBindings {
 
     void genTextures(int n, MemorySegment textures) {
         try {
-            Signature.VOID_INT_PTR.handle(wgl).invokeExact(glGenTextures, n, textures);
+            if (wglStdcall)
+                WglSig.VoidIP.MH.invokeExact(glGenTextures, n, textures);
+            else
+                Sig.VoidIP.MH.invokeExact(glGenTextures, n, textures);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -720,7 +1001,10 @@ public final class GLBindings {
 
     void deleteTextures(int n, MemorySegment textures) {
         try {
-            Signature.VOID_INT_PTR.handle(wgl).invokeExact(glDeleteTextures, n, textures);
+            if (wglStdcall)
+                WglSig.VoidIP.MH.invokeExact(glDeleteTextures, n, textures);
+            else
+                Sig.VoidIP.MH.invokeExact(glDeleteTextures, n, textures);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -728,7 +1012,10 @@ public final class GLBindings {
 
     void activeTexture(int texture) {
         try {
-            Signature.VOID_INT.handle(wgl).invokeExact(glActiveTexture, texture);
+            if (wglStdcall)
+                WglSig.VoidI.MH.invokeExact(glActiveTexture, texture);
+            else
+                Sig.VoidI.MH.invokeExact(glActiveTexture, texture);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -736,7 +1023,10 @@ public final class GLBindings {
 
     void bindTexture(int target, int texture) {
         try {
-            Signature.VOID_INT_INT.handle(wgl).invokeExact(glBindTexture, target, texture);
+            if (wglStdcall)
+                WglSig.VoidII.MH.invokeExact(glBindTexture, target, texture);
+            else
+                Sig.VoidII.MH.invokeExact(glBindTexture, target, texture);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -744,7 +1034,10 @@ public final class GLBindings {
 
     void texParameteri(int target, int pname, int param) {
         try {
-            Signature.VOID_INT_INT_INT.handle(wgl).invokeExact(glTexParameteri, target, pname, param);
+            if (wglStdcall)
+                WglSig.VoidIII.MH.invokeExact(glTexParameteri, target, pname, param);
+            else
+                Sig.VoidIII.MH.invokeExact(glTexParameteri, target, pname, param);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -753,8 +1046,12 @@ public final class GLBindings {
     void texImage2D(int target, int level, int internalformat, int width, int height,
             int border, int format, int type, MemorySegment data) {
         try {
-            Signature.VOID_INT_INT_INT_INT_INT_INT_INT_INT_PTR.handle(wgl).invokeExact(
-                    glTexImage2D, target, level, internalformat, width, height, border, format, type, data);
+            if (wglStdcall)
+                WglSig.VoidIIIIIIIIP.MH.invokeExact(glTexImage2D, target, level, internalformat, width, height,
+                        border, format, type, data);
+            else
+                Sig.VoidIIIIIIIIP.MH.invokeExact(glTexImage2D, target, level, internalformat, width, height,
+                        border, format, type, data);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -763,8 +1060,12 @@ public final class GLBindings {
     void texSubImage2D(int target, int level, int x, int y, int width, int height,
             int format, int type, MemorySegment data) {
         try {
-            Signature.VOID_INT_INT_INT_INT_INT_INT_INT_INT_PTR.handle(wgl).invokeExact(
-                    glTexSubImage2D, target, level, x, y, width, height, format, type, data);
+            if (wglStdcall)
+                WglSig.VoidIIIIIIIIP.MH.invokeExact(glTexSubImage2D, target, level, x, y, width, height,
+                        format, type, data);
+            else
+                Sig.VoidIIIIIIIIP.MH.invokeExact(glTexSubImage2D, target, level, x, y, width, height,
+                        format, type, data);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -772,7 +1073,10 @@ public final class GLBindings {
 
     void genSamplers(int n, MemorySegment samplers) {
         try {
-            Signature.VOID_INT_PTR.handle(wgl).invokeExact(glGenSamplers, n, samplers);
+            if (wglStdcall)
+                WglSig.VoidIP.MH.invokeExact(glGenSamplers, n, samplers);
+            else
+                Sig.VoidIP.MH.invokeExact(glGenSamplers, n, samplers);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -780,7 +1084,10 @@ public final class GLBindings {
 
     void deleteSamplers(int n, MemorySegment samplers) {
         try {
-            Signature.VOID_INT_PTR.handle(wgl).invokeExact(glDeleteSamplers, n, samplers);
+            if (wglStdcall)
+                WglSig.VoidIP.MH.invokeExact(glDeleteSamplers, n, samplers);
+            else
+                Sig.VoidIP.MH.invokeExact(glDeleteSamplers, n, samplers);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -788,7 +1095,10 @@ public final class GLBindings {
 
     void bindSampler(int unit, int sampler) {
         try {
-            Signature.VOID_INT_INT.handle(wgl).invokeExact(glBindSampler, unit, sampler);
+            if (wglStdcall)
+                WglSig.VoidII.MH.invokeExact(glBindSampler, unit, sampler);
+            else
+                Sig.VoidII.MH.invokeExact(glBindSampler, unit, sampler);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -796,7 +1106,10 @@ public final class GLBindings {
 
     void samplerParameteri(int sampler, int pname, int param) {
         try {
-            Signature.VOID_INT_INT_INT.handle(wgl).invokeExact(glSamplerParameteri, sampler, pname, param);
+            if (wglStdcall)
+                WglSig.VoidIII.MH.invokeExact(glSamplerParameteri, sampler, pname, param);
+            else
+                Sig.VoidIII.MH.invokeExact(glSamplerParameteri, sampler, pname, param);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -804,7 +1117,10 @@ public final class GLBindings {
 
     void genFramebuffers(int n, MemorySegment fbs) {
         try {
-            Signature.VOID_INT_PTR.handle(wgl).invokeExact(glGenFramebuffers, n, fbs);
+            if (wglStdcall)
+                WglSig.VoidIP.MH.invokeExact(glGenFramebuffers, n, fbs);
+            else
+                Sig.VoidIP.MH.invokeExact(glGenFramebuffers, n, fbs);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -812,7 +1128,10 @@ public final class GLBindings {
 
     void deleteFramebuffers(int n, MemorySegment fbs) {
         try {
-            Signature.VOID_INT_PTR.handle(wgl).invokeExact(glDeleteFramebuffers, n, fbs);
+            if (wglStdcall)
+                WglSig.VoidIP.MH.invokeExact(glDeleteFramebuffers, n, fbs);
+            else
+                Sig.VoidIP.MH.invokeExact(glDeleteFramebuffers, n, fbs);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -820,7 +1139,10 @@ public final class GLBindings {
 
     void bindFramebuffer(int target, int fb) {
         try {
-            Signature.VOID_INT_INT.handle(wgl).invokeExact(glBindFramebuffer, target, fb);
+            if (wglStdcall)
+                WglSig.VoidII.MH.invokeExact(glBindFramebuffer, target, fb);
+            else
+                Sig.VoidII.MH.invokeExact(glBindFramebuffer, target, fb);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -828,8 +1150,10 @@ public final class GLBindings {
 
     void framebufferTexture2D(int target, int attachment, int textarget, int texture, int level) {
         try {
-            Signature.VOID_INT_INT_INT_INT_INT.handle(wgl)
-                    .invokeExact(glFramebufferTexture2D, target, attachment, textarget, texture, level);
+            if (wglStdcall)
+                WglSig.VoidIIIII.MH.invokeExact(glFramebufferTexture2D, target, attachment, textarget, texture, level);
+            else
+                Sig.VoidIIIII.MH.invokeExact(glFramebufferTexture2D, target, attachment, textarget, texture, level);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -837,7 +1161,9 @@ public final class GLBindings {
 
     int checkFramebufferStatus(int target) {
         try {
-            return (int) Signature.INT_INT.handle(wgl).invokeExact(glCheckFramebufferStatus, target);
+            return wglStdcall
+                    ? (int) WglSig.IntI.MH.invokeExact(glCheckFramebufferStatus, target)
+                    : (int) Sig.IntI.MH.invokeExact(glCheckFramebufferStatus, target);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -846,8 +1172,12 @@ public final class GLBindings {
     void blitFramebuffer(int sx0, int sy0, int sx1, int sy1, int dx0, int dy0, int dx1, int dy1,
             int mask, int filter) {
         try {
-            Signature.VOID_INT_INT_INT_INT_INT_INT_INT_INT_INT_INT.handle(wgl).invokeExact(
-                    glBlitFramebuffer, sx0, sy0, sx1, sy1, dx0, dy0, dx1, dy1, mask, filter);
+            if (wglStdcall)
+                WglSig.VoidIIIIIIIIII.MH.invokeExact(glBlitFramebuffer, sx0, sy0, sx1, sy1, dx0, dy0, dx1, dy1,
+                        mask, filter);
+            else
+                Sig.VoidIIIIIIIIII.MH.invokeExact(glBlitFramebuffer, sx0, sy0, sx1, sy1, dx0, dy0, dx1, dy1,
+                        mask, filter);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -855,8 +1185,10 @@ public final class GLBindings {
 
     void readPixels(int x, int y, int width, int height, int format, int type, MemorySegment pixels) {
         try {
-            Signature.VOID_INT_INT_INT_INT_INT_INT_PTR.handle(wgl).invokeExact(
-                    glReadPixels, x, y, width, height, format, type, pixels);
+            if (wglStdcall)
+                WglSig.VoidIIIIIIP.MH.invokeExact(glReadPixels, x, y, width, height, format, type, pixels);
+            else
+                Sig.VoidIIIIIIP.MH.invokeExact(glReadPixels, x, y, width, height, format, type, pixels);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -864,7 +1196,9 @@ public final class GLBindings {
 
     int createShader(int type) {
         try {
-            return (int) Signature.INT_INT.handle(wgl).invokeExact(glCreateShader, type);
+            return wglStdcall
+                    ? (int) WglSig.IntI.MH.invokeExact(glCreateShader, type)
+                    : (int) Sig.IntI.MH.invokeExact(glCreateShader, type);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -872,7 +1206,10 @@ public final class GLBindings {
 
     void deleteShader(int shader) {
         try {
-            Signature.VOID_INT.handle(wgl).invokeExact(glDeleteShader, shader);
+            if (wglStdcall)
+                WglSig.VoidI.MH.invokeExact(glDeleteShader, shader);
+            else
+                Sig.VoidI.MH.invokeExact(glDeleteShader, shader);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -880,7 +1217,10 @@ public final class GLBindings {
 
     void shaderSource(int shader, int count, MemorySegment strings, MemorySegment lengths) {
         try {
-            Signature.VOID_INT_INT_PTR_PTR.handle(wgl).invokeExact(glShaderSource, shader, count, strings, lengths);
+            if (wglStdcall)
+                WglSig.VoidIIPP.MH.invokeExact(glShaderSource, shader, count, strings, lengths);
+            else
+                Sig.VoidIIPP.MH.invokeExact(glShaderSource, shader, count, strings, lengths);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -888,7 +1228,10 @@ public final class GLBindings {
 
     void compileShader(int shader) {
         try {
-            Signature.VOID_INT.handle(wgl).invokeExact(glCompileShader, shader);
+            if (wglStdcall)
+                WglSig.VoidI.MH.invokeExact(glCompileShader, shader);
+            else
+                Sig.VoidI.MH.invokeExact(glCompileShader, shader);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -896,7 +1239,10 @@ public final class GLBindings {
 
     void getShaderiv(int shader, int pname, MemorySegment params) {
         try {
-            Signature.VOID_INT_INT_PTR.handle(wgl).invokeExact(glGetShaderiv, shader, pname, params);
+            if (wglStdcall)
+                WglSig.VoidIIP.MH.invokeExact(glGetShaderiv, shader, pname, params);
+            else
+                Sig.VoidIIP.MH.invokeExact(glGetShaderiv, shader, pname, params);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -904,8 +1250,10 @@ public final class GLBindings {
 
     void getShaderInfoLog(int shader, int maxLength, MemorySegment length, MemorySegment infoLog) {
         try {
-            Signature.VOID_INT_INT_PTR_PTR.handle(wgl)
-                    .invokeExact(glGetShaderInfoLog, shader, maxLength, length, infoLog);
+            if (wglStdcall)
+                WglSig.VoidIIPP.MH.invokeExact(glGetShaderInfoLog, shader, maxLength, length, infoLog);
+            else
+                Sig.VoidIIPP.MH.invokeExact(glGetShaderInfoLog, shader, maxLength, length, infoLog);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -913,7 +1261,9 @@ public final class GLBindings {
 
     int createProgram() {
         try {
-            return (int) Signature.INT_VOID.handle(wgl).invokeExact(glCreateProgram);
+            return wglStdcall
+                    ? (int) WglSig.Int.MH.invokeExact(glCreateProgram)
+                    : (int) Sig.Int.MH.invokeExact(glCreateProgram);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -921,7 +1271,10 @@ public final class GLBindings {
 
     void deleteProgram(int program) {
         try {
-            Signature.VOID_INT.handle(wgl).invokeExact(glDeleteProgram, program);
+            if (wglStdcall)
+                WglSig.VoidI.MH.invokeExact(glDeleteProgram, program);
+            else
+                Sig.VoidI.MH.invokeExact(glDeleteProgram, program);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -929,7 +1282,10 @@ public final class GLBindings {
 
     void attachShader(int program, int shader) {
         try {
-            Signature.VOID_INT_INT.handle(wgl).invokeExact(glAttachShader, program, shader);
+            if (wglStdcall)
+                WglSig.VoidII.MH.invokeExact(glAttachShader, program, shader);
+            else
+                Sig.VoidII.MH.invokeExact(glAttachShader, program, shader);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -937,7 +1293,10 @@ public final class GLBindings {
 
     void linkProgram(int program) {
         try {
-            Signature.VOID_INT.handle(wgl).invokeExact(glLinkProgram, program);
+            if (wglStdcall)
+                WglSig.VoidI.MH.invokeExact(glLinkProgram, program);
+            else
+                Sig.VoidI.MH.invokeExact(glLinkProgram, program);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -945,7 +1304,10 @@ public final class GLBindings {
 
     void useProgram(int program) {
         try {
-            Signature.VOID_INT.handle(wgl).invokeExact(glUseProgram, program);
+            if (wglStdcall)
+                WglSig.VoidI.MH.invokeExact(glUseProgram, program);
+            else
+                Sig.VoidI.MH.invokeExact(glUseProgram, program);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -953,7 +1315,10 @@ public final class GLBindings {
 
     void getProgramiv(int program, int pname, MemorySegment params) {
         try {
-            Signature.VOID_INT_INT_PTR.handle(wgl).invokeExact(glGetProgramiv, program, pname, params);
+            if (wglStdcall)
+                WglSig.VoidIIP.MH.invokeExact(glGetProgramiv, program, pname, params);
+            else
+                Sig.VoidIIP.MH.invokeExact(glGetProgramiv, program, pname, params);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -961,8 +1326,10 @@ public final class GLBindings {
 
     void getProgramInfoLog(int program, int maxLength, MemorySegment length, MemorySegment infoLog) {
         try {
-            Signature.VOID_INT_INT_PTR_PTR.handle(wgl)
-                    .invokeExact(glGetProgramInfoLog, program, maxLength, length, infoLog);
+            if (wglStdcall)
+                WglSig.VoidIIPP.MH.invokeExact(glGetProgramInfoLog, program, maxLength, length, infoLog);
+            else
+                Sig.VoidIIPP.MH.invokeExact(glGetProgramInfoLog, program, maxLength, length, infoLog);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -970,7 +1337,9 @@ public final class GLBindings {
 
     int getUniformBlockIndex(int program, MemorySegment name) {
         try {
-            return (int) Signature.INT_INT_PTR.handle(wgl).invokeExact(glGetUniformBlockIndex, program, name);
+            return wglStdcall
+                    ? (int) WglSig.IntIP.MH.invokeExact(glGetUniformBlockIndex, program, name)
+                    : (int) Sig.IntIP.MH.invokeExact(glGetUniformBlockIndex, program, name);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -978,8 +1347,10 @@ public final class GLBindings {
 
     void uniformBlockBinding(int program, int blockIndex, int bindingPoint) {
         try {
-            Signature.VOID_INT_INT_INT.handle(wgl)
-                    .invokeExact(glUniformBlockBinding, program, blockIndex, bindingPoint);
+            if (wglStdcall)
+                WglSig.VoidIII.MH.invokeExact(glUniformBlockBinding, program, blockIndex, bindingPoint);
+            else
+                Sig.VoidIII.MH.invokeExact(glUniformBlockBinding, program, blockIndex, bindingPoint);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -987,7 +1358,9 @@ public final class GLBindings {
 
     int getUniformLocation(int program, MemorySegment name) {
         try {
-            return (int) Signature.INT_INT_PTR.handle(wgl).invokeExact(glGetUniformLocation, program, name);
+            return wglStdcall
+                    ? (int) WglSig.IntIP.MH.invokeExact(glGetUniformLocation, program, name)
+                    : (int) Sig.IntIP.MH.invokeExact(glGetUniformLocation, program, name);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -995,7 +1368,10 @@ public final class GLBindings {
 
     void uniform1i(int location, int v0) {
         try {
-            Signature.VOID_INT_INT.handle(wgl).invokeExact(glUniform1i, location, v0);
+            if (wglStdcall)
+                WglSig.VoidII.MH.invokeExact(glUniform1i, location, v0);
+            else
+                Sig.VoidII.MH.invokeExact(glUniform1i, location, v0);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -1003,8 +1379,11 @@ public final class GLBindings {
 
     void drawElements(int mode, int count, int type, long offsetBytes) {
         try {
-            Signature.VOID_INT_INT_INT_PTR.handle(wgl)
-                    .invokeExact(glDrawElements, mode, count, type, MemorySegment.ofAddress(offsetBytes));
+            if (wglStdcall)
+                WglSig.VoidIIIP.MH.invokeExact(glDrawElements, mode, count, type,
+                        MemorySegment.ofAddress(offsetBytes));
+            else
+                Sig.VoidIIIP.MH.invokeExact(glDrawElements, mode, count, type, MemorySegment.ofAddress(offsetBytes));
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -1012,7 +1391,10 @@ public final class GLBindings {
 
     void depthMask(boolean flag) {
         try {
-            Signature.VOID_BYTE.handle(wgl).invokeExact(glDepthMask, (byte) (flag ? 1 : 0));
+            if (wglStdcall)
+                WglSig.VoidB.MH.invokeExact(glDepthMask, (byte) (flag ? 1 : 0));
+            else
+                Sig.VoidB.MH.invokeExact(glDepthMask, (byte) (flag ? 1 : 0));
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -1020,7 +1402,10 @@ public final class GLBindings {
 
     void depthFunc(int func) {
         try {
-            Signature.VOID_INT.handle(wgl).invokeExact(glDepthFunc, func);
+            if (wglStdcall)
+                WglSig.VoidI.MH.invokeExact(glDepthFunc, func);
+            else
+                Sig.VoidI.MH.invokeExact(glDepthFunc, func);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -1028,7 +1413,10 @@ public final class GLBindings {
 
     void frontFace(int mode) {
         try {
-            Signature.VOID_INT.handle(wgl).invokeExact(glFrontFace, mode);
+            if (wglStdcall)
+                WglSig.VoidI.MH.invokeExact(glFrontFace, mode);
+            else
+                Sig.VoidI.MH.invokeExact(glFrontFace, mode);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -1036,7 +1424,10 @@ public final class GLBindings {
 
     void cullFace(int mode) {
         try {
-            Signature.VOID_INT.handle(wgl).invokeExact(glCullFace, mode);
+            if (wglStdcall)
+                WglSig.VoidI.MH.invokeExact(glCullFace, mode);
+            else
+                Sig.VoidI.MH.invokeExact(glCullFace, mode);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -1046,7 +1437,10 @@ public final class GLBindings {
         if (glProgramParameteri == null)
             return;
         try {
-            Signature.VOID_INT_INT_INT.handle(wgl).invokeExact(glProgramParameteri, program, pname, value);
+            if (wglStdcall)
+                WglSig.VoidIII.MH.invokeExact(glProgramParameteri, program, pname, value);
+            else
+                Sig.VoidIII.MH.invokeExact(glProgramParameteri, program, pname, value);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -1057,8 +1451,10 @@ public final class GLBindings {
         if (glGetProgramBinary == null)
             throw new UnsupportedOperationException("glGetProgramBinary unavailable");
         try {
-            Signature.VOID_INT_INT_PTR_PTR_PTR.handle(wgl)
-                    .invokeExact(glGetProgramBinary, program, bufSize, length, binaryFormat, binary);
+            if (wglStdcall)
+                WglSig.VoidIIPPP.MH.invokeExact(glGetProgramBinary, program, bufSize, length, binaryFormat, binary);
+            else
+                Sig.VoidIIPPP.MH.invokeExact(glGetProgramBinary, program, bufSize, length, binaryFormat, binary);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -1068,8 +1464,10 @@ public final class GLBindings {
         if (glProgramBinary == null)
             throw new UnsupportedOperationException("glProgramBinary unavailable");
         try {
-            Signature.VOID_INT_INT_PTR_INT.handle(wgl)
-                    .invokeExact(glProgramBinary, program, binaryFormat, binary, length);
+            if (wglStdcall)
+                WglSig.VoidIIPI.MH.invokeExact(glProgramBinary, program, binaryFormat, binary, length);
+            else
+                Sig.VoidIIPI.MH.invokeExact(glProgramBinary, program, binaryFormat, binary, length);
         } catch (Throwable t) {
             throw rethrow(t);
         }
