@@ -213,6 +213,81 @@ class WebGL2DeviceTest {
     }
 
     @Test
+    void keepsCanvasDrawsWhenUniformBuffersAndSampledTexturesAreReleased() {
+        connection.online = false;
+        try (var device = open()) {
+            var target = device.createTexture(HALTexture.Format.RGBA8, 16, 16, true, 1);
+            var vertices = device.createBuffer(HALBuffer.Kind.VERTEX, 96);
+            var indices = device.createBuffer(HALBuffer.Kind.INDEX, 6);
+            var uniform = device.createBuffer(HALBuffer.Kind.UNIFORM, 64);
+            var sampled = device.createTexture(HALTexture.Format.R8, 1, 1, false, 1);
+            var unused = device.createTexture(HALTexture.Format.R8, 1, 1, false, 1);
+            var pipeline = device.createPipeline("v", "f", HALPipelineState.Layout.QUAD, List.of("mask"));
+            vertices.upload(ByteBuffer.allocate(96));
+            indices.upload(ByteBuffer.allocate(6));
+            uniform.upload(ByteBuffer.allocate(64).put(0, (byte) 9));
+            sampled.upload(0, 0, 1, 1, ByteBuffer.wrap(new byte[] { 42 }), 1);
+            var encoder = device.encoder();
+            encoder.beginRenderPass(target, false);
+            encoder.bindPipeline(pipeline, HALPipelineState.Blend.SRC, false, HALPipelineState.Cull.NONE, false);
+            encoder.bindUniform(0, uniform);
+            encoder.bindTexture(0, sampled, true, false);
+            encoder.bindTexture(1, unused, true, false);
+            encoder.drawIndexed(vertices, indices, 0, 3, false);
+            encoder.endRenderPass();
+
+            uniform.upload(ByteBuffer.allocate(64));
+            uniform.close();
+            sampled.close();
+            unused.close();
+            connection.online = true;
+            encoder.sync();
+
+            var data = ByteBuffer.wrap(connection.packets.getFirst());
+            check(data, 71);
+            check(data, 0);
+            check(data, 1, 1, 1, 16, 16);
+            check(data, 3, 2, 0, 96);
+            check(data, 4, 2);
+            assertEquals(96, bytes(data).length);
+            check(data, 3, 3, 1, 6);
+            check(data, 4, 3);
+            assertEquals(6, bytes(data).length);
+            check(data, 5, 7, 0);
+            bytes(data);
+            bytes(data);
+            assertEquals(1, data.getInt());
+            bytes(data);
+            check(data, 3, 4, 2, 64);
+            check(data, 4, 4);
+            assertEquals(0, bytes(data)[0]);
+            check(data, 1, 5, 2, 1, 1);
+            check(data, 2, 5, 0, 0, 1, 1);
+            assertArrayEquals(new byte[] { 42 }, bytes(data));
+            check(data, 8, 1, 0);
+            check(data, 14, 7, 1, 0, 0, 0);
+            check(data, 16, 0, 4);
+            check(data, 15, 0, 5, 1);
+            check(data, 4, 2);
+            assertEquals(96, bytes(data).length);
+            check(data, 4, 4);
+            assertEquals(9, bytes(data)[0]);
+            check(data, 17, 2, 3, 0, 3, 2);
+            check(data, 9);
+            check(data, 7, 4);
+            check(data, 7, 5);
+
+            target.close();
+            pipeline.close();
+            vertices.close();
+            indices.close();
+            WebGL2Provider.requestReplay();
+            encoder.sync();
+            assertArrayEquals(new byte[] { 71, 0 }, connection.packets.getLast());
+        }
+    }
+
+    @Test
     void rejectsMalformedGpuOperations() {
         try (var device = open()) {
             var encoder = device.encoder();

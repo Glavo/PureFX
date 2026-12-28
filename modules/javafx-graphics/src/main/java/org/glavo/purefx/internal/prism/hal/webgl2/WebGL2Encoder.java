@@ -50,6 +50,10 @@ final class WebGL2Encoder implements HALCommandEncoder {
 
     // Prism may reuse a pass and bindings across multiple presents.
     void restore(WebGL2Batch out) {
+        restore(out, false);
+    }
+
+    private void restore(WebGL2Batch out, boolean draw) {
         restoreTarget(out);
         if (pipeline != null)
             out.command(PIPELINE, pipelineState);
@@ -57,8 +61,8 @@ final class WebGL2Encoder implements HALCommandEncoder {
             if (uniforms[i] != null)
                 out.command(UNIFORM, i, uniforms[i].id);
         for (int i = 0; i < textures.length; i++)
-            if (textures[i] != null)
-                out.command(TEXTURE_UNIT, i, textures[i].id, sampling[i]);
+            if (draw ? pipeline.samples(i) : textures[i] != null)
+                out.command(TEXTURE_UNIT, i, textures[i] == null ? 0 : textures[i].id, sampling[i]);
     }
 
     private void restoreTarget(WebGL2Batch out) {
@@ -186,7 +190,7 @@ final class WebGL2Encoder implements HALCommandEncoder {
         device.command(DRAW, args);
         if (!target.presented) {
             var copy = new WebGL2Batch();
-            restore(copy);
+            restore(copy, true);
             int[] dependencies = new int[3 + uniforms.length + textures.length];
             dependencies[0] = pipeline.id;
             dependencies[1] = args[0];
@@ -200,7 +204,7 @@ final class WebGL2Encoder implements HALCommandEncoder {
                 }
             }
             for (int i = 0; i < textures.length; i++)
-                if (textures[i] != null)
+                if (textures[i] != null && pipeline.samples(i))
                     dependencies[3 + uniforms.length + i] = textures[i].id;
             copy.command(DRAW, args);
             copy.command(END);

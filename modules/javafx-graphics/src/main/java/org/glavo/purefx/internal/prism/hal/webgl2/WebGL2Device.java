@@ -61,7 +61,7 @@ final class WebGL2Device implements HALDevice {
         checkOpen();
         var out = batch();
         if (resources.remove(resource)) {
-            history.release(resource.id);
+            history.release(resource);
             encoder.forget(resource);
             if (out != null)
                 out.command(DELETE, resource.id);

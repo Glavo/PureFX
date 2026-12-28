@@ -66,6 +66,10 @@ final class WebGL2Texture extends WebGL2Resource implements HALTexture {
         return 1;
     }
 
+    int uploadedBytes() {
+        return pixels == null ? 0 : pixels.length;
+    }
+
     @Override
     void define(WebGL2Batch out) {
         out.command(TEXTURE, id, format.ordinal(), width, height);

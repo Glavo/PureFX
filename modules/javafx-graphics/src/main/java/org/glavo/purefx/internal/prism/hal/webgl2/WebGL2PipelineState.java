@@ -43,6 +43,10 @@ final class WebGL2PipelineState extends WebGL2Resource implements HALPipelineSta
         return layout;
     }
 
+    boolean samples(int unit) {
+        return unit < samplers.size() && !samplers.get(unit).isEmpty();
+    }
+
     @Override
     void define(WebGL2Batch out) {
         out.command(WebGL2Batch.PROGRAM, id, layout.ordinal());
