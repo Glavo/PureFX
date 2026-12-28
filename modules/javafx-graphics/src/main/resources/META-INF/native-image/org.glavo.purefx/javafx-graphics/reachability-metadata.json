@@ -350,6 +350,8 @@
   ],
   "foreign": {
     "downcalls": [
+      {"returnType": "char", "parameterTypes": ["void*", "long long", "void*"]},
+      {"returnType": "char", "parameterTypes": ["void*", "void*", "long long", "int"]},
       {"returnType": "char", "parameterTypes": ["void*", "void*", "long long"]},
       {"returnType": "char", "parameterTypes": ["void*", "void*", "void*", "void*"]},
       {"returnType": "char", "parameterTypes": ["void*", "void*", "void*"]},
@@ -444,6 +446,7 @@
       {"returnType": "int", "parameterTypes": []},
       {"returnType": "long long", "parameterTypes": ["int", "void*", "long long", "long long"]},
       {"returnType": "long long", "parameterTypes": ["int", "void*", "long long"], "options": {"captureCallState": true}},
+      {"returnType": "long long", "parameterTypes": ["long long", "int"]},
       {"returnType": "long long", "parameterTypes": ["void*", "int", "long long", "long long"]},
       {"returnType": "long long", "parameterTypes": ["void*", "int", "long long"]},
       {"returnType": "long long", "parameterTypes": ["void*", "long long", "int", "void*"]},
@@ -533,6 +536,7 @@
       {"returnType": "void", "parameterTypes": ["void*", "void*"]},
       {"returnType": "void", "parameterTypes": ["void*"]},
       {"returnType": "void", "parameterTypes": []},
+      {"returnType": "void*", "parameterTypes": ["int", "double", "void*"]},
       {"returnType": "void*", "parameterTypes": ["int", "int", "int", "int", "void*"]},
       {"returnType": "void*", "parameterTypes": ["int", "int", "int", "int"]},
       {"returnType": "void*", "parameterTypes": ["int", "int"]},
@@ -557,6 +561,7 @@
       {"returnType": "void*", "parameterTypes": ["void*", "long long", "int", "int", "int", "long long"]},
       {"returnType": "void*", "parameterTypes": ["void*", "long long", "long long", "long long", "long long", "void*", "int"]},
       {"returnType": "void*", "parameterTypes": ["void*", "long long", "void*"]},
+      {"returnType": "void*", "parameterTypes": ["void*", "long long"]},
       {"returnType": "void*", "parameterTypes": ["void*", "short", "char"]},
       {"returnType": "void*", "parameterTypes": ["void*", "void*", "double"]},
       {"returnType": "void*", "parameterTypes": ["void*", "void*", "int", "int"]},

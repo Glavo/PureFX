@@ -23,6 +23,7 @@ package org.glavo.purefx.internal.font.fx;
 import org.glavo.purefx.internal.ffi.FontConfig;
 import org.glavo.purefx.internal.font.FontDirectoryScanner;
 import org.glavo.purefx.internal.font.FontDirectoryScanner.Entry;
+import org.glavo.purefx.internal.glass.macos.internal.MacOSFontDiscovery;
 import org.glavo.purefx.internal.glass.win32.internal.Win32Appearance;
 import org.glavo.purefx.internal.glass.win32.internal.Win32FontDiscovery;
 import org.jetbrains.annotations.Nullable;
@@ -133,9 +134,18 @@ record PureSystemFontDiscovery(
                         windowsAliases());
             }
         } else if (MAC) {
-            base = new PureSystemFontDiscovery(
-                    FontDirectoryScanner.scan(systemDirectories().toArray(Path[]::new)),
-                    Map.of(), List.of(), List.of(), true);
+            var nativeResult = MacOSFontDiscovery.discover();
+            if (nativeResult != null && !nativeResult.faces().isEmpty()) {
+                var fallbacks = nativeResult.fallbacks().stream()
+                        .map(fb -> new FallbackEntry(fb.name(), fb.path()))
+                        .toList();
+                base = new PureSystemFontDiscovery(nativeResult.faces(), nativeResult.aliases(),
+                        fallbacks, List.of(), true);
+            } else {
+                base = new PureSystemFontDiscovery(
+                        FontDirectoryScanner.scan(systemDirectories().toArray(Path[]::new)),
+                        Map.of(), List.of(), List.of(), true);
+            }
         } else if (OS.equals("linux") || OS.equals("freebsd")) {
             var config = FontConfig.query(OS.equals("freebsd"));
             if (!config.faces().isEmpty()) {
