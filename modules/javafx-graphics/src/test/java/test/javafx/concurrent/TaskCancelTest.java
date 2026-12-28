@@ -25,8 +25,6 @@
 
 package test.javafx.concurrent;
 
-import java.util.concurrent.LinkedBlockingQueue;
-import java.util.concurrent.TimeUnit;
 import javafx.concurrent.Task;
 import javafx.concurrent.Worker;
 import test.javafx.concurrent.mocks.EpicFailTask;
@@ -38,7 +36,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -85,32 +82,10 @@ public class TaskCancelTest {
 
     @Test
     public void cancellingA_RUNNING_TaskShouldChangeStateTo_CANCELLED() throws Exception {
-        // Serialize state transitions on the test thread, just as the FX event queue does.
-        var events = new LinkedBlockingQueue<Runnable>();
-        var running = new InfiniteTask() {
-            @Override public void runLater(Runnable event) {
-                events.add(event);
-            }
-        };
-        Thread worker = Thread.ofPlatform().daemon().start(running);
-        try {
-            while (running.getState() != Worker.State.RUNNING) {
-                Runnable event = events.poll(5, TimeUnit.SECONDS);
-                assertNotNull(event, "Task did not reach RUNNING");
-                event.run();
-            }
-            assertTrue(running.cancel());
-        } finally {
-            if (!running.isCancelled()) {
-                worker.interrupt();
-            }
-            worker.join(5000);
-        }
-        assertFalse(worker.isAlive());
-        events.forEach(Runnable::run);
-        assertEquals(Worker.State.CANCELLED, running.getState());
-        assertNull(running.getValue());
-        assertTrue(running.isDone());
+        task.cancelWhileRunning();
+        assertEquals(Worker.State.CANCELLED, task.getState());
+        assertNull(task.getValue());
+        assertTrue(task.isDone());
     }
 
     /**

@@ -25,12 +25,39 @@
 
 package test.javafx.concurrent.mocks;
 
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import javafx.concurrent.Worker;
 import test.javafx.concurrent.AbstractTask;
 
-/**
- *
- */
+import static org.junit.jupiter.api.Assertions.*;
+
 public class InfiniteTask extends AbstractTask {
+    private final LinkedBlockingQueue<Runnable> events = new LinkedBlockingQueue<>();
+
+    @Override public void runLater(Runnable event) {
+        events.add(event);
+    }
+
+    // Serialize state transitions on the test thread, just as the FX event queue does.
+    public void cancelWhileRunning() throws InterruptedException {
+        Thread worker = Thread.ofPlatform().daemon().start(this);
+        try {
+            while (getState() != Worker.State.RUNNING) {
+                Runnable event = events.poll(5, TimeUnit.SECONDS);
+                assertNotNull(event, "Task did not reach RUNNING");
+                event.run();
+            }
+            assertTrue(cancel());
+        } finally {
+            if (!isCancelled()) {
+                worker.interrupt();
+            }
+            worker.join(5000);
+        }
+        assertFalse(worker.isAlive());
+        events.forEach(Runnable::run);
+    }
 
     @Override protected String call() throws Exception {
         while (true) {

@@ -367,10 +367,7 @@ public class TaskEventTest {
         InfiniteTask task = new InfiniteTask();
         task.onCancelledProperty().set(workerStateEvent -> handlerCalled.set(true));
 
-        Thread th = new Thread(task);
-        th.start();
-        task.cancel();
-        th.join();
+        task.cancelWhileRunning();
         // Events should have happened
         assertTrue(handlerCalled.get());
     }
@@ -383,10 +380,7 @@ public class TaskEventTest {
         task.addEventFilter(WorkerStateEvent.WORKER_STATE_CANCELLED, workerStateEvent -> filterCalled.set(true));
         task.setOnCancelled(workerStateEvent -> filterCalledFirst.set(filterCalled.get()));
 
-        Thread th = new Thread(task);
-        th.start();
-        task.cancel();
-        th.join();
+        task.cancelWhileRunning();
         // Events should have happened
         assertTrue(filterCalledFirst.get());
     }
@@ -402,10 +396,7 @@ public class TaskEventTest {
         };
         task.setOnCancelled(workerStateEvent -> handlerCalled.set(true));
 
-        Thread th = new Thread(task);
-        th.start();
-        task.cancel();
-        th.join();
+        task.cancelWhileRunning();
         // Events should have happened
         assertTrue(cancelledCalledLast.get());
     }
@@ -420,10 +411,7 @@ public class TaskEventTest {
         };
         task.setOnCancelled(workerStateEvent -> workerStateEvent.consume());
 
-        Thread th = new Thread(task);
-        th.start();
-        task.cancel();
-        th.join();
+        task.cancelWhileRunning();
         // Events should have happened
         assertTrue(cancelledCalled.get());
     }
