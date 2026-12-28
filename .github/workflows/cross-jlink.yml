@@ -17,7 +17,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
+          cache: gradle
       - name: Build the platform-independent archive once
-        run: bash gradlew assembleJMODs
+        run: bash .github/scripts/gradle.sh assembleJMODs
       - name: Link and inspect all three runtimes on Linux
         run: bash .github/scripts/cross-jlink.sh build/distributions/purefx-jmods-*.zip

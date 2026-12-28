@@ -22,9 +22,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-      - run: bash gradlew check assembleSDK :purefx-arch-checks:headlessSmoke :purefx-arch-checks:classpathSmoke --configuration-cache
-      - run: bash gradlew publishToMavenLocal
-      - run: bash gradlew -p internal/migration-tests check --configuration-cache
+          cache: gradle
+      - run: bash .github/scripts/gradle.sh check assembleSDK :purefx-arch-checks:headlessSmoke :purefx-arch-checks:classpathSmoke --configuration-cache
+      - run: bash .github/scripts/gradle.sh publishToMavenLocal
+      - run: bash .github/scripts/gradle.sh -p internal/migration-tests check --configuration-cache
       - run: mvn -B -f internal/migration-tests/pom.xml verify
 
   native:
@@ -49,6 +50,7 @@ jobs:
       - uses: graalvm/setup-graalvm@v1
         with:
           java-version: '25'
+          cache: gradle
           distribution: graalvm
           github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Install Mesa and virtual displays
@@ -58,10 +60,10 @@ jobs:
           sudo apt-get install -y xvfb x11-utils openbox libxcb-xtest0 libgtk-3-0t64 weston mesa-vulkan-drivers libegl-mesa0 libgl1-mesa-dri libxkbcommon-x11-0 gstreamer1.0-plugins-base gstreamer1.0-plugins-good
       - name: Verify WKWebView navigation, JavaScript and dialogs
         if: runner.os == 'macOS'
-        run: bash gradlew :javafx-web:webSmoke -Ppurefx.web.backend=wkwebview --configuration-cache
+        run: bash .github/scripts/gradle.sh :javafx-web:webSmoke -Ppurefx.web.backend=wkwebview --configuration-cache
       - name: Verify JavaFX Media playback
         shell: bash
-        run: bash gradlew :javafx-media:mediaSmoke -Ppurefx.media.backend=synthetic -Ppurefx.media.audio=null -Ppurefx.media.headless=true --configuration-cache
+        run: bash .github/scripts/gradle.sh :javafx-media:mediaSmoke -Ppurefx.media.backend=synthetic -Ppurefx.media.audio=null -Ppurefx.media.headless=true --configuration-cache
       - name: Exercise native and JVM rendering
         shell: bash
         env:

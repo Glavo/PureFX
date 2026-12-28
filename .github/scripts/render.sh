@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-gradle=(bash gradlew --configuration-cache --max-workers=1 --continue)
+gradle=(bash .github/scripts/gradle.sh --configuration-cache --max-workers=1 --continue)
 profiles=(sw "$BACKEND")
 full=${FULL_SYSTEM_TESTS:-false}
 if [[ $RUNNER_OS == Linux ]]; then
