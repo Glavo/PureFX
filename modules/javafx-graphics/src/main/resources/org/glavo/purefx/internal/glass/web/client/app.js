@@ -20,6 +20,8 @@
 
 import {raster} from "./raster.js";
 import {createInput} from "./input.js";
+import {createFiles} from "./files.js";
+import {project} from "./accessibility.js";
 
 const parameters = new URLSearchParams(location.search);
 const token = parameters.get("token") || sessionStorage.getItem("purefx.token");
@@ -34,6 +36,11 @@ const canvas = id => windows.get(id)?.querySelector("canvas");
 const input = createInput(send);
 let socket;
 let active = false;
+const files = createFiles(send, () => socket);
+const queries = ["prefers-color-scheme: dark", "prefers-contrast: more", "prefers-reduced-motion: reduce"]
+    .map(value => matchMedia("(" + value + ")"));
+for (const query of queries)
+    query.addEventListener("change", () => send(viewport("appearance")));
 
 function send(message) {
     if (socket?.readyState === WebSocket.OPEN)
@@ -41,7 +48,8 @@ function send(message) {
 }
 
 function viewport(type = "viewport") {
-    return {type, width: desktop.clientWidth, height: desktop.clientHeight, scale: devicePixelRatio};
+    return {type, width: desktop.clientWidth, height: desktop.clientHeight, scale: devicePixelRatio,
+        dark: queries[0].matches, contrast: queries[1].matches, reduced: queries[2].matches};
 }
 
 function drag(node, win, resize) {
@@ -69,6 +77,7 @@ function updateWindow(state) {
         win.idNumber = state.id;
         const content = document.createElement("canvas");
         input.attach(content, state.id);
+        files.attach(content, state.id);
         const caption = document.createElement("div");
         caption.className = "caption";
         const close = document.createElement("button");
@@ -100,6 +109,8 @@ function updateWindow(state) {
 
 async function receive(data) {
     if (typeof data !== "string") {
+        if (new Uint8Array(data)[0] === 68)
+            files.download(data);
         if (new Uint8Array(data)[0] === 82)
             await raster(data, canvas, send);
         return;
@@ -119,6 +130,9 @@ async function receive(data) {
             windows.delete(event.id);
             break;
         case "focus": input.target(event.id); break;
+        case "files": files.choose(event); break;
+        case "anchor": case "cancel": case "clipboard": input.message(event); break;
+        case "aria": project(event, windows.get(event.id), send); break;
         case "cursor":
             if (canvas(event.id)) canvas(event.id).style.cursor = event.cursor;
             break;

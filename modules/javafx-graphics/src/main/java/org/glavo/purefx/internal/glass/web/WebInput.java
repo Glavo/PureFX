@@ -20,6 +20,7 @@
 
 package org.glavo.purefx.internal.glass.web;
 
+import org.glavo.purefx.internal.glass.spi.ime.IMEEventKind;
 import org.glavo.purefx.internal.glass.spi.surface.*;
 
 import java.util.Map;
@@ -54,6 +55,14 @@ final class WebInput {
                             HostPointerKind.valueOf((String) event.get("kind")), action, x, y,
                             number(event, "dx"), number(event, "dy"), integer(event, "button"),
                             integer(event, "buttons") & 31, mods, System.nanoTime()));
+            }
+            case "ime" -> window.editor.compose(IMEEventKind.valueOf((String) event.get("action")),
+                    (String) event.getOrDefault("text", ""));
+            case "drop" -> window.host.dialogs.drop(window, x, y, mods);
+            case "aria" -> window.accessibility.act(integer(event, "node"), Boolean.TRUE.equals(event.get("focus")));
+            case "paste" -> {
+                if (window == window.host.focused)
+                    window.host.clipboard.paste(event);
             }
             case "key" -> {
                 if (window == window.host.focused)

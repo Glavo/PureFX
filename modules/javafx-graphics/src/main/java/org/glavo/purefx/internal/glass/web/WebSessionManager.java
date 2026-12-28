@@ -79,6 +79,7 @@ final class WebSessionManager implements WebServer.Listener {
             for (var window : List.copyOf(host.windows.values())) {
                 send(peer, window.state());
                 window.frames.attach(peer);
+                window.accessibility.attach();
             }
             return;
         }
@@ -93,6 +94,10 @@ final class WebSessionManager implements WebServer.Listener {
         }
         if (peer != controller)
             return;
+        if ("appearance".equals(type)) {
+            host.appearance(event);
+            return;
+        }
         if ("viewport".equals(type)) {
             host.viewport(event);
             return;
@@ -105,8 +110,25 @@ final class WebSessionManager implements WebServer.Listener {
         controller = peer;
         send(peer, Map.of("type", "role", "active", true));
         host.viewport(members.get(peer));
+        host.appearance(members.get(peer));
+        if (host.focused != null)
+            host.focused.editor.synchronize();
         if (host.focused != null)
             send(peer, Map.of("type", "focus", "id", host.focused.id));
+    }
+
+    boolean online() {
+        return controller != null;
+    }
+
+    boolean controls(WebSocketPeer peer) {
+        return peer == controller;
+    }
+
+    void control(Map<String, ?> message) {
+        var peer = controller;
+        if (peer != null)
+            send(peer, message);
     }
 
     void attach(WebFrames frames) {
@@ -125,7 +147,10 @@ final class WebSessionManager implements WebServer.Listener {
     }
 
     @Override
-    public void onBinary(WebSocketPeer peer, byte[] data) {}
+    public void onBinary(WebSocketPeer peer, byte[] data) {
+        if (data.length > 0 && data[0] == 'F')
+            host.dialogs.receive(peer, data);
+    }
 
     @Override
     public void onClose(WebSocketPeer peer) {
@@ -136,6 +161,9 @@ final class WebSessionManager implements WebServer.Listener {
                 window.frames.detach(peer);
             if (controller == peer) {
                 controller = null;
+                host.dialogs.cancel();
+                if (members.isEmpty())
+                    host.windows.values().forEach(window -> window.accessibility.detach());
                 if (!members.isEmpty())
                     activate(members.keySet().iterator().next());
             }

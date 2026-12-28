@@ -57,7 +57,85 @@ export function createInput(send) {
         canvas.oncontextmenu = event => event.preventDefault();
     }
 
+    let composing = false, clipboard, copying = false;
+    input.oncompositionstart = () => {
+        composing = true;
+        send({type: "ime", action: "START_COMPOSITION", id, text: ""});
+    };
+    input.oncompositionupdate = event => send({type: "ime", action: "UPDATE_PREEDIT", id, text: event.data});
+    input.oncompositionend = event => {
+        composing = false;
+        send({type: "ime", action: event.data ? "COMMIT" : "CANCEL", id, text: event.data});
+        input.value = "";
+    };
+    input.onbeforeinput = event => {
+        if (composing || event.isComposing) return;
+        if (event.inputType === "insertText" && event.data) {
+            event.preventDefault();
+            send({type: "key", id, key: 0, text: event.data, action: "DOWN"});
+        }
+    };
+
+    function shortcut(key) {
+        const mods = /Mac|iPhone|iPad/.test(navigator.platform) ? 8 : 2;
+        for (const action of ["DOWN", "UP"])
+            send({type: "key", id, key, mods, action});
+    }
+
+    input.onpaste = async event => {
+        event.preventDefault();
+        const data = event.clipboardData;
+        const paste = {type: "paste", id, text: data.getData("text/plain"), html: data.getData("text/html")};
+        const image = Array.from(data.files).find(item => item.type === "image/png");
+        if (image && image.size <= 5 * 1024 * 1024) {
+            const reader = new FileReader();
+            paste.image = await new Promise(resolve => {
+                reader.onload = () => resolve(reader.result.split(",")[1]);
+                reader.onerror = () => resolve(null);
+                reader.readAsDataURL(image);
+            });
+        }
+        if (id !== paste.id) return;
+        send(paste);
+        shortcut(86);
+    };
+    input.oncopy = input.oncut = event => {
+        event.preventDefault();
+        if (!copying) {
+            shortcut(event.type === "cut" ? 88 : 67);
+            return;
+        }
+        if (clipboard.text != null) event.clipboardData.setData("text/plain", clipboard.text);
+        if (clipboard.html != null) event.clipboardData.setData("text/html", clipboard.html);
+        if (clipboard.image) {
+            const bytes = Uint8Array.from(atob(clipboard.image), c => c.charCodeAt(0));
+            event.clipboardData.items.add(new File([bytes], "image.png", {type: "image/png"}));
+        }
+    };
+
+    function message(event) {
+        if (event.type === "clipboard") {
+            clipboard = event;
+            input.value = clipboard.text || " ";
+            input.select();
+            copying = true;
+            try {
+                document.execCommand("copy");
+            } finally {
+                copying = false;
+                input.value = "";
+            }
+        } else if (event.type === "anchor" && id === event.id) {
+            input.style.left = event.x + "px";
+            input.style.top = event.y + "px";
+        } else if (event.type === "cancel" && id === event.id) {
+            input.blur();
+            focus();
+        }
+    }
+
     input.onkeydown = input.onkeyup = event => {
+        if ((event.ctrlKey || event.metaKey) && ["KeyC", "KeyX", "KeyV"].includes(event.code)) return;
         if (!id || event.isComposing || event.keyCode === 229 || event.key === "F5") return;
         const up = event.type === "keyup";
         const key = keys.get(event.code) ?? event.keyCode;
@@ -67,5 +145,5 @@ export function createInput(send) {
         send({type: "key", id, key, text, action: up ? "UP" : event.repeat ? "REPEAT" : "DOWN", mods: modifiers(event)});
         if (!up) event.preventDefault();
     };
-    return {attach, focus, target(value) { id = value; }};
+    return {attach, focus, message, target(value) { id = value; }};
 }

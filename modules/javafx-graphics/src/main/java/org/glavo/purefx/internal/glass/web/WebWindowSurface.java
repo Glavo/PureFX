@@ -27,10 +27,14 @@ import org.glavo.purefx.internal.glass.spi.surface.*;
 import java.util.Locale;
 import java.util.Map;
 
-class WebWindowSurface implements WindowSurface, WindowPlacementCapability, NativeHandleCapability, CursorCapability {
+class WebWindowSurface implements WindowSurface, WindowPlacementCapability, NativeHandleCapability,
+        CursorCapability, DropTargetCapability {
     final WebPlatformHost host;
     final int id;
     final WebFrames frames;
+    final WebAccessibility accessibility = new WebAccessibility(this);
+    final WebEditor editor = new WebEditor(this);
+    DropTargetHandler drop;
     SurfaceEventListener listener;
     private Rect bounds;
     private Rect restored;
@@ -58,11 +62,16 @@ class WebWindowSurface implements WindowSurface, WindowPlacementCapability, Nati
 
     @Override
     public <C> C queryCapability(Class<C> type) {
+        if (type.isInstance(editor))
+            return type.cast(editor);
+        if (type.isInstance(accessibility))
+            return type.cast(accessibility);
         if (type == SoftwarePresentCapability.class)
             return type.cast(frames);
         return type.isInstance(this) ? type.cast(this) : null;
     }
 
+    @Override public void setDropHandler(DropTargetHandler handler) { drop = handler; }
     @Override public long surfaceID() { return id; }
     @Override public long nativeHandle() { return id; }
     @Override public long surfaceGeneration() { return 1; }
@@ -160,6 +169,7 @@ class WebWindowSurface implements WindowSurface, WindowPlacementCapability, Nati
             toFront();
             publish();
             requestFocus();
+            accessibility.refresh();
         } else {
             publish();
             relinquishFocus();
@@ -275,6 +285,7 @@ class WebWindowSurface implements WindowSurface, WindowPlacementCapability, Nati
         if (closed)
             return;
         closed = true;
+        accessibility.detach();
         frames.close();
         host.windows.remove(id);
         if (host.primary == this)

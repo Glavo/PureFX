@@ -31,14 +31,19 @@ import java.io.UncheckedIOException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
-public final class WebPlatformHost implements PlatformHost, DisplayTopologyCapability {
+public final class WebPlatformHost implements PlatformHost, DisplayTopologyCapability, SystemAppearanceCapability {
     private final WebEventLoop loop = new WebEventLoop();
     private final WebServer server;
     final WebSessionManager sessions = new WebSessionManager(this);
     final LinkedHashMap<Integer, WebWindowSurface> windows = new LinkedHashMap<>();
     private int nextId;
     private Runnable topology;
+    private SystemAppearance appearance = SystemAppearance.DEFAULT;
+    private Consumer<SystemAppearance> preferences;
+    final WebClipboard clipboard = new WebClipboard(sessions);
+    final WebFileDialogs dialogs = new WebFileDialogs(this);
     WebWindowSurface primary;
     WebWindowSurface focused;
     Rect viewport = new Rect(0, 0, 1024, 768);
@@ -126,13 +131,38 @@ public final class WebPlatformHost implements PlatformHost, DisplayTopologyCapab
 
     @Override
     public <C> C queryCapability(Class<C> type) {
+        if (type.isInstance(clipboard))
+            return type.cast(clipboard);
+        if (type.isInstance(dialogs))
+            return type.cast(dialogs);
         return type.isInstance(this) ? type.cast(this) : null;
+    }
+
+    @Override
+    public SystemAppearance currentAppearance() {
+        return appearance;
+    }
+
+    @Override
+    public void setListener(Consumer<SystemAppearance> listener) {
+        preferences = listener;
+    }
+
+    void appearance(Map<String, Object> event) {
+        var value = new SystemAppearance(Boolean.TRUE.equals(event.get("dark")) ? ColorScheme.DARK : ColorScheme.LIGHT,
+                Boolean.TRUE.equals(event.get("contrast")), Boolean.TRUE.equals(event.get("reduced")));
+        if (!value.equals(appearance)) {
+            appearance = value;
+            if (preferences != null)
+                preferences.accept(value);
+        }
     }
 
     @Override
     public void close() {
         loop.requestExit();
         server.close();
+        dialogs.close();
         for (var window : List.copyOf(windows.values()))
             window.close();
     }
