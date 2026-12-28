@@ -258,7 +258,7 @@ final class WaylandDataDevice implements ClipboardCapability {
     }
 
     int startDrag(DataTransfer value, int actions) {
-        var origin = host.seat.origin;
+        var origin = host.seat.grab.origin();
         // Version 3 adds completion notifications.
         int allowed = XDGDropFormats.waylandActions(actions);
         if (dragging || origin == null || origin.isClosed() || device.address() == 0
@@ -279,13 +279,13 @@ final class WaylandDataDevice implements ClipboardCapability {
             });
             advertise(source, value);
             host.request(source, 2, allowed);
-            host.request(device, 0, source, origin.surface, NULL, host.seat.pressSerial);
+            host.request(device, 0, source, origin.surface, NULL, host.seat.grab.serial());
             host.loop.runNestedLoop(() -> !result.isDone() && !origin.isClosed());
             return result.getNow(0);
         } finally {
             cancel.run();
             dragging = false;
-            host.seat.endDrag();
+            host.seat.grab.reset();
             host.destroy(source, 1);
         }
     }

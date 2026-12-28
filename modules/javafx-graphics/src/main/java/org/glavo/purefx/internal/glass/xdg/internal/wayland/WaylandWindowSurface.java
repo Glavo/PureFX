@@ -52,8 +52,13 @@ final class WaylandWindowSurface extends WaylandSurface implements WindowSurface
 
     /// Wayland accepts the size but reserves position for the compositor.
     @Override public void setScreenBounds(Rect bounds) {
-        apply(new Size(Math.max(1, Math.round(bounds.width())), Math.max(1, Math.round(bounds.height()))),
-                metrics().scaleFactor());
+        var size = new Size(Math.max(1, Math.round(bounds.width())), Math.max(1, Math.round(bounds.height())));
+        // Custom title bars move a stage by setting its position from a mouse drag.
+        if (!fullscreen && !maximized && (bounds.x() != 0 || bounds.y() != 0)
+                && size.equals(metrics().logicalSize())) {
+            host.seat.moveWindow(this);
+        }
+        apply(size, metrics().scaleFactor());
         setResizable(resizable);
     }
 

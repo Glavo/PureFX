@@ -58,17 +58,17 @@ final class WaylandSeat implements AutoCloseable {
     private @Nullable WaylandSurface hover, focus;
     /// Last pointer location.
     private float x, y;
-    /// Button state and enter serial.
-    private int buttons, enter;
+    final WaylandPointerGrab<WaylandSurface> grab = new WaylandPointerGrab<>();
+    private int enter;
     /// Most recent user interaction serial.
     int serial;
-    int pressSerial;
-    @Nullable WaylandSurface origin;
 
-    void endDrag() {
-        origin = null;
-        buttons = 0;
+    void moveWindow(WaylandWindowSurface window) {
+        if (hover == window && grab.beginMove(window)) {
+            host.request(window.role, 5, host.global("wl_seat"), grab.serial());
+        }
     }
+
     /// One contact per touch id.
     private final Map<Integer, Contact> contacts = new HashMap<>();
 
@@ -105,7 +105,7 @@ final class WaylandSeat implements AutoCloseable {
                 pointer = shape = NULL;
                 scroll.reset();
                 hover = null;
-                endDrag();
+                grab.reset();
             }
             if ((mask & 2) == 0 && keys.address() != 0) {
                 host.destroy(keys, 0);
@@ -153,10 +153,17 @@ final class WaylandSeat implements AutoCloseable {
         HostPointerAction action;
         switch (op) {
             case 0 -> action = ENTER;
-            case 1 -> action = LEAVE;
+            case 1 -> {
+                if (grab.leave()) {
+                    hover.events().onPointerEvent(new HostPointerEvent(1, HostPointerKind.MOUSE, CANCEL,
+                            x, y - hover.decorationHeight(), 0, 0, 1, 0, keyboard.modifiers(), System.nanoTime()));
+                }
+                action = LEAVE;
+            }
             case 2 -> {
                 x = fixed(a, 1);
                 y = fixed(a, 2);
+                grab.motion(hover);
                 action = MOVE;
             }
             case 3 -> {
@@ -164,11 +171,8 @@ final class WaylandSeat implements AutoCloseable {
                 button = XDGKeymap.evdevButton(number(a, 2));
                 action = number(a, 3) == 1 ? DOWN : UP;
                 if (action == DOWN && hover instanceof WaylandWindowSurface w && w.caption(serial, x, y, button)) return;
-                buttons = action == DOWN ? buttons | button : buttons & ~button;
-                if (action == DOWN) {
-                    pressSerial = serial;
-                    origin = hover;
-                } else if (buttons == 0) origin = null;
+                if (action == DOWN) grab.press(hover, button, serial);
+                else grab.release(button);
             }
             case 4 -> {
                 scroll.axis(number(a, 1), fixed(a, 2));
@@ -190,7 +194,7 @@ final class WaylandSeat implements AutoCloseable {
             default -> { return; }
         }
         hover.events().onPointerEvent(new HostPointerEvent(1, HostPointerKind.MOUSE, action, x, y - hover.decorationHeight(), 0, 0,
-                button, buttons, keyboard.modifiers(), System.nanoTime()));
+                button, grab.buttons(), keyboard.modifiers(), System.nanoTime()));
         if (op == 1) {
             scroll.reset();
             hover = null;
@@ -199,7 +203,7 @@ final class WaylandSeat implements AutoCloseable {
 
     /// Publishes a combined sample on frame boundaries or immediately on older seats.
     private void flushScroll() {
-        @Nullable var event = scroll.finish(x, y - (hover == null ? 0 : hover.decorationHeight()), buttons, keyboard.modifiers());
+        @Nullable var event = scroll.finish(x, y - (hover == null ? 0 : hover.decorationHeight()), grab.buttons(), keyboard.modifiers());
         if (event != null && hover != null) hover.events().onPointerEvent(event);
     }
 
