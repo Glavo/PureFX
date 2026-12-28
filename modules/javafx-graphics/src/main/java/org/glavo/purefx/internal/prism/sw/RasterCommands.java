@@ -115,7 +115,13 @@ final class RasterCommands implements PureSWContext.Batch {
     @Override public void flush() {
         if (size == 0) return;
         try {
-            context.bins.render(this, stride, target.getPhysicalHeight());
+            // Clear a contiguous strip without binning it or waking the tile workers.
+            if (size == 1 && left[0] == 0 && right[0] == stride && paints[0].solid() && replaces(0)) {
+                Arrays.fill(pixels, top[0] * stride, bottom[0] * stride,
+                        modes[0] == CompositeMode.CLEAR ? 0 : paints[0].color);
+            } else {
+                context.bins.render(this, stride, target.getPhysicalHeight());
+            }
         } finally {
             for (int i = 0; i < size; i++) {
                 paints[i].release();
@@ -140,6 +146,7 @@ final class RasterCommands implements PureSWContext.Batch {
             if (paint.solid() && (mode == CompositeMode.SRC_OVER || replaces(i))) {
                 int c = mode == CompositeMode.CLEAR ? 0 : paint.color;
                 if (mode == CompositeMode.SRC_OVER && c >>> 24 != 255) {
+                    if (c == 0) return;
                     for (int y = t; y < b; y++) {
                         int end = y * stride + r;
                         for (int p = y * stride + l; p < end; p++) pixels[p] = ARGB.over(c, pixels[p]);
@@ -149,15 +156,23 @@ final class RasterCommands implements PureSWContext.Batch {
                 }
                 return;
             }
-            if (paint.copy() && (mode == CompositeMode.SRC || mode == CompositeMode.SRC_OVER)) {
+            int opacity = paint.copyAlpha();
+            if (opacity >= 0 && (mode == CompositeMode.SRC || mode == CompositeMode.SRC_OVER)) {
+                if (opacity == 0 && mode == CompositeMode.SRC_OVER) return;
                 var src = paint.texture;
                 int sx = src.offsetX, sy = src.offsetY;
                 if (l + sx >= 0 && t + sy >= 0 && r + sx <= src.width && b + sy <= src.height) {
                     for (int y = t; y < b; y++) {
                         int pos = (y + sy) * src.stride + l + sx;
                         int dest = y * stride + l;
-                        if (mode == CompositeMode.SRC) System.arraycopy(src.pixels, pos, pixels, dest, r - l);
-                        else for (int x = l; x < r; x++, dest++) pixels[dest] = ARGB.over(src.pixels[pos++], pixels[dest]);
+                        if (mode == CompositeMode.SRC && opacity == 255) {
+                            System.arraycopy(src.pixels, pos, pixels, dest, r - l);
+                        } else {
+                            for (int x = l; x < r; x++, dest++) {
+                                int c = ARGB.scale(src.pixels[pos++], opacity);
+                                pixels[dest] = mode == CompositeMode.SRC ? c : ARGB.over(c, pixels[dest]);
+                            }
+                        }
                     }
                     return;
                 }

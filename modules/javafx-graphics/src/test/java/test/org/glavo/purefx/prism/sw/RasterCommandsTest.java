@@ -192,6 +192,24 @@ class RasterCommandsTest {
     }
 
     @Test
+    void alignedTexturesApplyOpacityBeforeCompositing() {
+        var target = target(4, 2);
+        Graphics g = target.createGraphics();
+        g.clear(Color.BLUE);
+        Texture src = source(WrapMode.CLAMP_TO_EDGE, 2, RED, 0x80800000);
+        g.setExtraAlpha(128f / 255);
+        g.drawTexture(src, 0, 0, 2, 1);
+        g.setCompositeMode(CompositeMode.SRC);
+        g.drawTexture(src, 2, 0, 2, 1);
+        g.setExtraAlpha(0);
+        g.drawTexture(src, 2, 1, 2, 1);
+        g.setCompositeMode(CompositeMode.SRC_OVER);
+        g.drawTexture(src, 0, 1, 2, 1);
+        assertArrayEquals(new int[]{0xff80007f, 0xff4000bf, 0x80800000, 0x40400000,
+                BLUE, BLUE, 0, 0}, target.getPixels());
+    }
+
+    @Test
     void textureCommandsCaptureFilteringAndWrapAtSubmission() {
         var target = target(4, 4);
         Graphics g = target.createGraphics();

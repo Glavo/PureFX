@@ -44,7 +44,9 @@ final class RasterPaint {
     }
 
     boolean solid() { return type == SOLID; }
-    boolean copy() { return type == IMAGE && texture.aligned && alpha == 255 && opacity == 1 && delta == 0; }
+    int copyAlpha() {
+        return type == IMAGE && texture.aligned && opacity == 1 && delta == 0 ? alpha : -1;
+    }
 
     void solid(int argb, int alpha) {
         type = SOLID;
