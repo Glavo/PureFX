@@ -32,9 +32,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 
+import java.io.InputStreamReader;
 import java.lang.foreign.ValueLayout;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.regex.Pattern;
 
 import static java.lang.foreign.MemoryLayout.PathElement.groupElement;
 import static org.junit.jupiter.api.Assertions.*;
@@ -94,6 +98,43 @@ class Win32HostTest {
         var wheel = WindowInput.wheel(true, 120L << 16, 1, 2, 1, 2);
         assertEquals(48, wheel.scrollDeltaX());
         assertFalse(wheel.preciseScroll());
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void registryEnumeratesInstalledFonts() {
+        assumeTrue(WindowsABI.isSupported());
+        var fonts = Win32Registry.installedFontFiles();
+        assertFalse(fonts.isEmpty());
+        assertTrue(fonts.containsKey("segoe ui") || fonts.containsKey("arial") || fonts.containsKey("consolas"));
+        for (var path : fonts.values()) {
+            String lower = path.getFileName().toString().toLowerCase(java.util.Locale.ROOT);
+            assertTrue(lower.endsWith(".ttf") || lower.endsWith(".otf") || lower.endsWith(".ttc")
+                    || lower.endsWith(".otc") || lower.endsWith(".woff") || lower.endsWith(".woff2")
+                    || lower.endsWith(".dfont"), () -> "Unexpected font path: " + path);
+        }
+    }
+
+    @Test
+    void foreignMetadataMatchesReachabilityManifest() throws Exception {
+        String resource = "/META-INF/native-image/org.glavo.purefx/javafx-graphics/reachability-metadata.json";
+        String manifest;
+        try (var stream = Win32HostTest.class.getResourceAsStream(resource)) {
+            assertNotNull(stream, resource);
+            manifest = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+        }
+        String normalizedManifest = manifest.replaceAll("\\s+", "");
+        Pattern entryPattern = Pattern.compile("\\{\"returnType\":[^}]+}");
+        var generated = Win32EventLoop.foreignMetadata();
+        var matcher = entryPattern.matcher(generated);
+        var entries = new HashSet<String>();
+        while (matcher.find()) {
+            String normalized = matcher.group().replaceAll("\\s+", "");
+            entries.add(normalized);
+            assertTrue(normalizedManifest.contains(normalized),
+                    () -> "Missing reachability-metadata.json entry: " + normalized);
+        }
+        assertFalse(entries.isEmpty());
     }
 
     @Test

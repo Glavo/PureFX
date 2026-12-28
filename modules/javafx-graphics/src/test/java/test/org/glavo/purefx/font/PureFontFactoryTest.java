@@ -160,6 +160,52 @@ class PureFontFactoryTest {
     }
 
     @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void coldStartBootstrapsFromRegistryAndMergesWithoutReplacingFaces(@TempDir Path tempDir) {
+        assumeTrue(WindowsABI.isSupported());
+        var family = Win32Appearance.messageFontFamily();
+        assertNotNull(family);
+        var cacheFile = tempDir.resolve("font-index.bin");
+        var prevEnabled = System.getProperty("purefx.font.indexCache");
+        var prevFile = System.getProperty("purefx.font.indexCacheFile");
+        try {
+            System.setProperty("purefx.font.indexCache", "true");
+            System.setProperty("purefx.font.indexCacheFile", cacheFile.toString());
+            var system = new PureFontFactory();
+            var systemRegular = system.getFontResource("System", false, false, false);
+            var messageRegular = system.getFontResource(family, false, false, false);
+            var systemBold = system.getFontResource("System", true, false, false);
+            var messageBold = system.getFontResource(family, true, false, false);
+            assertNotNull(systemRegular);
+            assertNotNull(systemBold);
+            assertSame(messageRegular, systemRegular);
+            assertSame(messageBold, systemBold);
+
+            // Listing families waits for background full discovery and writes the cache file.
+            var families = List.of(system.getFontFamilyNames());
+            assertFalse(families.isEmpty());
+            assertTrue(families.stream().anyMatch(name -> name.equalsIgnoreCase(family)));
+            assertSame(systemRegular, system.getFontResource("System", false, false, false));
+            assertSame(messageBold, system.getFontResource(family, true, false, false));
+            assertTrue(Files.isRegularFile(cacheFile));
+
+            // A subsequent factory instance loads directly from the warm cache.
+            var warm = new PureFontFactory();
+            assertNotNull(warm.getFontResource("System", false, false, false));
+            assertEquals(families.size(), warm.getFontFamilyNames().length);
+        } finally {
+            if (prevEnabled == null)
+                System.clearProperty("purefx.font.indexCache");
+            else
+                System.setProperty("purefx.font.indexCache", prevEnabled);
+            if (prevFile == null)
+                System.clearProperty("purefx.font.indexCacheFile");
+            else
+                System.setProperty("purefx.font.indexCacheFile", prevFile);
+        }
+    }
+
+    @Test
     void systemFamiliesAndFallbacks() {
         var system = new PureFontFactory();
         assertFalse(system.getSystemFontDir().isEmpty());
