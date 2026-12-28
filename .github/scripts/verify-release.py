@@ -9,7 +9,7 @@ from zipfile import ZipFile
 version = sys.argv[1]
 out = Path("build/distributions")
 modules = {"javafx-base", "javafx-graphics", "javafx-controls", "javafx-fxml",
-           "javafx-swing", "javafx-swt", "javafx-web", "jdk-jsobject", "jfx-incubator-input", "jfx-incubator-richtext"}
+           "javafx-swing", "javafx-swt", "javafx-web", "javafx-media", "jdk-jsobject", "jfx-incubator-input", "jfx-incubator-richtext"}
 with (ZipFile(out / f"purefx-central-{version}.zip") as repo,
       ZipFile(out / f"purefx-sdk-{version}.zip") as sdk,
       ZipFile(out / f"purefx-jmods-{version}.zip") as jmods):

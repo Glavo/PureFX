@@ -24,7 +24,7 @@ fi
 
 work=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/purefx-jlink.XXXXXX")
 unzip -q "$1" -d "$work/purefx"
-modules=(javafx.base javafx.controls javafx.fxml javafx.graphics javafx.swing javafx.swt javafx.web jdk.jsobject jfx.incubator.input jfx.incubator.richtext)
+modules=(javafx.base javafx.controls javafx.fxml javafx.graphics javafx.media javafx.swing javafx.swt javafx.web jdk.jsobject jfx.incubator.input jfx.incubator.richtext)
 roots=$(IFS=,; echo "${modules[*]}")
 
 link_runtime() {

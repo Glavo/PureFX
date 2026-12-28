@@ -42,13 +42,18 @@ val smoke = sourceSets.create("smoke") {
     resources.include("test/org/glavo/purefx/font/slice.ttf", "test/com/sun/javafx/iio/jpeg/prog.jpg")
 }
 val smokeModules = listOf("javafx.base", "javafx.graphics", "javafx.controls", "javafx.fxml", "javafx.web")
+val smokeWithMediaModules = smokeModules + "javafx.media"
 dependencies {
+    for (mode in smokeWithMediaModules) {
+        add(smoke.compileOnlyConfigurationName, project(":" + mode.replace('.', '-')))
+    }
     for (module in smokeModules) {
         add(smoke.implementationConfigurationName, project(":" + module.replace('.', '-')))
     }
 }
 
 val runtime = rootProject.layout.buildDirectory.dir("test-jlink-no-desktop")
+val runtimeWithMedia = rootProject.layout.buildDirectory.dir("test-jlink-with-media")
 val jmods = rootProject.layout.buildDirectory.dir("jmods")
 val jdk = javaToolchains.launcherFor(java.toolchain).get().metadata.installationPath
 val suffix = if (File.separatorChar == '\\') ".exe" else ""
@@ -64,9 +69,29 @@ val linkHeadless = tasks.register<Exec>("linkHeadless") {
     doFirst { destination.deleteRecursively() }
 }
 
+val linkHeadlessMedia = tasks.register<Exec>("linkHeadlessMedia") {
+    dependsOn(":assembleJMODs")
+    inputs.dir(jmods)
+    outputs.dir(runtimeWithMedia)
+    val destination = runtimeWithMedia.get().asFile
+    commandLine(jdk.file("bin/jlink$suffix").asFile,
+        "--module-path", jmods.get().asFile.path + File.pathSeparator + jdk.dir("jmods").asFile,
+        "--add-modules", smokeWithMediaModules.joinToString(","), "--output", destination)
+    doFirst { destination.deleteRecursively() }
+}
+
+val headlessMediaSmoke = tasks.register<Exec>("headlessMediaSmoke") {
+    group = "verification"
+    dependsOn(linkHeadlessMedia, smoke.classesTaskName)
+    timeout.set(Duration.ofSeconds(45))
+    commandLine(runtimeWithMedia.get().file("bin/java$suffix").asFile, "-Dglass.platform=headless",
+        "-Dprism.order=sw", "-Dpurefx.media.backend=synthetic", "-Dpurefx.media.audio=null",
+        "-cp", smoke.output.asPath, "HeadlessSmoke")
+}
+
 tasks.register<Exec>("headlessSmoke") {
     group = "verification"
-    dependsOn(linkHeadless, smoke.classesTaskName, ":purefx-smoke:jlinkSmoke")
+    dependsOn(linkHeadless, smoke.classesTaskName, ":purefx-smoke:jlinkSmoke", headlessMediaSmoke)
     timeout.set(Duration.ofSeconds(45))
     commandLine(runtime.get().file("bin/java$suffix").asFile, "-Dglass.platform=headless",
         "-Dprism.order=sw", "-cp", smoke.output.asPath, "HeadlessSmoke")

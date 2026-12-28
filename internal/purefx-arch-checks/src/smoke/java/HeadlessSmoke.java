@@ -37,11 +37,14 @@ import javafx.scene.text.TextFlow;
 
 public final class HeadlessSmoke {
     public static void main(String[] args) throws Exception {
-        if (ModuleLayer.boot().findModule("javafx.media").isPresent()) {
-            throw new AssertionError("Unexpected javafx.media module");
-        }
         if (ModuleLayer.boot().findModule("java.desktop").isPresent()) {
             throw new AssertionError("Unexpected java.desktop module");
+        }
+        if (ModuleLayer.boot().findModule("javafx.media").isPresent()) {
+            var media = new javafx.scene.media.Media("synthetic://jlink?width=16&height=16&duration=0.1");
+            if (media.getSource() == null) {
+                throw new AssertionError("Failed to initialize javafx.media");
+            }
         }
         var source = new SimpleIntegerProperty(1);
         var target = new SimpleIntegerProperty();

@@ -60,7 +60,8 @@ final class BytecodeChecks {
     private BytecodeChecks(String name) {
         internal = name.startsWith(INTERNAL);
         backend = name.startsWith(INTERNAL + "ffi/") || name.startsWith(INTERNAL + "glass/")
-                || name.startsWith(INTERNAL + "prism/hal/") || name.startsWith(INTERNAL + "web/system/");
+                || name.startsWith(INTERNAL + "prism/hal/") || name.startsWith(INTERNAL + "web/system/")
+                || name.startsWith(INTERNAL + "media/system/");
     }
 
     static Set<String> violations(ClassModel model) {
@@ -72,6 +73,10 @@ final class BytecodeChecks {
     private void scan(ClassModel model) {
         model.findAttribute(Attributes.module()).ifPresent(module -> {
             var name = module.moduleName().name().stringValue();
+            if (name.equals("javafx.media")
+                    && module.requires().stream().anyMatch(req -> req.requires().name().equalsString("java.desktop"))) {
+                violations.add("javafx.media must not require java.desktop");
+            }
             if ((name.equals("javafx.base") || name.equals("javafx.graphics") || name.equals("javafx.web"))
                     && module.requires().stream().noneMatch(req -> req.requires().name().equalsString("java.desktop")
                     && (req.requiresFlagsMask() & ClassFile.ACC_STATIC_PHASE) != 0)) {
@@ -130,7 +135,8 @@ final class BytecodeChecks {
             "gl/WGLPlatform.bindWGLExt",
             "gl/EGLPlatform.bind",
             "gl/EGLPlatform.lambda$bindOptional",
-            "gl/GLXPlatform.extension");
+            "gl/GLXPlatform.extension",
+            "media/system/MediaSystemABI.lambda$exact");
 
     private static final Map<String, String> CALLBACKS = Map.of(
             "win32/internal/Win32Displays", "monitor",
@@ -138,11 +144,19 @@ final class BytecodeChecks {
             "win32/internal/OLETransfer$Method", "dispatch",
             "win32/internal/UIAMethod", "dispatch",
             "macos/internal/MacOSObjC", "callbackHandle",
-            "xdg/internal/wayland/WaylandHost", "route");
+            "xdg/internal/wayland/WaylandHost", "route",
+            "media/system/MediaSystemABI", "stub");
 
     private void checkDesktopBindings(ClassModel model) {
         String name = model.thisClass().asInternalName();
-        String prefix = name.startsWith(INTERNAL + "prism/hal/") ? INTERNAL + "prism/hal/" : INTERNAL + "glass/";
+        String prefix;
+        if (name.startsWith(INTERNAL + "prism/hal/")) {
+            prefix = INTERNAL + "prism/hal/";
+        } else if (name.startsWith(INTERNAL + "media/system/")) {
+            prefix = INTERNAL;
+        } else {
+            prefix = INTERNAL + "glass/";
+        }
         if (!name.startsWith(prefix)) return;
         String owner = name.substring(prefix.length());
         String callback = CALLBACKS.get(owner);

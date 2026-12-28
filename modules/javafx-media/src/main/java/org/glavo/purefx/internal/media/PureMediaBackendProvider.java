@@ -18,4 +18,15 @@
  * Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA.
  */
 
-module javafx.media {}
+package org.glavo.purefx.internal.media;
+
+import java.util.Optional;
+
+/// Service provider interface for PureFX media decoding backends.
+public interface PureMediaBackendProvider {
+    /// Stable backend identifier matched by {@code -Dpurefx.media.backend}.
+    String id();
+
+    /// Returns a usable backend instance when the platform supports it.
+    Optional<PureMediaBackend> create();
+}

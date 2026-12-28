@@ -65,7 +65,9 @@ public final class PureGPUResourceFactory extends BaseShaderFactory {
     }
 
     @Override public Texture createTexture(MediaFrame frame) {
-        return createTexture(PixelFormat.INT_ARGB_PRE, Usage.DYNAMIC, WrapMode.CLAMP_TO_EDGE,
+        PixelFormat format = frame.getPixelFormat() == PixelFormat.BYTE_BGRA_PRE
+                ? PixelFormat.BYTE_BGRA_PRE : PixelFormat.INT_ARGB_PRE;
+        return createTexture(format, Usage.DYNAMIC, WrapMode.CLAMP_TO_EDGE,
                 frame.getWidth(), frame.getHeight());
     }
 

@@ -5,20 +5,12 @@ plugins {
     id("purefx.publish")
 }
 
-// Compile the optional dependency until javafx.media is available.
-val mediaStub = sourceSets.create("mediaStub")
-val mediaDescriptor = tasks.register<Jar>("mediaDescriptor") {
-    from(mediaStub.output)
-    destinationDirectory.set(layout.buildDirectory.dir("tmp/media"))
-    archiveFileName.set("javafx.media.jar")
-}
-
 dependencies {
     api(project(":javafx-base"))
     api(project(":javafx-graphics"))
     api(project(":javafx-controls"))
     api(project(":jdk-jsobject"))
-    compileOnly(files(mediaDescriptor))
+    compileOnly(project(":javafx-media"))
 }
 
 abstract class UpgradeJSObject : CommandLineArgumentProvider {
