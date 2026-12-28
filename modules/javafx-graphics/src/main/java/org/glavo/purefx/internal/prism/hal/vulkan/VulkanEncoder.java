@@ -245,5 +245,5 @@ final class VulkanEncoder implements PureGPUCommandEncoder {
         }
     }
 
-    @Override public void sync() { d.submit(0, 0); }
+    @Override public void sync() { d.sync(); }
 }

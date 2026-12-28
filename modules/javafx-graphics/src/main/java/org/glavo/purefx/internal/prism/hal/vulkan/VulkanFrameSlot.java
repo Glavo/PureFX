@@ -40,6 +40,8 @@ final class VulkanFrameSlot implements AutoCloseable {
     final long cmd;
     /// Completion signal for this slot.
     long fence;
+    private long acquire;
+    private boolean pending;
     /// Descriptor pools retained at the high-water mark.
     private final ArrayList<Long> pools = new ArrayList<>();
     /// Draw sets consumed in this recording.
@@ -75,8 +77,35 @@ final class VulkanFrameSlot implements AutoCloseable {
         }
     }
 
+    /// The submit fence also covers consumption of the acquire semaphore.
+    long acquireSemaphore(Arena arena) {
+        await();
+        if (acquire == 0) {
+            var out = arena.allocate(JAVA_LONG);
+            d.check(d.vk.call(CREATE_SEMAPHORE, d.handle, struct(arena, 24, 9), 0L, out));
+            acquire = out.get(JAVA_LONG, 0);
+        }
+        return acquire;
+    }
+
+    void submitted() { pending = true; }
+
+    boolean isPending() { return pending; }
+
+    void await() {
+        if (!pending) return;
+        try (var a = Arena.ofConfined()) {
+            var signal = a.allocateFrom(JAVA_LONG, fence);
+            d.check(d.vk.call(WAIT_FENCES, d.handle, 1, signal, 1, -1L));
+            d.check(d.vk.call(RESET_FENCES, d.handle, 1, signal));
+        }
+        pending = false;
+        retire();
+    }
+
     /// Starts a new one-time submission after retirement.
     void begin() {
+        await();
         d.check(d.vk.call(RESET_COMMAND_POOL, d.handle, pool, 0));
         for (long p : pools) d.check(d.vk.call(RESET_DESCRIPTOR_POOL, d.handle, p, 0));
         draws = 0;
@@ -114,7 +143,7 @@ final class VulkanFrameSlot implements AutoCloseable {
     void defer(AutoCloseable resource) { deferred.add(resource); }
 
     /// Releases transient resources after completion or cancellation.
-    void retire() {
+    private void retire() {
         RuntimeException failure = null;
         while (!deferred.isEmpty()) {
             try {
@@ -131,7 +160,8 @@ final class VulkanFrameSlot implements AutoCloseable {
     @Override public void close() {
         if (pool != 0) d.vk.call(DESTROY_COMMAND_POOL, d.handle, pool, 0L);
         if (fence != 0) d.vk.call(DESTROY_FENCE, d.handle, fence, 0L);
-        pool = fence = 0;
+        if (acquire != 0) d.vk.call(DESTROY_SEMAPHORE, d.handle, acquire, 0L);
+        pool = fence = acquire = 0;
         for (long p : pools) d.vk.call(DESTROY_DESCRIPTOR_POOL, d.handle, p, 0L);
         pools.clear();
         instances.close();

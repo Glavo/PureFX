@@ -41,7 +41,9 @@ final class VulkanDevice implements PureGPUDevice {
     final MemorySegment properties;
     final boolean wireframe;
     final VulkanPipelines pipelines;
-    final VulkanFrameSlot frame;
+    // Alternate between two slots so recording can overlap the last submission.
+    VulkanFrameSlot frame;
+    private VulkanFrameSlot previous;
     final VulkanEncoder encoder;
     private final MemorySegment memory;
     private final GPUAdapterInfo info;
@@ -88,7 +90,9 @@ final class VulkanDevice implements PureGPUDevice {
         pipelines = new VulkanPipelines(this);
         try {
             frame = new VulkanFrameSlot(this);
+            previous = new VulkanFrameSlot(this);
         } catch (RuntimeException | Error failure) {
+            if (frame != null) frame.close();
             pipelines.close();
             throw failure;
         }
@@ -128,6 +132,7 @@ final class VulkanDevice implements PureGPUDevice {
 
     void dispose(Runnable release) {
         if (recording) frame.defer(release::run);
+        else if (previous.isPending()) previous.defer(release::run);
         else release.run();
     }
 
@@ -147,12 +152,18 @@ final class VulkanDevice implements PureGPUDevice {
             ptr(submit, 48, a.allocateFrom(JAVA_LONG, frame.cmd));
             recording = false;
             check(vk.queueSubmit(queue, 1, submit, frame.fence));
-            var fence = a.allocateFrom(JAVA_LONG, frame.fence);
-            check(vk.call(WAIT_FENCES, handle, 1, fence, 1, -1L));
-            check(vk.call(RESET_FENCES, handle, 1, fence));
+            frame.submitted();
+            var next = previous;
+            previous = frame;
+            frame = next;
             serial++;
-            frame.retire();
         }
+    }
+
+    void sync() {
+        submit(0, 0);
+        frame.await();
+        previous.await();
     }
 
     @Override public GPUAdapterInfo info() { return info; }
@@ -196,7 +207,7 @@ final class VulkanDevice implements PureGPUDevice {
         if (closed) return;
         resources.checkOpen();
         closed = true;
-        try (var lease = display; vk; pipelines; frame; resources) {
+        try (var lease = display; vk; pipelines; var first = frame; var second = previous; resources) {
             if (!lost) {
                 submit(0, 0);
                 check(vk.call(DEVICE_IDLE, handle));

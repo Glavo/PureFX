@@ -42,7 +42,7 @@ final class VulkanSwapchain implements PureGPUSurface {
     private final int top;
     private final ArrayList<VkImage> images = new ArrayList<>();
     private long[] ready = {};
-    private long surface, chain, acquire;
+    private long surface, chain;
     private int width, height;
     private boolean stale = true;
     private boolean vsync;
@@ -142,7 +142,6 @@ final class VulkanSwapchain implements PureGPUSurface {
                 images.add(new VkImage(d, width, height, format, handles.getAtIndex(JAVA_LONG, n)));
                 ready[n] = semaphore(arena);
             }
-            if (acquire == 0) acquire = semaphore(arena);
             stale = false;
             return true;
         }
@@ -167,6 +166,7 @@ final class VulkanSwapchain implements PureGPUSurface {
             var out = a.allocate(JAVA_INT);
             for (int attempt = 0; attempt < 2; attempt++) {
                 if (stale && !recreate(width, height + top)) return;
+                long acquire = d.frame.acquireSemaphore(a);
                 long result = d.vk.acquireNextImageKHR(d.handle, chain, -1L, acquire, 0L, out);
                 stale = result == OUT_OF_DATE || result == SUBOPTIMAL;
                 if (result == OUT_OF_DATE) continue;
@@ -217,7 +217,6 @@ final class VulkanSwapchain implements PureGPUSurface {
             if (chain != 0 && !d.isLost()) d.check(d.vk.call(DEVICE_IDLE, d.handle));
         } finally {
             releaseImages();
-            if (acquire != 0) d.vk.call(DESTROY_SEMAPHORE, d.handle, acquire, 0L);
             d.vk.call(DESTROY_SURFACE, d.vk.instance, surface, 0L);
             surface = 0;
         }

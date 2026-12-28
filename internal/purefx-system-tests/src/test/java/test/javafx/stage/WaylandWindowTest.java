@@ -132,6 +132,37 @@ class WaylandWindowTest {
     }
 
     private Stage stage;
+    private Popup popup;
+
+    @Test
+    void presentsAndReadsBackWhileRecyclingPopupSurfaces() {
+        var tile = new Rectangle(48, 48, Color.BLUE);
+        Util.runAndWait(() -> {
+            popup = new Popup();
+            stage = new Stage(StageStyle.UNDECORATED);
+            stage.setScene(new Scene(new Group(tile), 160, 120));
+            stage.show();
+            popup.getContent().add(new Rectangle(24, 24, Color.GREEN));
+        });
+        try {
+            for (int i = 0; i < 4; i++) {
+                var color = i % 2 == 0 ? Color.RED : Color.BLUE;
+                Util.runAndWait(() -> {
+                    tile.setFill(color);
+                    stage.setWidth(color == Color.RED ? 180 : 160);
+                    popup.show(stage, stage.getX() + 64, stage.getY() + 48);
+                });
+                Util.waitForIdle(stage.getScene(), 3);
+                Util.runAndWait(() -> {
+                    popup.hide();
+                    var image = stage.getScene().snapshot(null);
+                    assertEquals(color, image.getPixelReader().getColor(20, 20));
+                });
+            }
+        } finally {
+            Util.runAndWait(stage::hide);
+        }
+    }
 
     @Test
     void restoresWindowedSizeAfterFullscreen() {
