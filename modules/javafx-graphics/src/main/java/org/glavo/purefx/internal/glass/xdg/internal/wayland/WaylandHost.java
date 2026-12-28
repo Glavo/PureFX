@@ -60,6 +60,8 @@ public final class WaylandHost implements XDGDisplay {
     /// Protocol entry points.
     private static final @Unmodifiable Map<String, String> CLIENT = Map.ofEntries(
             Map.entry("wl_display_get_fd", "ip"), Map.entry("wl_display_roundtrip", "ip"),
+            Map.entry("wl_display_create_queue", "pp"), Map.entry("wl_event_queue_destroy", "vp"),
+            Map.entry("wl_proxy_set_queue", "vpp"), Map.entry("wl_display_roundtrip_queue", "ipp"),
             Map.entry("wl_display_prepare_read", "ip"), Map.entry("wl_display_cancel_read", "vp"),
             Map.entry("wl_display_read_events", "ip"), Map.entry("wl_display_dispatch_pending", "ip"),
             Map.entry("wl_display_flush", "ip"), Map.entry("wl_proxy_marshal_array_flags", "ppipiip"),
@@ -281,6 +283,23 @@ public final class WaylandHost implements XDGDisplay {
 
     /// Synchronizes the initial configuration before creating a swapchain.
     void sync() { check(client.i("wl_display_roundtrip", display)); }
+
+    // Dispatching the default queue here can hide a popup before Glass finishes showing it.
+    void configure(WaylandSurface target) {
+        var queue = client.p("wl_display_create_queue", display);
+        if (queue.address() == 0) throw new IllegalStateException("Cannot allocate Wayland configure queue");
+        try {
+            client.v("wl_proxy_set_queue", target.shell, queue);
+            client.v("wl_proxy_set_queue", target.role, queue);
+            request(target.surface, 6);
+            check(client.i("wl_display_roundtrip_queue", display, queue));
+            if (!target.configured) check(client.i("wl_display_roundtrip_queue", display, queue));
+        } finally {
+            client.v("wl_proxy_set_queue", target.role, NULL);
+            client.v("wl_proxy_set_queue", target.shell, NULL);
+            client.v("wl_event_queue_destroy", queue);
+        }
+    }
 
     /// Top-level xdg surface.
     @Override public WindowSurface createWindow(WindowDescriptor descriptor) {

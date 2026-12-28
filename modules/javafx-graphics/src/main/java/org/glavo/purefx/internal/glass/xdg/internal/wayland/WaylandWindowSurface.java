@@ -37,10 +37,12 @@ import static java.lang.foreign.ValueLayout.*;
 @SuppressWarnings("restricted")
 @NotNullByDefault
 final class WaylandWindowSurface extends WaylandSurface implements WindowSurface, WindowBackdropCapability, WindowPlacementCapability, NativeViewHostCapability {
-    /// Wayland exposes only surface-local bounds.
-    @Override public org.glavo.purefx.internal.glass.base.geometry.Rect screenBounds() {
+    // The compositor owns placement. Keep a virtual origin for Glass screen coordinates.
+    private float screenX, screenY;
+
+    @Override public Rect screenBounds() {
         var size = metrics().logicalSize();
-        return new org.glavo.purefx.internal.glass.base.geometry.Rect(0,0,size.width(),size.height());
+        return new Rect(screenX, screenY, size.width(), size.height());
     }
 
     private boolean resizable, decorated, serverDecorated, fullscreen;
@@ -54,10 +56,12 @@ final class WaylandWindowSurface extends WaylandSurface implements WindowSurface
     @Override public void setScreenBounds(Rect bounds) {
         var size = new Size(Math.max(1, Math.round(bounds.width())), Math.max(1, Math.round(bounds.height())));
         // Custom title bars move a stage by setting its position from a mouse drag.
-        if (!fullscreen && !maximized && (bounds.x() != 0 || bounds.y() != 0)
+        if (!fullscreen && !maximized && (bounds.x() != screenX || bounds.y() != screenY)
                 && size.equals(metrics().logicalSize())) {
             host.seat.moveWindow(this);
         }
+        screenX = bounds.x();
+        screenY = bounds.y();
         apply(size, metrics().scaleFactor());
         setResizable(resizable);
     }
@@ -244,6 +248,8 @@ final class WaylandWindowSurface extends WaylandSurface implements WindowSurface
         visible(show);
     }
 
+    final Deque<WaylandPopupSurface> popups = new ArrayDeque<>();
+
     /// Anchors a transient to this shell surface.
     @Override public PopupSurface createPopup(PopupAnchor anchor, Size size) {
         return new WaylandPopupSurface(this, anchor, size);
@@ -252,9 +258,7 @@ final class WaylandWindowSurface extends WaylandSurface implements WindowSurface
     /// Releases child popups before destroying the parent.
     @Override protected void destroy() {
         for (var slot : java.util.List.copyOf(slots)) slot.close();
-        for (var s : List.copyOf(host.surfaces.values()).reversed()) {
-            if (s instanceof WaylandPopupSurface popup && popup.owner == this) popup.close();
-        }
+        for (var popup : List.copyOf(popups).reversed()) popup.close();
         host.destroy(effect, 0);
         host.destroy(decoration, 0);
         super.destroy();

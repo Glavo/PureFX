@@ -97,6 +97,7 @@ abstract class WaylandSurface extends XDGSurface {
         shell = host.create(host.global("xdg_wm_base"), 2, "xdg_surface", surface);
         host.listen(shell, (op, args) -> {
             host.request(shell, 4, number(args, 0));
+            if (isClosed()) return;
             configured = true;
             Size next = pending == null ? metrics().logicalSize() : pending;
             pending = null;
@@ -106,9 +107,7 @@ abstract class WaylandSurface extends XDGSurface {
 
     /// Awaits configure only for initial role mapping.
     void configure() {
-        host.request(surface, 6);
-        host.sync();
-        if (!configured) host.sync();
+        host.configure(this);
     }
 
     /// Prefers compositor-assigned fractional scale to integer output scales.
@@ -228,6 +227,10 @@ abstract class WaylandSurface extends XDGSurface {
         host.surfaces.remove(surface.address());
         host.destroy(fractional, 0);
         host.destroy(viewport, 0);
+        destroyShell();
+    }
+
+    void destroyShell() {
         host.destroy(role, 0);
         host.destroy(shell, 0);
         host.destroy(surface, 0);

@@ -49,15 +49,28 @@ class WaylandWindowTest {
                 assertTrue(Platform.isSupported(ConditionalFeature.TRANSPARENT_WINDOW));
                 var stage = new Stage(StageStyle.TRANSPARENT);
                 stage.setScene(new Scene(new Group(new Rectangle(40, 40)), 160, 120, Color.TRANSPARENT));
+                stage.setX(100);
+                stage.setY(80);
                 stage.show();
                 var popup = new Popup();
                 popup.getContent().add(new Rectangle(20, 20));
-                popup.show(stage, 20, 20);
+                popup.show(stage, stage.getX() + 20, stage.getY() + 20);
 
                 var windows = Window.getWindowsClone();
                 assertEquals(2, windows.size());
-                assertTrue(windows.stream().anyMatch(Window::isPopup));
+                var owner = windows.stream().filter(w -> !w.isPopup()).findFirst().orElseThrow();
+                var child = windows.stream().filter(Window::isPopup).findFirst().orElseThrow();
+                assertEquals(20, (child.getX() - owner.getX()) / owner.getPlatformScaleX(), 1);
+                assertEquals(20, (child.getY() - owner.getY()) / owner.getPlatformScaleY(), 1);
                 assertTrue(windows.stream().allMatch(Window::isTransparentWindow));
+
+                var next = new Popup();
+                next.getContent().add(new Rectangle(30, 30));
+                next.show(stage, stage.getX() + 30, stage.getY() + 30);
+                popup.hide();
+                assertTrue(next.isShowing());
+                next.hide();
+                assertEquals(1, Window.getWindowsClone().size());
             });
         } finally {
             Util.shutdown();

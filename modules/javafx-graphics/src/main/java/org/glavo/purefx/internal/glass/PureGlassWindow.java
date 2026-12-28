@@ -127,10 +127,12 @@ public final class PureGlassWindow extends Window implements SurfaceEventListene
         if (closing) return true;
         closing = true;
         // A transient relationship alone does not destroy owned windows on every host.
-        for (Window child : Window.getWindowsClone()) {
+        for (Window child : Window.getWindowsClone().reversed()) {
             if (child.getOwner() == this) child.close();
         }
-        if (DesktopApplication.current().grabbed == this) _ungrabFocus(ptr);
+        // Window.close has already disposed the view, so it cannot receive a focus event.
+        var app = DesktopApplication.current();
+        if (app.grabbed == this) app.grabbed = null;
         if (surface.lifecycleState() != SurfaceLifecycleState.CLOSED) {
             surface.setEventListener(null);
             surface.close();
@@ -232,6 +234,7 @@ public final class PureGlassWindow extends Window implements SurfaceEventListene
     }
     @Override public void onCloseRequested() { if (!closing) notifyClose(); }
     @Override public void onFocusChanged(boolean focused) {
+        if (!focused && isFocused() && DesktopApplication.current().grabbed == this) _ungrabFocus(0);
         if (focused && !isEnabled()) notifyFocusDisabled();
         else if (focused != isFocused()) notifyFocus(focused ? WindowEvent.FOCUS_GAINED : WindowEvent.FOCUS_LOST);
     }

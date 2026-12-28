@@ -51,6 +51,7 @@ public class PopupWindowPeerListener extends WindowPeerListener {
 
     @Override
     public void closing() {
+        popupWindow.hide();
     }
 
     @Override

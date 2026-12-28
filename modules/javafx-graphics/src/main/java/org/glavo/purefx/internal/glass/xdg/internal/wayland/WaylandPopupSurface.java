@@ -44,8 +44,31 @@ final class WaylandPopupSurface extends WaylandSurface implements PopupSurface {
         super(owner.host, size, owner.metrics().scaleFactor());
         this.owner = owner;
         this.anchor = anchor;
-        reposition(anchor, size);
-        visible(true);
+        owner.popups.addLast(this);
+        try {
+            reposition(anchor, size);
+            visible(true);
+        } catch (Throwable error) {
+            close();
+            throw error;
+        }
+    }
+
+    // Closing animations can finish out of order. Unmap immediately but only
+    // destroy the topmost xdg_popup, as required by xdg-shell.
+    @Override void destroyShell() {
+        if (owner.popups.getLast() != this) {
+            host.request(surface, 1, MemorySegment.NULL, 0, 0);
+            host.request(surface, 6);
+            return;
+        }
+        while (!owner.popups.isEmpty() && owner.popups.getLast().isClosed()) {
+            owner.popups.removeLast().releaseShell();
+        }
+    }
+
+    private void releaseShell() {
+        super.destroyShell();
     }
 
     /// Last requested placement.
@@ -57,16 +80,22 @@ final class WaylandPopupSurface extends WaylandSurface implements PopupSurface {
         var p = host.create(host.global("xdg_wm_base"), 1, "xdg_positioner");
         var r = next.anchorRectLogical();
         host.request(p, 1, Math.max(1, Math.round(size.width())), Math.max(1, Math.round(size.height())));
-        host.request(p, 2, Math.round(r.x()), Math.round(r.y()), Math.max(1, Math.round(r.width())), Math.max(1, Math.round(r.height())));
+        // The anchor must intersect the parent even when the popup extends beyond its edges.
+        var parent = owner.metrics().logicalSize();
+        int x = Math.round(r.x()), y = Math.round(r.y());
+        int ax = Math.clamp(x, 0, Math.max(0, Math.round(parent.width()) - 1));
+        int ay = Math.clamp(y, 0, Math.max(0, Math.round(parent.height()) - 1));
+        host.request(p, 2, ax, ay + owner.decorationHeight(),
+                Math.max(1, Math.round(r.width())), Math.max(1, Math.round(r.height())));
         host.request(p, 3, 6);
         host.request(p, 4, 8);
         host.request(p, 5, XDGPopupPositioner.constraints(next.flipRule()));
-        host.request(p, 6, Math.round(next.offsetLogical().x()), Math.round(next.offsetLogical().y()));
+        host.request(p, 6, Math.round(next.offsetLogical().x()) + x - ax, Math.round(next.offsetLogical().y()) + y - ay);
         if (role.address() == 0) {
             role = host.create(shell, 2, "xdg_popup", owner.shell, p);
             host.listen(role, (op, a) -> {
                 if (op == 0) pending = new Size(WaylandHost.number(a, 2), WaylandHost.number(a, 3));
-                if (op == 1) events().onCloseRequested();
+                if (op == 1) host.loop.post(() -> events().onCloseRequested());
             });
             configure();
         } else if (host.version(role) >= 3) host.request(role, 2, p, ++token);
