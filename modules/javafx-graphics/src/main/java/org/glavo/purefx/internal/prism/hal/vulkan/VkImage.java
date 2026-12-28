@@ -104,8 +104,21 @@ final class VkImage implements AutoCloseable {
         };
     }
 
+    private static int stages(int layout) {
+        return switch (layout) {
+            case 2 -> 0x400; // Color attachment output
+            case 3 -> 0x300; // Early and late fragment tests
+            case 5 -> 0x88;  // Vertex and fragment shader reads
+            case 6, 7 -> 0x1000; // Transfer
+            default -> 0x10000; // Undefined or presentation layout
+        };
+    }
+
     void transition(int next) {
-        if (layout == next && (next == 5 || next == 6)) return;
+        if (layout == 5 && next == 5) return;
+        // Transfers must be outside the pass even if their layout is unchanged.
+        d.endPass();
+        if (layout == 6 && next == 6) return;
         try (var a = Arena.ofConfined()) {
             var barrier = struct(a, 72, 45);
             i(barrier, 16, access(layout));
@@ -116,7 +129,7 @@ final class VkImage implements AutoCloseable {
             i(barrier, 36, -1);
             put(barrier, 40, image);
             range(barrier, 48);
-            d.vk.cmdPipelineBarrier(d.command(), 0x10000, 0x10000, 0, 0, 0L, 0, 0L, 1, barrier);
+            d.vk.cmdPipelineBarrier(d.command(), stages(layout), stages(next), 0, 0, 0L, 0, 0L, 1, barrier);
             layout = next;
         }
     }

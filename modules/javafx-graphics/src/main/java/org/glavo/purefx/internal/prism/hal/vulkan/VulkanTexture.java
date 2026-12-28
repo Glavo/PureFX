@@ -105,7 +105,7 @@ final class VulkanTexture implements PureGPUTexture {
         return resolved;
     }
 
-    VulkanPipelines.Pass begin(boolean depthTest, Arena a) {
+    void begin(boolean depthTest, Arena a) {
         require(d);
         if (!target || color.aspect != 1) throw new IllegalStateException("Missing Vulkan color attachment");
         if (depthTest && depth == null) depth = new VkImage(d, width(), height(), d.depthFormat, samples, 0x22);
@@ -133,7 +133,6 @@ final class VulkanTexture implements PureGPUTexture {
         i(begin, 44, height());
         d.vk.cmdBeginRenderPass(d.command(), begin, 0);
         dirty = true;
-        return key;
     }
 
     @Override public void close() {

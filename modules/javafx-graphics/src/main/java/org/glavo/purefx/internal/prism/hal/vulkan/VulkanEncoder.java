@@ -56,7 +56,7 @@ final class VulkanEncoder implements PureGPUCommandEncoder {
         disableScissor();
     }
 
-    @Override public void endRenderPass() { target = null; }
+    @Override public void endRenderPass() { d.endPass(); target = null; }
 
     @Override public void viewport(int x, int y, int width, int height) {
         this.x = x;
@@ -88,9 +88,8 @@ final class VulkanEncoder implements PureGPUCommandEncoder {
             i(attachments, 24, 2);
             f(attachments, 32, 1);
             var rect = a.allocateFrom(JAVA_INT, left, top, right - left, bottom - top, 0, 1);
-            target.begin(depth, a);
+            d.beginPass(target, depth, a);
             d.vk.call(CLEAR_RECT, d.frame.cmd, depth ? 2 : 1, attachments, 1, rect);
-            d.vk.cmdEndRenderPass(d.frame.cmd);
         }
     }
 
@@ -164,7 +163,7 @@ final class VulkanEncoder implements PureGPUCommandEncoder {
             ix.stage(d, PureGPUBuffer.Kind.INDEX, false);
             long pipeline = d.pipelines.pipeline(program, new VulkanPipelines.Pass(target.color.format,
                     target.samples(), depth), blend, cull, depth, wireframe);
-            target.begin(depth, a);
+            d.beginPass(target, depth, a);
             d.vk.cmdSetViewport(cmd, 0, 1, a.allocateFrom(JAVA_FLOAT, x, y, width, height, 0, 1));
             d.vk.cmdSetScissor(cmd, 0, 1, a.allocateFrom(JAVA_INT, left, top, right - left, bottom - top));
             d.vk.cmdBindPipeline(cmd, 0, pipeline);
@@ -172,7 +171,6 @@ final class VulkanEncoder implements PureGPUCommandEncoder {
             d.vk.cmdBindVertexBuffers(cmd, 0, 1, a.allocateFrom(JAVA_LONG, v.handle), a.allocateFrom(JAVA_LONG, v.offset));
             d.vk.cmdBindIndexBuffer(cmd, ix.handle, ix.offset + offset, index32 ? 1 : 0);
             d.vk.cmdDrawIndexed(cmd, count, 1, 0, 0, 0);
-            d.vk.cmdEndRenderPass(cmd);
         }
     }
 

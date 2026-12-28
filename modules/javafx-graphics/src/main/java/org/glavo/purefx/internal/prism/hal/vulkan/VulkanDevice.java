@@ -49,6 +49,8 @@ final class VulkanDevice implements PureGPUDevice {
     private final GPUAdapterInfo info;
     private XDGConnection display;
     private boolean recording, lost, closed;
+    private VulkanTexture attachment;
+    private boolean depthAttachment;
     long serial;
 
     VulkanDevice(VkLoader loader, VkLoader.Adapter adapter) {
@@ -130,6 +132,22 @@ final class VulkanDevice implements PureGPUDevice {
         return frame.cmd;
     }
 
+    // Keep compatible clears and draws in one pass, including across shader changes.
+    void beginPass(VulkanTexture target, boolean depth, Arena arena) {
+        if (attachment == target && depthAttachment == depth) return;
+        endPass();
+        target.begin(depth, arena);
+        attachment = target;
+        depthAttachment = depth;
+    }
+
+    void endPass() {
+        if (attachment != null) {
+            vk.cmdEndRenderPass(frame.cmd);
+            attachment = null;
+        }
+    }
+
     void dispose(Runnable release) {
         if (recording) frame.defer(release::run);
         else if (previous.isPending()) previous.defer(release::run);
@@ -139,6 +157,7 @@ final class VulkanDevice implements PureGPUDevice {
     void submit(long wait, long signal) {
         if (!recording) return;
         try (var a = Arena.ofConfined()) {
+            endPass();
             check(vk.endCommandBuffer(frame.cmd));
             var submit = struct(a, 72, 4);
             if (wait != 0) {

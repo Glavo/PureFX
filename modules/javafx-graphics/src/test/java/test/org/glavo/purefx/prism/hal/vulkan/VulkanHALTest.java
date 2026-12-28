@@ -47,6 +47,33 @@ class VulkanHALTest {
 
     @Test
     @EnabledIfEnvironmentVariable(named = "PUREFX_TEST_VK", matches = "true")
+    void preservesScissoredClearsAcrossTransfersAndTargetChanges() {
+        try (var device = PureGPUHALProvider.open("vk", null);
+             var first = device.createTexture(BGRA8, 8, 8, true, 1);
+             var second = device.createTexture(BGRA8, 8, 8, true, 1)) {
+            var encoder = device.encoder();
+            var pixels = ByteBuffer.allocate(8 * 32).order(ByteOrder.LITTLE_ENDIAN);
+            for (int i = 0; i < 6; i++) {
+                encoder.beginRenderPass(first, false);
+                encoder.clear(0, 0, 1, 1, false);
+                encoder.scissor(i, 0, 1, 8);
+                encoder.clear(1, 0, 0, 1, false);
+                encoder.endRenderPass();
+                encoder.blit(first, second, 0, 0, 8, 8, 0, 0, 8, 8);
+                encoder.beginRenderPass(second, false);
+                encoder.scissor(0, 0, 8, 1);
+                encoder.clear(0, 1, 0, 1, false);
+                encoder.endRenderPass();
+                encoder.readback(second, 0, 0, 8, 8, pixels, 32);
+                assertEquals(0xff00ff00, pixels.getInt(i * 4));
+                assertEquals(0xffff0000, pixels.getInt(32 + i * 4));
+                assertEquals(0xff0000ff, pixels.getInt(32 + (i + 1) * 4));
+            }
+        }
+    }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "PUREFX_TEST_VK", matches = "true")
     void preservesContentAcrossPassesAndResolvesWithPaddedRows() {
         try (var device = PureGPUHALProvider.open("vk", null)) {
             var encoder = device.encoder();
