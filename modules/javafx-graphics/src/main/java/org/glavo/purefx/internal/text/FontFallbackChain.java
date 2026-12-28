@@ -228,6 +228,7 @@ public final class FontFallbackChain {
     private static boolean color(FontEntry font, int glyph) {
         var face = font.face();
         return face.hasColorOutlines() && face.hasColorGlyph(glyph)
+                || face.hasSVGGlyph(glyph)
                 || face.hasBitmapStrikes() && face.hasBitmapGlyph(glyph);
     }
 
@@ -276,7 +277,7 @@ public final class FontFallbackChain {
                         && font.face().glyphID(rtl ? UnicodeProperties.bidiMirror(cp) : cp) == 0)
                     continue fonts;
             }
-            if (emoji && (font.face().hasColorOutlines() || font.face().hasBitmapStrikes())
+            if (emoji && font.face().hasColorArtwork()
                     || color(font, gid) == emoji)
                 return font;
             if (covering == null)

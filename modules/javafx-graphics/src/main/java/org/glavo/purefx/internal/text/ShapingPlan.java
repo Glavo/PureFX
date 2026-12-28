@@ -31,7 +31,7 @@ import org.jetbrains.annotations.Nullable;
 @NotNullByDefault
 final class ShapingPlan {
     /// Controls visible to layout lookups but excluded from final ink.
-    static final int FVS = 1 << 28, MVS = 1 << 29;
+    static final int JOINER = 1 << 27, FVS = 1 << 28, MVS = 1 << 29;
 
     /// Features enabled independently of joining form.
     static final int COMMON = 1;
@@ -84,6 +84,10 @@ final class ShapingPlan {
             if (feature.tag().value() == tag)
                 return feature.value();
         }
+        // Rotated text keeps horizontal shaping. Upright TTB runs use vertical defaults.
+        if (vertical && style.textOrientation() == TextOrientation.UPRIGHT
+                && (tag == LIGA || tag == CLIG || tag == CALT || tag == RCLT || tag == KERN || tag == CURS))
+            return 0;
         return stage(tag) < LAST || scriptMask(tag) != COMMON || tag == 0x6162766d || tag == 0x626c776d
                 || tag == 0x64697374
                 || tag == CCMP || tag == LOCL || tag == LIGA || tag == CLIG || tag == RLIG || tag == CALT || tag == RCLT
@@ -154,6 +158,9 @@ final class ShapingPlan {
         int defined = gdef == null ? 0 : gdef.glyphClass(b.glyphIDs[i]);
         if (defined != 0)
             return defined;
+        // An unclassified .notdef in a font with glyph classes retains its own advance.
+        if (b.glyphIDs[i] == 0 && gdef != null && gdef.hasGlyphClasses())
+            return 0;
         if ((b.featureMasks[i] & MARK) != 0)
             return 3;
         return b.ligatureComponentCount[i] > 1 ? 2 : 1;
@@ -254,9 +261,10 @@ final class ShapingPlan {
         };
     }
 
-    /// Arabic and Mongolian require contextual alternates after positional forms.
+    /// Joining scripts require contextual alternates after positional forms.
     static boolean cursive(TableTag script) {
-        return GlyphMapper.MONGOLIAN.equals(script) || GlyphMapper.ARABIC.equals(script);
+        return GlyphMapper.MONGOLIAN.equals(script) || GlyphMapper.ARABIC.equals(script)
+                || GlyphMapper.SYRIAC.equals(script);
     }
 
     /// Groups features that must share lookup order.

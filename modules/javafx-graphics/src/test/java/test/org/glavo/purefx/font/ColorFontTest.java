@@ -24,7 +24,9 @@ import static org.glavo.purefx.internal.font.TableTag.*;
 import static test.org.glavo.purefx.font.TestFontBuilder.*;
 import static org.junit.jupiter.api.Assertions.*;
 import org.glavo.purefx.internal.geom.*;
-import org.glavo.purefx.internal.geom.*;
+import org.glavo.purefx.internal.font.model.FontResourceID;
+import org.glavo.purefx.internal.text.FontEntry;
+import org.glavo.purefx.internal.text.FontFallbackChain;
 import org.glavo.purefx.internal.font.*;
 import org.glavo.purefx.internal.font.color.*;
 import org.glavo.purefx.internal.font.table.GlyphPositionAdjustment;
@@ -39,6 +41,21 @@ import org.junit.jupiter.api.Test;
 class ColorFontTest implements COLRPainter {
     /// Nested callback trace.
     private final StringBuilder trace = new StringBuilder();
+
+    /// Only glyphs covered by the SVG directory get color preference in a mixed face.
+    @Test
+    void svgPresentationFallback() {
+        var svg = cat(words(0), ints(10, 0), words(1, 3, 3), ints(14, 1), bytes(1));
+        var plain = new FontEntry(new FontResourceID(1), FontFace.parse(new TestFontBuilder().build()));
+        var mixed = new FontEntry(new FontResourceID(2),
+                FontFace.parse(new TestFontBuilder().put(SVG, svg).build()));
+        assertTrue(mixed.face().hasColorArtwork());
+        assertFalse(plain.face().hasColorArtwork());
+        var chain = FontFallbackChain.of(plain, mixed);
+        assertSame(mixed, chain.resolve(0x1f600));
+        assertSame(plain, chain.resolve(0x1f600, false));
+        assertSame(plain, chain.resolve('A', true));
+    }
 
     /// Palette with an orange entry.
     private static byte[] palette(int version) {

@@ -28,12 +28,26 @@ import org.jetbrains.annotations.NotNullByDefault;
 
 /// A positive chunk budget limits each visual line to batches of 4096 UTF-16 units.
 /// Infinite measure allows unwrapped text up to that safety limit.
-@SuppressWarnings("exports")
 @NotNullByDefault
 public record TextLayoutConstraints(float maxInlineExtent, WritingMode writingMode, TextDirection baseDirection,
         TextAlign alignment, long revision, int maxLineChunks,
         int maxLines, TextOverflow overflow, Hyphens hyphens,
-        @Nullable HyphenationProvider hyphenator, Locale locale) {
+        @Nullable HyphenationProvider hyphenator, Locale locale, TextBaseline baseline) {
+    /// Preserves automatic alignment for existing callers.
+    public TextLayoutConstraints(float maxInlineExtent, WritingMode writingMode, TextDirection baseDirection,
+            TextAlign alignment, long revision, int maxLineChunks, int maxLines,
+            TextOverflow overflow, Hyphens hyphens, @Nullable HyphenationProvider hyphenator,
+            Locale locale) {
+        this(maxInlineExtent, writingMode, baseDirection, alignment, revision, maxLineChunks, maxLines,
+                overflow, hyphens, hyphenator, locale, TextBaseline.AUTO);
+    }
+
+    /// Changes the shared baseline for text runs.
+    public TextLayoutConstraints withBaseline(TextBaseline value) {
+        return new TextLayoutConstraints(maxInlineExtent, writingMode, baseDirection, alignment, revision,
+                maxLineChunks, maxLines, overflow, hyphens, hyphenator, locale, value);
+    }
+
     /// Uses English as the default language for discretionary hyphenation.
     public TextLayoutConstraints(float maxInlineExtent, WritingMode writingMode, TextDirection baseDirection,
             TextAlign alignment, long revision, int maxLineChunks, int maxLines,
@@ -53,13 +67,13 @@ public record TextLayoutConstraints(float maxInlineExtent, WritingMode writingMo
     /// Changes only the discretionary break policy.
     public TextLayoutConstraints withHyphens(Hyphens value) {
         return new TextLayoutConstraints(maxInlineExtent, writingMode, baseDirection, alignment, revision,
-                maxLineChunks, maxLines, overflow, value, hyphenator, locale);
+                maxLineChunks, maxLines, overflow, value, hyphenator, locale, baseline);
     }
 
     /// Uses application patterns in AUTO mode.
     public TextLayoutConstraints withHyphenator(@Nullable HyphenationProvider value) {
         return new TextLayoutConstraints(maxInlineExtent, writingMode, baseDirection, alignment, revision,
-                maxLineChunks, maxLines, overflow, hyphens, value, locale);
+                maxLineChunks, maxLines, overflow, hyphens, value, locale, baseline);
     }
 
     /// Preserves unlimited line layout for existing callers.
@@ -72,13 +86,13 @@ public record TextLayoutConstraints(float maxInlineExtent, WritingMode writingMo
     /// Replaces the number of visible lines without changing the chunk budget.
     public TextLayoutConstraints withMaxLines(int value) {
         return new TextLayoutConstraints(maxInlineExtent, writingMode, baseDirection, alignment, revision,
-                maxLineChunks, value, overflow, hyphens, hyphenator, locale);
+                maxLineChunks, value, overflow, hyphens, hyphenator, locale, baseline);
     }
 
     /// Sets the policy for the final visible line.
     public TextLayoutConstraints withOverflow(TextOverflow value) {
         return new TextLayoutConstraints(maxInlineExtent, writingMode, baseDirection, alignment, revision,
-                maxLineChunks, maxLines, value, hyphens, hyphenator, locale);
+                maxLineChunks, maxLines, value, hyphens, hyphenator, locale, baseline);
     }
 
     /// Allows a zero measure for intrinsic sizing.
@@ -92,5 +106,6 @@ public record TextLayoutConstraints(float maxInlineExtent, WritingMode writingMo
         Objects.requireNonNull(overflow);
         Objects.requireNonNull(hyphens);
         Objects.requireNonNull(locale);
+        Objects.requireNonNull(baseline);
     }
 }

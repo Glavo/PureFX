@@ -416,6 +416,15 @@ final class ParagraphLayout {
         var style = Objects.requireNonNull(item.style);
         var buffer = shaper.shape(text, start, end, style,
                 Objects.requireNonNull(item.font), item.script, rtl, constraints.writingMode());
+        // A shaping cluster may begin inside an indivisible conjunct. Preserve grapheme caret stops.
+        for (int i = 0; i < buffer.size; i++) {
+            int p = buffer.clusters[i];
+            if ((flags[p] & STOP) == 0)
+                buffer.clusters[i] = i == 0 ? start : buffer.clusters[i - 1];
+            int limit = buffer.clusterEnds[i];
+            if ((flags[limit] & STOP) == 0)
+                buffer.clusterEnds[i] = next(limit);
+        }
         if (buffer.size > 0 && (flags[end] & LATIN_GAP) != 0)
             buffer.advances[buffer.size - 1] += style.fontSize() * 0.15f;
         return buffer;
@@ -614,6 +623,13 @@ final class ParagraphLayout {
         return end;
     }
 
+    /// Resolves the same cross-axis displacement for line measurement and placement.
+    float baselineShift(Item item) {
+        var font = Objects.requireNonNull(item.font);
+        return constraints.baseline().shift(font.face(), item.script, constraints.writingMode().isVertical(),
+                Objects.requireNonNull(item.style).fontSize() / font.face().unitsPerEm());
+    }
+
     /// Combines alphabetic metrics or central column metrics with object baselines.
     private void addRow(int start, int end) {
         int measuredEnd = end;
@@ -652,6 +668,8 @@ final class ParagraphLayout {
                     }
                     float mid = constraints.writingMode().isVertical() ? 0
                             : (metrics.ascent() + metrics.descent()) * (style.fontSize() / metrics.unitsPerEm()) / 2;
+                    if (item != null)
+                        mid -= baselineShift(item);
                     before = Math.max(before, Math.max(0f, height / 2 + mid));
                     after = Math.max(after, Math.max(0f, height / 2 - mid));
                 }
@@ -719,7 +737,8 @@ final class ParagraphLayout {
 
     private TextLayoutResult nested(String value, TextStyle style, WritingMode mode) {
         var limits = new TextLayoutConstraints(Float.POSITIVE_INFINITY, mode, constraints.baseDirection(),
-                TextAlign.START, constraints.revision(), constraints.maxLineChunks()).withHyphens(Hyphens.NONE);
+                TextAlign.START, constraints.revision(), constraints.maxLineChunks()).withHyphens(Hyphens.NONE)
+                .withBaseline(constraints.baseline());
         return new LinePlacer(new ParagraphLayout(TextParagraph.of(value, style), limits, shaper,
                 ComplexLineBreakProvider.NONE)).place();
     }

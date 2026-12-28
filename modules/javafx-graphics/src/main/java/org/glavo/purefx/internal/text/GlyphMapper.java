@@ -36,7 +36,10 @@ import static org.glavo.purefx.internal.text.ShapingPlan.*;
 @NotNullByDefault
 final class GlyphMapper {
     /// Scripts using positional forms.
-    static final TableTag ARABIC = TableTag.of("arab"), MONGOLIAN = TableTag.of("mong");
+    static final TableTag ARABIC = TableTag.of("arab"), MONGOLIAN = TableTag.of("mong"),
+            SYRIAC = TableTag.of("syrc");
+    /// Joiners can participate in emoji ligatures but have no independent ink.
+    boolean hasJoiners;
 
     /// Reusable boundary state for a linear pass through regional indicators.
     private final GraphemeBreaker.State graphemes = new GraphemeBreaker.State();
@@ -86,6 +89,7 @@ final class GlyphMapper {
         boolean mongolian = MONGOLIAN.equals(script);
         boolean cursive = ShapingPlan.cursive(script);
         pending = -1;
+        hasJoiners = false;
         forced = false;
         int barrier = 0;
         graphemes.reset();
@@ -129,6 +133,15 @@ final class GlyphMapper {
                 p += Character.charCount(cp);
                 if (selector(cp))
                     continue;
+                // Prefer a supported canonical composition without changing the source interval.
+                if (cp < 0x300 && p < next && text.charAt(p) >= 0x300 && text.charAt(p) < 0x370) {
+                    String pair = java.text.Normalizer.normalize(text.substring(p - 1, p + 1),
+                            java.text.Normalizer.Form.NFC);
+                    if (pair.length() == 1 && face.glyphID(pair.charAt(0)) != 0) {
+                        cp = pair.charAt(0);
+                        p++;
+                    }
+                }
                 int mask = COMMON | verticalForms;
                 if (cursive)
                     mask |= joining(b, cp, mongolian);
@@ -140,10 +153,16 @@ final class GlyphMapper {
                 if (mongolian && cp == 0x180e) {
                     if (face.glyphID(cp) == 0)
                         continue;
+                    if (vertical && policy == TextOrientation.UPRIGHT)
+                        continue;
                     mask |= MVS;
                 } else if (hidden(cp, cls, cursive))
                     continue;
-                if (cls == GraphemeBreakClass.EXTEND)
+                if (cp == 0x200d) {
+                    hasJoiners = true;
+                    mask |= JOINER;
+                }
+                if (cls == GraphemeBreakClass.EXTEND && (cp < 0x1f3fb || cp > 0x1f3ff))
                     mask |= MARK;
                 int mapped = rtl ? UnicodeProperties.bidiMirror(cp) : cp;
                 int base = face.glyphID(mapped), id = base;
@@ -156,19 +175,24 @@ final class GlyphMapper {
                         break;
                     p += Character.charCount(vs);
                 }
-                if (id == 0 && (cp == 0x200d || cp >= 0x1f3fb && cp <= 0x1f3ff || cp == 0x20e3))
+                if (id == 0 && (cp == 0x200d || cp == 0x20e3))
                     continue;
                 b.add(id, cluster, next, 1, mask | barrier, orientation);
                 int main = b.size - 1;
                 while (p < next && selector(text.codePointAt(p))) {
                     int vs = text.codePointAt(p);
                     int gid = face.glyphID(vs);
+                    // FVS4 may have its own spacing presentation glyph in vertical fonts.
+                    boolean spacing = vs == 0x180f && vertical && policy == TextOrientation.UPRIGHT;
                     if (gid != 0)
-                        b.add(gid, cluster, next, 1, mask | FVS, orientation);
+                        b.add(gid, cluster, next, 1, spacing ? mask : mask | FVS, orientation);
                     p += Character.charCount(vs);
                 }
                 // All marks in a grapheme share its original UTF-16 interval.
                 int ccc = cp < 0x300 ? 0 : UnicodeProperties.combiningClass(cp);
+                // Shadda precedes Arabic vowel signs in the shaping order.
+                if (cp == 0x0651)
+                    ccc = 22;
                 int i = main;
                 if (ccc == 0)
                     sequence = b.size;

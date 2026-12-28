@@ -232,11 +232,11 @@ final class IndicShaper {
         }
     }
 
+    /// A Khmer split ends in the original vowel, which must have its own glyph.
     private static boolean canEmit(FontFace face, int cp) {
         if (face.glyphID(cp) != 0)
             return true;
         int pair = split(cp);
-        // Khmer split vowels retain the original character as their final glyph.
         return pair != 0 && (pair & 65535) != cp && canEmit(face, pair >>> 16) && canEmit(face, pair & 65535);
     }
 
@@ -308,6 +308,31 @@ final class IndicShaper {
                 if ((mask & (LEFT | RA)) != 0 || (mask & PREF) != 0 && b.ligatureComponentCount[i] > 1)
                     move(b, i, before++);
             }
+        }
+    }
+
+    /// A surviving base after a half form starts a new shaping cluster unless reordering crossed it.
+    static void splitHalfForms(ShapingBuffer b, String text) {
+        for (int first = 0, end; first < b.size; first = end) {
+            end = first + 1;
+            while (end < b.size && b.clusters[end] == b.clusters[first])
+                end++;
+            if ((b.featureMasks[first] & (HALF | REPH | LEFT)) != HALF)
+                continue;
+            int base = first + 1;
+            while (base < end && (b.featureMasks[base] & BASE) == 0)
+                base++;
+            if (base == end)
+                continue;
+            int start = b.clusters[first], p = b.clusterEnds[first] - 1;
+            while (p > start && category(text.charAt(p)) != 1)
+                p--;
+            if (p <= start || category(text.charAt(p - 1)) != 2)
+                continue;
+            for (int i = first; i < base; i++)
+                b.clusterEnds[i] = p;
+            for (int i = base; i < end; i++)
+                b.clusters[i] = p;
         }
     }
 
