@@ -138,11 +138,16 @@ record PureSystemFontDiscovery(
                     Map.of(), List.of(), List.of(), true);
         } else if (OS.equals("linux") || OS.equals("freebsd")) {
             var config = FontConfig.query(OS.equals("freebsd"));
-            base = !config.faces().isEmpty()
-                    ? new PureSystemFontDiscovery(config.faces(), config.families())
-                    : new PureSystemFontDiscovery(
-                            FontDirectoryScanner.scan(systemDirectories().toArray(Path[]::new)),
-                            Map.of());
+            if (!config.faces().isEmpty()) {
+                var fallbacks = config.fallbacks().stream()
+                        .map(fb -> new FallbackEntry(fb.name(), fb.path()))
+                        .toList();
+                base = new PureSystemFontDiscovery(config.faces(), config.families(), fallbacks, List.of(), false);
+            } else {
+                base = new PureSystemFontDiscovery(
+                        FontDirectoryScanner.scan(systemDirectories().toArray(Path[]::new)),
+                        Map.of());
+            }
         } else {
             base = new PureSystemFontDiscovery(
                     FontDirectoryScanner.scan(systemDirectories().toArray(Path[]::new)),

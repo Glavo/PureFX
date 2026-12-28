@@ -39,13 +39,19 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import org.jetbrains.annotations.Nullable;
 
 import static java.lang.foreign.MemorySegment.NULL;
 import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 
 /// Optional fontconfig snapshot. No pointers escape the query.
-public record FontConfig(List<Entry> faces, Map<String, String> families) {
+public record FontConfig(List<Entry> faces, Map<String, String> families, List<Fallback> fallbacks) {
+    /// Ordered fallback font returned by `FcFontSort`.
+    public record Fallback(@Nullable String name, Path path) {}
+
+    /// Maximum fallback entries kept from `FcFontSort`.
+    private static final int MAX_FALLBACKS = 64;
     /// FontConfig weight stops paired with their OpenType OS/2 weight class equivalents.
     private static final int[][] WEIGHT_STOPS = {
         { 0, 100 }, { 40, 200 }, { 50, 300 }, { 55, 350 }, { 75, 380 }, { 80, 400 },
@@ -66,7 +72,7 @@ public record FontConfig(List<Entry> faces, Map<String, String> families) {
                 // Absent, incomplete or inaccessible library. Use directory discovery.
             }
         }
-        return new FontConfig(List.of(), Map.of());
+        return new FontConfig(List.of(), Map.of(), List.of());
     }
 
     /// Maps a FontConfig weight value to an OpenType weight class clamped to `[1, 1000]`.
@@ -272,9 +278,73 @@ public record FontConfig(List<Entry> faces, Map<String, String> families) {
                         }
                     }
                 }
-                return new FontConfig(List.copyOf(entries), aliases(config));
+                return new FontConfig(List.copyOf(entries), aliases(config), fallbacks(config));
             } finally {
                 destroy.invokeExact(config);
+            }
+        }
+
+        private List<Fallback> fallbacks(MemorySegment config) throws Throwable {
+            var parse = function("FcNameParse", FunctionDescriptor.of(ADDRESS, ADDRESS));
+            var substitute = function("FcConfigSubstitute",
+                    FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_INT));
+            var defaults = function("FcDefaultSubstitute", FunctionDescriptor.ofVoid(ADDRESS));
+            var sort = function("FcFontSort",
+                    FunctionDescriptor.of(ADDRESS, ADDRESS, ADDRESS, JAVA_INT, ADDRESS, ADDRESS));
+            var destroySet = function("FcFontSetDestroy", FunctionDescriptor.ofVoid(ADDRESS));
+            var result = arena.allocate(JAVA_INT);
+            MemorySegment pattern = (MemorySegment) parse.invokeExact(arena.allocateFrom("sans-serif"));
+            if (pattern.equals(NULL))
+                return List.of();
+            try {
+                if ((int) substitute.invokeExact(config, pattern, 0) == 0)
+                    return List.of();
+                defaults.invokeExact(pattern);
+                MemorySegment set = (MemorySegment) sort.invokeExact(config, pattern, 1, NULL, result);
+                if (set.equals(NULL))
+                    return List.of();
+                try {
+                    set = set.reinterpret(8 + ADDRESS.byteSize());
+                    int count = set.get(JAVA_INT, 0);
+                    MemorySegment patterns = set.get(ADDRESS, 8);
+                    if (count <= 0 || count > 1_000_000 || patterns.equals(NULL))
+                        return List.of();
+                    patterns = patterns.reinterpret(count * ADDRESS.byteSize());
+                    var fileKey = arena.allocateFrom("file");
+                    var fullNameKey = arena.allocateFrom("fullname");
+                    var familyKey = arena.allocateFrom("family");
+                    var formatKey = arena.allocateFrom("fontformat");
+                    var list = new ArrayList<Fallback>();
+                    var seen = new HashSet<String>();
+                    for (int i = 0; i < count && list.size() < MAX_FALLBACKS; i++) {
+                        MemorySegment item = patterns.getAtIndex(ADDRESS, i);
+                        if (item.equals(NULL))
+                            continue;
+                        String pathText = stringProperty(item, fileKey, 0);
+                        if (pathText == null || pathText.isBlank())
+                            continue;
+                        String format = stringProperty(item, formatKey, 0);
+                        if (!supportedFormat(format, pathText))
+                            continue;
+                        Path path;
+                        try {
+                            path = Path.of(pathText);
+                        } catch (InvalidPathException ignored) {
+                            continue;
+                        }
+                        String name = stringProperty(item, fullNameKey, 0);
+                        if (name == null || name.isBlank())
+                            name = stringProperty(item, familyKey, 0);
+                        String dedup = (name == null ? "" : name.toLowerCase(Locale.ROOT)) + "\0" + path;
+                        if (seen.add(dedup))
+                            list.add(new Fallback(name, path));
+                    }
+                    return List.copyOf(list);
+                } finally {
+                    destroySet.invokeExact(set);
+                }
+            } finally {
+                destroyPattern.invokeExact(pattern);
             }
         }
 
