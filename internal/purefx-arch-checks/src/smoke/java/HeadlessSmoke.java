@@ -40,12 +40,6 @@ public final class HeadlessSmoke {
         if (ModuleLayer.boot().findModule("java.desktop").isPresent()) {
             throw new AssertionError("Unexpected java.desktop module");
         }
-        if (ModuleLayer.boot().findModule("javafx.media").isPresent()) {
-            var media = new javafx.scene.media.Media("synthetic://jlink?width=16&height=16&duration=0.1");
-            if (media.getSource() == null) {
-                throw new AssertionError("Failed to initialize javafx.media");
-            }
-        }
         var source = new SimpleIntegerProperty(1);
         var target = new SimpleIntegerProperty();
         target.bind(source.add(1));
@@ -71,7 +65,11 @@ public final class HeadlessSmoke {
                 checkText();
                 checkControls();
                 checkImage();
-                ready.complete(null);
+                if (ModuleLayer.boot().findModule("javafx.media").isPresent()) {
+                    MediaSmoke.run(ready);
+                } else {
+                    ready.complete(null);
+                }
             } catch (Throwable failure) {
                 ready.completeExceptionally(failure);
             }
@@ -88,6 +86,22 @@ public final class HeadlessSmoke {
             }
         } finally {
             Platform.exit();
+        }
+    }
+
+    // Keep media types out of the verifier's reach on runtimes without javafx.media.
+    private static final class MediaSmoke {
+        static void run(CompletableFuture<Void> ready) {
+            var media = new javafx.scene.media.Media("synthetic://jlink?width=16&height=16&duration=0.1");
+            if (media.getSource() == null) {
+                throw new AssertionError("Failed to initialize javafx.media");
+            }
+            media.setOnError(() -> ready.completeExceptionally(media.getError()));
+            media.getMetadata().addListener((javafx.collections.MapChangeListener<String, Object>) change -> {
+                if ("title".equals(change.getKey())) {
+                    ready.complete(null);
+                }
+            });
         }
     }
 
