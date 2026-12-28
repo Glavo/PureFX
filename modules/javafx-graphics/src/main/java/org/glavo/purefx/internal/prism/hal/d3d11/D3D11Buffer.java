@@ -31,7 +31,7 @@ import static java.lang.foreign.ValueLayout.*;
 import static org.glavo.purefx.internal.prism.hal.d3d11.Call.*;
 import static org.glavo.purefx.internal.prism.hal.d3d11.COM.*;
 
-final class D3D11Buffer extends D3D11Resource implements PureGPUBuffer {
+final class D3D11Buffer extends D3D11Resource implements HALBuffer {
     private final COM buffer;
     private final int capacity;
     private final Kind kind;

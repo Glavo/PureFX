@@ -29,7 +29,7 @@ import static org.glavo.purefx.internal.prism.hal.vulkan.VkUtil.*;
 import java.nio.ByteBuffer;
 import java.util.Objects;
 
-final class VulkanTexture implements PureGPUTexture {
+final class VulkanTexture implements HALTexture {
     final VulkanDevice d;
     private final Format format;
     private final int samples;

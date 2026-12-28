@@ -22,8 +22,8 @@ package org.glavo.purefx.internal.prism.hal.metal;
 
 import org.glavo.purefx.internal.glass.spi.surface.NativeHandleCapability;
 import org.glavo.purefx.internal.glass.spi.surface.NativeSurfaceKind;
-import org.glavo.purefx.internal.prism.hal.PureGPUSurface;
-import org.glavo.purefx.internal.prism.hal.PureGPUTexture;
+import org.glavo.purefx.internal.prism.hal.HALSurface;
+import org.glavo.purefx.internal.prism.hal.HALTexture;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
@@ -33,7 +33,7 @@ import static org.glavo.purefx.internal.glass.macos.internal.MacOSObjC.*;
 import static org.glavo.purefx.internal.prism.hal.metal.MetalCalls.*;
 
 /// A child CAMetalLayer keeps AppKit's backing layer owned by Glass.
-final class MetalSurface extends MetalResource implements PureGPUSurface {
+final class MetalSurface extends MetalResource implements HALSurface {
     private final MemorySegment layer;
     private final boolean canControlVSync;
 
@@ -72,7 +72,7 @@ final class MetalSurface extends MetalResource implements PureGPUSurface {
     }
 
     @Override
-    public void present(PureGPUTexture source, boolean vsync, int x, int y, int width, int height) {
+    public void present(HALTexture source, boolean vsync, int x, int y, int width, int height) {
         check(device);
         try (var ignored = pool()) {
             if (canControlVSync)

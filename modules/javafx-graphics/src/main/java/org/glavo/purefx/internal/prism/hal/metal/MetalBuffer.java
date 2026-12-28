@@ -20,7 +20,7 @@
 
 package org.glavo.purefx.internal.prism.hal.metal;
 
-import org.glavo.purefx.internal.prism.hal.PureGPUBuffer;
+import org.glavo.purefx.internal.prism.hal.HALBuffer;
 
 import java.lang.foreign.MemorySegment;
 import java.nio.ByteBuffer;
@@ -31,7 +31,7 @@ import static java.lang.foreign.MemorySegment.NULL;
 import static org.glavo.purefx.internal.glass.macos.internal.MacOSObjC.*;
 import static org.glavo.purefx.internal.prism.hal.metal.MetalCalls.*;
 
-final class MetalBuffer extends MetalResource implements PureGPUBuffer {
+final class MetalBuffer extends MetalResource implements HALBuffer {
     private final Kind kind;
     private final int capacity;
     private MemorySegment handle = NULL;

@@ -20,10 +20,10 @@
 
 package org.glavo.purefx.internal.prism.hal;
 
-public interface PureGPUSurface extends AutoCloseable {
+public interface HALSurface extends AutoCloseable {
     void resize(int width, int height);
 
-    void present(PureGPUTexture source, boolean vsync, int x, int y, int width, int height);
+    void present(HALTexture source, boolean vsync, int x, int y, int width, int height);
 
     @Override
     void close();

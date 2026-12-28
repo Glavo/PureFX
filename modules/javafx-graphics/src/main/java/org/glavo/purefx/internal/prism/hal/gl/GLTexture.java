@@ -20,7 +20,7 @@
 
 package org.glavo.purefx.internal.prism.hal.gl;
 
-import org.glavo.purefx.internal.prism.hal.PureGPUTexture;
+import org.glavo.purefx.internal.prism.hal.HALTexture;
 
 import java.lang.foreign.MemorySegment;
 import java.nio.ByteBuffer;
@@ -29,7 +29,7 @@ import java.util.Objects;
 import static java.lang.foreign.ValueLayout.*;
 import static org.glavo.purefx.internal.prism.hal.gl.GLBindings.*;
 
-final class GLTexture extends GLResource implements PureGPUTexture {
+final class GLTexture extends GLResource implements HALTexture {
     static final int TRANSFER_UNIT = 15;
     private final int width, height, samples;
     private final Format format;

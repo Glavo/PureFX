@@ -28,17 +28,17 @@ import org.glavo.purefx.internal.prism.hal.vulkan.VulkanGPUHALProvider;
 
 import java.util.ServiceLoader;
 
-public interface PureGPUHALProvider {
+public interface HALProvider {
     boolean supports(String name);
 
-    PureGPUDevice createDevice(String name, NativeHandleCapability target);
+    HALDevice createDevice(String name, NativeHandleCapability target);
 
-    static PureGPUDevice open(String name, NativeHandleCapability target) {
-        for (var provider : ServiceLoader.load(PureGPUHALProvider.class)) {
+    static HALDevice open(String name, NativeHandleCapability target) {
+        for (var provider : ServiceLoader.load(HALProvider.class)) {
             if (provider.supports(name))
                 return provider.createDevice(name, target);
         }
-        PureGPUHALProvider provider = switch (name) {
+        HALProvider provider = switch (name) {
             case "gl", "gles" -> new GLGPUHALProvider();
             case "vk" -> new VulkanGPUHALProvider();
             case "d3d11" -> new D3D11GPUHALProvider();

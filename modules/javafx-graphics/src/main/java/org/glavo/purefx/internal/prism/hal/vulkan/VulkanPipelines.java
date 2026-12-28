@@ -27,7 +27,7 @@ import static org.glavo.purefx.internal.prism.hal.vulkan.VkCall.*;
 import static org.glavo.purefx.internal.prism.hal.vulkan.VkUtil.*;
 import org.glavo.purefx.internal.prism.shader.PureShaderCatalog;
 import java.util.HashMap;
-import static org.glavo.purefx.internal.prism.hal.PureGPUPipelineState.*;
+import static org.glavo.purefx.internal.prism.hal.HALPipelineState.*;
 
 /// Pipelines share one descriptor ABI across all generated shader variants.
 final class VulkanPipelines implements AutoCloseable {

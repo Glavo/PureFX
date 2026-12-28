@@ -30,7 +30,7 @@ import static java.lang.foreign.ValueLayout.*;
 import static org.glavo.purefx.internal.prism.hal.d3d11.Call.*;
 import static org.glavo.purefx.internal.prism.hal.d3d11.COM.*;
 
-final class D3D11Program extends D3D11Resource implements PureGPUPipelineState {
+final class D3D11Program extends D3D11Resource implements HALPipelineState {
     static final class Vertex {
         final MemorySegment code, input;
         final int stride;

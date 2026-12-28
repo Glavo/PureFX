@@ -33,7 +33,7 @@ import static org.glavo.purefx.internal.prism.hal.d3d11.Call.*;
 import static org.glavo.purefx.internal.prism.hal.d3d11.COM.*;
 import static org.glavo.purefx.internal.prism.hal.d3d11.D3D11SwapchainDesc.*;
 
-final class D3D11Surface extends D3D11Resource implements PureGPUSurface {
+final class D3D11Surface extends D3D11Resource implements HALSurface {
     private final COM chain;
     private final D3D11SwapchainDesc mode;
     private COM output, view;
@@ -116,7 +116,7 @@ final class D3D11Surface extends D3D11Resource implements PureGPUSurface {
     }
 
     @Override
-    public void present(PureGPUTexture source, boolean vsync, int x, int y, int width, int height) {
+    public void present(HALTexture source, boolean vsync, int x, int y, int width, int height) {
         require(device);
         // Flip buffers rotate after Present. Copy the complete retained Prism image on each frame.
         device.commands.present((D3D11Texture) source, output.ptr(), view.ptr(), this.width, this.height);

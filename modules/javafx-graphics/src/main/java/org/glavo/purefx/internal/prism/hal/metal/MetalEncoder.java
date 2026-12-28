@@ -30,12 +30,12 @@ import java.util.Objects;
 import static java.lang.foreign.MemorySegment.NULL;
 import static java.lang.foreign.ValueLayout.*;
 import static org.glavo.purefx.internal.glass.macos.internal.MacOSObjC.*;
-import static org.glavo.purefx.internal.prism.hal.PureGPUBuffer.Kind.*;
-import static org.glavo.purefx.internal.prism.hal.PureGPUPipelineState.*;
+import static org.glavo.purefx.internal.prism.hal.HALBuffer.Kind.*;
+import static org.glavo.purefx.internal.prism.hal.HALPipelineState.*;
 import static org.glavo.purefx.internal.prism.hal.metal.MetalCalls.*;
 import static org.glavo.purefx.internal.prism.hal.metal.MetalCalls.Operation.*;
 
-final class MetalEncoder implements PureGPUCommandEncoder {
+final class MetalEncoder implements HALCommandEncoder {
     private final MetalDevice device;
     private final MetalBuffer[] uniforms = new MetalBuffer[2];
     private final MetalTexture[] images = new MetalTexture[4];
@@ -113,10 +113,10 @@ final class MetalEncoder implements PureGPUCommandEncoder {
     }
 
     @Override
-    public void beginRenderPass(PureGPUTexture next, boolean depth) {
+    public void beginRenderPass(HALTexture next, boolean depth) {
         var image = (MetalTexture) next;
         image.check(device);
-        if (!image.renderTarget || image.format() == PureGPUTexture.Format.DEPTH24_STENCIL8)
+        if (!image.renderTarget || image.format() == HALTexture.Format.DEPTH24_STENCIL8)
             throw new IllegalArgumentException("Expected Metal color target");
         endPass();
         target = image;
@@ -195,7 +195,7 @@ final class MetalEncoder implements PureGPUCommandEncoder {
     }
 
     @Override
-    public void bindPipeline(PureGPUPipelineState pipeline, Blend blend, boolean depthTest,
+    public void bindPipeline(HALPipelineState pipeline, Blend blend, boolean depthTest,
             Cull cull, boolean wireframe) {
         var program = (MetalPipeline) pipeline;
         program.check(device);
@@ -207,20 +207,20 @@ final class MetalEncoder implements PureGPUCommandEncoder {
     }
 
     @Override
-    public void bindTexture(int unit, PureGPUTexture texture, boolean linear, boolean repeat) {
+    public void bindTexture(int unit, HALTexture texture, boolean linear, boolean repeat) {
         device.resources.checkOpen();
         images[unit] = (MetalTexture) texture;
         samplers[unit] = (linear ? 1 : 0) | (repeat ? 2 : 0);
     }
 
     @Override
-    public void bindUniform(int slot, PureGPUBuffer buffer) {
+    public void bindUniform(int slot, HALBuffer buffer) {
         device.resources.checkOpen();
         uniforms[slot] = (MetalBuffer) buffer;
     }
 
     @Override
-    public void drawIndexed(PureGPUBuffer vertices, PureGPUBuffer indices, int offset,
+    public void drawIndexed(HALBuffer vertices, HALBuffer indices, int offset,
             int count, boolean index32) {
         target.check(device);
         if (count == 0 || width == 0 || height == 0 || clipped && (sw == 0 || sh == 0))
@@ -267,7 +267,7 @@ final class MetalEncoder implements PureGPUCommandEncoder {
     }
 
     @Override
-    public void readback(PureGPUTexture source, int x, int y, int width, int height,
+    public void readback(HALTexture source, int x, int y, int width, int height,
             ByteBuffer data, int stride) {
         var src = (MetalTexture) source;
         src.check(device);
@@ -275,7 +275,7 @@ final class MetalEncoder implements PureGPUCommandEncoder {
     }
 
     @Override
-    public void blit(PureGPUTexture source, PureGPUTexture destination, int sx0, int sy0, int sx1, int sy1,
+    public void blit(HALTexture source, HALTexture destination, int sx0, int sy0, int sx1, int sy1,
             int dx0, int dy0, int dx1, int dy1) {
         var dst = (MetalTexture) destination;
         dst.check(device);

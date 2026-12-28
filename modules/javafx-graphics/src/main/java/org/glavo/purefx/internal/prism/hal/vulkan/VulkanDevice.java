@@ -32,7 +32,7 @@ import org.glavo.purefx.internal.glass.xdg.internal.XDGConnection;
 import org.glavo.purefx.internal.prism.shader.PureShaderCatalog;
 
 /// One graphics queue. A fence owns all resources referenced by a pending command buffer.
-final class VulkanDevice implements PureGPUDevice {
+final class VulkanDevice implements HALDevice {
     final ResourceLifecycleTracker resources = new ResourceLifecycleTracker();
     final VkLoader vk;
     final long physical, handle, queue;
@@ -224,7 +224,7 @@ final class VulkanDevice implements PureGPUDevice {
     }
 
     @Override
-    public PureGPUTexture createTexture(PureGPUTexture.Format format, int w, int h, boolean target, int samples) {
+    public HALTexture createTexture(HALTexture.Format format, int w, int h, boolean target, int samples) {
         resources.checkOpen();
         if (w <= 0 || h <= 0 || Math.max(w, h) > info.maxTextureSize()
                 || samples > info.maxSamples() || samples < 0 || Integer.bitCount(samples) > 1
@@ -234,13 +234,13 @@ final class VulkanDevice implements PureGPUDevice {
     }
 
     @Override
-    public PureGPUBuffer createBuffer(PureGPUBuffer.Kind kind, int capacity) {
+    public HALBuffer createBuffer(HALBuffer.Kind kind, int capacity) {
         resources.checkOpen();
         return resources.track(new VulkanBuffer(this, kind, capacity));
     }
 
     @Override
-    public PureGPUSurface createSurface(NativeHandleCapability target, int width, int height) {
+    public HALSurface createSurface(NativeHandleCapability target, int width, int height) {
         resources.checkOpen();
         var kind = target.nativeSurfaceKind();
         if (kind == NativeSurfaceKind.WAYLAND_SURFACE || kind == NativeSurfaceKind.XCB_WINDOW) {
@@ -255,7 +255,7 @@ final class VulkanDevice implements PureGPUDevice {
     }
 
     @Override
-    public PureGPUPipelineState createPipeline(String vertex, String fragment, PureGPUPipelineState.Layout layout) {
+    public HALPipelineState createPipeline(String vertex, String fragment, HALPipelineState.Layout layout) {
         resources.checkOpen();
         var shader = PureShaderCatalog.get(fragment);
         return resources.track(new VulkanProgram(this, layout, pipelines.module(vertex), pipelines.module(fragment),
@@ -263,7 +263,7 @@ final class VulkanDevice implements PureGPUDevice {
     }
 
     @Override
-    public PureGPUCommandEncoder encoder() {
+    public HALCommandEncoder encoder() {
         return encoder;
     }
 

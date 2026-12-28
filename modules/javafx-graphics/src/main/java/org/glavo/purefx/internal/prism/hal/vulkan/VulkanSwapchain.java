@@ -35,7 +35,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 
 /// The acquisition semaphore retires with the fence. Present semaphores belong to individual images.
-final class VulkanSwapchain implements PureGPUSurface {
+final class VulkanSwapchain implements HALSurface {
     private static final int OUT_OF_DATE = -1000001004;
     private static final int SUBOPTIMAL = 1000001003;
     private static final int VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR = 2;
@@ -172,7 +172,7 @@ final class VulkanSwapchain implements PureGPUSurface {
     }
 
     @Override
-    public void present(PureGPUTexture source, boolean vsync, int x, int y, int w, int h) {
+    public void present(HALTexture source, boolean vsync, int x, int y, int w, int h) {
         d.finishPresentation();
         var texture = (VulkanTexture) source;
         texture.require(d);

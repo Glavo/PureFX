@@ -145,4 +145,4 @@ PureFX does **not** let Tier-3 experimental targets distort Tier-1/2 desktop arc
   - *Planned Seam*: Introduce an optional single-threaded cooperative frame-driver mode in `QuantumToolkit` (inline render triggered by host `requestAnimationFrame`) alongside a future `pure-wasm` Glass host and `WebGPU`/`WebGL2`/Canvas-2D backend; explicitly document that synchronous `showAndWait()` is unsupported in single-threaded browser hosts.
 - **Android**:
   - *Core Architectural Gap*: Android's ART runtime does not support Java 25 FFM (`java.lang.foreign`).
-  - *Planned Seam*: Target Android only via future GraalVM `native-image` AOT `.so` compilation binding Android NDK (`ANativeWindow`, `ALooper`, `EGL`/GLES 3.0 or Vulkan) through the same pluggable `PurePlatformProvider` and `PureGPUHAL` SPIs, paired with a minimal Android Java `Activity` glue layer.
+  - *Planned Seam*: Target Android only via future GraalVM `native-image` AOT `.so` compilation binding Android NDK (`ANativeWindow`, `ALooper`, `EGL`/GLES 3.0 or Vulkan) through the same pluggable `PurePlatformProvider` and `HALProvider` SPIs, paired with a minimal Android Java `Activity` glue layer.

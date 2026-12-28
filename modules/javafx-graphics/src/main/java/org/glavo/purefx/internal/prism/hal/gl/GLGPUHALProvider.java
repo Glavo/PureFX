@@ -21,17 +21,17 @@
 package org.glavo.purefx.internal.prism.hal.gl;
 
 import org.glavo.purefx.internal.glass.spi.surface.NativeHandleCapability;
-import org.glavo.purefx.internal.prism.hal.PureGPUDevice;
-import org.glavo.purefx.internal.prism.hal.PureGPUHALProvider;
+import org.glavo.purefx.internal.prism.hal.HALDevice;
+import org.glavo.purefx.internal.prism.hal.HALProvider;
 
-public final class GLGPUHALProvider implements PureGPUHALProvider {
+public final class GLGPUHALProvider implements HALProvider {
     @Override
     public boolean supports(String name) {
         return "gl".equals(name) || "gles".equals(name);
     }
 
     @Override
-    public PureGPUDevice createDevice(String name, NativeHandleCapability target) {
+    public HALDevice createDevice(String name, NativeHandleCapability target) {
         if (!supports(name))
             throw new UnsupportedOperationException(name);
         var platform = GLPlatform.open("gles".equals(name), target);

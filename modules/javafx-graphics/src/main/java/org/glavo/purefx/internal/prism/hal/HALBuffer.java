@@ -20,21 +20,19 @@
 
 package org.glavo.purefx.internal.prism.hal;
 
-public interface PureGPUPipelineState extends AutoCloseable {
-    /// QUAD uses XYZ, normalized RGBA bytes and two UV pairs. MESH uses XYZ, UV and a tangent quaternion.
-    enum Layout {
-        QUAD, MESH
+import java.nio.ByteBuffer;
+
+public interface HALBuffer extends AutoCloseable {
+    enum Kind {
+        VERTEX, INDEX, UNIFORM
     }
 
-    enum Blend {
-        CLEAR, SRC, SRC_OVER, DST_OUT, ADD, SRC_IN, DST_IN
-    }
+    Kind kind();
 
-    enum Cull {
-        NONE, FRONT, BACK
-    }
+    int capacity();
 
-    Layout layout();
+    /// Replaces the active data with the remaining bytes, preserving the source position.
+    void upload(ByteBuffer data);
 
     @Override
     void close();

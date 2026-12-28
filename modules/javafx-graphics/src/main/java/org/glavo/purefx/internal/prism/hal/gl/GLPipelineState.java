@@ -20,7 +20,7 @@
 
 package org.glavo.purefx.internal.prism.hal.gl;
 
-import org.glavo.purefx.internal.prism.hal.PureGPUPipelineState;
+import org.glavo.purefx.internal.prism.hal.HALPipelineState;
 
 import java.lang.foreign.Arena;
 import java.util.List;
@@ -29,7 +29,7 @@ import static java.lang.foreign.MemorySegment.NULL;
 import static java.lang.foreign.ValueLayout.*;
 import static org.glavo.purefx.internal.prism.hal.gl.GLBindings.*;
 
-final class GLPipelineState extends GLResource implements PureGPUPipelineState {
+final class GLPipelineState extends GLResource implements HALPipelineState {
     private final Layout layout;
     final int program;
 

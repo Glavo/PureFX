@@ -22,20 +22,20 @@ package org.glavo.purefx.internal.prism.gpu;
 
 import com.sun.prism.impl.BaseMesh;
 import com.sun.prism.impl.Disposer;
-import org.glavo.purefx.internal.prism.hal.PureGPUBuffer;
-import org.glavo.purefx.internal.prism.hal.PureGPUDevice;
+import org.glavo.purefx.internal.prism.hal.HALBuffer;
+import org.glavo.purefx.internal.prism.hal.HALDevice;
 
-import static org.glavo.purefx.internal.prism.hal.PureGPUBuffer.Kind.*;
+import static org.glavo.purefx.internal.prism.hal.HALBuffer.Kind.*;
 
 final class GPUMesh extends BaseMesh {
     private static int count;
-    private final PureGPUDevice device;
+    private final HALDevice device;
     private final Buffers buffers;
     private int indexCount;
     private boolean wide;
 
     private static final class Buffers implements Disposer.Record {
-        PureGPUBuffer vertices, indices;
+        HALBuffer vertices, indices;
         boolean disposed;
 
         @Override
@@ -51,7 +51,7 @@ final class GPUMesh extends BaseMesh {
         }
     }
 
-    GPUMesh(PureGPUDevice device) {
+    GPUMesh(HALDevice device) {
         super(new Buffers());
         this.device = device;
         buffers = (Buffers) disposerRecord;

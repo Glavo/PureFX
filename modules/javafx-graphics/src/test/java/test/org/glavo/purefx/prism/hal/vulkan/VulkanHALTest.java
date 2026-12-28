@@ -20,7 +20,7 @@
 
 package test.org.glavo.purefx.prism.hal.vulkan;
 
-import org.glavo.purefx.internal.prism.hal.PureGPUHALProvider;
+import org.glavo.purefx.internal.prism.hal.HALProvider;
 import org.glavo.purefx.internal.prism.hal.vulkan.VkCall;
 import org.glavo.purefx.internal.prism.hal.vulkan.VulkanGPUHALProvider;
 import org.junit.jupiter.api.Test;
@@ -30,7 +30,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.List;
 
-import static org.glavo.purefx.internal.prism.hal.PureGPUTexture.Format.BGRA8;
+import static org.glavo.purefx.internal.prism.hal.HALTexture.Format.BGRA8;
 import static org.junit.jupiter.api.Assertions.*;
 
 class VulkanHALTest {
@@ -48,7 +48,7 @@ class VulkanHALTest {
     @Test
     @EnabledIfEnvironmentVariable(named = "PUREFX_TEST_VK", matches = "true")
     void ordersOverlappingAtlasUploadsAcrossSubmissions() {
-        try (var device = PureGPUHALProvider.open("vk", null);
+        try (var device = HALProvider.open("vk", null);
                 var texture = device.createTexture(BGRA8, 4, 2, false, 1)) {
             var pixel = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN);
             var result = ByteBuffer.allocate(32).order(ByteOrder.LITTLE_ENDIAN);
@@ -68,7 +68,7 @@ class VulkanHALTest {
     @Test
     @EnabledIfEnvironmentVariable(named = "PUREFX_TEST_VK", matches = "true")
     void preservesScissoredClearsAcrossTransfersAndTargetChanges() {
-        try (var device = PureGPUHALProvider.open("vk", null);
+        try (var device = HALProvider.open("vk", null);
                 var first = device.createTexture(BGRA8, 8, 8, true, 1);
                 var second = device.createTexture(BGRA8, 8, 8, true, 1)) {
             var encoder = device.encoder();
@@ -95,7 +95,7 @@ class VulkanHALTest {
     @Test
     @EnabledIfEnvironmentVariable(named = "PUREFX_TEST_VK", matches = "true")
     void preservesContentAcrossPassesAndResolvesWithPaddedRows() {
-        try (var device = PureGPUHALProvider.open("vk", null)) {
+        try (var device = HALProvider.open("vk", null)) {
             var encoder = device.encoder();
             for (int samples : List.of(1, device.info().maxSamples())) {
                 try (var target = device.createTexture(BGRA8, 8, 8, true, samples);

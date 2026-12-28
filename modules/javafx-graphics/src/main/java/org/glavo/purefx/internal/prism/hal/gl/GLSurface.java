@@ -22,14 +22,14 @@ package org.glavo.purefx.internal.prism.hal.gl;
 
 import org.glavo.purefx.internal.glass.spi.surface.NativeHandleCapability;
 import org.glavo.purefx.internal.glass.xdg.internal.wayland.WaylandCaption;
-import org.glavo.purefx.internal.prism.hal.PureGPUSurface;
-import org.glavo.purefx.internal.prism.hal.PureGPUTexture;
+import org.glavo.purefx.internal.prism.hal.HALSurface;
+import org.glavo.purefx.internal.prism.hal.HALTexture;
 
 import java.lang.foreign.Arena;
 
 import static org.glavo.purefx.internal.prism.hal.gl.GLBindings.*;
 
-final class GLSurface extends GLResource implements PureGPUSurface {
+final class GLSurface extends GLResource implements HALSurface {
     private final GLPlatform.NativeSurface surface;
     private final int top;
     private GLTexture caption;
@@ -65,7 +65,7 @@ final class GLSurface extends GLResource implements PureGPUSurface {
             caption.close();
             caption = null;
         }
-        var image = (GLTexture) device.createTexture(PureGPUTexture.Format.BGRA8, width, top, true, 1);
+        var image = (GLTexture) device.createTexture(HALTexture.Format.BGRA8, width, top, true, 1);
         try (var arena = Arena.ofConfined()) {
             var pixels = arena.allocate(4L * width * top, 4);
             WaylandCaption.paint(pixels, width, top);
@@ -78,7 +78,7 @@ final class GLSurface extends GLResource implements PureGPUSurface {
     }
 
     @Override
-    public void present(PureGPUTexture source, boolean vsync, int x, int y, int w, int h) {
+    public void present(HALTexture source, boolean vsync, int x, int y, int w, int h) {
         require(device);
         var image = (GLTexture) source;
         image.require(device);

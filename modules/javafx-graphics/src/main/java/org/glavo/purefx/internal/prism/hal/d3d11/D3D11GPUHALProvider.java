@@ -22,17 +22,17 @@ package org.glavo.purefx.internal.prism.hal.d3d11;
 
 import org.glavo.purefx.internal.ffi.win32.WindowsABI;
 import org.glavo.purefx.internal.glass.spi.surface.NativeHandleCapability;
-import org.glavo.purefx.internal.prism.hal.PureGPUDevice;
-import org.glavo.purefx.internal.prism.hal.PureGPUHALProvider;
+import org.glavo.purefx.internal.prism.hal.HALDevice;
+import org.glavo.purefx.internal.prism.hal.HALProvider;
 
-public final class D3D11GPUHALProvider implements PureGPUHALProvider {
+public final class D3D11GPUHALProvider implements HALProvider {
     @Override
     public boolean supports(String name) {
         return name.equals("d3d11");
     }
 
     @Override
-    public PureGPUDevice createDevice(String name, NativeHandleCapability target) {
+    public HALDevice createDevice(String name, NativeHandleCapability target) {
         if (!supports(name) || !System.getProperty("os.name").startsWith("Windows")) {
             throw new UnsupportedOperationException("D3D11 requires Windows");
         }

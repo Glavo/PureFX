@@ -25,14 +25,14 @@ import com.sun.javafx.geom.Rectangle;
 import com.sun.prism.*;
 import com.sun.prism.impl.PrismSettings;
 import org.glavo.purefx.internal.glass.spi.surface.NativeHandleCapability;
-import org.glavo.purefx.internal.prism.hal.PureGPUSurface;
+import org.glavo.purefx.internal.prism.hal.HALSurface;
 
 /// Preserve undamaged pixels across swaps independently of the window system's buffer age.
 final class GPUPresentable implements Presentable, GraphicsResource {
     private final GPUContext context;
     private final GPUResourceFactory factory;
     private final NativeHandleCapability handle;
-    private final PureGPUSurface surface;
+    private final HALSurface surface;
     private GPURenderTarget target;
     private int width, height;
     private float scaleX, scaleY;

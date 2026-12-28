@@ -36,7 +36,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.glavo.purefx.internal.prism.hal.PureGPUPipelineState.*;
+import static org.glavo.purefx.internal.prism.hal.HALPipelineState.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class GPUHALTest {
@@ -47,7 +47,7 @@ class GPUHALTest {
         assertTrue(GLBindings.supportsCore(3, 3, 1));
         assertTrue(GLBindings.supportsCore(4, 1, 1));
         assertEquals(ValueLayout.ADDRESS.byteSize(), GLBindings.bufferLayout().byteSize());
-        assertThrows(UnsupportedOperationException.class, () -> PureGPUHALProvider.open("missing", null));
+        assertThrows(UnsupportedOperationException.class, () -> HALProvider.open("missing", null));
     }
 
     @Test
@@ -87,7 +87,7 @@ class GPUHALTest {
     @Test
     @EnabledIfEnvironmentVariable(named = "PUREFX_TEST_GL", matches = "gl|gles")
     void linksEveryPackagedProgram() {
-        try (var device = PureGPUHALProvider.open(System.getenv("PUREFX_TEST_GL"), null)) {
+        try (var device = HALProvider.open(System.getenv("PUREFX_TEST_GL"), null)) {
             var profile = device.info().gles() ? "essl300" : "glsl330";
             String quad = PureShaderCatalog.get("PrismVertex").source(profile);
             String mesh = PureShaderCatalog.get("PhongVertex").source(profile);
@@ -110,25 +110,25 @@ class GPUHALTest {
     @Test
     @EnabledIfEnvironmentVariable(named = "PUREFX_TEST_GL", matches = "gl|gles")
     void texturedIndexedDrawAndMultisampleResolve() {
-        try (var device = PureGPUHALProvider.open(System.getenv("PUREFX_TEST_GL"), null)) {
+        try (var device = HALProvider.open(System.getenv("PUREFX_TEST_GL"), null)) {
             render(device, 1);
             if (device.info().maxSamples() >= 4)
                 render(device, 4);
         }
     }
 
-    private static void render(PureGPUDevice device, int samples) {
+    private static void render(HALDevice device, int samples) {
         var encoder = device.encoder();
-        var image = device.createTexture(PureGPUTexture.Format.BGRA8, 8, 8, true, samples);
-        var copy = device.createTexture(PureGPUTexture.Format.BGRA8, 8, 8, true, 1);
+        var image = device.createTexture(HALTexture.Format.BGRA8, 8, 8, true, samples);
+        var copy = device.createTexture(HALTexture.Format.BGRA8, 8, 8, true, 1);
         encoder.beginRenderPass(image, true);
         encoder.clear(0, 0, 1, 1, true);
         encoder.scissor(0, 0, 4, 8);
-        var vertices = device.createBuffer(PureGPUBuffer.Kind.VERTEX, 128);
-        var indices = device.createBuffer(PureGPUBuffer.Kind.INDEX, 12);
-        var transform = device.createBuffer(PureGPUBuffer.Kind.UNIFORM, 16);
-        var tint = device.createBuffer(PureGPUBuffer.Kind.UNIFORM, 16);
-        var texture = device.createTexture(PureGPUTexture.Format.BGRA8, 1, 2, false, 1);
+        var vertices = device.createBuffer(HALBuffer.Kind.VERTEX, 128);
+        var indices = device.createBuffer(HALBuffer.Kind.INDEX, 12);
+        var transform = device.createBuffer(HALBuffer.Kind.UNIFORM, 16);
+        var tint = device.createBuffer(HALBuffer.Kind.UNIFORM, 16);
+        var texture = device.createTexture(HALTexture.Format.BGRA8, 1, 2, false, 1);
         texture.upload(0, 0, 1, 2, ByteBuffer.wrap(new byte[] { 0, 0, -1, -1, 0, 0, 0, 0, 0, 0, -1, -1 }), 8);
 
         var data = ByteBuffer.allocate(128).order(ByteOrder.nativeOrder());

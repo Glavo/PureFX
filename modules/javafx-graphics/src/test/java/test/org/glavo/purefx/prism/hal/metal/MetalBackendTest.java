@@ -20,8 +20,8 @@
 
 package test.org.glavo.purefx.prism.hal.metal;
 
-import org.glavo.purefx.internal.prism.hal.PureGPUPipelineState;
-import org.glavo.purefx.internal.prism.hal.PureGPUTexture;
+import org.glavo.purefx.internal.prism.hal.HALPipelineState;
+import org.glavo.purefx.internal.prism.hal.HALTexture;
 import org.glavo.purefx.internal.prism.hal.metal.MetalCalls;
 import org.glavo.purefx.internal.prism.hal.metal.MetalGPUHALProvider;
 import org.junit.jupiter.api.Test;
@@ -55,10 +55,10 @@ class MetalBackendTest {
     @EnabledIfEnvironmentVariable(named = "PUREFX_TEST_METAL", matches = "true")
     void clearsAndCopiesSubregions() {
         try (var device = new MetalGPUHALProvider().createDevice("mtl", null);
-                var program = device.createPipeline("PrismVertex", "Solid_Color", PureGPUPipelineState.Layout.QUAD);
-                var first = device.createTexture(PureGPUTexture.Format.BGRA8, 8, 8, true, device.info().maxSamples());
-                var second = device.createTexture(PureGPUTexture.Format.BGRA8, 4, 4, true, 1)) {
-            assertEquals(PureGPUPipelineState.Layout.QUAD, program.layout());
+                var program = device.createPipeline("PrismVertex", "Solid_Color", HALPipelineState.Layout.QUAD);
+                var first = device.createTexture(HALTexture.Format.BGRA8, 8, 8, true, device.info().maxSamples());
+                var second = device.createTexture(HALTexture.Format.BGRA8, 4, 4, true, 1)) {
+            assertEquals(HALPipelineState.Layout.QUAD, program.layout());
             var encoder = device.encoder();
             encoder.beginRenderPass(first, true);
             encoder.clear(0, 1, 0, 1, true);

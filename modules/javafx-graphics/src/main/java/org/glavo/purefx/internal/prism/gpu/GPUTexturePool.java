@@ -24,11 +24,11 @@ import com.sun.prism.PixelFormat;
 import com.sun.prism.impl.BaseResourcePool;
 import com.sun.prism.impl.PrismSettings;
 import com.sun.prism.impl.TextureResourcePool;
-import org.glavo.purefx.internal.prism.hal.PureGPUTexture;
+import org.glavo.purefx.internal.prism.hal.HALTexture;
 
 final class GPUTexturePool extends BaseResourcePool<GPUTexturePool.Allocation>
         implements TextureResourcePool<GPUTexturePool.Allocation> {
-    record Allocation(PureGPUTexture texture, long bytes) {}
+    record Allocation(HALTexture texture, long bytes) {}
 
     GPUTexturePool() {
         super(PrismSettings.targetVram, PrismSettings.maxVram);

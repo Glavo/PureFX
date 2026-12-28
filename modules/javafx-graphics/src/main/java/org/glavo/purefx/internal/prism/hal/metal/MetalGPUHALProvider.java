@@ -21,19 +21,19 @@
 package org.glavo.purefx.internal.prism.hal.metal;
 
 import org.glavo.purefx.internal.glass.spi.surface.NativeHandleCapability;
-import org.glavo.purefx.internal.prism.hal.PureGPUDevice;
-import org.glavo.purefx.internal.prism.hal.PureGPUHALProvider;
+import org.glavo.purefx.internal.prism.hal.HALDevice;
+import org.glavo.purefx.internal.prism.hal.HALProvider;
 
 import java.lang.foreign.ValueLayout;
 
-public final class MetalGPUHALProvider implements PureGPUHALProvider {
+public final class MetalGPUHALProvider implements HALProvider {
     @Override
     public boolean supports(String name) {
         return "mtl".equals(name);
     }
 
     @Override
-    public PureGPUDevice createDevice(String name, NativeHandleCapability target) {
+    public HALDevice createDevice(String name, NativeHandleCapability target) {
         if (!supports(name) || !System.getProperty("os.name").startsWith("Mac")
                 || ValueLayout.ADDRESS.byteSize() != 8) {
             throw new UnsupportedOperationException("Metal requires macOS on a 64-bit JVM");

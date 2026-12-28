@@ -20,14 +20,14 @@
 
 package org.glavo.purefx.internal.prism.hal.gl;
 
-import org.glavo.purefx.internal.prism.hal.PureGPUPipelineState;
+import org.glavo.purefx.internal.prism.hal.HALPipelineState;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.Collections;
 
-import static org.glavo.purefx.internal.prism.hal.PureGPUBuffer.Kind.*;
+import static org.glavo.purefx.internal.prism.hal.HALBuffer.Kind.*;
 import static org.glavo.purefx.internal.prism.hal.gl.GLBindings.*;
 
 /// GLES 3.0 only permits single-sample blit destinations. A textured quad
@@ -64,7 +64,7 @@ final class GLESMultisampleCopy {
         this.device = device;
         var names = new ArrayList<>(Collections.nCopies(GLTexture.TRANSFER_UNIT, ""));
         names.add("sourceImage");
-        program = (GLPipelineState) device.createPipeline(VERTEX_SOURCE, FRAGMENT, PureGPUPipelineState.Layout.QUAD,
+        program = (GLPipelineState) device.createPipeline(VERTEX_SOURCE, FRAGMENT, HALPipelineState.Layout.QUAD,
                 names);
         vertices = (GLBuffer) device.createBuffer(VERTEX, data.capacity());
         indices = (GLBuffer) device.createBuffer(INDEX, 12);

@@ -33,7 +33,7 @@ import static org.glavo.purefx.internal.prism.hal.d3d11.Call.*;
 import static org.glavo.purefx.internal.prism.hal.d3d11.COM.*;
 
 /// The sampled image always has one sample. Multisample targets resolve on the first read after drawing.
-final class D3D11Texture extends D3D11Resource implements PureGPUTexture {
+final class D3D11Texture extends D3D11Resource implements HALTexture {
     private final int width, height, samples;
     private final Format format;
     private final int dxgi;

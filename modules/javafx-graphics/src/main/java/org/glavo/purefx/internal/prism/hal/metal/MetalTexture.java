@@ -20,7 +20,7 @@
 
 package org.glavo.purefx.internal.prism.hal.metal;
 
-import org.glavo.purefx.internal.prism.hal.PureGPUTexture;
+import org.glavo.purefx.internal.prism.hal.HALTexture;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
@@ -32,7 +32,7 @@ import static java.lang.foreign.ValueLayout.*;
 import static org.glavo.purefx.internal.glass.macos.internal.MacOSObjC.*;
 import static org.glavo.purefx.internal.prism.hal.metal.MetalCalls.*;
 
-final class MetalTexture extends MetalResource implements PureGPUTexture {
+final class MetalTexture extends MetalResource implements HALTexture {
     private final Format format;
     private final int width, height, samples;
     final long pixelFormat;

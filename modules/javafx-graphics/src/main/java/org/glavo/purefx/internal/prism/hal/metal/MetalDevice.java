@@ -33,7 +33,7 @@ import static java.lang.foreign.ValueLayout.ADDRESS;
 import static org.glavo.purefx.internal.glass.macos.internal.MacOSObjC.*;
 import static org.glavo.purefx.internal.prism.hal.metal.MetalCalls.*;
 
-final class MetalDevice implements PureGPUDevice {
+final class MetalDevice implements HALDevice {
     final ResourceLifecycleTracker resources = new ResourceLifecycleTracker();
     final MemorySegment handle;
     final MemorySegment queue;
@@ -70,8 +70,8 @@ final class MetalDevice implements PureGPUDevice {
                 encoder = new MetalEncoder(this);
                 // Reject a device without a working runtime compiler before Prism installs the pipeline.
                 try (var probe = new MetalPipeline(this, "PrismVertex", "Solid_Color",
-                        PureGPUPipelineState.Layout.QUAD)) {
-                    probe.state(80, 1, false, PureGPUPipelineState.Blend.SRC);
+                        HALPipelineState.Layout.QUAD)) {
+                    probe.state(80, 1, false, HALPipelineState.Blend.SRC);
                 }
             } catch (Throwable failure) {
                 try {
@@ -148,26 +148,26 @@ final class MetalDevice implements PureGPUDevice {
     }
 
     @Override
-    public PureGPUTexture createTexture(PureGPUTexture.Format format, int w, int h,
+    public HALTexture createTexture(HALTexture.Format format, int w, int h,
             boolean renderTarget, int samples) {
         resources.checkOpen();
         return resources.track(new MetalTexture(this, format, w, h, renderTarget, Math.max(1, samples)));
     }
 
     @Override
-    public PureGPUBuffer createBuffer(PureGPUBuffer.Kind kind, int capacity) {
+    public HALBuffer createBuffer(HALBuffer.Kind kind, int capacity) {
         resources.checkOpen();
         return resources.track(new MetalBuffer(this, kind, capacity));
     }
 
     @Override
-    public PureGPUSurface createSurface(NativeHandleCapability target, int width, int height) {
+    public HALSurface createSurface(NativeHandleCapability target, int width, int height) {
         resources.checkOpen();
         return resources.track(new MetalSurface(this, target, width, height));
     }
 
     @Override
-    public PureGPUPipelineState createPipeline(String vertex, String fragment, PureGPUPipelineState.Layout layout) {
+    public HALPipelineState createPipeline(String vertex, String fragment, HALPipelineState.Layout layout) {
         resources.checkOpen();
         return resources.track(new MetalPipeline(this, vertex, fragment, layout));
     }

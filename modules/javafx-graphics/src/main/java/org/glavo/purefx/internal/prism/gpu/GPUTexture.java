@@ -26,7 +26,7 @@ import com.sun.prism.Texture;
 import com.sun.prism.impl.BaseTexture;
 import com.sun.prism.impl.Disposer;
 import com.sun.prism.impl.ManagedResource;
-import org.glavo.purefx.internal.prism.hal.PureGPUTexture;
+import org.glavo.purefx.internal.prism.hal.HALTexture;
 
 import java.nio.Buffer;
 import java.nio.ByteBuffer;
@@ -39,7 +39,7 @@ class GPUTexture extends BaseTexture<GPUTexture.Storage> {
         private final Release release;
         private final GPUContext context;
 
-        Storage(GPUContext context, GPUTexturePool pool, PureGPUTexture texture, long size) {
+        Storage(GPUContext context, GPUTexturePool pool, HALTexture texture, long size) {
             super(new GPUTexturePool.Allocation(texture, size), pool);
             this.context = context;
             release = new Release(texture);
@@ -53,7 +53,7 @@ class GPUTexture extends BaseTexture<GPUTexture.Storage> {
             release.dispose();
         }
 
-        PureGPUTexture handle() {
+        HALTexture handle() {
             if (resource == null)
                 throw new IllegalStateException("Disposed GPU texture");
             return resource.texture();
@@ -61,9 +61,9 @@ class GPUTexture extends BaseTexture<GPUTexture.Storage> {
     }
 
     private static final class Release implements Disposer.Record {
-        private PureGPUTexture texture;
+        private HALTexture texture;
 
-        Release(PureGPUTexture texture) {
+        Release(HALTexture texture) {
             this.texture = texture;
         }
 
@@ -95,7 +95,7 @@ class GPUTexture extends BaseTexture<GPUTexture.Storage> {
         return new GPUTexture(this, wrap);
     }
 
-    PureGPUTexture handle() {
+    HALTexture handle() {
         return resource.handle();
     }
 

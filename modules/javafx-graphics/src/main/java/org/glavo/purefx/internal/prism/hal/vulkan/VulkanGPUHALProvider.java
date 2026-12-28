@@ -21,17 +21,17 @@
 package org.glavo.purefx.internal.prism.hal.vulkan;
 
 import org.glavo.purefx.internal.glass.spi.surface.NativeHandleCapability;
-import org.glavo.purefx.internal.prism.hal.PureGPUDevice;
-import org.glavo.purefx.internal.prism.hal.PureGPUHALProvider;
+import org.glavo.purefx.internal.prism.hal.HALDevice;
+import org.glavo.purefx.internal.prism.hal.HALProvider;
 
-public final class VulkanGPUHALProvider implements PureGPUHALProvider {
+public final class VulkanGPUHALProvider implements HALProvider {
     @Override
     public boolean supports(String name) {
         return "vk".equals(name);
     }
 
     @Override
-    public PureGPUDevice createDevice(String name, NativeHandleCapability target) {
+    public HALDevice createDevice(String name, NativeHandleCapability target) {
         if (!supports(name))
             throw new UnsupportedOperationException(name);
         var loader = new VkLoader();

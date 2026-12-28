@@ -38,18 +38,18 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.HashMap;
 
-import static org.glavo.purefx.internal.prism.hal.PureGPUBuffer.Kind.*;
-import static org.glavo.purefx.internal.prism.hal.PureGPUPipelineState.*;
+import static org.glavo.purefx.internal.prism.hal.HALBuffer.Kind.*;
+import static org.glavo.purefx.internal.prism.hal.HALPipelineState.*;
 
 final class GPUContext extends BaseShaderContext {
     private static final int QUADS = 4096;
     private final State state = new State();
-    final PureGPUDevice device;
-    final PureGPUCommandEncoder encoder;
-    private final HashMap<String, PureGPUPipelineState> pipelines = new HashMap<>();
+    final HALDevice device;
+    final HALCommandEncoder encoder;
+    private final HashMap<String, HALPipelineState> pipelines = new HashMap<>();
     private final ByteBuffer staging = bytes(QUADS * 4 * 32);
-    private final PureGPUBuffer vertices, indices;
-    private final PureGPUBuffer[] uniforms = new PureGPUBuffer[2];
+    private final HALBuffer vertices, indices;
+    private final HALBuffer[] uniforms = new HALBuffer[2];
     private final GPUTexture[] textures = new GPUTexture[4];
     private final boolean[] quadLinearFiltering = new boolean[textures.length];
     private final GeneralTransform3D scratch = new GeneralTransform3D();
@@ -67,7 +67,7 @@ final class GPUContext extends BaseShaderContext {
         return ByteBuffer.allocateDirect(n).order(ByteOrder.nativeOrder());
     }
 
-    GPUContext(Screen screen, GPUResourceFactory factory, PureGPUDevice device) {
+    GPUContext(Screen screen, GPUResourceFactory factory, HALDevice device) {
         super(screen, factory, QUADS);
         this.device = device;
         encoder = device.encoder();

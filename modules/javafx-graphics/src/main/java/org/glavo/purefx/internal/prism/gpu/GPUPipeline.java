@@ -23,8 +23,8 @@ package org.glavo.purefx.internal.prism.gpu;
 import com.sun.glass.ui.Screen;
 import com.sun.prism.GraphicsPipeline;
 import com.sun.prism.impl.PrismSettings;
-import org.glavo.purefx.internal.prism.hal.PureGPUDevice;
-import org.glavo.purefx.internal.prism.hal.PureGPUHALProvider;
+import org.glavo.purefx.internal.prism.hal.HALDevice;
+import org.glavo.purefx.internal.prism.hal.HALProvider;
 
 import java.util.HashMap;
 import java.util.List;
@@ -34,7 +34,7 @@ public abstract sealed class GPUPipeline extends GraphicsPipeline
         permits D3D11Pipeline, VulkanPipeline, MetalPipeline, GLPipeline, GLESPipeline {
     private final String backend;
     private final ShaderType shaderType;
-    private PureGPUDevice device;
+    private HALDevice device;
     private GPUResourceFactory factory;
 
     GPUPipeline(String backend, ShaderType shaderType) {
@@ -44,7 +44,7 @@ public abstract sealed class GPUPipeline extends GraphicsPipeline
 
     @Override
     public boolean init() {
-        device = PureGPUHALProvider.open(backend, null);
+        device = HALProvider.open(backend, null);
         var info = device.info();
         if (PrismSettings.verbose)
             System.out.println("Prism GPU adapter: " + info);

@@ -22,7 +22,7 @@ package org.glavo.purefx.internal.prism.hal;
 
 import java.nio.ByteBuffer;
 
-public interface PureGPUTexture extends AutoCloseable {
+public interface HALTexture extends AutoCloseable {
     enum Format {
         BGRA8, RGBA8, R8, DEPTH24_STENCIL8, RGBA32F
     }

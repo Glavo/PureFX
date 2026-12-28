@@ -20,7 +20,7 @@
 
 package org.glavo.purefx.internal.prism.hal.gl;
 
-import org.glavo.purefx.internal.prism.hal.PureGPUBuffer;
+import org.glavo.purefx.internal.prism.hal.HALBuffer;
 
 import java.lang.foreign.MemorySegment;
 import java.nio.ByteBuffer;
@@ -28,7 +28,7 @@ import java.nio.ByteBuffer;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static org.glavo.purefx.internal.prism.hal.gl.GLBindings.*;
 
-final class GLBuffer extends GLResource implements PureGPUBuffer {
+final class GLBuffer extends GLResource implements HALBuffer {
     private final Kind kind;
     private final int[] names;
     private final int capacity;

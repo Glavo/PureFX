@@ -27,33 +27,33 @@ import org.glavo.purefx.internal.prism.shader.PureShaderCatalog;
 import java.util.List;
 
 /// Render-thread device. Closing it releases all remaining resources.
-public interface PureGPUDevice extends AutoCloseable {
+public interface HALDevice extends AutoCloseable {
     GPUAdapterInfo info();
 
-    PureGPUTexture createTexture(PureGPUTexture.Format format, int width, int height, boolean renderTarget,
+    HALTexture createTexture(HALTexture.Format format, int width, int height, boolean renderTarget,
             int samples);
 
-    PureGPUSurface createSurface(NativeHandleCapability handle, int width, int height);
+    HALSurface createSurface(NativeHandleCapability handle, int width, int height);
 
-    PureGPUBuffer createBuffer(PureGPUBuffer.Kind kind, int capacity);
+    HALBuffer createBuffer(HALBuffer.Kind kind, int capacity);
 
-    default PureGPUPipelineState createPipeline(String vertexName, String fragmentName,
-            PureGPUPipelineState.Layout layout) {
+    default HALPipelineState createPipeline(String vertexName, String fragmentName,
+            HALPipelineState.Layout layout) {
         var vertex = PureShaderCatalog.get(vertexName);
         var fragment = PureShaderCatalog.get(fragmentName);
         var profile = info().gles() ? "essl300" : "glsl330";
         return createPipeline(vertex.source(profile), fragment.source(profile), layout, fragment.samplers());
     }
 
-    default PureGPUPipelineState createPipeline(String vertexSource, String fragmentSource,
-            PureGPUPipelineState.Layout layout, List<String> samplers) {
+    default HALPipelineState createPipeline(String vertexSource, String fragmentSource,
+            HALPipelineState.Layout layout, List<String> samplers) {
         throw new UnsupportedOperationException("This device requires catalog shaders");
     }
 
-    PureGPUCommandEncoder encoder();
+    HALCommandEncoder encoder();
 
     /// Borrows a shared BGRA image until the returned texture is closed.
-    default PureGPUTexture importDXGI(long handle, int width, int height) {
+    default HALTexture importDXGI(long handle, int width, int height) {
         throw new UnsupportedOperationException("DXGI sharing unavailable");
     }
 

@@ -28,16 +28,16 @@ import com.sun.prism.impl.PrismSettings;
 import com.sun.prism.impl.TextureResourcePool;
 import com.sun.prism.impl.ps.BaseShaderFactory;
 import com.sun.prism.ps.Shader;
-import org.glavo.purefx.internal.prism.hal.PureGPUDevice;
-import org.glavo.purefx.internal.prism.hal.PureGPUTexture;
+import org.glavo.purefx.internal.prism.hal.HALDevice;
+import org.glavo.purefx.internal.prism.hal.HALTexture;
 import org.glavo.purefx.internal.prism.shader.PureShaderCatalog;
 
 public final class GPUResourceFactory extends BaseShaderFactory {
     private final GPUTexturePool pool = new GPUTexturePool();
-    private final PureGPUDevice device;
+    private final HALDevice device;
     private final GPUContext context;
 
-    GPUResourceFactory(Screen screen, PureGPUDevice device) {
+    GPUResourceFactory(Screen screen, HALDevice device) {
         this.device = device;
         context = new GPUContext(screen, this, device);
     }
@@ -115,9 +115,9 @@ public final class GPUResourceFactory extends BaseShaderFactory {
         if (!pool.prepareForAllocation(bytes))
             return null;
         var type = switch (format) {
-            case FLOAT_XYZW -> PureGPUTexture.Format.RGBA32F;
-            case BYTE_ALPHA -> PureGPUTexture.Format.R8;
-            default -> PureGPUTexture.Format.BGRA8;
+            case FLOAT_XYZW -> HALTexture.Format.RGBA32F;
+            case BYTE_ALPHA -> HALTexture.Format.R8;
+            default -> HALTexture.Format.BGRA8;
         };
         var storage = new GPUTexture.Storage(context, pool, device.createTexture(type, pw, ph, target, samples), bytes);
         return target ? new GPURenderTarget(context, storage, wrap, border, w, h)

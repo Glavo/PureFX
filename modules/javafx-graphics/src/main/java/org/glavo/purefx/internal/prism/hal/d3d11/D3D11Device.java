@@ -34,16 +34,16 @@ import static java.lang.foreign.ValueLayout.*;
 import static org.glavo.purefx.internal.prism.hal.d3d11.Call.*;
 import static org.glavo.purefx.internal.prism.hal.d3d11.COM.*;
 
-final class D3D11Device implements PureGPUDevice {
+final class D3D11Device implements HALDevice {
     final ResourceLifecycleTracker resources = new ResourceLifecycleTracker();
     private final COM device, immediate;
     private final GPUAdapterInfo info;
     final Encoder commands;
     private final ArrayList<COM> states = new ArrayList<>();
-    private final EnumMap<PureGPUPipelineState.Layout, D3D11Program.Vertex> vertices = new EnumMap<>(
-            PureGPUPipelineState.Layout.class);
+    private final EnumMap<HALPipelineState.Layout, D3D11Program.Vertex> vertices = new EnumMap<>(
+            HALPipelineState.Layout.class);
     final MemorySegment[] samplers = new MemorySegment[4];
-    final MemorySegment[] blends = new MemorySegment[PureGPUPipelineState.Blend.values().length];
+    final MemorySegment[] blends = new MemorySegment[HALPipelineState.Blend.values().length];
     final MemorySegment[] rasters = new MemorySegment[6];
     final MemorySegment[] depths = new MemorySegment[3];
     private final boolean warp;
@@ -64,7 +64,7 @@ final class D3D11Device implements PureGPUDevice {
             createStates(arena);
             commands = new Encoder(this);
             // Detect compiler and feature-level incompatibilities before Prism installs the device.
-            createPipeline("PrismVertex", "Solid_Color", PureGPUPipelineState.Layout.QUAD).close();
+            createPipeline("PrismVertex", "Solid_Color", HALPipelineState.Layout.QUAD).close();
         } catch (RuntimeException | Error failure) {
             close();
             throw failure;
@@ -112,7 +112,7 @@ final class D3D11Device implements PureGPUDevice {
             samplers[i] = keep(create(CreateSamplerState, ptr(),
                     ints(arena, filter, wrap, wrap, wrap, 0, 1, 1, 0, 0, 0, 0, 0, 0)));
         }
-        for (var blend : PureGPUPipelineState.Blend.values()) {
+        for (var blend : HALPipelineState.Blend.values()) {
             int zero = 1, one = 2, srcAlpha = 5, inverseAlpha = 6, dstAlpha = 7;
             int src = switch (blend) {
                 case CLEAR, DST_IN, DST_OUT -> zero;
@@ -154,29 +154,29 @@ final class D3D11Device implements PureGPUDevice {
     }
 
     @Override
-    public PureGPUCommandEncoder encoder() {
+    public HALCommandEncoder encoder() {
         return commands;
     }
 
     @Override
-    public PureGPUTexture importDXGI(long handle, int width, int height) {
+    public HALTexture importDXGI(long handle, int width, int height) {
         return new D3D11Texture(this, handle, width, height);
     }
 
     @Override
-    public PureGPUBuffer createBuffer(PureGPUBuffer.Kind kind, int capacity) {
+    public HALBuffer createBuffer(HALBuffer.Kind kind, int capacity) {
         return resources.track(new D3D11Buffer(this, kind, capacity));
     }
 
     @Override
-    public PureGPUTexture createTexture(PureGPUTexture.Format format, int w, int h, boolean target, int samples) {
+    public HALTexture createTexture(HALTexture.Format format, int w, int h, boolean target, int samples) {
         if (samples < 0)
             throw new IllegalArgumentException("Negative sample count");
         return resources.track(new D3D11Texture(this, format, w, h, target, Math.max(1, samples)));
     }
 
     @Override
-    public PureGPUSurface createSurface(NativeHandleCapability handle, int width, int height) {
+    public HALSurface createSurface(NativeHandleCapability handle, int width, int height) {
         resources.checkOpen();
         try {
             return resources.track(new D3D11Surface(this, handle, width, height));
@@ -193,9 +193,9 @@ final class D3D11Device implements PureGPUDevice {
     }
 
     @Override
-    public PureGPUPipelineState createPipeline(String vertex, String fragment, PureGPUPipelineState.Layout layout) {
+    public HALPipelineState createPipeline(String vertex, String fragment, HALPipelineState.Layout layout) {
         resources.checkOpen();
-        String expected = layout == PureGPUPipelineState.Layout.QUAD ? "PrismVertex" : "PhongVertex";
+        String expected = layout == HALPipelineState.Layout.QUAD ? "PrismVertex" : "PhongVertex";
         if (!expected.equals(vertex))
             throw new IllegalArgumentException("Unexpected vertex shader " + vertex);
         var vs = vertices.computeIfAbsent(layout, key -> new D3D11Program.Vertex(this, vertex, key));

@@ -22,10 +22,10 @@ package org.glavo.purefx.internal.prism.hal.vulkan;
 
 import java.lang.foreign.MemorySegment;
 import java.nio.ByteBuffer;
-import org.glavo.purefx.internal.prism.hal.PureGPUBuffer;
+import org.glavo.purefx.internal.prism.hal.HALBuffer;
 
 /// Uploads have immutable offsets until the owning fence retires.
-final class VulkanBuffer implements PureGPUBuffer {
+final class VulkanBuffer implements HALBuffer {
     final VulkanDevice device;
     private final Kind kind;
     private final int capacity;

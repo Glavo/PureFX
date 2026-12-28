@@ -30,7 +30,7 @@ import java.util.List;
 import static java.lang.foreign.ValueLayout.*;
 import static org.glavo.purefx.internal.prism.hal.gl.GLBindings.*;
 
-final class GLDevice implements PureGPUDevice {
+final class GLDevice implements HALDevice {
     final GLPlatform platform;
     final GLBindings gl;
     final ResourceLifecycleTracker resources = new ResourceLifecycleTracker();
@@ -144,12 +144,12 @@ final class GLDevice implements PureGPUDevice {
     }
 
     @Override
-    public PureGPUCommandEncoder encoder() {
+    public HALCommandEncoder encoder() {
         return encoder;
     }
 
     @Override
-    public PureGPUTexture createTexture(PureGPUTexture.Format format, int width, int height,
+    public HALTexture createTexture(HALTexture.Format format, int width, int height,
             boolean renderTarget, int samples) {
         resources.checkOpen();
         if (width <= 0 || height <= 0 || width > info.maxTextureSize() || height > info.maxTextureSize())
@@ -160,20 +160,20 @@ final class GLDevice implements PureGPUDevice {
     }
 
     @Override
-    public PureGPUSurface createSurface(NativeHandleCapability handle, int width, int height) {
+    public HALSurface createSurface(NativeHandleCapability handle, int width, int height) {
         resources.checkOpen();
         return resources.track(new GLSurface(this, handle, width, height));
     }
 
     @Override
-    public PureGPUBuffer createBuffer(PureGPUBuffer.Kind kind, int capacity) {
+    public HALBuffer createBuffer(HALBuffer.Kind kind, int capacity) {
         resources.checkOpen();
         return resources.track(new GLBuffer(this, kind, capacity));
     }
 
     @Override
-    public PureGPUPipelineState createPipeline(String vertex, String fragment,
-            PureGPUPipelineState.Layout layout, List<String> samplers) {
+    public HALPipelineState createPipeline(String vertex, String fragment,
+            HALPipelineState.Layout layout, List<String> samplers) {
         resources.checkOpen();
         return resources.track(new GLPipelineState(this, vertex, fragment, layout, samplers));
     }

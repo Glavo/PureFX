@@ -20,7 +20,7 @@
 
 package test.org.glavo.purefx.prism.hal.d3d11;
 
-import org.glavo.purefx.internal.prism.hal.PureGPUTexture;
+import org.glavo.purefx.internal.prism.hal.HALTexture;
 import org.glavo.purefx.internal.prism.hal.d3d11.Call;
 import org.glavo.purefx.internal.prism.hal.d3d11.D3D11GPUHALProvider;
 import org.glavo.purefx.internal.prism.hal.d3d11.D3D11SwapchainDesc;
@@ -85,8 +85,8 @@ class D3D11BackendTest {
     @EnabledIfEnvironmentVariable(named = "PUREFX_TEST_D3D11", matches = "true")
     void resolvesScissoredColorAndReadsPaddedBGRARows() {
         try (var device = new D3D11GPUHALProvider().createDevice("d3d11", null);
-                var source = device.createTexture(PureGPUTexture.Format.BGRA8, 8, 8, true, device.info().maxSamples());
-                var dest = device.createTexture(PureGPUTexture.Format.RGBA8, 4, 4, true, 1)) {
+                var source = device.createTexture(HALTexture.Format.BGRA8, 8, 8, true, device.info().maxSamples());
+                var dest = device.createTexture(HALTexture.Format.RGBA8, 4, 4, true, 1)) {
             var encoder = device.encoder();
             encoder.beginRenderPass(source, true);
             encoder.clear(1, 0, 0, 1, true);

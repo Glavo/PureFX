@@ -21,12 +21,12 @@
 package org.glavo.purefx.internal.prism.hal;
 
 import java.nio.ByteBuffer;
-import org.glavo.purefx.internal.prism.hal.PureGPUPipelineState.Blend;
-import org.glavo.purefx.internal.prism.hal.PureGPUPipelineState.Cull;
+import org.glavo.purefx.internal.prism.hal.HALPipelineState.Blend;
+import org.glavo.purefx.internal.prism.hal.HALPipelineState.Cull;
 
 /// Pixel coordinates start at the top left. Offscreen row zero corresponds to NDC y = -1.
-public interface PureGPUCommandEncoder {
-    void beginRenderPass(PureGPUTexture target, boolean depth);
+public interface HALCommandEncoder {
+    void beginRenderPass(HALTexture target, boolean depth);
 
     void endRenderPass();
 
@@ -38,21 +38,21 @@ public interface PureGPUCommandEncoder {
 
     void clear(float red, float green, float blue, float alpha, boolean depth);
 
-    void bindPipeline(PureGPUPipelineState pipeline, Blend blend, boolean depthTest, Cull cull, boolean wireframe);
+    void bindPipeline(HALPipelineState pipeline, Blend blend, boolean depthTest, Cull cull, boolean wireframe);
 
-    void bindTexture(int unit, PureGPUTexture texture, boolean linear, boolean repeat);
+    void bindTexture(int unit, HALTexture texture, boolean linear, boolean repeat);
 
-    void bindUniform(int slot, PureGPUBuffer buffer);
+    void bindUniform(int slot, HALBuffer buffer);
 
     /// Index offsets are bytes. Use unsigned 16-bit or 32-bit indices.
-    void drawIndexed(PureGPUBuffer vertices, PureGPUBuffer indices, int offset, int count, boolean index32);
+    void drawIndexed(HALBuffer vertices, HALBuffer indices, int offset, int count, boolean index32);
 
     /// Both rectangles are expressed as endpoint pairs.
-    void blit(PureGPUTexture source, PureGPUTexture destination, int sx0, int sy0, int sx1, int sy1,
+    void blit(HALTexture source, HALTexture destination, int sx0, int sy0, int sx1, int sy1,
             int dx0, int dy0, int dx1, int dy1);
 
     /// Writes BGRA rows at the current position without advancing it.
-    void readback(PureGPUTexture source, int x, int y, int width, int height, ByteBuffer data, int stride);
+    void readback(HALTexture source, int x, int y, int width, int height, ByteBuffer data, int stride);
 
     void sync();
 }

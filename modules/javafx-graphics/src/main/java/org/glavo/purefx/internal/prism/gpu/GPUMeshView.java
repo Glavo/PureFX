@@ -24,8 +24,8 @@ import com.sun.javafx.geom.transform.GeneralTransform3D;
 import com.sun.prism.Graphics;
 import com.sun.prism.Material;
 import com.sun.prism.MeshView;
-import org.glavo.purefx.internal.prism.hal.PureGPUPipelineState.Cull;
-import org.glavo.purefx.internal.prism.hal.PureGPUPipelineState.Layout;
+import org.glavo.purefx.internal.prism.hal.HALPipelineState.Cull;
+import org.glavo.purefx.internal.prism.hal.HALPipelineState.Layout;
 import org.glavo.purefx.internal.prism.shader.PureShaderCatalog;
 
 import java.nio.ByteBuffer;

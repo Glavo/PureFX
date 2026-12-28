@@ -27,10 +27,10 @@ import java.nio.ByteBuffer;
 import java.util.Objects;
 
 import static org.glavo.purefx.internal.prism.hal.gl.GLBindings.*;
-import static org.glavo.purefx.internal.prism.hal.PureGPUBuffer.Kind.*;
-import static org.glavo.purefx.internal.prism.hal.PureGPUPipelineState.*;
+import static org.glavo.purefx.internal.prism.hal.HALBuffer.Kind.*;
+import static org.glavo.purefx.internal.prism.hal.HALPipelineState.*;
 
-final class GLCommandEncoder implements PureGPUCommandEncoder {
+final class GLCommandEncoder implements HALCommandEncoder {
     private static final boolean DEBUG = Boolean.getBoolean("purefx.gl.debug");
     private final GLDevice device;
     private final GLBindings gl;
@@ -77,7 +77,7 @@ final class GLCommandEncoder implements PureGPUCommandEncoder {
     }
 
     @Override
-    public void beginRenderPass(PureGPUTexture texture, boolean depth) {
+    public void beginRenderPass(HALTexture texture, boolean depth) {
         var next = (GLTexture) texture;
         next.require(device);
         gl.bindFramebuffer(GL_FRAMEBUFFER, next.drawFramebuffer());
@@ -134,7 +134,7 @@ final class GLCommandEncoder implements PureGPUCommandEncoder {
     }
 
     @Override
-    public void bindPipeline(PureGPUPipelineState state, Blend blend, boolean depth,
+    public void bindPipeline(HALPipelineState state, Blend blend, boolean depth,
             Cull cull, boolean wireframe) {
         var next = (GLPipelineState) state;
         next.require(device);
@@ -177,7 +177,7 @@ final class GLCommandEncoder implements PureGPUCommandEncoder {
     }
 
     @Override
-    public void bindTexture(int unit, PureGPUTexture texture, boolean linear, boolean repeat) {
+    public void bindTexture(int unit, HALTexture texture, boolean linear, boolean repeat) {
         device.resources.checkOpen();
         Objects.checkIndex(unit, GLTexture.TRANSFER_UNIT);
         var image = (GLTexture) texture;
@@ -197,7 +197,7 @@ final class GLCommandEncoder implements PureGPUCommandEncoder {
     }
 
     @Override
-    public void bindUniform(int slot, PureGPUBuffer buffer) {
+    public void bindUniform(int slot, HALBuffer buffer) {
         device.resources.checkOpen();
         Objects.checkIndex(slot, 2);
         int name = buffer == null ? 0 : ((GLBuffer) buffer).handle(device, UNIFORM);
@@ -205,7 +205,7 @@ final class GLCommandEncoder implements PureGPUCommandEncoder {
     }
 
     @Override
-    public void drawIndexed(PureGPUBuffer vertices, PureGPUBuffer indices, int offset,
+    public void drawIndexed(HALBuffer vertices, HALBuffer indices, int offset,
             int count, boolean index32) {
         requireTarget();
         if (pipeline == null)
@@ -248,7 +248,7 @@ final class GLCommandEncoder implements PureGPUCommandEncoder {
     }
 
     @Override
-    public void blit(PureGPUTexture source, PureGPUTexture destination,
+    public void blit(HALTexture source, HALTexture destination,
             int sx0, int sy0, int sx1, int sy1, int dx0, int dy0, int dx1, int dy1) {
         var src = (GLTexture) source;
         var dst = (GLTexture) destination;
@@ -285,7 +285,7 @@ final class GLCommandEncoder implements PureGPUCommandEncoder {
     }
 
     @Override
-    public void readback(PureGPUTexture source, int x, int y, int w, int h, ByteBuffer data, int stride) {
+    public void readback(HALTexture source, int x, int y, int w, int h, ByteBuffer data, int stride) {
         var image = (GLTexture) source;
         image.require(device);
         image.checkRect(x, y, w, h);

@@ -20,7 +20,7 @@
 
 package org.glavo.purefx.internal.prism.hal.metal;
 
-import org.glavo.purefx.internal.prism.hal.PureGPUPipelineState;
+import org.glavo.purefx.internal.prism.hal.HALPipelineState;
 import org.glavo.purefx.internal.prism.shader.PureShaderCatalog;
 
 import java.lang.foreign.Arena;
@@ -31,7 +31,7 @@ import static java.lang.foreign.ValueLayout.ADDRESS;
 import static org.glavo.purefx.internal.glass.macos.internal.MacOSObjC.*;
 import static org.glavo.purefx.internal.prism.hal.metal.MetalCalls.*;
 
-final class MetalPipeline extends MetalResource implements PureGPUPipelineState {
+final class MetalPipeline extends MetalResource implements HALPipelineState {
     /// Internal framebuffer operations use a vertex-ID triangle, including scissored depth clears.
     static final String TRANSFER = """
             #include <metal_stdlib>
