@@ -142,6 +142,7 @@ final class BytecodeChecks {
     private static final Map<String, String> CALLBACKS = Map.of(
             "win32/internal/Win32Displays", "monitor",
             "win32/internal/Win32EventLoop", "procedure",
+            "win32/internal/Win32FontDiscovery", "onFont",
             "win32/internal/OLETransfer$Method", "dispatch",
             "win32/internal/UIAMethod", "dispatch",
             "macos/internal/MacOSObjC", "callbackHandle",

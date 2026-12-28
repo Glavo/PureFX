@@ -160,6 +160,12 @@ class PureFontFactoryTest {
             assertNotNull(expected, family);
             assertSame(expected, system.getFontResource("System", bold, false, false));
         }
+        assertNotNull(system.getFontResource("Segoe UI", false, false, false));
+        var names = List.of(system.getFontFamilyNames());
+        if (names.stream().anyMatch(n -> n.equals("Microsoft YaHei") || n.equals("微软雅黑")))
+            assertNotNull(system.getFontResource("微软雅黑", false, false, false));
+        if (names.stream().anyMatch(n -> n.equals("SimSun") || n.equals("宋体")))
+            assertNotNull(system.getFontResource("宋体", false, false, false));
     }
 
     @Test

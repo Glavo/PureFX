@@ -386,6 +386,12 @@ enum Call {
     /// Finds the topmost window under a Windows POINT.
     WindowFromPoint(ADDRESS, POINT_LAYOUT),
 
+    /// Enumerates installed TrueType and OpenType fonts matching a LOGFONTW filter.
+    EnumFontFamiliesExW(JAVA_INT, ADDRESS, ADDRESS, ADDRESS, PTR_INT, JAVA_INT),
+
+    /// Returns the current system Windows ANSI code page identifier.
+    GetACP(JAVA_INT),
+
     /// Queries the type and bytes of a registry value.
     RegQueryValueExW(JAVA_INT, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS),
 
@@ -472,6 +478,9 @@ enum Call {
 
     /// Windows MONITORENUMPROC callback signature.
     static final FunctionDescriptor MONITOR = FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS, PTR_INT);
+
+    /// Windows FONTENUMPROCW callback signature.
+    static final FunctionDescriptor FONT_ENUM = FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_INT, PTR_INT);
 
     /// Window procedure.
     static final FunctionDescriptor PROCEDURE = FunctionDescriptor.of(PTR_INT, ADDRESS, JAVA_INT, PTR_INT, PTR_INT);
@@ -654,6 +663,7 @@ enum Call {
         var upcalls = new LinkedHashSet<String>();
         add(upcalls, PROCEDURE);
         add(upcalls, MONITOR);
+        add(upcalls, FONT_ENUM);
         for (var method : UIAMethod.values()) {
             if (method == UIAMethod.FIND) {
                 for (int width : new int[] { 8, 4 }) {

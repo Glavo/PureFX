@@ -290,6 +290,20 @@
       ]
     },
     {
+      "type": "org.glavo.purefx.internal.glass.win32.internal.Win32FontDiscovery",
+      "methods": [
+        {
+          "name": "onFont",
+          "parameterTypes": [
+            "java.lang.foreign.MemorySegment",
+            "java.lang.foreign.MemorySegment",
+            "int",
+            "long"
+          ]
+        }
+      ]
+    },
+    {
       "type": "org.glavo.purefx.internal.glass.xdg.internal.wayland.WaylandHost",
       "methods": [
         {
@@ -417,6 +431,7 @@
       {"returnType": "int", "parameterTypes": ["void*", "void*", "void*", "int", "void*"]},
       {"returnType": "int", "parameterTypes": ["void*", "int", "void*", "void*", "void*", "void*", "void*", "void*"]},
       {"returnType": "int", "parameterTypes": ["void*", "void*", "void*", "int"]},
+      {"returnType": "int", "parameterTypes": ["void*", "void*", "void*", "long long", "int"]},
       {"returnType": "int", "parameterTypes": ["void*", "void*", "void*", "long long"]},
       {"returnType": "int", "parameterTypes": ["void*", "void*", "void*", "void*", "void*", "void*", "int", "void*", "int"]},
       {"returnType": "int", "parameterTypes": ["void*", "void*", "void*", "void*", "void*", "void*", "void*"]},
@@ -576,6 +591,8 @@
       {"returnType": "int", "parameterTypes": ["void*", "int", "struct(int, int)", "void*"]},
       {"returnType": "int", "parameterTypes": ["void*", "int", "void*"]},
       {"returnType": "int", "parameterTypes": ["void*", "int"]},
+      {"returnType": "int", "parameterTypes": ["void*", "void*", "int", "int"]},
+      {"returnType": "int", "parameterTypes": ["void*", "void*", "int", "long long"]},
       {"returnType": "int", "parameterTypes": ["void*", "void*", "int", "struct(int, int)", "void*"]},
       {"returnType": "int", "parameterTypes": ["void*", "void*", "int", "struct(int, int, int, int)", "void*"]},
       {"returnType": "int", "parameterTypes": ["void*", "void*", "int", "void*", "void*"]},

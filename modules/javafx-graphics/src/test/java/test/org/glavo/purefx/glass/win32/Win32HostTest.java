@@ -116,6 +116,18 @@ class Win32HostTest {
     }
 
     @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void nativeFontDiscoveryFindsFacesAndFallbacks() {
+        assumeTrue(WindowsABI.isSupported());
+        var result = Win32FontDiscovery.discover();
+        assertNotNull(result);
+        assertFalse(result.faces().isEmpty());
+        assertFalse(result.fallbacks().isEmpty());
+        assertTrue(result.faces().stream().anyMatch(e -> e.familyName().equalsIgnoreCase("Segoe UI")
+                || e.familyName().equalsIgnoreCase("Arial")));
+    }
+
+    @Test
     void foreignMetadataMatchesReachabilityManifest() throws Exception {
         String resource = "/META-INF/native-image/org.glavo.purefx/javafx-graphics/reachability-metadata.json";
         String manifest;

@@ -24,6 +24,7 @@ import org.glavo.purefx.internal.ffi.FontConfig;
 import org.glavo.purefx.internal.font.FontDirectoryScanner;
 import org.glavo.purefx.internal.font.FontDirectoryScanner.Entry;
 import org.glavo.purefx.internal.glass.win32.internal.Win32Appearance;
+import org.glavo.purefx.internal.glass.win32.internal.Win32FontDiscovery;
 import org.jetbrains.annotations.Nullable;
 
 import java.nio.file.Files;
@@ -119,9 +120,18 @@ record PureSystemFontDiscovery(
         List<Entry> custom = customFontDirEntries();
         PureSystemFontDiscovery base;
         if (WINDOWS) {
-            base = new PureSystemFontDiscovery(
-                    FontDirectoryScanner.scan(systemDirectories().toArray(Path[]::new)),
-                    windowsAliases());
+            var nativeResult = Win32FontDiscovery.discover();
+            if (nativeResult != null && !nativeResult.faces().isEmpty()) {
+                var fallbacks = nativeResult.fallbacks().stream()
+                        .map(fb -> new FallbackEntry(fb.name(), fb.path()))
+                        .toList();
+                base = new PureSystemFontDiscovery(nativeResult.faces(), nativeResult.aliases(),
+                        fallbacks, nativeResult.unmappedFiles(), false);
+            } else {
+                base = new PureSystemFontDiscovery(
+                        FontDirectoryScanner.scan(systemDirectories().toArray(Path[]::new)),
+                        windowsAliases());
+            }
         } else if (MAC) {
             base = new PureSystemFontDiscovery(
                     FontDirectoryScanner.scan(systemDirectories().toArray(Path[]::new)),
