@@ -16,22 +16,21 @@
    - Internal service/backend discovery avoids dynamic `Class.forName(...)` in favor of explicit registries or constant-literal `ServiceLoader` calls.
    - Core modules (`javafx.base`, `javafx.graphics`, `javafx.controls`, `javafx.fxml`) avoid hard dependencies on `java.desktop` (`requires static java.desktop` only for legacy desktop-facing APIs such as `javafx.print` and `javafx.beans.property.adapter`).
    - All FFM restricted calls (`Linker`, `SymbolLookup`, `MemorySegment.reinterpret`) are quarantined inside dedicated internal backend packages with canonical GraalVM `reachability-metadata.json`.
-6. **Broad Platform Reach**: Supports modern desktops (Windows, Linux, FreeBSD, macOS), legacy desktops (Windows XP/Vista/7 including 32-bit x86 via Encore JDK or headless fallback, macOS 10.x), embedded/console targets, and reserves clean architectural seams for experimental Tier-3 targets (GraalVM Web Image WasmGC and Android).
+6. **Broad Platform Reach**: Supports modern desktops (Windows, Linux, FreeBSD, macOS), legacy desktops (Windows XP/Vista/7 including 32-bit x86 via Encore JDK, or explicit `-Dglass.platform=headless` on non-Encore 32-bit JVMs; macOS 10.x), embedded/console targets, and reserves clean architectural seams for experimental Tier-3 targets (GraalVM Web Image WasmGC and Android).
 
-### 1.2 Scope & Deferred Modules
+### 1.2 Scope & Modules
 
-- **Initial Release Scope**:
+- **Included Modules**:
   - `javafx.base`
   - `javafx.graphics`
   - `javafx.controls`
   - `javafx.fxml`
   - `javafx.swing`
   - `javafx.swt`
+  - `javafx.media` (pure-Java DSP and WAV/AIFF decoders plus zero-bundle OS FFM backends; see [optional modules](optional-modules-and-interop.md))
+  - `javafx.web` and `jdk.jsobject` (system WebView and JCEF providers; see [optional modules](optional-modules-and-interop.md))
   - `jfx.incubator.input`
   - `jfx.incubator.richtext`
-  - `javafx.web` and `jdk.jsobject` support [system WebView and JCEF providers](optional-modules-and-interop.md).
-- **Deferred**:
-  - `javafx.media` — deferred; unsupported platforms will fail cleanly.
 
 ### 1.3 Licensing and Provenance
 

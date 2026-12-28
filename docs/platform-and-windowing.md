@@ -11,7 +11,7 @@ This document covers PureFX's Glass windowing layer, pure-Java typography and te
 | **Tier 1** | Windows x64/ARM64 (Win10/11), Linux x64/ARM64 (Wayland & X11), macOS ARM64 (macOS 12+) | Java 25 JVM | Direct FFM (`pure-win32`, `pure-xdg`, `pure-macos`) | D3D11 / Vulkan / Metal → GL 3.3 / GLES 3.0 → SW |
 | **Tier 1** | Headless (Any OS / CPU architecture) | Java 25 JVM | `headless` Glass | Pure-Java SW |
 | **Tier 2** | FreeBSD (Wayland & X11), macOS x64, GraalVM 25 `native-image` desktop binaries | Java 25 JVM / GraalVM 25 AOT | Direct FFM + bundled `reachability-metadata.json` | Vulkan / Metal / D3D11 / GL 3.3 → SW |
-| **Tier 2** | Legacy Windows (XP / Vista / 7, 32-bit x86 & 64-bit) | Encore JDK 25 (`stdcall` FFM on x86) / Java 25 | `pure-win32` with lazy API probes (or `headless` on 32-bit without `stdcall`) | D3D11 (Vista SP2+) / GL 3.3 → SW (GDI) |
+| **Tier 2** | Legacy Windows (XP / Vista / 7, 32-bit x86 & 64-bit) | Encore JDK 25 (`stdcall` FFM on x86) / Java 25 | `pure-win32` with lazy API probes (explicit `-Dglass.platform=headless` required on 32-bit without `stdcall`) | D3D11 (Vista SP2+) / GL 3.3 → SW (GDI) |
 | **Tier 2** | Legacy macOS 10.x (x64) | Custom / Encore JDK 25 | `pure-macos` with `objc_msgSend_stret`/`_fpret` + selector probing | Metal (10.11+) / GL 3.3 → SW (`CALayer`) |
 | **Tier 2** | Embedded Linux / FreeBSD (Console / Single-board) | Java 25 JVM | `pure-xdg` or optional DRM/KMS (`libdrm`/GBM/EGL) | GLES 3.0 / Vulkan → SW |
 | **Tier 3** | Browser (WasmGC + JS) | GraalVM Web Image *(Experimental)* | Future single-canvas Web host + single-threaded Quantum mode | WebGPU / WebGL2 / Canvas 2D SW |
@@ -21,9 +21,13 @@ This document covers PureFX's Glass windowing layer, pure-Java typography and te
 
 ## 2. Glass Platform Architecture & FFM Safety Rules
 
-### 2.1 Static Backend Discovery
+### 2.1 Static Backend Discovery & Fail-Fast Policy
 
-Upstream [PlatformFactory.java](file:///D:/Projects/PureFX/local/upstream/modules/javafx.graphics/src/main/java/com/sun/glass/ui/PlatformFactory.java) constructs factories via `Class.forName("com.sun.glass.ui." + ...)`. PureFX replaces this with an explicit, AOT-friendly registry + optional `ServiceLoader<PurePlatformProvider>` (using a constant class literal) honoring `-Dglass.platform=...` overrides (`win32`, `xdg`, `macos`, `headless`).
+Upstream [PlatformFactory.java](file:///D:/Projects/PureFX/local/upstream/modules/javafx.graphics/src/main/java/com/sun/glass/ui/PlatformFactory.java) constructs factories via `Class.forName("com.sun.glass.ui." + ...)`. PureFX replaces this with an explicit, AOT-friendly registry (`PurePlatformRegistry`) + optional `ServiceLoader<PurePlatformProvider>` (using a constant class literal) honoring `-Dglass.platform=...` overrides:
+
+- **Canonical names**: `win32`, `xdg`, `macos`, `headless` (case-insensitive).
+- **Upstream compatibility aliases**: `windows` → `win32`, `macosx` → `macos`, `linux` / `gtk` → `xdg`.
+- **Fail-Fast Semantics (Matching Upstream OpenJFX)**: When `-Dglass.platform` is unset, PureFX selects the host OS desktop platform (`win32` on Windows, `macos` on macOS, `xdg` on Linux/FreeBSD) and **never silently falls back to `headless`** if a display server is missing, desktop connection fails, or 32-bit Windows lacks Encore `stdcall` FFM support. Instead, initialization fails fast with an actionable `UnsupportedOperationException` explaining that `-Dglass.platform=headless` may be passed explicitly for offscreen execution. Similarly, requesting a mismatched desktop platform (e.g., `-Dglass.platform=win32` on Linux) fails fast rather than silently switching to `headless`.
 
 ### 2.2 FFM Engineering Guardrails
 
@@ -46,7 +50,7 @@ Every native host and GPU HAL follows strict safety invariants (verified statica
   - Uses a Win32 ABI helper (adapted from `oruto-win32-abi` and [Encore JDK extensions](file:///D:/Projects/encore-jdk/docs/extensions.md)):
     - On 64-bit Windows (`ADDRESS.byteSize() == 8`), no extra `Linker.Option` is required.
     - On 32-bit Windows (`ADDRESS.byteSize() == 4`), probes `jdk.encore.foreign.ExtendedLinkerOptions.stdcall()` once via `MethodHandles.publicLookup()`.
-    - **Automatic Headless Fallback**: If running on 32-bit Windows where `ExtendedLinkerOptions.stdcall()` is unavailable (e.g., a non-Encore 32-bit JVM), `pure-win32` declines initialization cleanly and PureFX selects the `headless` Glass platform instead of crashing with stack corruption.
+    - **Fail-Fast Without `stdcall`**: If running on 32-bit Windows where `ExtendedLinkerOptions.stdcall()` is unavailable (e.g., a non-Encore 32-bit JVM), `win32` desktop initialization fails fast with an explicit `UnsupportedOperationException` instead of risking stack corruption or hanging invisibly in headless mode. Pass `-Dglass.platform=headless` explicitly to run offscreen on non-Encore 32-bit Windows.
 - **Windows XP / Vista / 7 Compatibility**:
   - All structures use pointer-size-aware layouts (`MemoryLayout` computed from `ValueLayout.ADDRESS.byteSize()`) supporting both ILP32 and LLP64.
   - DPI scaling ladder: `GetDpiForWindow` / `SetProcessDpiAwarenessContext` (Win10 1703+) → `GetDpiForMonitor` via `shcore.dll` (Win8.1+) → `SetProcessDPIAware` + `GetDeviceCaps(LOGPIXELSX)` (Vista/Win7) → 96 DPI default (WinXP).
@@ -57,7 +61,7 @@ Every native host and GPU HAL follows strict safety invariants (verified statica
 
 PureFX completely drops GTK (`native-glass/gtk`), targeting XDG desktop standards directly:
 
-- **Session Discovery**: Automatically prefers **Wayland** (`WAYLAND_DISPLAY` + `libwayland-client`) when available, falling back to **X11/XCB** (`DISPLAY` + `libxcb`), or `headless` if neither is reachable. Overridable via `-Dpurefx.xdg.backend=wayland|x11`.
+- **Session Discovery**: Automatically prefers **Wayland** (`WAYLAND_DISPLAY` + `libwayland-client`) when available and falls back to **X11/XCB** (`DISPLAY` + `libxcb`) when `-Dpurefx.xdg.backend=auto` (default). Overridable via `-Dpurefx.xdg.backend=wayland|x11` (explicit protocols never fall back to the other protocol). If neither display server is reachable, initialization fails fast with an explicit error rather than silently entering `headless` mode.
 - **Portable POSIX Event Loop**: Uses POSIX `poll()` (never Linux-only `epoll` in core loop) and probes both standard Linux library names (`lib*.so.N`) and FreeBSD paths (`/usr/local/lib/lib*.so`), giving first-class Linux and FreeBSD parity.
 - **Wayland Support**:
   - Core protocols: `wl_compositor`, `wl_shm`, `wl_seat`, `wl_output`, `wl_data_device_manager`, `xdg_wm_base`.
@@ -88,7 +92,7 @@ PureFX completely drops GTK (`native-glass/gtk`), targeting XDG desktop standard
 ### 3.4 Headless Host (`headless`)
 
 - Retains and adapts OpenJFX 27's `com.sun.glass.ui.headless` as a first-class built-in host.
-- Used automatically when `-Dglass.platform=headless` is specified, when no display server is present (CI/containers/servers), or when running on 32-bit Windows without Encore JDK `stdcall` support.
+- Activated explicitly via `-Dglass.platform=headless` on any OS or CPU architecture (CI, servers, containers, and non-Encore 32-bit Windows JVMs), matching upstream OpenJFX's opt-in headless contract.
 
 ---
 

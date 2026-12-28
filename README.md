@@ -10,7 +10,7 @@ Instead of shipping platform-specific `.dll`, `.so`, and `.dylib` binaries, Pure
 - **Modern native backends, zero GTK**: Direct FFM bindings for **Win32**, **Wayland / X11 + D-Bus Portals** (Linux & FreeBSD, no GTK), and **Cocoa** (macOS), paired with **D3D11**, **Vulkan**, **Metal**, **OpenGL 3.3**, **OpenGL ES 3.0**, and a multi-threaded pure-Java **software rasterizer** (2D + 3D).
 - **Pure-Java typography and codecs**: Built-in font parsing (TTF/OTF/TTC/WOFF/WOFF2, variable & color fonts), OpenType complex shaping, and pure-Java JPEG/PNG/GIF/BMP decoding—consistent across platforms without DirectWrite, CoreText, FreeType, Pango, or `libjpeg`.
 - **Small footprint & AOT-ready**: Core modules do not require `java.desktop` (`requires static`), ship GraalVM 25 `native-image` reachability metadata, and include a built-in headless backend for CI and servers.
-- **Broad platform reach**: Targets modern desktops as well as legacy systems (including 32-bit Windows via [Encore JDK](https://github.com/Glavo/encore-jdk) `stdcall` FFM, with automatic headless fallback on non-Encore 32-bit JVMs, and older macOS).
+- **Broad platform reach**: Targets modern desktops as well as legacy systems (including 32-bit Windows via [Encore JDK](https://github.com/Glavo/encore-jdk) `stdcall` FFM, explicit `-Dglass.platform=headless` support on non-Encore 32-bit JVMs and servers, and older macOS).
 - **Drop-in JavaFX compatibility**: Preserves standard `javafx.*` packages and JPMS module names (`javafx.base`, `javafx.graphics`, `javafx.controls`, `javafx.fxml`, `javafx.swing`, `javafx.swt`, `javafx.web`, `jdk.jsobject`, `javafx.media`, `jfx.incubator.input`, `jfx.incubator.richtext`).
 
 ## Quick Start
@@ -51,7 +51,7 @@ dependencies {
 
 ### Running
 
-Pass `--enable-native-access=javafx.graphics` on the module path (or `--enable-native-access=ALL-UNNAMED` on the classpath) so Java 25 permits FFM calls to system libraries without warnings:
+Pass `--enable-native-access=javafx.graphics` on the module path (add `,javafx.web` and/or `,javafx.media` when using those modules, or `--enable-native-access=ALL-UNNAMED` on the classpath) so Java 25 permits FFM calls to system libraries without warnings:
 
 ```sh
 java --enable-native-access=javafx.graphics --module-path sdk/lib:out -m example/example.Hello
@@ -89,7 +89,7 @@ If a third-party library pulls in `org.openjfx:javafx-*` transitively, rewrite i
 
 An explicit `-Dprism.order` replaces the defaults. Include `sw` for software fallback, as in `-Dprism.order=d3d,sw` or `-Dprism.order=es2,sw`. See [backend selection](docs/rendering-and-shaders.md#32-backend-selection--fallback-order) for aliases and diagnostics.
 
-Use `-Dglass.platform=headless -Dprism.order=sw` to run offscreen without a display server.
+Following upstream OpenJFX, PureFX never silently falls back to `headless` when a desktop display is unavailable (such as a Linux/FreeBSD session without `WAYLAND_DISPLAY`/`DISPLAY` or a non-Encore 32-bit Windows JVM); it fails fast with an actionable error instead. Pass `-Dglass.platform=headless` explicitly to run offscreen without a display server (which defaults `prism.order` to `sw`).
 
 ## Documentation
 
@@ -98,6 +98,8 @@ Use `-Dglass.platform=headless -Dprism.order=sw` to run offscreen without a disp
 - [Platform Hosts & Typography](docs/platform-and-windowing.md)
 - [Optional Modules (`javafx.swing`, `javafx.swt`, `javafx.web`, `javafx.media`)](docs/optional-modules-and-interop.md)
 - [GraalVM Native Image & FXML](docs/native-image.md)
+- [System Test Baseline](docs/system-tests-baseline.md)
+- [Media Verification Baseline](docs/phase-4b-baseline.md)
 - [Verification Status & Known Limits](docs/phase-3-baseline.md)
 - [Building & Releasing](docs/releasing.md)
 

@@ -116,7 +116,7 @@ See the [verification results](phase-3-baseline.md).
 | :--- | :--- | :--- | :--- |
 | **Windows x64 / ARM64 (Vista SP2–Win11)** | `d3d11` | `gl` (OpenGL 3.3 Core) | `sw` (GDI present) |
 | **Windows x86 (WinXP–Win11, Encore JDK)** | `gl` (OpenGL 3.3 Core if driver supports) | `d3d11` (Vista SP2+ only, optional) | `sw` (GDI present) |
-| **Windows x86 (Non-Encore JDK)** | *(Headless platform only)* | — | `sw` (offscreen) |
+| **Windows x86 (Non-Encore JDK)** | *(Requires explicit `-Dglass.platform=headless`)* | — | `sw` (offscreen) |
 | **Linux / FreeBSD (XDG Wayland / X11)** | `vk` | `gl` (GL 3.3) / `gles` (GLES 3.0) | `sw` (SHM / XCB putImage) |
 | **macOS** | `mtl` (Metal on 10.11+) | `gl` (OpenGL 3.3 Core) | `sw` (`CALayer` / `CGImage`) |
 | **Headless** | `sw` | — | — |
