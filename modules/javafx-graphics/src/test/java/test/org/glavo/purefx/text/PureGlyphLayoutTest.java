@@ -150,9 +150,15 @@ class PureGlyphLayoutTest {
         int[] glyphs = Arrays.stream(layout.getRuns()).flatMapToInt(run ->
                 IntStream.range(0, run.getGlyphCount()).map(run::getGlyphCode)).toArray();
         assertArrayEquals(new int[] {12, 13, 14, 15}, glyphs);
+        layout.setWrapWidth(100);
+        assertEquals(1, layout.getLines().length);
         layout.setWrapWidth(24);
         assertEquals(2, layout.getLines().length);
         assertEquals(2, layout.getLines()[0].getLength());
+        layout.setWrapWidth(12);
+        assertEquals(4, layout.getLines().length);
+        layout.setWrapWidth(100);
+        assertEquals(1, layout.getLines().length);
     }
 
     @Test

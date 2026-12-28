@@ -1223,13 +1223,6 @@ public class PrismTextLayout implements TextLayout {
 
         BitSet lineBreaks = null;
         BreakIterator boundary = null;
-        if (wrapWidth > 0) {
-            if (layout != null) lineBreaks = layout.lineBreaks(chars);
-            if (lineBreaks == null && (flags & (FLAGS_HAS_COMPLEX | FLAGS_HAS_CJK)) != 0) {
-                boundary = BreakIterator.getLineInstance();
-                boundary.setText(new CharArrayIterator(chars));
-            }
-        }
         int textAlignment = flags & ALIGN_MASK;
 
         /* Optimize simple case: reuse the glyphs and advances as long as the
@@ -1289,6 +1282,15 @@ public class PrismTextLayout implements TextLayout {
                 // Don't take white space into account at the preferred wrap index:
                 while (offset + 1 < runEnd && Character.isWhitespace(chars[offset])) {
                     offset++;
+                }
+
+                // A preferred-size query often enables wrapping even when all runs fit.
+                if (lineBreaks == null && boundary == null && (flags & (FLAGS_HAS_COMPLEX | FLAGS_HAS_CJK)) != 0) {
+                    if (layout != null) lineBreaks = layout.lineBreaks(chars);
+                    if (lineBreaks == null) {
+                        boundary = BreakIterator.getLineInstance();
+                        boundary.setText(new CharArrayIterator(chars));
+                    }
                 }
 
                 /* Find the break opportunity */
