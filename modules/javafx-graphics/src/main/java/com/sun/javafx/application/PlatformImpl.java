@@ -31,6 +31,7 @@ import com.sun.javafx.SecurityUtil;
 import com.sun.javafx.application.preferences.PlatformPreferences;
 import com.sun.javafx.application.preferences.PreferenceMapping;
 import com.sun.javafx.css.StyleManager;
+import com.sun.glass.ui.PlatformFactory;
 import com.sun.javafx.tk.TKListener;
 import com.sun.javafx.tk.TKStage;
 import com.sun.javafx.tk.Toolkit;
@@ -239,6 +240,11 @@ public class PlatformImpl {
 
         if (!taskbarApplication) {
             System.setProperty("glass.taskbarApplication", "false");
+        }
+
+        // Reject unavailable Glass platforms before Quantum initializes the renderer.
+        if (Toolkit.isQuantumToolkit(System.getProperty("javafx.toolkit"))) {
+            PlatformFactory.getPlatformFactory();
         }
 
         // Create Toolkit listener and register it with the Toolkit.

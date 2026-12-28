@@ -38,7 +38,7 @@ public final class PurePipelineRegistry {
     private PurePipelineRegistry() {}
 
     public static List<String> order(String override) {
-        String platform = System.getProperty("glass.platform", PurePlatformRegistry.defaultPlatform());
+        String platform = PurePlatformRegistry.resolvePlatform(System.getProperty("glass.platform"));
         return order(platform, PurePlatformRegistry.pointerSize(), override);
     }
 
@@ -47,7 +47,7 @@ public final class PurePipelineRegistry {
             boolean embedded = PlatformUtil.isEmbedded() || PlatformUtil.isAndroid() || PlatformUtil.isIOS();
             return parseOrder(override, embedded, Boolean.getBoolean("prism.verbose"));
         }
-        return switch (platform.toLowerCase(Locale.ROOT)) {
+        return switch (PurePlatformRegistry.normalize(platform)) {
             case "win32" -> pointerSize == 4 ? List.of("gl", "d3d11", "sw") : List.of("d3d11", "gl", "sw");
             case "xdg" -> List.of("vk", "gl", "gles", "sw");
             case "macos" -> List.of("mtl", "gl", "sw");

@@ -24,13 +24,12 @@
  */
 package com.sun.glass.ui;
 
-import java.util.Locale;
 import org.glavo.purefx.internal.glass.PurePlatformRegistry;
 
 final class Platform {
     static final String MAC = "macos";
     static final String WINDOWS = "win32";
-    private static final String TYPE = System.getProperty("glass.platform", PurePlatformRegistry.defaultPlatform()).toLowerCase(Locale.ROOT);
+    private static final String TYPE = PurePlatformRegistry.resolvePlatform(System.getProperty("glass.platform"));
 
     static String determinePlatform() {
         return TYPE;

@@ -98,9 +98,13 @@ public abstract class Toolkit {
 
     private static final boolean verbose = Boolean.getBoolean("javafx.verbose");
 
+    public static boolean isQuantumToolkit(String name) {
+        return name == null || "prism".equalsIgnoreCase(name) || "quantum".equalsIgnoreCase(name)
+                || QuantumToolkit.class.getName().equals(name);
+    }
+
     private static Toolkit createToolkit(String name) throws ReflectiveOperationException {
-        if (name == null || "prism".equalsIgnoreCase(name) || "quantum".equalsIgnoreCase(name)
-                || QuantumToolkit.class.getName().equals(name)) {
+        if (isQuantumToolkit(name)) {
             return new QuantumToolkit();
         }
 

@@ -83,18 +83,15 @@ final class DesktopApplication extends HeadlessApplication {
     protected void runLoop(Runnable launchable) {
         embedded = Boolean.getBoolean("javafx.embed.isEventThread")
                 && "FXCanvas".equals(System.getProperty("com.sun.javafx.application.type"));
+        var startup = new CompletableFuture<Throwable>();
         Runnable start = () -> {
             setEventThread(Thread.currentThread());
             host = switch (platform) {
                 case "win32" -> new Win32PlatformHost();
                 case "macos" -> new MacOSPlatformHost();
-                case "xdg" -> XDGPlatformHost.tryCreate();
+                case "xdg" -> XDGPlatformHost.create();
                 default -> throw new AssertionError(platform);
             };
-            if (host == null) {
-                super.runLoop(launchable);
-                return;
-            }
             try {
                 var desktop = host;
                 switch (desktop) {
@@ -118,19 +115,41 @@ final class DesktopApplication extends HeadlessApplication {
                     launchable.run();
                     return;
                 }
-                host.eventLoop().post(launchable);
+                host.eventLoop().post(() -> {
+                    startup.complete(null);
+                    launchable.run();
+                });
                 host.eventLoop().runLoop();
             } finally {
                 if (!embedded)
                     closeHost();
             }
         };
-        if (embedded)
+        if (embedded) {
             start.run();
-        else if (platform.equals("macos"))
-            MacOSPlatformHost.runOnMainThread(start);
+            return;
+        }
+
+        // Propagate failures before QuantumToolkit starts waiting for its launch callback.
+        Runnable run = () -> {
+            try {
+                start.run();
+                startup.complete(new IllegalStateException("Glass event loop exited before startup"));
+            } catch (RuntimeException | Error failure) {
+                if (!startup.complete(failure))
+                    throw failure;
+            }
+        };
+        if (platform.equals("macos"))
+            MacOSPlatformHost.runOnMainThread(run);
         else
-            Thread.ofPlatform().stackSize(8L << 20).name("Glass " + platform).start(start);
+            Thread.ofPlatform().stackSize(8L << 20).name("Glass " + platform).start(run);
+        switch (startup.join()) {
+            case null -> { }
+            case RuntimeException failure -> throw failure;
+            case Error failure -> throw failure;
+            default -> throw new AssertionError();
+        }
     }
 
     @Override

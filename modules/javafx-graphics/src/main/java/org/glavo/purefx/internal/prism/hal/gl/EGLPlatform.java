@@ -20,6 +20,7 @@
 
 package org.glavo.purefx.internal.prism.hal.gl;
 
+import org.glavo.purefx.internal.glass.PurePlatformRegistry;
 import org.glavo.purefx.internal.glass.xdg.internal.XDGConnection;
 import org.glavo.purefx.internal.glass.xdg.internal.XDGCall;
 import org.glavo.purefx.internal.glass.spi.surface.NativeHandleCapability;
@@ -105,7 +106,7 @@ final class EGLPlatform implements GLPlatform {
         if (ADDRESS.byteSize() != 8)
             throw new UnsupportedOperationException("EGL requires LP64");
         XDGConnection lease = null;
-        if (target == null && !"headless".equalsIgnoreCase(System.getProperty("glass.platform"))) {
+        if (target == null && !"headless".equals(PurePlatformRegistry.resolvePlatform(System.getProperty("glass.platform")))) {
             String preference = System.getProperty("purefx.xdg.backend", "auto");
             if (!preference.equalsIgnoreCase("x11") && notBlank(System.getenv("WAYLAND_DISPLAY"))) {
                 try {

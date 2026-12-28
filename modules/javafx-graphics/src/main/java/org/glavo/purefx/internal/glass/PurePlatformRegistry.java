@@ -23,6 +23,10 @@ package org.glavo.purefx.internal.glass;
 import com.sun.glass.ui.PlatformFactory;
 import com.sun.glass.ui.headless.HeadlessPlatformFactory;
 
+import org.glavo.purefx.internal.ffi.win32.WindowsABI;
+
+import java.util.Locale;
+import java.util.Map;
 import java.util.ServiceLoader;
 
 public final class PurePlatformRegistry {
@@ -32,39 +36,66 @@ public final class PurePlatformRegistry {
         return java.lang.foreign.ValueLayout.ADDRESS.byteSize();
     }
 
-    public static String defaultPlatform() {
-        String os = System.getProperty("os.name");
-        if (os.startsWith("Windows"))
-            return org.glavo.purefx.internal.ffi.win32.WindowsABI.isSupported() ? "win32" : "headless";
-        if (os.startsWith("Mac"))
-            return "macos";
-        if ((os.equals("Linux") || os.equals("FreeBSD")) &&
-                (!System.getenv().getOrDefault("WAYLAND_DISPLAY", "").isBlank()
-                        || !System.getenv().getOrDefault("DISPLAY", "").isBlank()))
-            return "xdg";
-        return "headless";
-    }
-
-    public static PlatformFactory create(String platform) {
-        return switch (platform) {
-            case "headless" -> new HeadlessPlatformFactory();
-            case "win32", "xdg", "macos" -> findProvider(platform);
-            default -> throw new IllegalArgumentException("Unknown glass.platform: " + platform);
+    public static String normalize(String raw) {
+        String name = raw.strip().toLowerCase(Locale.ROOT);
+        return switch (name) {
+            case "windows" -> "win32";
+            case "macosx" -> "macos";
+            case "linux", "gtk" -> "xdg";
+            default -> name;
         };
     }
 
-    private static PlatformFactory findProvider(String platform) {
-        for (PurePlatformProvider provider : ServiceLoader.load(PurePlatformProvider.class)) {
-            if (platform.equals(provider.platform())) {
-                return provider.createFactory();
-            }
-        }
-        if (!platform.equals(defaultPlatform())) {
-            if ("xdg".equals(platform)) {
-                throw new UnsupportedOperationException("The XDG Glass platform requires DISPLAY or WAYLAND_DISPLAY");
-            }
+    public static String resolvePlatform(String raw) {
+        return raw == null || raw.isBlank() ? defaultPlatform() : normalize(raw);
+    }
+
+    public static String defaultPlatform() {
+        return defaultPlatform(System.getProperty("os.name"));
+    }
+
+    public static String defaultPlatform(String os) {
+        if (os.startsWith("Windows"))
+            return "win32";
+        if (os.startsWith("Mac"))
+            return "macos";
+        if ("Linux".equalsIgnoreCase(os) || "FreeBSD".equalsIgnoreCase(os))
+            return "xdg";
+        return "unsupported";
+    }
+
+    public static PlatformFactory create(String platform) {
+        String name = resolvePlatform(platform);
+        if ("headless".equals(name))
             return new HeadlessPlatformFactory();
+        for (PurePlatformProvider provider : ServiceLoader.load(PurePlatformProvider.class)) {
+            if (name.equalsIgnoreCase(provider.platform()))
+                return provider.createFactory();
         }
-        return new DesktopFactory(platform);
+        switch (name) {
+            case "win32", "xdg", "macos", "unsupported" -> validateDesktop(name, System.getProperty("os.name"),
+                    System.getenv(), pointerSize(), !"win32".equals(name) || WindowsABI.isSupported());
+            default -> throw new IllegalArgumentException("Unknown glass.platform: " + platform);
+        }
+        return new DesktopFactory(name);
+    }
+
+    public static void validateDesktop(String name, String os, Map<String, String> env, long pointerSize,
+                                       boolean windowsAbiSupported) {
+        if ("unsupported".equals(name) || !name.equals(defaultPlatform(os)))
+            throw unsupported("Glass platform " + name + " is unavailable on " + os);
+        if ("win32".equals(name) && !windowsAbiSupported)
+            throw unsupported("32-bit Windows desktop requires Encore JDK"
+                    + " (jdk.encore.foreign.ExtendedLinkerOptions.stdcall)");
+        if ("xdg".equals(name)) {
+            if (pointerSize != 8)
+                throw unsupported("XDG desktop requires a 64-bit JVM");
+            if (env.getOrDefault("WAYLAND_DISPLAY", "").isBlank() && env.getOrDefault("DISPLAY", "").isBlank())
+                throw unsupported("Unable to open Wayland or X11 display (WAYLAND_DISPLAY and DISPLAY are unset)");
+        }
+    }
+
+    private static UnsupportedOperationException unsupported(String message) {
+        return new UnsupportedOperationException(message + "; pass -Dglass.platform=headless for offscreen rendering");
     }
 }

@@ -129,14 +129,10 @@ public abstract class Application {
         // on Windows - TODO
         // on Linux - TODO
         //application.name = DEFAULT_NAME; // default
-        try {
-            application.runLoop(() -> {
-                Screen.initScreens();
-                launchable.run();
-            });
-        } catch (Throwable t) {
-            t.printStackTrace();
-        }
+        application.runLoop(() -> {
+            Screen.initScreens();
+            launchable.run();
+        });
     }
 
     // runLoop never exits until app terminates

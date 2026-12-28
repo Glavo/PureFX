@@ -66,17 +66,14 @@ public final class XDGPlatformHost implements PlatformHost {
     /// Guards repeated closure.
     private boolean closed;
 
-    public static @Nullable XDGPlatformHost tryCreate() {
-        if (!available())
-            return null;
+    public static XDGPlatformHost create() {
         var backend = XDGDisplayBackend.valueOf(
                 System.getProperty("purefx.xdg.backend", "auto").toUpperCase(java.util.Locale.ROOT));
         try {
             return new XDGPlatformHost(backend);
         } catch (RuntimeException | LinkageError ex) {
-            if (Boolean.getBoolean("glass.verbose"))
-                ex.printStackTrace();
-            return null;
+            throw new UnsupportedOperationException("Unable to open XDG display (" + backend
+                    + "); pass -Dglass.platform=headless for offscreen rendering", ex);
         }
     }
 

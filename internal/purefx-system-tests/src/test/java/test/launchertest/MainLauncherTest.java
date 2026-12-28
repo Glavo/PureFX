@@ -117,13 +117,12 @@ public final class MainLauncherTest {
                 test.util.Util.createApplicationLaunchCommand(
                         d.testAppName,
                         d.testPldrName,
-                        d.headless ? new String[] { "-Dglass.platform=xdg" } : null);
+                        null);
 
         final ProcessBuilder builder = new ProcessBuilder(cmd);
 
         if (d.headless) {
-            // Require desktop Glass without a display. Automatic selection would use headless Glass.
-            builder.environment().put("DISPLAY", "");
+            builder.environment().remove("DISPLAY");
             builder.environment().remove("WAYLAND_DISPLAY");
         }
         builder.redirectError(ProcessBuilder.Redirect.INHERIT);

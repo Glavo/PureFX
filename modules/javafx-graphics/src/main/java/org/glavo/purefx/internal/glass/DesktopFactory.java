@@ -22,7 +22,6 @@ package org.glavo.purefx.internal.glass;
 
 import com.sun.glass.ui.*;
 import com.sun.glass.ui.delegate.*;
-import com.sun.glass.ui.headless.HeadlessPlatformFactory;
 
 final class DesktopFactory extends PlatformFactory {
     private final String platform;
@@ -53,8 +52,6 @@ final class DesktopFactory extends PlatformFactory {
 
     @Override
     public ClipboardDelegate createClipboardDelegate() {
-        return name -> DesktopApplication.current().host() == null
-                ? new HeadlessPlatformFactory().createClipboardDelegate().createClipboard(name)
-                : new DesktopClipboard(name);
+        return DesktopClipboard::new;
     }
 }
