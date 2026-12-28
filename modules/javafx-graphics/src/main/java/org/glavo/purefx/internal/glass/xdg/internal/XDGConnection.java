@@ -22,6 +22,7 @@ package org.glavo.purefx.internal.glass.xdg.internal;
 
 import org.glavo.purefx.internal.glass.spi.surface.NativeHandleCapability;
 import org.glavo.purefx.internal.glass.spi.surface.NativeSurfaceKind;
+import org.glavo.purefx.internal.glass.xdg.internal.wayland.WaylandProtocolDefs;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
@@ -44,18 +45,23 @@ public final class XDGConnection implements NativeHandleCapability, AutoCloseabl
         final XDGCall api;
         final MemorySegment pointer;
         final int screen;
+        final WaylandProtocolDefs protocol;
         boolean glass, renderer;
 
         Display(NativeSurfaceKind kind) {
             this.kind = kind;
             try {
                 if (kind == WAYLAND_SURFACE) {
+                    // Queued events still reference wl_message signatures during wl_display_disconnect,
+                    // even when Glass has destroyed its proxies and only the renderer remains.
+                    protocol = new WaylandProtocolDefs(arena);
                     api = XDGCall.loadAny(arena, List.of("libwayland-client.so.0", "libwayland-client.so"),
                             Map.of("wl_display_connect", "pp", "wl_display_disconnect", "vp"));
                     pointer = api.p("wl_display_connect", NULL);
                     if (pointer.address() == 0) throw new IllegalStateException("Cannot connect to Wayland");
                     screen = 0;
                 } else if (kind == XCB_WINDOW) {
+                    protocol = null;
                     api = XDGCall.loadAny(arena, List.of("libxcb.so.1", "libxcb.so"),
                             Map.of("xcb_connect", "ppp", "xcb_disconnect", "vp", "xcb_connection_has_error", "ip"));
                     var index = arena.allocate(JAVA_INT);
@@ -106,6 +112,10 @@ public final class XDGConnection implements NativeHandleCapability, AutoCloseabl
     }
 
     public MemorySegment pointer() { return display.pointer; }
+    public WaylandProtocolDefs waylandProtocol() {
+        if (display.protocol == null) throw new IllegalStateException("Not a Wayland display");
+        return display.protocol;
+    }
     public int screen() { return display.screen; }
     @Override public long nativeHandle() { return 0; }
     @Override public long nativeDisplayHandle() { return display.pointer.address(); }

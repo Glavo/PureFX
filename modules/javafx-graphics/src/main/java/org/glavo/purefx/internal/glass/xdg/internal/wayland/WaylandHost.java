@@ -82,7 +82,7 @@ public final class WaylandHost implements XDGDisplay {
     /// Transfer workers joined before unloading libc.
     final ExecutorService transfers = Executors.newVirtualThreadPerTaskExecutor();
     /// Object descriptors.
-    private final WaylandProtocolDefs defs = new WaylandProtocolDefs(arena);
+    private final WaylandProtocolDefs defs;
     /// Shared dispatcher stub.
     private final MemorySegment stub;
     private final XDGConnection lease;
@@ -122,6 +122,7 @@ public final class WaylandHost implements XDGDisplay {
             lease = XDGConnection.acquire(NativeSurfaceKind.WAYLAND_SURFACE, false);
             connected = lease.pointer();
             display = connected;
+            defs = lease.waylandProtocol();
             versions.put(display.address(), 1);
             var registry = create(display, 1, "wl_registry");
             listen(registry, (op, args) -> {

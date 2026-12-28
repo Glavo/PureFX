@@ -19,9 +19,10 @@ bash gradlew :purefx-system-tests:robotTest -Ppurefx.robot.test=true
 
 The 385 upstream Java sources under `src/test/java` include 295 retained
 files, 21 with WebView, media or JSObject dependencies and 69 tied to
-retired native backends. Two local files add the extended header bar test
-and Robot capability checks. Including the 94 application sources, the
-system project builds 391 Java source files. The native exclusions comprise
+retired native backends. Four local files cover extended header bars,
+Robot capabilities, popup windows and Wayland connection shutdown.
+Including the 94 application sources, the system project builds 393 Java
+source files. The native exclusions comprise
 64 Monocle sources, three GTK version probes, MacPasteboardTest and
 WinTextRangeProviderTest.
 
@@ -272,10 +273,14 @@ resolved the remaining focus failure. A launcher child lost access to its
 classes during a concurrent rebuild and timed out. Isolated work trees
 fixed this. Interrupted launcher tests now terminate their own child JVMs.
 
-DestroyWindowTest failed once on Wayland Vulkan at its first isShowing
-assertion. The test releases the startup latch on WINDOW_SHOWN and schedules
-the close independently of the first assertion. All three isolated runs
-passed unchanged. The initial failure is consistent with a scheduling race.
+DestroyWindowTest intermittently checked isShowing after the owner had
+already closed. It now waits for the dialog to appear, then checks the
+owner and closes it in one FX callback.
+
+On Wayland, a renderer can keep the display connected after Glass closes.
+Queued events still reference protocol tables during wl_display_disconnect.
+WaylandConnectionTest checks that the tables remain live until the last
+display lease closes.
 
 MaximizeUndecorated also exposed an asynchronous Wayland error during
 teardown. After acknowledging a 1400 by 868 configure, the software
