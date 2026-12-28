@@ -66,7 +66,7 @@ final class DesktopView extends View {
         if (pointerInside && owner != null && !isClosed()) {
             pointerInside = false;
             notifyMouse(MouseEvent.EXIT, MouseEvent.BUTTON_NONE, mouseX, mouseY,
-                    owner.getX() + owner.clientX() + mouseX, owner.getY() + owner.clientY() + mouseY,
+                    owner.inputOriginX() + mouseX, owner.inputOriginY() + mouseY,
                     0, false, false);
         }
         if (ime != null && owner.surface.lifecycleState() != SurfaceLifecycleState.CLOSED) {
@@ -174,7 +174,7 @@ final class DesktopView extends View {
     void pointer(HostPointerEvent event) {
         float scale = owner.getPlatformScaleX();
         int x = Math.round(event.logicalX() * scale), y = Math.round(event.logicalY() * scale);
-        int ax = owner.getX() + owner.clientX() + x, ay = owner.getY() + owner.clientY() + y;
+        int ax = owner.inputOriginX() + x, ay = owner.inputOriginY() + y;
         int previousButtons = buttons;
         buttons = event.buttonsMask();
         int mods = modifiers(event.modifiersMask(), buttons);
@@ -283,7 +283,7 @@ final class DesktopView extends View {
         app.dropData = e.data();
         float scale = owner.getPlatformScaleX();
         int x = Math.round(e.logicalX() * scale), y = Math.round(e.logicalY() * scale);
-        int ax = owner.getX() + owner.clientX() + x, ay = owner.getY() + owner.clientY() + y;
+        int ax = owner.inputOriginX() + x, ay = owner.inputOriginY() + y;
         int preferred = (e.modifiersMask() & 1) != 0 ? Clipboard.ACTION_MOVE : Clipboard.ACTION_COPY;
         int result = switch (e.action()) {
             case ENTER -> notifyDragEnter(x, y, ax, ay, preferred);

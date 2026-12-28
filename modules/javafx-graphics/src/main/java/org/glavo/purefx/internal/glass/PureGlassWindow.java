@@ -193,6 +193,20 @@ public final class PureGlassWindow extends Window implements SurfaceEventListene
     int clientX() { return left; }
     int clientY() { return top; }
 
+    // Glass stores window positions in screen pixels, but Quantum interprets
+    // absolute input coordinates using the window scale, which can be fractional.
+    int inputOriginX() {
+        var screen = getScreen();
+        return screen.getPlatformX() + Math.round((getX() - screen.getPlatformX())
+                * (getPlatformScaleX() / screen.getPlatformScaleX())) + left;
+    }
+
+    int inputOriginY() {
+        var screen = getScreen();
+        return screen.getPlatformY() + Math.round((getY() - screen.getPlatformY())
+                * (getPlatformScaleY() / screen.getPlatformScaleY())) + top;
+    }
+
     @Override protected void _setBounds(long ptr, int x, int y, boolean xSet, boolean ySet, int w, int h,
                                         int cw, int ch, float xGravity, float yGravity) {
         var metrics = surface.metrics();
@@ -202,8 +216,12 @@ public final class PureGlassWindow extends Window implements SurfaceEventListene
                 cw / scale + Math.max(0, frame.width() - metrics.logicalSize().width()) : frame.width();
         float height = h > 0 ? h / scale : ch > 0 ?
                 ch / scale + Math.max(0, frame.height() - metrics.logicalSize().height()) : frame.height();
-        float px = xSet ? getScreen().fromPlatformX(x) : frame.x() - xGravity * (width - frame.width());
-        float py = ySet ? getScreen().fromPlatformY(y) : frame.y() - yGravity * (height - frame.height());
+        // Invert Window.setBounds using the same scale it applied to the position.
+        var screen = getScreen();
+        float px = xSet ? screen.getX() + (x - screen.getPlatformX()) / scale
+                : frame.x() - xGravity * (width - frame.width());
+        float py = ySet ? screen.getY() + (y - screen.getPlatformY()) / getPlatformScaleY()
+                : frame.y() - yGravity * (height - frame.height());
         if (placement != null && width > 0 && height > 0) placement.setScreenBounds(new Rect(px, py, width, height));
         updateGeometry(surface.metrics());
     }

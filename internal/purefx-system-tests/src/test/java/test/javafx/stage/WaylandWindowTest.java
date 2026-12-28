@@ -74,8 +74,8 @@ class WaylandWindowTest {
             assertEquals(2, windows.size());
             var owner = windows.stream().filter(w -> !w.isPopup()).findFirst().orElseThrow();
             var child = windows.stream().filter(Window::isPopup).findFirst().orElseThrow();
-            assertEquals(20, (child.getX() - owner.getX()) / owner.getPlatformScaleX(), 1);
-            assertEquals(20, (child.getY() - owner.getY()) / owner.getPlatformScaleY(), 1);
+            assertEquals(20, (child.getX() - owner.getX()) / owner.getScreen().getPlatformScaleX(), 1);
+            assertEquals(20, (child.getY() - owner.getY()) / owner.getScreen().getPlatformScaleY(), 1);
             assertTrue(windows.stream().allMatch(Window::isTransparentWindow));
 
             var next = new Popup();
@@ -86,6 +86,33 @@ class WaylandWindowTest {
             next.hide();
             assertEquals(1, Window.getWindowsClone().size());
             stage.hide();
+        });
+    }
+
+    @Test
+    void repositionsPopupAtFractionalScale() {
+        Util.runAndWait(() -> {
+            String previous = System.setProperty("glass.gtk.uiScale", "1.5");
+            var owner = new Stage(StageStyle.UNDECORATED);
+            try {
+                owner.setScene(new Scene(new Group(), 320, 200));
+                owner.setX(120);
+                owner.setY(90);
+                owner.show();
+                var popup = new Popup();
+                popup.getContent().add(new Rectangle(40, 30));
+                popup.show(owner, owner.getX(), owner.getY());
+
+                var child = Window.getWindowsClone().stream().filter(Window::isPopup).findFirst().orElseThrow();
+                child.setBounds((float) owner.getX() + 130, (float) owner.getY() + 30,
+                        true, true, -1, -1, -1, -1, 0, 0);
+                assertEquals(owner.getX() + 130, child.getScreen().fromPlatformX(child.getX()), 1);
+                assertEquals(owner.getY() + 30, child.getScreen().fromPlatformY(child.getY()), 1);
+            } finally {
+                owner.hide();
+                if (previous == null) System.clearProperty("glass.gtk.uiScale");
+                else System.setProperty("glass.gtk.uiScale", previous);
+            }
         });
     }
 

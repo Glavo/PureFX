@@ -41,8 +41,8 @@ final class DesktopPopup implements WindowSurface, WindowPlacementCapability {
 
     private PopupAnchor anchor() {
         var screen = owner.getScreen();
-        float x = bounds.x() - screen.fromPlatformX(owner.getX() + owner.clientX());
-        float y = bounds.y() - screen.fromPlatformY(owner.getY() + owner.clientY());
+        float x = bounds.x() - screen.fromPlatformX(owner.getX()) - owner.clientX() / owner.getPlatformScaleX();
+        float y = bounds.y() - screen.fromPlatformY(owner.getY()) - owner.clientY() / owner.getPlatformScaleY();
         return new PopupAnchor(new Rect(x, y - 1, 1, 1), new Point(0, 0), PopupFlipRule.NONE);
     }
 
