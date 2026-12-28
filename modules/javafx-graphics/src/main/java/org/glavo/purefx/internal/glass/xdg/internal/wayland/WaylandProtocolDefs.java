@@ -107,6 +107,11 @@ public final class WaylandProtocolDefs {
                 "destroy: get_activation_token:n:xdg_activation_token_v1 activate:so:wl_surface", "");
         define("xdg_activation_token_v1", 1,
                 "set_serial:uo:wl_seat set_app_id:s set_surface:o:wl_surface commit: destroy:", "done:s");
+        define("xdg_toplevel_icon_manager_v1", 1,
+                "destroy: create_icon:n:xdg_toplevel_icon_v1 set_icon:o?o:xdg_toplevel:xdg_toplevel_icon_v1",
+                "icon_size:i done:");
+        define("xdg_toplevel_icon_v1", 1,
+                "destroy: set_name:s add_buffer:oi:wl_buffer", "");
         define("xdg_wm_base", 7,
                 "destroy: create_positioner:n:xdg_positioner get_xdg_surface:no:xdg_surface:wl_surface pong:u",
                 "ping:u");

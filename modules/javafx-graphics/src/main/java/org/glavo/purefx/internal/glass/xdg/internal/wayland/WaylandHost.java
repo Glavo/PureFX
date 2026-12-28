@@ -160,7 +160,7 @@ public final class WaylandHost implements XDGDisplay {
     private void bind(MemorySegment registry, int id, String name, int available) {
         int max = switch (name) {
             case "wl_compositor" -> 6;
-            case "wl_subcompositor" -> 1;
+            case "wl_subcompositor", "xdg_toplevel_icon_manager_v1" -> 1;
             case "wl_seat" -> 7;
             case "xdg_wm_base", "wl_data_device_manager" -> 3;
             case "wl_output" -> 4;
@@ -193,6 +193,8 @@ public final class WaylandHost implements XDGDisplay {
             globals.put(name, proxy);
             if (name.equals("ext_background_effect_manager_v1"))
                 listen(proxy, (op, a) -> blurAvailable = (number(a, 0) & 1) != 0);
+            // Glass provides one raster size regardless of the compositor's preferred sizes.
+            if (name.equals("xdg_toplevel_icon_manager_v1")) listen(proxy, (op, a) -> {});
             if (name.equals("xdg_wm_base")) listen(proxy, (op, a) -> request(proxy, 3, number(a, 0)));
         }
     }

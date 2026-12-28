@@ -25,6 +25,7 @@ import org.glavo.purefx.internal.glass.base.geometry.*;
 import org.glavo.purefx.internal.glass.xdg.internal.*;
 import org.glavo.purefx.internal.glass.spi.host.WindowDescriptor;
 import org.glavo.purefx.internal.glass.spi.surface.*;
+import org.glavo.purefx.internal.glass.spi.tray.TrayIconImage;
 import java.lang.foreign.*;
 import java.util.*;
 import org.jetbrains.annotations.NotNullByDefault;
@@ -247,6 +248,33 @@ final class WaylandWindowSurface extends WaylandSurface implements WindowSurface
 
     /// Sets the UTF-8 window label.
     @Override public void setTitle(String title) { host.request(role, 2, title); }
+
+    private boolean hasIcon;
+
+    @Override public void setWindowIcon(TrayIconImage image) {
+        var manager = host.global("xdg_toplevel_icon_manager_v1");
+        if (manager.address() == 0) return;
+        int size = Math.max(image.width(), image.height());
+        try (var buffer = new WaylandSHMBuffer(host, size, size, () -> {})) {
+            var icon = host.create(manager, 1, "xdg_toplevel_icon_v1");
+            try {
+                buffer.addIconBuffer(icon, image);
+                host.request(manager, 2, role, icon);
+                hasIcon = true;
+            } finally {
+                // The buffer must outlive the icon, which can be released after set_icon.
+                host.destroy(icon, 0);
+            }
+        }
+        if (configured) host.request(surface, 6);
+    }
+
+    @Override public void clearWindowIcon() {
+        if (!hasIcon) return;
+        host.request(host.global("xdg_toplevel_icon_manager_v1"), 2, role, NULL);
+        hasIcon = false;
+        if (configured) host.request(surface, 6);
+    }
 
     /// A null buffer unmaps the role until a new configure.
     @Override public void setVisible(boolean show) {

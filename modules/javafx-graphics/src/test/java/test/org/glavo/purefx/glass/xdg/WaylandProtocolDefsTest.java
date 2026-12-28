@@ -113,6 +113,17 @@ final class WaylandProtocolDefsTest {
                     }
                 }
             }
+            var iconManager = defs.address("xdg_toplevel_icon_manager_v1");
+            var setIcon = iconManager.get(ADDRESS, 16).reinterpret(72).asSlice(48, 24);
+            assertEquals("set_icon", string(setIcon, 0));
+            assertEquals("o?o", string(setIcon, 8));
+            var icon = defs.address("xdg_toplevel_icon_v1");
+            var addBuffer = icon.get(ADDRESS, 16).reinterpret(72).asSlice(48, 24);
+            assertEquals("add_buffer", string(addBuffer, 0));
+            assertEquals("oi", string(addBuffer, 8));
+            assertEquals(defs.address("wl_buffer").address(),
+                    addBuffer.get(ADDRESS, 16).reinterpret(8).get(ADDRESS, 0).address());
+
             var xdg = defs.address("xdg_surface");
             assertEquals(5, xdg.get(JAVA_INT, 12));
             assertEquals(1, xdg.get(JAVA_INT, 24));

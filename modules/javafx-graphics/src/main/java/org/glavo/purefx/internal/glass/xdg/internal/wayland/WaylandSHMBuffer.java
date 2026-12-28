@@ -23,6 +23,7 @@ package org.glavo.purefx.internal.glass.xdg.internal.wayland;
 import org.glavo.purefx.internal.glass.base.geometry.*;
 import org.glavo.purefx.internal.glass.xdg.internal.*;
 import org.glavo.purefx.internal.glass.spi.surface.*;
+import org.glavo.purefx.internal.glass.spi.tray.TrayIconImage;
 import java.lang.foreign.*;
 import java.util.*;
 import org.jetbrains.annotations.NotNullByDefault;
@@ -30,7 +31,7 @@ import org.jetbrains.annotations.NotNullByDefault;
 import static java.lang.foreign.MemorySegment.NULL;
 import static java.lang.foreign.ValueLayout.*;
 
-/// One mmap-backed XRGB8888 slot. The compositor retains its own file reference.
+/// One mmap-backed ARGB8888 slot. The compositor retains its own file reference.
 @SuppressWarnings("restricted")
 @NotNullByDefault
 final class WaylandSHMBuffer implements AutoCloseable {
@@ -98,6 +99,25 @@ final class WaylandSHMBuffer implements AutoCloseable {
             }
             return fd;
         }
+    }
+
+    /// Adds a square, immutable ARGB8888 image to a toplevel icon.
+    void addIconBuffer(MemorySegment icon, TrayIconImage image) {
+        byte[] rgba = image.rgba8Pixels();
+        int left = (width - image.width()) / 2;
+        int top = (height - image.height()) / 2;
+        int offset = 0;
+        for (int y = 0; y < image.height(); y++) {
+            long index = (long) (top + y) * width + left;
+            for (int x = 0; x < image.width(); x++, offset += 4) {
+                int a = rgba[offset + 3] & 255;
+                int r = ((rgba[offset] & 255) * a + 127) / 255;
+                int g = ((rgba[offset + 1] & 255) * a + 127) / 255;
+                int b = ((rgba[offset + 2] & 255) * a + 127) / 255;
+                mapping.setAtIndex(JAVA_INT, index + x, a << 24 | r << 16 | g << 8 | b);
+            }
+        }
+        host.request(icon, 2, buffer, 1);
     }
 
     /// Refreshes only the pixels missing from this free slot.

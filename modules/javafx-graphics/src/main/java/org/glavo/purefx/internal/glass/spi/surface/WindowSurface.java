@@ -34,6 +34,9 @@ public interface WindowSurface extends Surface {
     /// Sets the taskbar or application icon where supported. Some hosts share it across all windows.
     default void setWindowIcon(TrayIconImage image) {}
 
+    /// Restores the default application icon where supported.
+    default void clearWindowIcon() {}
+
     /// Requests visibility or hiding.
     void setVisible(boolean visible);
 

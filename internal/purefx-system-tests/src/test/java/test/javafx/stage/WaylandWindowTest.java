@@ -25,6 +25,7 @@ import javafx.application.ConditionalFeature;
 import javafx.application.Platform;
 import javafx.scene.Group;
 import javafx.scene.Scene;
+import javafx.scene.image.WritableImage;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Rectangle;
 import javafx.stage.Popup;
@@ -85,6 +86,21 @@ class WaylandWindowTest {
             next.hide();
             assertEquals(1, Window.getWindowsClone().size());
             stage.hide();
+        });
+    }
+
+    @Test
+    void updatesAndClearsWindowIcon() {
+        Util.runAndWait(() -> {
+            var window = new Stage(StageStyle.UNDECORATED);
+            window.setScene(new Scene(new Group(), 160, 120));
+            var icon = new WritableImage(32, 32);
+            icon.getPixelWriter().setColor(0, 0, Color.color(1, 0, 0, 0.5));
+            window.getIcons().add(icon);
+            window.show();
+            window.getIcons().setAll(new WritableImage(64, 64));
+            window.getIcons().clear();
+            window.hide();
         });
     }
 

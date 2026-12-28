@@ -299,7 +299,10 @@ public final class PureGlassWindow extends Window implements SurfaceEventListene
     @Override protected boolean _setMenubar(long ptr, long id) { return false; }
     @Override protected boolean _setBackground(long ptr, float r, float g, float b) { return false; }
     @Override protected void _setIcon(long ptr, Pixels pixels) {
-        if (pixels == null) return;
+        if (pixels == null) {
+            surface.clearWindowIcon();
+            return;
+        }
         var rgba = DesktopClipboard.straightPixels(pixels, true);
         surface.setWindowIcon(new TrayIconImage(pixels.getWidth(), pixels.getHeight(), rgba));
     }
