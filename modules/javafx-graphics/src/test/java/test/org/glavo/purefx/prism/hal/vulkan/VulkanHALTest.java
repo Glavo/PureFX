@@ -119,4 +119,24 @@ class VulkanHALTest {
             }
         }
     }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "PUREFX_TEST_VK", matches = "true")
+    void sequentialDevicesShareStaticHoldersWithoutStatePollution() {
+        int[] expected = {0xffff0000, 0xff00ff00};
+        for (int pass = 0; pass < 2; pass++) {
+            try (var device = HALProvider.open("vk", null);
+                    var target = device.createTexture(BGRA8, 4, 4, true, 1)) {
+                var encoder = device.encoder();
+                encoder.beginRenderPass(target, false);
+                encoder.clear(pass == 0 ? 1 : 0, pass == 1 ? 1 : 0, 0, 1, false);
+                encoder.endRenderPass();
+                var pixels = ByteBuffer.allocate(4 * 16).order(ByteOrder.LITTLE_ENDIAN);
+                encoder.readback(target, 0, 0, 4, 4, pixels, 16);
+                for (int i = 0; i < 16; i++) {
+                    assertEquals(expected[pass], pixels.getInt(i * 4));
+                }
+            }
+        }
+    }
 }

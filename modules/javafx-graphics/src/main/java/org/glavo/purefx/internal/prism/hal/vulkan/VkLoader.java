@@ -111,20 +111,35 @@ final class VkLoader implements AutoCloseable {
         }
     }
 
-    /// Resolves each command through its owning dispatch scope.
-    private MethodHandle resolve(VkCall fn) {
-        MemorySegment address;
+    /// Resolves the raw native function pointer through its owning dispatch scope.
+    private MemorySegment resolveAddress(VkCall fn) {
         if (fn == GET_MODULE_HANDLE)
-            address = windows("kernel32.dll").find(fn.symbol).orElseThrow();
-        else {
-            boolean global = fn == CREATE_INSTANCE || fn == INSTANCE_EXTENSIONS || fn == LAYERS;
-            long pointer = call(fn.instanceLevel() ? INSTANCE_PROC : DEVICE_PROC,
-                    global ? 0L : fn.instanceLevel() ? instance : device, arena.allocateFrom(fn.symbol));
-            if (pointer == 0)
-                throw new UnsupportedOperationException(fn.symbol);
-            address = MemorySegment.ofAddress(pointer);
-        }
-        return Linker.nativeLinker().downcallHandle(address, fn.signature);
+            return windows("kernel32.dll").find(fn.symbol).orElseThrow();
+        boolean global = fn == CREATE_INSTANCE || fn == INSTANCE_EXTENSIONS || fn == LAYERS;
+        long pointer = call(fn.instanceLevel() ? INSTANCE_PROC : DEVICE_PROC,
+                global ? 0L : fn.instanceLevel() ? instance : device, arena.allocateFrom(fn.symbol));
+        if (pointer == 0)
+            throw new UnsupportedOperationException(fn.symbol);
+        return MemorySegment.ofAddress(pointer);
+    }
+
+    /// Caches each command's native function pointer once per loader.
+    private MemorySegment pointer(VkCall fn) {
+        int index = fn.ordinal();
+        var address = commandPointers[index];
+        if (address == null)
+            commandPointers[index] = address = resolveAddress(fn);
+        return address;
+    }
+
+    /// Binds a cold-path command handle using its cached native pointer.
+    private MethodHandle resolve(VkCall fn) {
+        return Linker.nativeLinker().downcallHandle(pointer(fn), fn.signature);
+    }
+
+    /// Creates an unbound downcall handle for a shared hot-path signature holder.
+    private static MethodHandle resolve(FunctionDescriptor signature) {
+        return Linker.nativeLinker().downcallHandle(signature);
     }
 
     /// Invokes a bound command, accepting raw handles or scoped native segments.
@@ -278,22 +293,96 @@ final class VkLoader implements AutoCloseable {
                 .asType(java.lang.invoke.MethodType.methodType(Object.class, Object[].class));
     }
 
-    /// Hot command pointers keep their exact native types.
-    private final MethodHandle[] commands = new MethodHandle[VkCall.values().length];
+    /// Cached native command pointers indexed by enum ordinal.
+    private final MemorySegment[] commandPointers = new MemorySegment[VkCall.values().length];
 
-    /// Resolves each command once per device.
-    private MethodHandle command(VkCall fn) {
-        int index = fn.ordinal();
-        var h = commands[index];
-        if (h == null)
-            commands[index] = h = resolve(fn);
-        return h;
+    /// Shared lazy `static final` unbound downcall holders so HotSpot C2 constant-folds `invokeExact`.
+    private static final class VkDowncall {
+        static final class IntP {
+            static final MethodHandle MH = resolve(END_COMMAND_BUFFER.signature);
+        }
+
+        static final class IntPP {
+            static final MethodHandle MH = resolve(BEGIN_COMMAND_BUFFER.signature);
+        }
+
+        static final class IntPIPP {
+            static final MethodHandle MH = resolve(QUEUE_SUBMIT.signature);
+        }
+
+        static final class IntPPLPPP {
+            static final MethodHandle MH = resolve(ACQUIRE_NEXT_IMAGE.signature);
+        }
+
+        static final class IntPPLLIP {
+            static final MethodHandle MH = resolve(MAP_MEMORY.signature);
+        }
+
+        static final class VoidP {
+            static final MethodHandle MH = resolve(CMD_END_RENDER_PASS.signature);
+        }
+
+        static final class VoidPP {
+            static final MethodHandle MH = resolve(UNMAP_MEMORY.signature);
+        }
+
+        static final class VoidPPI {
+            static final MethodHandle MH = resolve(CMD_BEGIN_RENDER_PASS.signature);
+        }
+
+        static final class VoidPIP {
+            static final MethodHandle MH = resolve(CMD_BIND_PIPELINE.signature);
+        }
+
+        static final class VoidPIIP {
+            static final MethodHandle MH = resolve(CMD_SET_VIEWPORT.signature);
+        }
+
+        static final class VoidPIIPP {
+            static final MethodHandle MH = resolve(CMD_BIND_VERTEX_BUFFERS.signature);
+        }
+
+        static final class VoidPIIII {
+            static final MethodHandle MH = resolve(CMD_DRAW.signature);
+        }
+
+        static final class VoidPIIIII {
+            static final MethodHandle MH = resolve(CMD_DRAW_INDEXED.signature);
+        }
+
+        static final class VoidPPLI {
+            static final MethodHandle MH = resolve(CMD_BIND_INDEX_BUFFER.signature);
+        }
+
+        static final class VoidPIPIP {
+            static final MethodHandle MH = resolve(UPDATE_DESCRIPTOR_SETS.signature);
+        }
+
+        static final class VoidPPPIIP {
+            static final MethodHandle MH = resolve(UPLOAD.signature);
+        }
+
+        static final class VoidPPIPIP {
+            static final MethodHandle MH = resolve(READ.signature);
+        }
+
+        static final class VoidPPIPIIP {
+            static final MethodHandle MH = resolve(COPY.signature);
+        }
+
+        static final class VoidPIPIIPIP {
+            static final MethodHandle MH = resolve(CMD_BIND_DESCRIPTOR_SETS.signature);
+        }
+
+        static final class VoidPIIIIPIPIP {
+            static final MethodHandle MH = resolve(BARRIER.signature);
+        }
     }
 
     /// Typed vkEndCommandBuffer dispatch.
     int endCommandBuffer(long a0) {
         try {
-            return (int) command(END_COMMAND_BUFFER).invokeExact(MemorySegment.ofAddress(a0));
+            return (int) VkDowncall.IntP.MH.invokeExact(pointer(END_COMMAND_BUFFER), MemorySegment.ofAddress(a0));
         } catch (Throwable failure) {
             throw new IllegalStateException(END_COMMAND_BUFFER.symbol, failure);
         }
@@ -302,7 +391,7 @@ final class VkLoader implements AutoCloseable {
     /// Typed vkQueueSubmit dispatch.
     int queueSubmit(long a0, int a1, MemorySegment a2, long a3) {
         try {
-            return (int) command(QUEUE_SUBMIT).invokeExact(MemorySegment.ofAddress(a0), a1, a2,
+            return (int) VkDowncall.IntPIPP.MH.invokeExact(pointer(QUEUE_SUBMIT), MemorySegment.ofAddress(a0), a1, a2,
                     MemorySegment.ofAddress(a3));
         } catch (Throwable failure) {
             throw new IllegalStateException(QUEUE_SUBMIT.symbol, failure);
@@ -313,8 +402,8 @@ final class VkLoader implements AutoCloseable {
     void cmdPipelineBarrier(long a0, int a1, int a2, int a3, int a4, long a5, int a6, long a7, int a8,
             MemorySegment a9) {
         try {
-            command(BARRIER).invokeExact(MemorySegment.ofAddress(a0), a1, a2, a3, a4, MemorySegment.ofAddress(a5), a6,
-                    MemorySegment.ofAddress(a7), a8, a9);
+            VkDowncall.VoidPIIIIPIPIP.MH.invokeExact(pointer(BARRIER), MemorySegment.ofAddress(a0), a1, a2, a3, a4,
+                    MemorySegment.ofAddress(a5), a6, MemorySegment.ofAddress(a7), a8, a9);
         } catch (Throwable failure) {
             throw new IllegalStateException(BARRIER.symbol, failure);
         }
@@ -323,8 +412,8 @@ final class VkLoader implements AutoCloseable {
     /// Typed vkCmdCopyBufferToImage dispatch.
     void cmdCopyBufferToImage(long a0, long a1, long a2, int a3, int a4, MemorySegment a5) {
         try {
-            command(UPLOAD).invokeExact(MemorySegment.ofAddress(a0), MemorySegment.ofAddress(a1),
-                    MemorySegment.ofAddress(a2), a3, a4, a5);
+            VkDowncall.VoidPPPIIP.MH.invokeExact(pointer(UPLOAD), MemorySegment.ofAddress(a0),
+                    MemorySegment.ofAddress(a1), MemorySegment.ofAddress(a2), a3, a4, a5);
         } catch (Throwable failure) {
             throw new IllegalStateException(UPLOAD.symbol, failure);
         }
@@ -333,8 +422,8 @@ final class VkLoader implements AutoCloseable {
     /// Typed vkCmdCopyImageToBuffer dispatch.
     void cmdCopyImageToBuffer(long a0, long a1, int a2, long a3, int a4, MemorySegment a5) {
         try {
-            command(READ).invokeExact(MemorySegment.ofAddress(a0), MemorySegment.ofAddress(a1), a2,
-                    MemorySegment.ofAddress(a3), a4, a5);
+            VkDowncall.VoidPPIPIP.MH.invokeExact(pointer(READ), MemorySegment.ofAddress(a0),
+                    MemorySegment.ofAddress(a1), a2, MemorySegment.ofAddress(a3), a4, a5);
         } catch (Throwable failure) {
             throw new IllegalStateException(READ.symbol, failure);
         }
@@ -343,8 +432,8 @@ final class VkLoader implements AutoCloseable {
     /// Typed vkCmdCopyImage dispatch.
     void cmdCopyImage(long a0, long a1, int a2, long a3, int a4, int a5, MemorySegment a6) {
         try {
-            command(COPY).invokeExact(MemorySegment.ofAddress(a0), MemorySegment.ofAddress(a1), a2,
-                    MemorySegment.ofAddress(a3), a4, a5, a6);
+            VkDowncall.VoidPPIPIIP.MH.invokeExact(pointer(COPY), MemorySegment.ofAddress(a0),
+                    MemorySegment.ofAddress(a1), a2, MemorySegment.ofAddress(a3), a4, a5, a6);
         } catch (Throwable failure) {
             throw new IllegalStateException(COPY.symbol, failure);
         }
@@ -353,8 +442,9 @@ final class VkLoader implements AutoCloseable {
     /// Typed vkAcquireNextImageKHR dispatch.
     int acquireNextImageKHR(long a0, long a1, long a2, long a3, long a4, MemorySegment a5) {
         try {
-            return (int) command(ACQUIRE_NEXT_IMAGE).invokeExact(MemorySegment.ofAddress(a0),
-                    MemorySegment.ofAddress(a1), a2, MemorySegment.ofAddress(a3), MemorySegment.ofAddress(a4), a5);
+            return (int) VkDowncall.IntPPLPPP.MH.invokeExact(pointer(ACQUIRE_NEXT_IMAGE),
+                    MemorySegment.ofAddress(a0), MemorySegment.ofAddress(a1), a2,
+                    MemorySegment.ofAddress(a3), MemorySegment.ofAddress(a4), a5);
         } catch (Throwable failure) {
             throw new IllegalStateException(ACQUIRE_NEXT_IMAGE.symbol, failure);
         }
@@ -363,7 +453,7 @@ final class VkLoader implements AutoCloseable {
     /// Typed vkQueuePresentKHR dispatch.
     int queuePresentKHR(long a0, MemorySegment a1) {
         try {
-            return (int) command(QUEUE_PRESENT).invokeExact(MemorySegment.ofAddress(a0), a1);
+            return (int) VkDowncall.IntPP.MH.invokeExact(pointer(QUEUE_PRESENT), MemorySegment.ofAddress(a0), a1);
         } catch (Throwable failure) {
             throw new IllegalStateException(QUEUE_PRESENT.symbol, failure);
         }
@@ -372,8 +462,8 @@ final class VkLoader implements AutoCloseable {
     /// Typed vkMapMemory dispatch.
     int mapMemory(long a0, long a1, long a2, long a3, int a4, MemorySegment a5) {
         try {
-            return (int) command(MAP_MEMORY).invokeExact(MemorySegment.ofAddress(a0), MemorySegment.ofAddress(a1), a2,
-                    a3, a4, a5);
+            return (int) VkDowncall.IntPPLLIP.MH.invokeExact(pointer(MAP_MEMORY), MemorySegment.ofAddress(a0),
+                    MemorySegment.ofAddress(a1), a2, a3, a4, a5);
         } catch (Throwable failure) {
             throw new IllegalStateException(MAP_MEMORY.symbol, failure);
         }
@@ -382,7 +472,8 @@ final class VkLoader implements AutoCloseable {
     /// Typed vkUnmapMemory dispatch.
     void unmapMemory(long a0, long a1) {
         try {
-            command(UNMAP_MEMORY).invokeExact(MemorySegment.ofAddress(a0), MemorySegment.ofAddress(a1));
+            VkDowncall.VoidPP.MH.invokeExact(pointer(UNMAP_MEMORY), MemorySegment.ofAddress(a0),
+                    MemorySegment.ofAddress(a1));
         } catch (Throwable failure) {
             throw new IllegalStateException(UNMAP_MEMORY.symbol, failure);
         }
@@ -391,7 +482,8 @@ final class VkLoader implements AutoCloseable {
     /// Typed vkBeginCommandBuffer dispatch.
     int beginCommandBuffer(long a0, MemorySegment a1) {
         try {
-            return (int) command(BEGIN_COMMAND_BUFFER).invokeExact(MemorySegment.ofAddress(a0), a1);
+            return (int) VkDowncall.IntPP.MH.invokeExact(pointer(BEGIN_COMMAND_BUFFER),
+                    MemorySegment.ofAddress(a0), a1);
         } catch (Throwable failure) {
             throw new IllegalStateException(BEGIN_COMMAND_BUFFER.symbol, failure);
         }
@@ -400,8 +492,8 @@ final class VkLoader implements AutoCloseable {
     /// Typed vkUpdateDescriptorSets dispatch.
     void updateDescriptorSets(long a0, int a1, MemorySegment a2, int a3, long a4) {
         try {
-            command(UPDATE_DESCRIPTOR_SETS).invokeExact(MemorySegment.ofAddress(a0), a1, a2, a3,
-                    MemorySegment.ofAddress(a4));
+            VkDowncall.VoidPIPIP.MH.invokeExact(pointer(UPDATE_DESCRIPTOR_SETS), MemorySegment.ofAddress(a0), a1, a2,
+                    a3, MemorySegment.ofAddress(a4));
         } catch (Throwable failure) {
             throw new IllegalStateException(UPDATE_DESCRIPTOR_SETS.symbol, failure);
         }
@@ -410,7 +502,7 @@ final class VkLoader implements AutoCloseable {
     /// Typed vkCmdBeginRenderPass dispatch.
     void cmdBeginRenderPass(long a0, MemorySegment a1, int a2) {
         try {
-            command(CMD_BEGIN_RENDER_PASS).invokeExact(MemorySegment.ofAddress(a0), a1, a2);
+            VkDowncall.VoidPPI.MH.invokeExact(pointer(CMD_BEGIN_RENDER_PASS), MemorySegment.ofAddress(a0), a1, a2);
         } catch (Throwable failure) {
             throw new IllegalStateException(CMD_BEGIN_RENDER_PASS.symbol, failure);
         }
@@ -419,7 +511,7 @@ final class VkLoader implements AutoCloseable {
     /// Typed vkCmdEndRenderPass dispatch.
     void cmdEndRenderPass(long a0) {
         try {
-            command(CMD_END_RENDER_PASS).invokeExact(MemorySegment.ofAddress(a0));
+            VkDowncall.VoidP.MH.invokeExact(pointer(CMD_END_RENDER_PASS), MemorySegment.ofAddress(a0));
         } catch (Throwable failure) {
             throw new IllegalStateException(CMD_END_RENDER_PASS.symbol, failure);
         }
@@ -428,7 +520,7 @@ final class VkLoader implements AutoCloseable {
     /// Typed vkCmdSetViewport dispatch.
     void cmdSetViewport(long a0, int a1, int a2, MemorySegment a3) {
         try {
-            command(CMD_SET_VIEWPORT).invokeExact(MemorySegment.ofAddress(a0), a1, a2, a3);
+            VkDowncall.VoidPIIP.MH.invokeExact(pointer(CMD_SET_VIEWPORT), MemorySegment.ofAddress(a0), a1, a2, a3);
         } catch (Throwable failure) {
             throw new IllegalStateException(CMD_SET_VIEWPORT.symbol, failure);
         }
@@ -437,7 +529,7 @@ final class VkLoader implements AutoCloseable {
     /// Typed vkCmdSetScissor dispatch.
     void cmdSetScissor(long a0, int a1, int a2, MemorySegment a3) {
         try {
-            command(CMD_SET_SCISSOR).invokeExact(MemorySegment.ofAddress(a0), a1, a2, a3);
+            VkDowncall.VoidPIIP.MH.invokeExact(pointer(CMD_SET_SCISSOR), MemorySegment.ofAddress(a0), a1, a2, a3);
         } catch (Throwable failure) {
             throw new IllegalStateException(CMD_SET_SCISSOR.symbol, failure);
         }
@@ -446,7 +538,8 @@ final class VkLoader implements AutoCloseable {
     /// Typed vkCmdBindPipeline dispatch.
     void cmdBindPipeline(long a0, int a1, long a2) {
         try {
-            command(CMD_BIND_PIPELINE).invokeExact(MemorySegment.ofAddress(a0), a1, MemorySegment.ofAddress(a2));
+            VkDowncall.VoidPIP.MH.invokeExact(pointer(CMD_BIND_PIPELINE), MemorySegment.ofAddress(a0), a1,
+                    MemorySegment.ofAddress(a2));
         } catch (Throwable failure) {
             throw new IllegalStateException(CMD_BIND_PIPELINE.symbol, failure);
         }
@@ -455,8 +548,8 @@ final class VkLoader implements AutoCloseable {
     /// Typed vkCmdBindDescriptorSets dispatch.
     void cmdBindDescriptorSets(long a0, int a1, long a2, int a3, int a4, MemorySegment a5, int a6, MemorySegment a7) {
         try {
-            command(CMD_BIND_DESCRIPTOR_SETS).invokeExact(MemorySegment.ofAddress(a0), a1, MemorySegment.ofAddress(a2),
-                    a3, a4, a5, a6, a7);
+            VkDowncall.VoidPIPIIPIP.MH.invokeExact(pointer(CMD_BIND_DESCRIPTOR_SETS), MemorySegment.ofAddress(a0), a1,
+                    MemorySegment.ofAddress(a2), a3, a4, a5, a6, a7);
         } catch (Throwable failure) {
             throw new IllegalStateException(CMD_BIND_DESCRIPTOR_SETS.symbol, failure);
         }
@@ -465,7 +558,8 @@ final class VkLoader implements AutoCloseable {
     /// Typed vkCmdBindVertexBuffers dispatch.
     void cmdBindVertexBuffers(long a0, int a1, int a2, MemorySegment a3, MemorySegment a4) {
         try {
-            command(CMD_BIND_VERTEX_BUFFERS).invokeExact(MemorySegment.ofAddress(a0), a1, a2, a3, a4);
+            VkDowncall.VoidPIIPP.MH.invokeExact(pointer(CMD_BIND_VERTEX_BUFFERS), MemorySegment.ofAddress(a0), a1, a2,
+                    a3, a4);
         } catch (Throwable failure) {
             throw new IllegalStateException(CMD_BIND_VERTEX_BUFFERS.symbol, failure);
         }
@@ -474,7 +568,7 @@ final class VkLoader implements AutoCloseable {
     /// Typed vkCmdDraw dispatch.
     void cmdDraw(long a0, int a1, int a2, int a3, int a4) {
         try {
-            command(CMD_DRAW).invokeExact(MemorySegment.ofAddress(a0), a1, a2, a3, a4);
+            VkDowncall.VoidPIIII.MH.invokeExact(pointer(CMD_DRAW), MemorySegment.ofAddress(a0), a1, a2, a3, a4);
         } catch (Throwable failure) {
             throw new IllegalStateException(CMD_DRAW.symbol, failure);
         }
@@ -483,8 +577,8 @@ final class VkLoader implements AutoCloseable {
     /// Typed vkCmdBindIndexBuffer dispatch.
     void cmdBindIndexBuffer(long a0, long a1, long a2, int a3) {
         try {
-            command(CMD_BIND_INDEX_BUFFER).invokeExact(
-                    MemorySegment.ofAddress(a0), MemorySegment.ofAddress(a1), a2, a3);
+            VkDowncall.VoidPPLI.MH.invokeExact(pointer(CMD_BIND_INDEX_BUFFER), MemorySegment.ofAddress(a0),
+                    MemorySegment.ofAddress(a1), a2, a3);
         } catch (Throwable failure) {
             throw new IllegalStateException(CMD_BIND_INDEX_BUFFER.symbol, failure);
         }
@@ -493,8 +587,8 @@ final class VkLoader implements AutoCloseable {
     /// Typed vkCmdDrawIndexed dispatch.
     void cmdDrawIndexed(long a0, int a1, int a2, int a3, int a4, int a5) {
         try {
-            command(CMD_DRAW_INDEXED).invokeExact(
-                    MemorySegment.ofAddress(a0), a1, a2, a3, a4, a5);
+            VkDowncall.VoidPIIIII.MH.invokeExact(pointer(CMD_DRAW_INDEXED), MemorySegment.ofAddress(a0), a1, a2, a3,
+                    a4, a5);
         } catch (Throwable failure) {
             throw new IllegalStateException(CMD_DRAW_INDEXED.symbol, failure);
         }
