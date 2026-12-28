@@ -34,17 +34,34 @@ public interface HALProvider {
     HALDevice createDevice(String name, NativeHandleCapability target);
 
     static HALDevice open(String name, NativeHandleCapability target) {
-        for (var provider : ServiceLoader.load(HALProvider.class)) {
-            if (provider.supports(name))
-                return provider.createDevice(name, target);
+        boolean serviceFirst = Boolean.getBoolean("purefx.hal.serviceProvidersFirst");
+        if (serviceFirst) {
+            var external = findExternal(name);
+            if (external != null)
+                return external.createDevice(name, target);
         }
-        HALProvider provider = switch (name) {
+        HALProvider builtin = switch (name) {
             case "gl", "gles" -> new GLGPUHALProvider();
             case "vk" -> new VulkanGPUHALProvider();
             case "d3d11" -> new D3D11GPUHALProvider();
             case "mtl" -> new MetalGPUHALProvider();
-            default -> throw new UnsupportedOperationException("No GPU provider for " + name);
+            default -> null;
         };
-        return provider.createDevice(name, target);
+        if (builtin != null)
+            return builtin.createDevice(name, target);
+        if (!serviceFirst) {
+            var external = findExternal(name);
+            if (external != null)
+                return external.createDevice(name, target);
+        }
+        throw new UnsupportedOperationException("No GPU provider for " + name);
+    }
+
+    private static HALProvider findExternal(String name) {
+        for (var provider : ServiceLoader.load(HALProvider.class)) {
+            if (provider.supports(name))
+                return provider;
+        }
+        return null;
     }
 }

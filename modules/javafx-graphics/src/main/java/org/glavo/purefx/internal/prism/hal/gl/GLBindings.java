@@ -33,8 +33,8 @@ import static java.lang.foreign.ValueLayout.*;
 
 /// Strictly typed `invokeExact` FFM bindings for shared OpenGL 3.3 Core and OpenGL ES 3.0 commands.
 ///
-/// Every handle is bound once during device creation so hot draw paths execute zero lookups and zero
-/// boxing allocations.
+/// Required symbol addresses are verified eagerly during device creation, while unbound downcall
+/// handles are created lazily and shared per C signature so hot draw paths stay zero-allocation.
 @NotNullByDefault
 public final class GLBindings {
     /// Native pointer width for GL buffer offsets and sizes.
@@ -163,205 +163,239 @@ public final class GLBindings {
     /// Downcall linker shared by all handles.
     private static final Linker LINKER = Linker.nativeLinker();
 
-    private final MethodHandle glBindBufferBase;
-    private final MethodHandle glGenRenderbuffers;
-    private final MethodHandle glDeleteRenderbuffers;
-    private final MethodHandle glBindRenderbuffer;
-    private final MethodHandle glRenderbufferStorageMultisample;
-    private final MethodHandle glFramebufferRenderbuffer;
-    private final @Nullable MethodHandle glPolygonMode;
-    private final MethodHandle glGetError;
-    private final MethodHandle glGetString;
-    private final MethodHandle glGetStringi;
-    private final MethodHandle glGetIntegerv;
-    private final MethodHandle glEnable;
-    private final MethodHandle glDisable;
-    private final MethodHandle glViewport;
-    private final MethodHandle glScissor;
-    private final MethodHandle glClearColor;
-    private final MethodHandle glClear;
-    private final MethodHandle glBlendFuncSeparate;
-    private final MethodHandle glBlendEquationSeparate;
-    private final MethodHandle glPixelStorei;
-    private final MethodHandle glFinish;
+    /// Unique OpenGL command signatures, linked lazily without binding fixed addresses.
+    private enum Signature {
+        VOID_VOID(FunctionDescriptor.ofVoid()),
+        VOID_INT(FunctionDescriptor.ofVoid(JAVA_INT)),
+        VOID_BYTE(FunctionDescriptor.ofVoid(JAVA_BYTE)),
+        VOID_INT_INT(FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT)),
+        VOID_INT_INT_INT(FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, JAVA_INT)),
+        VOID_INT_INT_INT_INT(FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT)),
+        VOID_INT_INT_INT_INT_INT(FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT)),
+        VOID_INT_INT_INT_INT_INT_INT_INT_INT_INT_INT(FunctionDescriptor.ofVoid(
+                JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT,
+                JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT)),
+        VOID_INT_PTR(FunctionDescriptor.ofVoid(JAVA_INT, ADDRESS)),
+        VOID_INT_INT_PTR(FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, ADDRESS)),
+        VOID_INT_INT_PTR_PTR(FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, ADDRESS, ADDRESS)),
+        VOID_INT_INT_INT_PTR(FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS)),
+        VOID_INT_INT_PTR_INT(FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, ADDRESS, JAVA_INT)),
+        VOID_INT_INT_PTR_PTR_PTR(FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, ADDRESS, ADDRESS, ADDRESS)),
+        VOID_INT_INT_INT_INT_INT_INT_PTR(FunctionDescriptor.ofVoid(
+                JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS)),
+        VOID_INT_INT_INT_INT_INT_INT_INT_INT_PTR(FunctionDescriptor.ofVoid(
+                JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS)),
+        VOID_INT_INT_INT_BYTE_INT_PTR(FunctionDescriptor.ofVoid(
+                JAVA_INT, JAVA_INT, JAVA_INT, JAVA_BYTE, JAVA_INT, ADDRESS)),
+        VOID_FLOAT_FLOAT_FLOAT_FLOAT(FunctionDescriptor.ofVoid(JAVA_FLOAT, JAVA_FLOAT, JAVA_FLOAT, JAVA_FLOAT)),
+        VOID_INT_SIZE_PTR_INT(FunctionDescriptor.ofVoid(JAVA_INT, GL_SIZEIPTR, ADDRESS, JAVA_INT)),
+        VOID_INT_SIZE_SIZE_PTR(FunctionDescriptor.ofVoid(JAVA_INT, GL_SIZEIPTR, GL_SIZEIPTR, ADDRESS)),
+        INT_VOID(FunctionDescriptor.of(JAVA_INT)),
+        INT_INT(FunctionDescriptor.of(JAVA_INT, JAVA_INT)),
+        INT_INT_PTR(FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS)),
+        PTR_INT(FunctionDescriptor.of(ADDRESS, JAVA_INT)),
+        PTR_INT_INT(FunctionDescriptor.of(ADDRESS, JAVA_INT, JAVA_INT));
 
-    private final MethodHandle glGenBuffers;
-    private final MethodHandle glDeleteBuffers;
-    private final MethodHandle glBindBuffer;
-    private final MethodHandle glBufferData;
-    private final MethodHandle glBufferSubData;
+        private final FunctionDescriptor descriptor;
+        private volatile @Nullable MethodHandle nativeHandle;
+        private volatile @Nullable MethodHandle wglHandle;
 
-    private final MethodHandle glGenVertexArrays;
-    private final MethodHandle glDeleteVertexArrays;
-    private final MethodHandle glBindVertexArray;
-    private final MethodHandle glEnableVertexAttribArray;
-    private final MethodHandle glVertexAttribPointer;
+        Signature(FunctionDescriptor descriptor) {
+            this.descriptor = descriptor;
+        }
 
-    private final MethodHandle glGenTextures;
-    private final MethodHandle glDeleteTextures;
-    private final MethodHandle glActiveTexture;
-    private final MethodHandle glBindTexture;
-    private final MethodHandle glTexParameteri;
-    private final MethodHandle glTexImage2D;
-    private final MethodHandle glTexSubImage2D;
-    private final MethodHandle glGenSamplers;
-    private final MethodHandle glDeleteSamplers;
-    private final MethodHandle glBindSampler;
-    private final MethodHandle glSamplerParameteri;
+        MethodHandle handle(boolean wgl) {
+            var existing = wgl ? wglHandle : nativeHandle;
+            return existing != null ? existing : resolve(wgl);
+        }
 
-    private final MethodHandle glGenFramebuffers;
-    private final MethodHandle glDeleteFramebuffers;
-    private final MethodHandle glBindFramebuffer;
-    private final MethodHandle glFramebufferTexture2D;
-    private final MethodHandle glCheckFramebufferStatus;
-    private final MethodHandle glBlitFramebuffer;
-    private final MethodHandle glReadPixels;
+        private synchronized MethodHandle resolve(boolean wgl) {
+            var existing = wgl ? wglHandle : nativeHandle;
+            if (existing != null)
+                return existing;
+            var created = bind(descriptor, wgl);
+            if (wgl)
+                wglHandle = created;
+            else
+                nativeHandle = created;
+            return created;
+        }
+    }
 
-    private final MethodHandle glCreateShader;
-    private final MethodHandle glDeleteShader;
-    private final MethodHandle glShaderSource;
-    private final MethodHandle glCompileShader;
-    private final MethodHandle glGetShaderiv;
-    private final MethodHandle glGetShaderInfoLog;
-    private final MethodHandle glCreateProgram;
-    private final MethodHandle glDeleteProgram;
-    private final MethodHandle glAttachShader;
-    private final MethodHandle glLinkProgram;
-    private final MethodHandle glUseProgram;
-    private final MethodHandle glGetProgramiv;
-    private final MethodHandle glGetProgramInfoLog;
-    private final MethodHandle glGetUniformBlockIndex;
-    private final MethodHandle glUniformBlockBinding;
-    private final MethodHandle glGetUniformLocation;
-    private final MethodHandle glUniform1i;
-    private final MethodHandle glDrawElements;
-    private final MethodHandle glDepthMask;
-    private final MethodHandle glDepthFunc;
-    private final MethodHandle glFrontFace;
-    private final MethodHandle glCullFace;
+    private final boolean wgl;
 
-    private final @Nullable MethodHandle glGetProgramBinary;
-    private final @Nullable MethodHandle glProgramBinary;
-    private final @Nullable MethodHandle glProgramParameteri;
+    private final MemorySegment glBindBufferBase;
+    private final MemorySegment glGenRenderbuffers;
+    private final MemorySegment glDeleteRenderbuffers;
+    private final MemorySegment glBindRenderbuffer;
+    private final MemorySegment glRenderbufferStorageMultisample;
+    private final MemorySegment glFramebufferRenderbuffer;
+    private final @Nullable MemorySegment glPolygonMode;
+    private final MemorySegment glGetError;
+    private final MemorySegment glGetString;
+    private final MemorySegment glGetStringi;
+    private final MemorySegment glGetIntegerv;
+    private final MemorySegment glEnable;
+    private final MemorySegment glDisable;
+    private final MemorySegment glViewport;
+    private final MemorySegment glScissor;
+    private final MemorySegment glClearColor;
+    private final MemorySegment glClear;
+    private final MemorySegment glBlendFuncSeparate;
+    private final MemorySegment glBlendEquationSeparate;
+    private final MemorySegment glPixelStorei;
+    private final MemorySegment glFinish;
+
+    private final MemorySegment glGenBuffers;
+    private final MemorySegment glDeleteBuffers;
+    private final MemorySegment glBindBuffer;
+    private final MemorySegment glBufferData;
+    private final MemorySegment glBufferSubData;
+
+    private final MemorySegment glGenVertexArrays;
+    private final MemorySegment glDeleteVertexArrays;
+    private final MemorySegment glBindVertexArray;
+    private final MemorySegment glEnableVertexAttribArray;
+    private final MemorySegment glVertexAttribPointer;
+
+    private final MemorySegment glGenTextures;
+    private final MemorySegment glDeleteTextures;
+    private final MemorySegment glActiveTexture;
+    private final MemorySegment glBindTexture;
+    private final MemorySegment glTexParameteri;
+    private final MemorySegment glTexImage2D;
+    private final MemorySegment glTexSubImage2D;
+    private final MemorySegment glGenSamplers;
+    private final MemorySegment glDeleteSamplers;
+    private final MemorySegment glBindSampler;
+    private final MemorySegment glSamplerParameteri;
+
+    private final MemorySegment glGenFramebuffers;
+    private final MemorySegment glDeleteFramebuffers;
+    private final MemorySegment glBindFramebuffer;
+    private final MemorySegment glFramebufferTexture2D;
+    private final MemorySegment glCheckFramebufferStatus;
+    private final MemorySegment glBlitFramebuffer;
+    private final MemorySegment glReadPixels;
+
+    private final MemorySegment glCreateShader;
+    private final MemorySegment glDeleteShader;
+    private final MemorySegment glShaderSource;
+    private final MemorySegment glCompileShader;
+    private final MemorySegment glGetShaderiv;
+    private final MemorySegment glGetShaderInfoLog;
+    private final MemorySegment glCreateProgram;
+    private final MemorySegment glDeleteProgram;
+    private final MemorySegment glAttachShader;
+    private final MemorySegment glLinkProgram;
+    private final MemorySegment glUseProgram;
+    private final MemorySegment glGetProgramiv;
+    private final MemorySegment glGetProgramInfoLog;
+    private final MemorySegment glGetUniformBlockIndex;
+    private final MemorySegment glUniformBlockBinding;
+    private final MemorySegment glGetUniformLocation;
+    private final MemorySegment glUniform1i;
+    private final MemorySegment glDrawElements;
+    private final MemorySegment glDepthMask;
+    private final MemorySegment glDepthFunc;
+    private final MemorySegment glFrontFace;
+    private final MemorySegment glCullFace;
+
+    private final @Nullable MemorySegment glGetProgramBinary;
+    private final @Nullable MemorySegment glProgramBinary;
+    private final @Nullable MemorySegment glProgramParameteri;
 
     /// Resolves every required core command and optional program binary command.
     GLBindings(GLPlatform platform) {
-        var voidVoid = FunctionDescriptor.ofVoid();
-        var voidInt = FunctionDescriptor.ofVoid(JAVA_INT);
-        var voidIntInt = FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT);
-        var voidIntIntInt = FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, JAVA_INT);
-        var voidIntIntIntInt = FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT);
-        var voidIntPtr = FunctionDescriptor.ofVoid(JAVA_INT, ADDRESS);
-        var voidIntIntPtr = FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, ADDRESS);
-        var intVoid = FunctionDescriptor.of(JAVA_INT);
-        var intInt = FunctionDescriptor.of(JAVA_INT, JAVA_INT);
-        var ptrInt = FunctionDescriptor.of(ADDRESS, JAVA_INT);
-        var ptrIntInt = FunctionDescriptor.of(ADDRESS, JAVA_INT, JAVA_INT);
+        this(platform, true);
+    }
 
-        glBindBufferBase = req(platform, "glBindBufferBase", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, JAVA_INT));
-        glGenRenderbuffers = req(platform, "glGenRenderbuffers", FunctionDescriptor.ofVoid(JAVA_INT, ADDRESS));
-        glDeleteRenderbuffers = req(platform, "glDeleteRenderbuffers", FunctionDescriptor.ofVoid(JAVA_INT, ADDRESS));
-        glBindRenderbuffer = req(platform, "glBindRenderbuffer", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT));
-        glRenderbufferStorageMultisample = req(platform, "glRenderbufferStorageMultisample",
-                FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT));
-        glFramebufferRenderbuffer = req(platform, "glFramebufferRenderbuffer",
-                FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT));
-        glPolygonMode = platform.isGLES() ? null
-                : req(platform, "glPolygonMode", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT));
-        glGetError = req(platform, "glGetError", intVoid);
-        glGetString = req(platform, "glGetString", ptrInt);
-        glGetStringi = req(platform, "glGetStringi", ptrIntInt);
-        glGetIntegerv = req(platform, "glGetIntegerv", voidIntPtr);
-        requireContext(platform.isGLES());
-        glEnable = req(platform, "glEnable", voidInt);
-        glDisable = req(platform, "glDisable", voidInt);
-        glViewport = req(platform, "glViewport", voidIntIntIntInt);
-        glScissor = req(platform, "glScissor", voidIntIntIntInt);
-        glClearColor = req(platform, "glClearColor",
-                FunctionDescriptor.ofVoid(JAVA_FLOAT, JAVA_FLOAT, JAVA_FLOAT, JAVA_FLOAT));
-        glClear = req(platform, "glClear", voidInt);
-        glBlendFuncSeparate = req(platform, "glBlendFuncSeparate", voidIntIntIntInt);
-        glBlendEquationSeparate = req(platform, "glBlendEquationSeparate", voidIntInt);
-        glPixelStorei = req(platform, "glPixelStorei", voidIntInt);
-        glFinish = req(platform, "glFinish", voidVoid);
+    /// Resolves symbols eagerly while allowing unit tests to skip live context version queries.
+    GLBindings(GLPlatform platform, boolean verifyContext) {
+        wgl = platform instanceof WGLPlatform;
 
-        glGenBuffers = req(platform, "glGenBuffers", voidIntPtr);
-        glDeleteBuffers = req(platform, "glDeleteBuffers", voidIntPtr);
-        glBindBuffer = req(platform, "glBindBuffer", voidIntInt);
-        glBufferData = req(platform, "glBufferData",
-                FunctionDescriptor.ofVoid(JAVA_INT, GL_SIZEIPTR, ADDRESS, JAVA_INT));
-        glBufferSubData = req(platform, "glBufferSubData",
-                FunctionDescriptor.ofVoid(JAVA_INT, GL_SIZEIPTR, GL_SIZEIPTR, ADDRESS));
+        glBindBufferBase = req(platform, "glBindBufferBase");
+        glGenRenderbuffers = req(platform, "glGenRenderbuffers");
+        glDeleteRenderbuffers = req(platform, "glDeleteRenderbuffers");
+        glBindRenderbuffer = req(platform, "glBindRenderbuffer");
+        glRenderbufferStorageMultisample = req(platform, "glRenderbufferStorageMultisample");
+        glFramebufferRenderbuffer = req(platform, "glFramebufferRenderbuffer");
+        glPolygonMode = platform.isGLES() ? null : req(platform, "glPolygonMode");
+        glGetError = req(platform, "glGetError");
+        glGetString = req(platform, "glGetString");
+        glGetStringi = req(platform, "glGetStringi");
+        glGetIntegerv = req(platform, "glGetIntegerv");
+        if (verifyContext)
+            requireContext(platform.isGLES());
+        glEnable = req(platform, "glEnable");
+        glDisable = req(platform, "glDisable");
+        glViewport = req(platform, "glViewport");
+        glScissor = req(platform, "glScissor");
+        glClearColor = req(platform, "glClearColor");
+        glClear = req(platform, "glClear");
+        glBlendFuncSeparate = req(platform, "glBlendFuncSeparate");
+        glBlendEquationSeparate = req(platform, "glBlendEquationSeparate");
+        glPixelStorei = req(platform, "glPixelStorei");
+        glFinish = req(platform, "glFinish");
 
-        glGenVertexArrays = req(platform, "glGenVertexArrays", voidIntPtr);
-        glDeleteVertexArrays = req(platform, "glDeleteVertexArrays", voidIntPtr);
-        glBindVertexArray = req(platform, "glBindVertexArray", voidInt);
-        glEnableVertexAttribArray = req(platform, "glEnableVertexAttribArray", voidInt);
-        glVertexAttribPointer = req(platform, "glVertexAttribPointer",
-                FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, JAVA_INT, JAVA_BYTE, JAVA_INT, ADDRESS));
+        glGenBuffers = req(platform, "glGenBuffers");
+        glDeleteBuffers = req(platform, "glDeleteBuffers");
+        glBindBuffer = req(platform, "glBindBuffer");
+        glBufferData = req(platform, "glBufferData");
+        glBufferSubData = req(platform, "glBufferSubData");
 
-        glGenTextures = req(platform, "glGenTextures", voidIntPtr);
-        glDeleteTextures = req(platform, "glDeleteTextures", voidIntPtr);
-        glActiveTexture = req(platform, "glActiveTexture", voidInt);
-        glBindTexture = req(platform, "glBindTexture", voidIntInt);
-        glTexParameteri = req(platform, "glTexParameteri", voidIntIntInt);
-        glTexImage2D = req(platform, "glTexImage2D",
-                FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT,
-                        JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS));
-        glTexSubImage2D = req(platform, "glTexSubImage2D",
-                FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT,
-                        JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS));
-        glGenSamplers = req(platform, "glGenSamplers", voidIntPtr);
-        glDeleteSamplers = req(platform, "glDeleteSamplers", voidIntPtr);
-        glBindSampler = req(platform, "glBindSampler", voidIntInt);
-        glSamplerParameteri = req(platform, "glSamplerParameteri", voidIntIntInt);
+        glGenVertexArrays = req(platform, "glGenVertexArrays");
+        glDeleteVertexArrays = req(platform, "glDeleteVertexArrays");
+        glBindVertexArray = req(platform, "glBindVertexArray");
+        glEnableVertexAttribArray = req(platform, "glEnableVertexAttribArray");
+        glVertexAttribPointer = req(platform, "glVertexAttribPointer");
 
-        glGenFramebuffers = req(platform, "glGenFramebuffers", voidIntPtr);
-        glDeleteFramebuffers = req(platform, "glDeleteFramebuffers", voidIntPtr);
-        glBindFramebuffer = req(platform, "glBindFramebuffer", voidIntInt);
-        glFramebufferTexture2D = req(platform, "glFramebufferTexture2D",
-                FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT));
-        glCheckFramebufferStatus = req(platform, "glCheckFramebufferStatus", intInt);
-        glBlitFramebuffer = req(platform, "glBlitFramebuffer",
-                FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT,
-                        JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT));
-        glReadPixels = req(platform, "glReadPixels",
-                FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS));
+        glGenTextures = req(platform, "glGenTextures");
+        glDeleteTextures = req(platform, "glDeleteTextures");
+        glActiveTexture = req(platform, "glActiveTexture");
+        glBindTexture = req(platform, "glBindTexture");
+        glTexParameteri = req(platform, "glTexParameteri");
+        glTexImage2D = req(platform, "glTexImage2D");
+        glTexSubImage2D = req(platform, "glTexSubImage2D");
+        glGenSamplers = req(platform, "glGenSamplers");
+        glDeleteSamplers = req(platform, "glDeleteSamplers");
+        glBindSampler = req(platform, "glBindSampler");
+        glSamplerParameteri = req(platform, "glSamplerParameteri");
 
-        glCreateShader = req(platform, "glCreateShader", intInt);
-        glDeleteShader = req(platform, "glDeleteShader", voidInt);
-        glShaderSource = req(platform, "glShaderSource",
-                FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, ADDRESS, ADDRESS));
-        glCompileShader = req(platform, "glCompileShader", voidInt);
-        glGetShaderiv = req(platform, "glGetShaderiv", voidIntIntPtr);
-        glGetShaderInfoLog = req(platform, "glGetShaderInfoLog",
-                FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, ADDRESS, ADDRESS));
-        glCreateProgram = req(platform, "glCreateProgram", intVoid);
-        glDeleteProgram = req(platform, "glDeleteProgram", voidInt);
-        glAttachShader = req(platform, "glAttachShader", voidIntInt);
-        glLinkProgram = req(platform, "glLinkProgram", voidInt);
-        glUseProgram = req(platform, "glUseProgram", voidInt);
-        glGetProgramiv = req(platform, "glGetProgramiv", voidIntIntPtr);
-        glGetProgramInfoLog = req(platform, "glGetProgramInfoLog",
-                FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, ADDRESS, ADDRESS));
-        glGetUniformBlockIndex = req(platform, "glGetUniformBlockIndex",
-                FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS));
-        glUniformBlockBinding = req(platform, "glUniformBlockBinding", voidIntIntInt);
-        glGetUniformLocation = req(platform, "glGetUniformLocation",
-                FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS));
-        glUniform1i = req(platform, "glUniform1i", voidIntInt);
-        glDrawElements = req(platform, "glDrawElements",
-                FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS));
-        glDepthMask = req(platform, "glDepthMask", FunctionDescriptor.ofVoid(JAVA_BYTE));
-        glDepthFunc = req(platform, "glDepthFunc", voidInt);
-        glFrontFace = req(platform, "glFrontFace", voidInt);
-        glCullFace = req(platform, "glCullFace", voidInt);
+        glGenFramebuffers = req(platform, "glGenFramebuffers");
+        glDeleteFramebuffers = req(platform, "glDeleteFramebuffers");
+        glBindFramebuffer = req(platform, "glBindFramebuffer");
+        glFramebufferTexture2D = req(platform, "glFramebufferTexture2D");
+        glCheckFramebufferStatus = req(platform, "glCheckFramebufferStatus");
+        glBlitFramebuffer = req(platform, "glBlitFramebuffer");
+        glReadPixels = req(platform, "glReadPixels");
 
-        glGetProgramBinary = opt(platform, "glGetProgramBinary",
-                FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, ADDRESS, ADDRESS, ADDRESS));
-        glProgramBinary = opt(platform, "glProgramBinary",
-                FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, ADDRESS, JAVA_INT));
-        glProgramParameteri = opt(platform, "glProgramParameteri", voidIntIntInt);
+        glCreateShader = req(platform, "glCreateShader");
+        glDeleteShader = req(platform, "glDeleteShader");
+        glShaderSource = req(platform, "glShaderSource");
+        glCompileShader = req(platform, "glCompileShader");
+        glGetShaderiv = req(platform, "glGetShaderiv");
+        glGetShaderInfoLog = req(platform, "glGetShaderInfoLog");
+        glCreateProgram = req(platform, "glCreateProgram");
+        glDeleteProgram = req(platform, "glDeleteProgram");
+        glAttachShader = req(platform, "glAttachShader");
+        glLinkProgram = req(platform, "glLinkProgram");
+        glUseProgram = req(platform, "glUseProgram");
+        glGetProgramiv = req(platform, "glGetProgramiv");
+        glGetProgramInfoLog = req(platform, "glGetProgramInfoLog");
+        glGetUniformBlockIndex = req(platform, "glGetUniformBlockIndex");
+        glUniformBlockBinding = req(platform, "glUniformBlockBinding");
+        glGetUniformLocation = req(platform, "glGetUniformLocation");
+        glUniform1i = req(platform, "glUniform1i");
+        glDrawElements = req(platform, "glDrawElements");
+        glDepthMask = req(platform, "glDepthMask");
+        glDepthFunc = req(platform, "glDepthFunc");
+        glFrontFace = req(platform, "glFrontFace");
+        glCullFace = req(platform, "glCullFace");
+
+        glGetProgramBinary = opt(platform, "glGetProgramBinary");
+        glProgramBinary = opt(platform, "glProgramBinary");
+        glProgramParameteri = opt(platform, "glProgramParameteri");
     }
 
     /// Rejects drivers that return an older or compatibility context despite the platform request.
@@ -387,24 +421,24 @@ public final class GLBindings {
     }
 
     /// WGL commands use APIENTRY, including pointers obtained directly from the driver.
-    private static MethodHandle bind(GLPlatform platform, MemorySegment address, FunctionDescriptor descriptor) {
-        return platform instanceof WGLPlatform ? LINKER.downcallHandle(address, descriptor, WindowsABI.options())
-                : LINKER.downcallHandle(address, descriptor);
+    private static MethodHandle bind(FunctionDescriptor descriptor, boolean wgl) {
+        return wgl ? LINKER.downcallHandle(descriptor, WindowsABI.options())
+                : LINKER.downcallHandle(descriptor);
     }
 
-    /// Binds a required GL entry point or throws if unavailable.
-    private static MethodHandle req(GLPlatform platform, String name, FunctionDescriptor descriptor) {
+    /// Resolves a required GL entry point address or throws if unavailable.
+    private static MemorySegment req(GLPlatform platform, String name) {
         var addr = platform.procAddress(name);
         if (addr.address() == 0) {
             throw new UnsupportedOperationException("Missing required OpenGL function: " + name);
         }
-        return bind(platform, addr, descriptor);
+        return addr;
     }
 
-    /// Binds an optional GL entry point, returning `null` if unavailable.
-    private static @Nullable MethodHandle opt(GLPlatform platform, String name, FunctionDescriptor descriptor) {
+    /// Resolves an optional GL entry point address, returning `null` if unavailable.
+    private static @Nullable MemorySegment opt(GLPlatform platform, String name) {
         var addr = platform.procAddress(name);
-        return addr.address() == 0 ? null : bind(platform, addr, descriptor);
+        return addr.address() == 0 ? null : addr;
     }
 
     /// Whether program binary save/load entry points are all present.
@@ -414,7 +448,7 @@ public final class GLBindings {
 
     void bindBufferBase(int target, int slot, int buffer) {
         try {
-            glBindBufferBase.invokeExact(target, slot, buffer);
+            Signature.VOID_INT_INT_INT.handle(wgl).invokeExact(glBindBufferBase, target, slot, buffer);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -422,7 +456,7 @@ public final class GLBindings {
 
     void genRenderbuffers(int count, MemorySegment buffers) {
         try {
-            glGenRenderbuffers.invokeExact(count, buffers);
+            Signature.VOID_INT_PTR.handle(wgl).invokeExact(glGenRenderbuffers, count, buffers);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -430,7 +464,7 @@ public final class GLBindings {
 
     void deleteRenderbuffers(int count, MemorySegment buffers) {
         try {
-            glDeleteRenderbuffers.invokeExact(count, buffers);
+            Signature.VOID_INT_PTR.handle(wgl).invokeExact(glDeleteRenderbuffers, count, buffers);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -438,7 +472,7 @@ public final class GLBindings {
 
     void bindRenderbuffer(int target, int buffer) {
         try {
-            glBindRenderbuffer.invokeExact(target, buffer);
+            Signature.VOID_INT_INT.handle(wgl).invokeExact(glBindRenderbuffer, target, buffer);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -446,7 +480,8 @@ public final class GLBindings {
 
     void renderbufferStorageMultisample(int target, int samples, int internalFormat, int width, int height) {
         try {
-            glRenderbufferStorageMultisample.invokeExact(target, samples, internalFormat, width, height);
+            Signature.VOID_INT_INT_INT_INT_INT.handle(wgl)
+                    .invokeExact(glRenderbufferStorageMultisample, target, samples, internalFormat, width, height);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -454,15 +489,18 @@ public final class GLBindings {
 
     void framebufferRenderbuffer(int target, int attachment, int renderbufferTarget, int buffer) {
         try {
-            glFramebufferRenderbuffer.invokeExact(target, attachment, renderbufferTarget, buffer);
+            Signature.VOID_INT_INT_INT_INT.handle(wgl)
+                    .invokeExact(glFramebufferRenderbuffer, target, attachment, renderbufferTarget, buffer);
         } catch (Throwable t) {
             throw rethrow(t);
         }
     }
 
     void polygonMode(int face, int mode) {
+        if (glPolygonMode == null)
+            throw new UnsupportedOperationException("glPolygonMode unavailable");
         try {
-            glPolygonMode.invokeExact(face, mode);
+            Signature.VOID_INT_INT.handle(wgl).invokeExact(glPolygonMode, face, mode);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -470,7 +508,7 @@ public final class GLBindings {
 
     int getError() {
         try {
-            return (int) glGetError.invokeExact();
+            return (int) Signature.INT_VOID.handle(wgl).invokeExact(glGetError);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -478,7 +516,7 @@ public final class GLBindings {
 
     MemorySegment getString(int name) {
         try {
-            return (MemorySegment) glGetString.invokeExact(name);
+            return (MemorySegment) Signature.PTR_INT.handle(wgl).invokeExact(glGetString, name);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -486,7 +524,7 @@ public final class GLBindings {
 
     MemorySegment getStringi(int name, int index) {
         try {
-            return (MemorySegment) glGetStringi.invokeExact(name, index);
+            return (MemorySegment) Signature.PTR_INT_INT.handle(wgl).invokeExact(glGetStringi, name, index);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -494,7 +532,7 @@ public final class GLBindings {
 
     void getIntegerv(int pname, MemorySegment data) {
         try {
-            glGetIntegerv.invokeExact(pname, data);
+            Signature.VOID_INT_PTR.handle(wgl).invokeExact(glGetIntegerv, pname, data);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -502,7 +540,7 @@ public final class GLBindings {
 
     void enable(int cap) {
         try {
-            glEnable.invokeExact(cap);
+            Signature.VOID_INT.handle(wgl).invokeExact(glEnable, cap);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -510,7 +548,7 @@ public final class GLBindings {
 
     void disable(int cap) {
         try {
-            glDisable.invokeExact(cap);
+            Signature.VOID_INT.handle(wgl).invokeExact(glDisable, cap);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -518,7 +556,7 @@ public final class GLBindings {
 
     void viewport(int x, int y, int w, int h) {
         try {
-            glViewport.invokeExact(x, y, w, h);
+            Signature.VOID_INT_INT_INT_INT.handle(wgl).invokeExact(glViewport, x, y, w, h);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -526,7 +564,7 @@ public final class GLBindings {
 
     void scissor(int x, int y, int w, int h) {
         try {
-            glScissor.invokeExact(x, y, w, h);
+            Signature.VOID_INT_INT_INT_INT.handle(wgl).invokeExact(glScissor, x, y, w, h);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -534,7 +572,7 @@ public final class GLBindings {
 
     void clearColor(float r, float g, float b, float a) {
         try {
-            glClearColor.invokeExact(r, g, b, a);
+            Signature.VOID_FLOAT_FLOAT_FLOAT_FLOAT.handle(wgl).invokeExact(glClearColor, r, g, b, a);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -542,7 +580,7 @@ public final class GLBindings {
 
     void clear(int mask) {
         try {
-            glClear.invokeExact(mask);
+            Signature.VOID_INT.handle(wgl).invokeExact(glClear, mask);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -550,7 +588,7 @@ public final class GLBindings {
 
     void blendFuncSeparate(int srgb, int drgb, int sa, int da) {
         try {
-            glBlendFuncSeparate.invokeExact(srgb, drgb, sa, da);
+            Signature.VOID_INT_INT_INT_INT.handle(wgl).invokeExact(glBlendFuncSeparate, srgb, drgb, sa, da);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -558,7 +596,7 @@ public final class GLBindings {
 
     void blendEquationSeparate(int mrgb, int ma) {
         try {
-            glBlendEquationSeparate.invokeExact(mrgb, ma);
+            Signature.VOID_INT_INT.handle(wgl).invokeExact(glBlendEquationSeparate, mrgb, ma);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -566,7 +604,7 @@ public final class GLBindings {
 
     void pixelStorei(int pname, int param) {
         try {
-            glPixelStorei.invokeExact(pname, param);
+            Signature.VOID_INT_INT.handle(wgl).invokeExact(glPixelStorei, pname, param);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -574,7 +612,7 @@ public final class GLBindings {
 
     void finish() {
         try {
-            glFinish.invokeExact();
+            Signature.VOID_VOID.handle(wgl).invokeExact(glFinish);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -582,7 +620,7 @@ public final class GLBindings {
 
     void genBuffers(int n, MemorySegment buffers) {
         try {
-            glGenBuffers.invokeExact(n, buffers);
+            Signature.VOID_INT_PTR.handle(wgl).invokeExact(glGenBuffers, n, buffers);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -590,7 +628,7 @@ public final class GLBindings {
 
     void deleteBuffers(int n, MemorySegment buffers) {
         try {
-            glDeleteBuffers.invokeExact(n, buffers);
+            Signature.VOID_INT_PTR.handle(wgl).invokeExact(glDeleteBuffers, n, buffers);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -598,7 +636,7 @@ public final class GLBindings {
 
     void bindBuffer(int target, int buffer) {
         try {
-            glBindBuffer.invokeExact(target, buffer);
+            Signature.VOID_INT_INT.handle(wgl).invokeExact(glBindBuffer, target, buffer);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -608,9 +646,10 @@ public final class GLBindings {
     void bufferData(int target, long size, MemorySegment data, int usage) {
         try {
             if (PTR_64)
-                glBufferData.invokeExact(target, size, data, usage);
+                Signature.VOID_INT_SIZE_PTR_INT.handle(wgl).invokeExact(glBufferData, target, size, data, usage);
             else
-                glBufferData.invokeExact(target, Math.toIntExact(size), data, usage);
+                Signature.VOID_INT_SIZE_PTR_INT.handle(wgl)
+                        .invokeExact(glBufferData, target, Math.toIntExact(size), data, usage);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -620,9 +659,10 @@ public final class GLBindings {
     void bufferSubData(int target, long offset, long size, MemorySegment data) {
         try {
             if (PTR_64)
-                glBufferSubData.invokeExact(target, offset, size, data);
+                Signature.VOID_INT_SIZE_SIZE_PTR.handle(wgl).invokeExact(glBufferSubData, target, offset, size, data);
             else
-                glBufferSubData.invokeExact(target, Math.toIntExact(offset), Math.toIntExact(size), data);
+                Signature.VOID_INT_SIZE_SIZE_PTR.handle(wgl).invokeExact(
+                        glBufferSubData, target, Math.toIntExact(offset), Math.toIntExact(size), data);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -630,7 +670,7 @@ public final class GLBindings {
 
     void genVertexArrays(int n, MemorySegment arrays) {
         try {
-            glGenVertexArrays.invokeExact(n, arrays);
+            Signature.VOID_INT_PTR.handle(wgl).invokeExact(glGenVertexArrays, n, arrays);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -638,7 +678,7 @@ public final class GLBindings {
 
     void deleteVertexArrays(int n, MemorySegment arrays) {
         try {
-            glDeleteVertexArrays.invokeExact(n, arrays);
+            Signature.VOID_INT_PTR.handle(wgl).invokeExact(glDeleteVertexArrays, n, arrays);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -646,7 +686,7 @@ public final class GLBindings {
 
     void bindVertexArray(int array) {
         try {
-            glBindVertexArray.invokeExact(array);
+            Signature.VOID_INT.handle(wgl).invokeExact(glBindVertexArray, array);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -654,7 +694,7 @@ public final class GLBindings {
 
     void enableVertexAttribArray(int index) {
         try {
-            glEnableVertexAttribArray.invokeExact(index);
+            Signature.VOID_INT.handle(wgl).invokeExact(glEnableVertexAttribArray, index);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -662,7 +702,8 @@ public final class GLBindings {
 
     void vertexAttribPointer(int index, int size, int type, boolean normalized, int stride, long offset) {
         try {
-            glVertexAttribPointer.invokeExact(index, size, type, (byte) (normalized ? 1 : 0),
+            Signature.VOID_INT_INT_INT_BYTE_INT_PTR.handle(wgl).invokeExact(
+                    glVertexAttribPointer, index, size, type, (byte) (normalized ? 1 : 0),
                     stride, MemorySegment.ofAddress(offset));
         } catch (Throwable t) {
             throw rethrow(t);
@@ -671,7 +712,7 @@ public final class GLBindings {
 
     void genTextures(int n, MemorySegment textures) {
         try {
-            glGenTextures.invokeExact(n, textures);
+            Signature.VOID_INT_PTR.handle(wgl).invokeExact(glGenTextures, n, textures);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -679,7 +720,7 @@ public final class GLBindings {
 
     void deleteTextures(int n, MemorySegment textures) {
         try {
-            glDeleteTextures.invokeExact(n, textures);
+            Signature.VOID_INT_PTR.handle(wgl).invokeExact(glDeleteTextures, n, textures);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -687,7 +728,7 @@ public final class GLBindings {
 
     void activeTexture(int texture) {
         try {
-            glActiveTexture.invokeExact(texture);
+            Signature.VOID_INT.handle(wgl).invokeExact(glActiveTexture, texture);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -695,7 +736,7 @@ public final class GLBindings {
 
     void bindTexture(int target, int texture) {
         try {
-            glBindTexture.invokeExact(target, texture);
+            Signature.VOID_INT_INT.handle(wgl).invokeExact(glBindTexture, target, texture);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -703,7 +744,7 @@ public final class GLBindings {
 
     void texParameteri(int target, int pname, int param) {
         try {
-            glTexParameteri.invokeExact(target, pname, param);
+            Signature.VOID_INT_INT_INT.handle(wgl).invokeExact(glTexParameteri, target, pname, param);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -712,7 +753,8 @@ public final class GLBindings {
     void texImage2D(int target, int level, int internalformat, int width, int height,
             int border, int format, int type, MemorySegment data) {
         try {
-            glTexImage2D.invokeExact(target, level, internalformat, width, height, border, format, type, data);
+            Signature.VOID_INT_INT_INT_INT_INT_INT_INT_INT_PTR.handle(wgl).invokeExact(
+                    glTexImage2D, target, level, internalformat, width, height, border, format, type, data);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -721,7 +763,8 @@ public final class GLBindings {
     void texSubImage2D(int target, int level, int x, int y, int width, int height,
             int format, int type, MemorySegment data) {
         try {
-            glTexSubImage2D.invokeExact(target, level, x, y, width, height, format, type, data);
+            Signature.VOID_INT_INT_INT_INT_INT_INT_INT_INT_PTR.handle(wgl).invokeExact(
+                    glTexSubImage2D, target, level, x, y, width, height, format, type, data);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -729,7 +772,7 @@ public final class GLBindings {
 
     void genSamplers(int n, MemorySegment samplers) {
         try {
-            glGenSamplers.invokeExact(n, samplers);
+            Signature.VOID_INT_PTR.handle(wgl).invokeExact(glGenSamplers, n, samplers);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -737,7 +780,7 @@ public final class GLBindings {
 
     void deleteSamplers(int n, MemorySegment samplers) {
         try {
-            glDeleteSamplers.invokeExact(n, samplers);
+            Signature.VOID_INT_PTR.handle(wgl).invokeExact(glDeleteSamplers, n, samplers);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -745,7 +788,7 @@ public final class GLBindings {
 
     void bindSampler(int unit, int sampler) {
         try {
-            glBindSampler.invokeExact(unit, sampler);
+            Signature.VOID_INT_INT.handle(wgl).invokeExact(glBindSampler, unit, sampler);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -753,7 +796,7 @@ public final class GLBindings {
 
     void samplerParameteri(int sampler, int pname, int param) {
         try {
-            glSamplerParameteri.invokeExact(sampler, pname, param);
+            Signature.VOID_INT_INT_INT.handle(wgl).invokeExact(glSamplerParameteri, sampler, pname, param);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -761,7 +804,7 @@ public final class GLBindings {
 
     void genFramebuffers(int n, MemorySegment fbs) {
         try {
-            glGenFramebuffers.invokeExact(n, fbs);
+            Signature.VOID_INT_PTR.handle(wgl).invokeExact(glGenFramebuffers, n, fbs);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -769,7 +812,7 @@ public final class GLBindings {
 
     void deleteFramebuffers(int n, MemorySegment fbs) {
         try {
-            glDeleteFramebuffers.invokeExact(n, fbs);
+            Signature.VOID_INT_PTR.handle(wgl).invokeExact(glDeleteFramebuffers, n, fbs);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -777,7 +820,7 @@ public final class GLBindings {
 
     void bindFramebuffer(int target, int fb) {
         try {
-            glBindFramebuffer.invokeExact(target, fb);
+            Signature.VOID_INT_INT.handle(wgl).invokeExact(glBindFramebuffer, target, fb);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -785,7 +828,8 @@ public final class GLBindings {
 
     void framebufferTexture2D(int target, int attachment, int textarget, int texture, int level) {
         try {
-            glFramebufferTexture2D.invokeExact(target, attachment, textarget, texture, level);
+            Signature.VOID_INT_INT_INT_INT_INT.handle(wgl)
+                    .invokeExact(glFramebufferTexture2D, target, attachment, textarget, texture, level);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -793,7 +837,7 @@ public final class GLBindings {
 
     int checkFramebufferStatus(int target) {
         try {
-            return (int) glCheckFramebufferStatus.invokeExact(target);
+            return (int) Signature.INT_INT.handle(wgl).invokeExact(glCheckFramebufferStatus, target);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -802,7 +846,8 @@ public final class GLBindings {
     void blitFramebuffer(int sx0, int sy0, int sx1, int sy1, int dx0, int dy0, int dx1, int dy1,
             int mask, int filter) {
         try {
-            glBlitFramebuffer.invokeExact(sx0, sy0, sx1, sy1, dx0, dy0, dx1, dy1, mask, filter);
+            Signature.VOID_INT_INT_INT_INT_INT_INT_INT_INT_INT_INT.handle(wgl).invokeExact(
+                    glBlitFramebuffer, sx0, sy0, sx1, sy1, dx0, dy0, dx1, dy1, mask, filter);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -810,7 +855,8 @@ public final class GLBindings {
 
     void readPixels(int x, int y, int width, int height, int format, int type, MemorySegment pixels) {
         try {
-            glReadPixels.invokeExact(x, y, width, height, format, type, pixels);
+            Signature.VOID_INT_INT_INT_INT_INT_INT_PTR.handle(wgl).invokeExact(
+                    glReadPixels, x, y, width, height, format, type, pixels);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -818,7 +864,7 @@ public final class GLBindings {
 
     int createShader(int type) {
         try {
-            return (int) glCreateShader.invokeExact(type);
+            return (int) Signature.INT_INT.handle(wgl).invokeExact(glCreateShader, type);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -826,7 +872,7 @@ public final class GLBindings {
 
     void deleteShader(int shader) {
         try {
-            glDeleteShader.invokeExact(shader);
+            Signature.VOID_INT.handle(wgl).invokeExact(glDeleteShader, shader);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -834,7 +880,7 @@ public final class GLBindings {
 
     void shaderSource(int shader, int count, MemorySegment strings, MemorySegment lengths) {
         try {
-            glShaderSource.invokeExact(shader, count, strings, lengths);
+            Signature.VOID_INT_INT_PTR_PTR.handle(wgl).invokeExact(glShaderSource, shader, count, strings, lengths);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -842,7 +888,7 @@ public final class GLBindings {
 
     void compileShader(int shader) {
         try {
-            glCompileShader.invokeExact(shader);
+            Signature.VOID_INT.handle(wgl).invokeExact(glCompileShader, shader);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -850,7 +896,7 @@ public final class GLBindings {
 
     void getShaderiv(int shader, int pname, MemorySegment params) {
         try {
-            glGetShaderiv.invokeExact(shader, pname, params);
+            Signature.VOID_INT_INT_PTR.handle(wgl).invokeExact(glGetShaderiv, shader, pname, params);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -858,7 +904,8 @@ public final class GLBindings {
 
     void getShaderInfoLog(int shader, int maxLength, MemorySegment length, MemorySegment infoLog) {
         try {
-            glGetShaderInfoLog.invokeExact(shader, maxLength, length, infoLog);
+            Signature.VOID_INT_INT_PTR_PTR.handle(wgl)
+                    .invokeExact(glGetShaderInfoLog, shader, maxLength, length, infoLog);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -866,7 +913,7 @@ public final class GLBindings {
 
     int createProgram() {
         try {
-            return (int) glCreateProgram.invokeExact();
+            return (int) Signature.INT_VOID.handle(wgl).invokeExact(glCreateProgram);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -874,7 +921,7 @@ public final class GLBindings {
 
     void deleteProgram(int program) {
         try {
-            glDeleteProgram.invokeExact(program);
+            Signature.VOID_INT.handle(wgl).invokeExact(glDeleteProgram, program);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -882,7 +929,7 @@ public final class GLBindings {
 
     void attachShader(int program, int shader) {
         try {
-            glAttachShader.invokeExact(program, shader);
+            Signature.VOID_INT_INT.handle(wgl).invokeExact(glAttachShader, program, shader);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -890,7 +937,7 @@ public final class GLBindings {
 
     void linkProgram(int program) {
         try {
-            glLinkProgram.invokeExact(program);
+            Signature.VOID_INT.handle(wgl).invokeExact(glLinkProgram, program);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -898,7 +945,7 @@ public final class GLBindings {
 
     void useProgram(int program) {
         try {
-            glUseProgram.invokeExact(program);
+            Signature.VOID_INT.handle(wgl).invokeExact(glUseProgram, program);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -906,7 +953,7 @@ public final class GLBindings {
 
     void getProgramiv(int program, int pname, MemorySegment params) {
         try {
-            glGetProgramiv.invokeExact(program, pname, params);
+            Signature.VOID_INT_INT_PTR.handle(wgl).invokeExact(glGetProgramiv, program, pname, params);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -914,7 +961,8 @@ public final class GLBindings {
 
     void getProgramInfoLog(int program, int maxLength, MemorySegment length, MemorySegment infoLog) {
         try {
-            glGetProgramInfoLog.invokeExact(program, maxLength, length, infoLog);
+            Signature.VOID_INT_INT_PTR_PTR.handle(wgl)
+                    .invokeExact(glGetProgramInfoLog, program, maxLength, length, infoLog);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -922,7 +970,7 @@ public final class GLBindings {
 
     int getUniformBlockIndex(int program, MemorySegment name) {
         try {
-            return (int) glGetUniformBlockIndex.invokeExact(program, name);
+            return (int) Signature.INT_INT_PTR.handle(wgl).invokeExact(glGetUniformBlockIndex, program, name);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -930,7 +978,8 @@ public final class GLBindings {
 
     void uniformBlockBinding(int program, int blockIndex, int bindingPoint) {
         try {
-            glUniformBlockBinding.invokeExact(program, blockIndex, bindingPoint);
+            Signature.VOID_INT_INT_INT.handle(wgl)
+                    .invokeExact(glUniformBlockBinding, program, blockIndex, bindingPoint);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -938,7 +987,7 @@ public final class GLBindings {
 
     int getUniformLocation(int program, MemorySegment name) {
         try {
-            return (int) glGetUniformLocation.invokeExact(program, name);
+            return (int) Signature.INT_INT_PTR.handle(wgl).invokeExact(glGetUniformLocation, program, name);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -946,7 +995,7 @@ public final class GLBindings {
 
     void uniform1i(int location, int v0) {
         try {
-            glUniform1i.invokeExact(location, v0);
+            Signature.VOID_INT_INT.handle(wgl).invokeExact(glUniform1i, location, v0);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -954,7 +1003,8 @@ public final class GLBindings {
 
     void drawElements(int mode, int count, int type, long offsetBytes) {
         try {
-            glDrawElements.invokeExact(mode, count, type, MemorySegment.ofAddress(offsetBytes));
+            Signature.VOID_INT_INT_INT_PTR.handle(wgl)
+                    .invokeExact(glDrawElements, mode, count, type, MemorySegment.ofAddress(offsetBytes));
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -962,7 +1012,7 @@ public final class GLBindings {
 
     void depthMask(boolean flag) {
         try {
-            glDepthMask.invokeExact((byte) (flag ? 1 : 0));
+            Signature.VOID_BYTE.handle(wgl).invokeExact(glDepthMask, (byte) (flag ? 1 : 0));
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -970,7 +1020,7 @@ public final class GLBindings {
 
     void depthFunc(int func) {
         try {
-            glDepthFunc.invokeExact(func);
+            Signature.VOID_INT.handle(wgl).invokeExact(glDepthFunc, func);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -978,7 +1028,7 @@ public final class GLBindings {
 
     void frontFace(int mode) {
         try {
-            glFrontFace.invokeExact(mode);
+            Signature.VOID_INT.handle(wgl).invokeExact(glFrontFace, mode);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -986,7 +1036,7 @@ public final class GLBindings {
 
     void cullFace(int mode) {
         try {
-            glCullFace.invokeExact(mode);
+            Signature.VOID_INT.handle(wgl).invokeExact(glCullFace, mode);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -996,7 +1046,7 @@ public final class GLBindings {
         if (glProgramParameteri == null)
             return;
         try {
-            glProgramParameteri.invokeExact(program, pname, value);
+            Signature.VOID_INT_INT_INT.handle(wgl).invokeExact(glProgramParameteri, program, pname, value);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -1007,7 +1057,8 @@ public final class GLBindings {
         if (glGetProgramBinary == null)
             throw new UnsupportedOperationException("glGetProgramBinary unavailable");
         try {
-            glGetProgramBinary.invokeExact(program, bufSize, length, binaryFormat, binary);
+            Signature.VOID_INT_INT_PTR_PTR_PTR.handle(wgl)
+                    .invokeExact(glGetProgramBinary, program, bufSize, length, binaryFormat, binary);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -1017,7 +1068,8 @@ public final class GLBindings {
         if (glProgramBinary == null)
             throw new UnsupportedOperationException("glProgramBinary unavailable");
         try {
-            glProgramBinary.invokeExact(program, binaryFormat, binary, length);
+            Signature.VOID_INT_INT_PTR_INT.handle(wgl)
+                    .invokeExact(glProgramBinary, program, binaryFormat, binary, length);
         } catch (Throwable t) {
             throw rethrow(t);
         }

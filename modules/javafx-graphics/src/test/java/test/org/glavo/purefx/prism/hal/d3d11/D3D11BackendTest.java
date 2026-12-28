@@ -20,13 +20,18 @@
 
 package test.org.glavo.purefx.prism.hal.d3d11;
 
+import org.glavo.purefx.internal.ffi.win32.WindowsABI;
+import org.glavo.purefx.internal.prism.hal.HALPipelineState;
 import org.glavo.purefx.internal.prism.hal.HALTexture;
 import org.glavo.purefx.internal.prism.hal.d3d11.Call;
 import org.glavo.purefx.internal.prism.hal.d3d11.D3D11GPUHALProvider;
+import org.glavo.purefx.internal.prism.hal.d3d11.D3D11Shim;
 import org.glavo.purefx.internal.prism.hal.d3d11.D3D11SwapchainDesc;
 import org.glavo.purefx.internal.prism.shader.PureShaderCatalog;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 
 import java.lang.foreign.Arena;
 import java.nio.ByteBuffer;
@@ -34,6 +39,7 @@ import java.nio.ByteOrder;
 
 import static java.lang.foreign.ValueLayout.*;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 class D3D11BackendTest {
     @Test
@@ -43,6 +49,8 @@ class D3D11BackendTest {
         assertFalse(provider.supports("gl"));
         assertThrows(UnsupportedOperationException.class, () -> provider.createDevice("gl", null));
         assertEquals(10, Call.D3D11CreateDevice.signature().argumentLayouts().size());
+        assertFalse(D3D11Shim.isResolved(Call.OpenSharedResource));
+        assertFalse(D3D11Shim.isResolved(Call.ResizeBuffers));
         var compiler = Call.D3DCompile.signature().argumentLayouts();
         assertEquals(11, compiler.size());
         assertEquals(ADDRESS.byteSize(), compiler.get(1).byteSize());
@@ -61,6 +69,46 @@ class D3D11BackendTest {
                     assertEquals(mode == D3D11SwapchainDesc.FLIP_DISCARD ? 4 : 3, desc.get(JAVA_INT, 36));
                 }
             }
+        }
+    }
+
+    @Test
+    void optimizationFlagsParseAndFallback() {
+        assertEquals(1 << 15, D3D11Shim.optimizationFlags(null));
+        assertEquals(1 << 15, D3D11Shim.optimizationFlags(""));
+        assertEquals(1 << 15, D3D11Shim.optimizationFlags("invalid"));
+        assertEquals(1 << 2, D3D11Shim.optimizationFlags("skip"));
+        assertEquals(1 << 2, D3D11Shim.optimizationFlags("SKIP"));
+        assertEquals(1 << 14, D3D11Shim.optimizationFlags("0"));
+        assertEquals(0, D3D11Shim.optimizationFlags("1"));
+        assertEquals((1 << 14) | (1 << 15), D3D11Shim.optimizationFlags("2"));
+        assertEquals(1 << 15, D3D11Shim.optimizationFlags("3"));
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void compilerProbeDoesNotResolveUnrelatedHandles() {
+        assumeTrue(WindowsABI.isSupported());
+        D3D11Shim.compilerAvailable();
+        assertFalse(D3D11Shim.isResolved(Call.OpenSharedResource));
+        assertFalse(D3D11Shim.isResolved(Call.CreateSwapChain));
+        if (!"true".equals(System.getenv("PUREFX_TEST_D3D11")))
+            assertFalse(D3D11Shim.isResolved(Call.D3DCompile));
+    }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "PUREFX_TEST_D3D11", matches = "true")
+    void reusesPrewarmedSolidColorAndClosesCleanly() {
+        try (var device = new D3D11GPUHALProvider().createDevice("d3d11", null)) {
+            assertTrue(D3D11Shim.hasPrewarmedSolidColor(device));
+            try (var first = device.createPipeline("PrismVertex", "Solid_Color", HALPipelineState.Layout.QUAD);
+                    var second = device.createPipeline("PrismVertex", "Solid_Color", HALPipelineState.Layout.QUAD)) {
+                assertFalse(D3D11Shim.hasPrewarmedSolidColor(device));
+                assertNotSame(first, second);
+            }
+        }
+        try (var unused = new D3D11GPUHALProvider().createDevice("d3d11", null)) {
+            assertTrue(D3D11Shim.hasPrewarmedSolidColor(unused));
         }
     }
 

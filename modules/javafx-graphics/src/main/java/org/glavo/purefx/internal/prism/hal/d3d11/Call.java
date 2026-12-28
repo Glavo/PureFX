@@ -21,11 +21,13 @@
 package org.glavo.purefx.internal.prism.hal.d3d11;
 
 import org.glavo.purefx.internal.ffi.win32.WindowsABI;
+import org.jetbrains.annotations.Nullable;
 
 import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.nio.file.Path;
+import java.util.concurrent.ConcurrentHashMap;
 
 import static java.lang.foreign.ValueLayout.*;
 
@@ -109,70 +111,135 @@ public enum Call {
         return descriptor;
     }
 
-    static boolean compilerAvailable() {
-        return Native.handles[D3DCompile.ordinal()] != null;
+    private volatile @Nullable MethodHandle handle;
+
+    private MethodHandle handle() {
+        var resolved = this.handle;
+        return resolved != null ? resolved : resolve();
     }
 
-    private static final class Native {
-        static final MethodHandle[] handles = load();
-        static String compiler;
+    boolean isResolved() {
+        return handle != null;
+    }
 
-        @SuppressWarnings("restricted")
-        private static MethodHandle[] load() {
-            WindowsABI.requireSupported();
-            var linker = Linker.nativeLinker();
-            var handles = new MethodHandle[values().length];
-            var dir = Path.of(System.getenv().getOrDefault("SystemRoot", "C:\\Windows"), "System32");
-            var d3d = SymbolLookup.libraryLookup(dir.resolve("d3d11.dll"), Arena.global());
-            var dxgi = SymbolLookup.libraryLookup(dir.resolve("dxgi.dll"), Arena.global());
-            for (Call call : values()) {
-                MethodHandle handle;
-                if (call == D3DCompile) {
-                    handle = null;
-                    for (String dll : new String[] { "d3dcompiler_47.dll", "d3dcompiler_43.dll" }) {
-                        try {
-                            var symbol = SymbolLookup.libraryLookup(dir.resolve(dll), Arena.global())
-                                    .find("D3DCompile");
-                            if (symbol.isEmpty())
-                                continue;
-                            handle = linker.downcallHandle(symbol.get(), call.descriptor, WindowsABI.options());
-                            compiler = dll;
-                            break;
-                        } catch (IllegalArgumentException | UnsatisfiedLinkError missing) {
-                            // Older Windows releases may only provide the legacy compiler.
-                        }
-                    }
-                    if (handle == null)
-                        continue;
-                } else if (call.binding instanceof String) {
-                    var dll = call == D3D11CreateDevice ? d3d : dxgi;
-                    handle = linker.downcallHandle(dll.find(call.name()).orElseThrow(), call.descriptor,
-                            WindowsABI.options());
-                } else {
-                    handle = linker.downcallHandle(call.descriptor, WindowsABI.options());
-                }
-                // The Java facade uses long for SIZE_T on both ABIs. Transfers are bounded to int sizes.
-                if (ADDRESS.byteSize() == 4) {
-                    var type = handle.type();
-                    handle = switch (call) {
-                        case D3DCompile ->
-                            MethodHandles.explicitCastArguments(handle, type.changeParameterType(1, long.class));
-                        case CreateInputLayout ->
-                            MethodHandles.explicitCastArguments(handle, type.changeParameterType(5, long.class));
-                        case CreateVertexShader, CreatePixelShader ->
-                            MethodHandles.explicitCastArguments(handle, type.changeParameterType(3, long.class));
-                        case GetBufferSize -> handle.asType(type.changeReturnType(long.class));
-                        default -> handle;
-                    };
-                }
-                handles[call.ordinal()] = handle;
-            }
-            return handles;
+    private synchronized MethodHandle resolve() {
+        if (handle == null) {
+            handle = Native.resolve(this);
         }
+        return handle;
+    }
+
+    static boolean compilerAvailable() {
+        return Native.D3DCompilerLibrary.SYMBOL != null;
     }
 
     static String compilerName() {
-        return Native.compiler;
+        return Native.D3DCompilerLibrary.NAME;
+    }
+
+    private static final class Native {
+        private static final Path SYSTEM_DIR = Path.of(
+                System.getenv().getOrDefault("SystemRoot", "C:\\Windows"), "System32");
+        private static final ConcurrentHashMap<ComKey, MethodHandle> COM_HANDLES = new ConcurrentHashMap<>();
+
+        private enum CastKind {
+            NONE, ARG1_LONG, ARG3_LONG, ARG5_LONG, RETURN_LONG
+        }
+
+        private record ComKey(FunctionDescriptor descriptor, CastKind cast) {}
+
+        private static final class D3D11Library {
+            static final SymbolLookup LOOKUP = openLibrary("d3d11.dll");
+        }
+
+        private static final class DXGILibrary {
+            static final SymbolLookup LOOKUP = openLibrary("dxgi.dll");
+        }
+
+        private static final class D3DCompilerLibrary {
+            static final @Nullable MemorySegment SYMBOL;
+            static final @Nullable String NAME;
+
+            static {
+                WindowsABI.requireSupported();
+                MemorySegment found = null;
+                String loaded = null;
+                for (String dll : new String[] { "d3dcompiler_47.dll", "d3dcompiler_43.dll" }) {
+                    try {
+                        var symbol = openLibrary(dll).find("D3DCompile");
+                        if (symbol.isEmpty())
+                            continue;
+                        found = symbol.get();
+                        loaded = dll;
+                        break;
+                    } catch (IllegalArgumentException | UnsatisfiedLinkError missing) {
+                        // Older Windows releases may only provide the legacy compiler.
+                    }
+                }
+                SYMBOL = found;
+                NAME = loaded;
+            }
+        }
+
+        @SuppressWarnings("restricted")
+        private static SymbolLookup openLibrary(String dll) {
+            WindowsABI.requireSupported();
+            return SymbolLookup.libraryLookup(SYSTEM_DIR.resolve(dll), Arena.global());
+        }
+
+        @SuppressWarnings("restricted")
+        private static MethodHandle downcall(@Nullable MemorySegment symbol, FunctionDescriptor descriptor) {
+            var linker = Linker.nativeLinker();
+            return symbol == null
+                    ? linker.downcallHandle(descriptor, WindowsABI.options())
+                    : linker.downcallHandle(symbol, descriptor, WindowsABI.options());
+        }
+
+        private static CastKind castKind(Call call) {
+            if (ADDRESS.byteSize() != 4)
+                return CastKind.NONE;
+            return switch (call) {
+                case D3DCompile -> CastKind.ARG1_LONG;
+                case CreateInputLayout -> CastKind.ARG5_LONG;
+                case CreateVertexShader, CreatePixelShader -> CastKind.ARG3_LONG;
+                case GetBufferSize -> CastKind.RETURN_LONG;
+                default -> CastKind.NONE;
+            };
+        }
+
+        /// The Java facade uses long for SIZE_T on both ABIs. Transfers are bounded to int sizes.
+        private static MethodHandle adapt(MethodHandle handle, CastKind cast) {
+            var type = handle.type();
+            return switch (cast) {
+                case NONE -> handle;
+                case ARG1_LONG -> MethodHandles.explicitCastArguments(handle, type.changeParameterType(1, long.class));
+                case ARG3_LONG -> MethodHandles.explicitCastArguments(handle, type.changeParameterType(3, long.class));
+                case ARG5_LONG -> MethodHandles.explicitCastArguments(handle, type.changeParameterType(5, long.class));
+                case RETURN_LONG -> handle.asType(type.changeReturnType(long.class));
+            };
+        }
+
+        static MethodHandle resolve(Call call) {
+            CastKind cast = castKind(call);
+            if (call == D3DCompile) {
+                var symbol = D3DCompilerLibrary.SYMBOL;
+                if (symbol == null)
+                    throw new UnsupportedOperationException("D3DCompile unavailable");
+                return adapt(downcall(symbol, call.descriptor), cast);
+            }
+            if (call.binding instanceof String) {
+                var lookup = call == D3D11CreateDevice ? D3D11Library.LOOKUP : DXGILibrary.LOOKUP;
+                return adapt(downcall(lookup.find(call.name()).orElseThrow(), call.descriptor), cast);
+            }
+            WindowsABI.requireSupported();
+            var key = new ComKey(call.descriptor, cast);
+            var shared = COM_HANDLES.get(key);
+            if (shared != null)
+                return shared;
+            var created = adapt(downcall(null, call.descriptor), cast);
+            var existing = COM_HANDLES.putIfAbsent(key, created);
+            return existing != null ? existing : created;
+        }
     }
 
     private static final class Slot {
@@ -210,7 +277,7 @@ public enum Call {
     int result(MemorySegment a0, int a1, MemorySegment a2, int a3, MemorySegment a4, int a5, int a6, MemorySegment a7,
             MemorySegment a8, MemorySegment a9) {
         try {
-            return (int) Native.handles[ordinal()].invokeExact(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9);
+            return (int) handle().invokeExact(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -219,8 +286,8 @@ public enum Call {
     int result(MemorySegment a0, MemorySegment a1) {
         try {
             if (binding instanceof String)
-                return (int) Native.handles[ordinal()].invokeExact(a0, a1);
-            return (int) Native.handles[ordinal()].invokeExact(fn(a0), a0, a1);
+                return (int) handle().invokeExact(a0, a1);
+            return (int) handle().invokeExact(fn(a0), a0, a1);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -232,7 +299,7 @@ public enum Call {
 
     int result(MemorySegment a0, int a1, MemorySegment a2) {
         try {
-            return (int) Native.handles[ordinal()].invokeExact(fn(a0), a0, a1, a2);
+            return (int) handle().invokeExact(fn(a0), a0, a1, a2);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -241,7 +308,7 @@ public enum Call {
     int result(MemorySegment a0, long a1, MemorySegment a2, MemorySegment a3, MemorySegment a4, MemorySegment a5,
             MemorySegment a6, int a7, int a8, MemorySegment a9, MemorySegment a10) {
         try {
-            return (int) Native.handles[ordinal()].invokeExact(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10);
+            return (int) handle().invokeExact(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -249,7 +316,7 @@ public enum Call {
 
     int result(MemorySegment a0) {
         try {
-            return (int) Native.handles[ordinal()].invokeExact(fn(a0), a0);
+            return (int) handle().invokeExact(fn(a0), a0);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -257,7 +324,7 @@ public enum Call {
 
     MemorySegment pointer(MemorySegment a0) {
         try {
-            return (MemorySegment) Native.handles[ordinal()].invokeExact(fn(a0), a0);
+            return (MemorySegment) handle().invokeExact(fn(a0), a0);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -265,7 +332,7 @@ public enum Call {
 
     long size(MemorySegment a0) {
         try {
-            return (long) Native.handles[ordinal()].invokeExact(fn(a0), a0);
+            return (long) handle().invokeExact(fn(a0), a0);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -273,7 +340,7 @@ public enum Call {
 
     int result(MemorySegment a0, MemorySegment a1, MemorySegment a2, MemorySegment a3) {
         try {
-            return (int) Native.handles[ordinal()].invokeExact(fn(a0), a0, a1, a2, a3);
+            return (int) handle().invokeExact(fn(a0), a0, a1, a2, a3);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -285,7 +352,7 @@ public enum Call {
 
     int result(MemorySegment a0, MemorySegment a1, int a2, MemorySegment a3, long a4, MemorySegment a5) {
         try {
-            return (int) Native.handles[ordinal()].invokeExact(fn(a0), a0, a1, a2, a3, a4, a5);
+            return (int) handle().invokeExact(fn(a0), a0, a1, a2, a3, a4, a5);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -297,7 +364,7 @@ public enum Call {
 
     int result(MemorySegment a0, MemorySegment a1, long a2, MemorySegment a3, MemorySegment a4) {
         try {
-            return (int) Native.handles[ordinal()].invokeExact(fn(a0), a0, a1, a2, a3, a4);
+            return (int) handle().invokeExact(fn(a0), a0, a1, a2, a3, a4);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -309,7 +376,7 @@ public enum Call {
 
     int result(MemorySegment a0, MemorySegment a1, MemorySegment a2) {
         try {
-            return (int) Native.handles[ordinal()].invokeExact(fn(a0), a0, a1, a2);
+            return (int) handle().invokeExact(fn(a0), a0, a1, a2);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -321,7 +388,7 @@ public enum Call {
 
     void run(MemorySegment a0, int a1, int a2, MemorySegment a3) {
         try {
-            Native.handles[ordinal()].invokeExact(fn(a0), a0, a1, a2, a3);
+            handle().invokeExact(fn(a0), a0, a1, a2, a3);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -329,7 +396,7 @@ public enum Call {
 
     void run(MemorySegment a0, MemorySegment a1, MemorySegment a2, int a3) {
         try {
-            Native.handles[ordinal()].invokeExact(fn(a0), a0, a1, a2, a3);
+            handle().invokeExact(fn(a0), a0, a1, a2, a3);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -337,7 +404,7 @@ public enum Call {
 
     void run(MemorySegment a0, int a1, int a2, int a3) {
         try {
-            Native.handles[ordinal()].invokeExact(fn(a0), a0, a1, a2, a3);
+            handle().invokeExact(fn(a0), a0, a1, a2, a3);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -345,7 +412,7 @@ public enum Call {
 
     int result(MemorySegment a0, MemorySegment a1, int a2, int a3, int a4, MemorySegment a5) {
         try {
-            return (int) Native.handles[ordinal()].invokeExact(fn(a0), a0, a1, a2, a3, a4, a5);
+            return (int) handle().invokeExact(fn(a0), a0, a1, a2, a3, a4, a5);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -357,7 +424,7 @@ public enum Call {
 
     void run(MemorySegment a0, MemorySegment a1, int a2) {
         try {
-            Native.handles[ordinal()].invokeExact(fn(a0), a0, a1, a2);
+            handle().invokeExact(fn(a0), a0, a1, a2);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -365,7 +432,7 @@ public enum Call {
 
     void run(MemorySegment a0, MemorySegment a1) {
         try {
-            Native.handles[ordinal()].invokeExact(fn(a0), a0, a1);
+            handle().invokeExact(fn(a0), a0, a1);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -373,7 +440,7 @@ public enum Call {
 
     void run(MemorySegment a0, int a1, int a2, MemorySegment a3, MemorySegment a4, MemorySegment a5) {
         try {
-            Native.handles[ordinal()].invokeExact(fn(a0), a0, a1, a2, a3, a4, a5);
+            handle().invokeExact(fn(a0), a0, a1, a2, a3, a4, a5);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -381,7 +448,7 @@ public enum Call {
 
     void run(MemorySegment a0, MemorySegment a1, int a2, int a3) {
         try {
-            Native.handles[ordinal()].invokeExact(fn(a0), a0, a1, a2, a3);
+            handle().invokeExact(fn(a0), a0, a1, a2, a3);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -389,7 +456,7 @@ public enum Call {
 
     void run(MemorySegment a0, int a1) {
         try {
-            Native.handles[ordinal()].invokeExact(fn(a0), a0, a1);
+            handle().invokeExact(fn(a0), a0, a1);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -397,7 +464,7 @@ public enum Call {
 
     int result(MemorySegment a0, MemorySegment a1, MemorySegment a2, int a3, int a4) {
         try {
-            return (int) Native.handles[ordinal()].invokeExact(fn(a0), a0, a1, a2, a3, a4);
+            return (int) handle().invokeExact(fn(a0), a0, a1, a2, a3, a4);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -405,7 +472,7 @@ public enum Call {
 
     void run(MemorySegment a0, int a1, MemorySegment a2, MemorySegment a3) {
         try {
-            Native.handles[ordinal()].invokeExact(fn(a0), a0, a1, a2, a3);
+            handle().invokeExact(fn(a0), a0, a1, a2, a3);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -413,7 +480,7 @@ public enum Call {
 
     void run(MemorySegment a0, int a1, MemorySegment a2) {
         try {
-            Native.handles[ordinal()].invokeExact(fn(a0), a0, a1, a2);
+            handle().invokeExact(fn(a0), a0, a1, a2);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -422,7 +489,7 @@ public enum Call {
     void run(MemorySegment a0, MemorySegment a1, int a2, int a3, int a4, int a5, MemorySegment a6, int a7,
             MemorySegment a8) {
         try {
-            Native.handles[ordinal()].invokeExact(fn(a0), a0, a1, a2, a3, a4, a5, a6, a7, a8);
+            handle().invokeExact(fn(a0), a0, a1, a2, a3, a4, a5, a6, a7, a8);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -430,7 +497,7 @@ public enum Call {
 
     void run(MemorySegment a0, MemorySegment a1, MemorySegment a2) {
         try {
-            Native.handles[ordinal()].invokeExact(fn(a0), a0, a1, a2);
+            handle().invokeExact(fn(a0), a0, a1, a2);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -438,7 +505,7 @@ public enum Call {
 
     void run(MemorySegment a0, MemorySegment a1, int a2, MemorySegment a3, MemorySegment a4, int a5, int a6) {
         try {
-            Native.handles[ordinal()].invokeExact(fn(a0), a0, a1, a2, a3, a4, a5, a6);
+            handle().invokeExact(fn(a0), a0, a1, a2, a3, a4, a5, a6);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -446,7 +513,7 @@ public enum Call {
 
     void run(MemorySegment a0, MemorySegment a1, int a2, float a3, byte a4) {
         try {
-            Native.handles[ordinal()].invokeExact(fn(a0), a0, a1, a2, a3, a4);
+            handle().invokeExact(fn(a0), a0, a1, a2, a3, a4);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -454,7 +521,7 @@ public enum Call {
 
     void run(MemorySegment a0) {
         try {
-            Native.handles[ordinal()].invokeExact(fn(a0), a0);
+            handle().invokeExact(fn(a0), a0);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -462,7 +529,7 @@ public enum Call {
 
     int result(MemorySegment a0, int a1, int a2) {
         try {
-            return (int) Native.handles[ordinal()].invokeExact(fn(a0), a0, a1, a2);
+            return (int) handle().invokeExact(fn(a0), a0, a1, a2);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -475,7 +542,7 @@ public enum Call {
     int result(MemorySegment a0, MemorySegment a1, MemorySegment a2, MemorySegment a3, MemorySegment a4,
             MemorySegment a5, MemorySegment a6) {
         try {
-            return (int) Native.handles[ordinal()].invokeExact(fn(a0), a0, a1, a2, a3, a4, a5, a6);
+            return (int) handle().invokeExact(fn(a0), a0, a1, a2, a3, a4, a5, a6);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -483,7 +550,7 @@ public enum Call {
 
     int result(MemorySegment a0, int a1, MemorySegment a2, MemorySegment a3) {
         try {
-            return (int) Native.handles[ordinal()].invokeExact(fn(a0), a0, a1, a2, a3);
+            return (int) handle().invokeExact(fn(a0), a0, a1, a2, a3);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -495,7 +562,7 @@ public enum Call {
 
     int result(MemorySegment a0, int a1, int a2, int a3, int a4, int a5) {
         try {
-            return (int) Native.handles[ordinal()].invokeExact(fn(a0), a0, a1, a2, a3, a4, a5);
+            return (int) handle().invokeExact(fn(a0), a0, a1, a2, a3, a4, a5);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -507,7 +574,7 @@ public enum Call {
 
     int result(MemorySegment a0, int a1, int a2, MemorySegment a3) {
         try {
-            return (int) Native.handles[ordinal()].invokeExact(fn(a0), a0, a1, a2, a3);
+            return (int) handle().invokeExact(fn(a0), a0, a1, a2, a3);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -515,7 +582,7 @@ public enum Call {
 
     void run(MemorySegment a0, MemorySegment a1, int a2, MemorySegment a3, int a4, int a5) {
         try {
-            Native.handles[ordinal()].invokeExact(fn(a0), a0, a1, a2, a3, a4, a5);
+            handle().invokeExact(fn(a0), a0, a1, a2, a3, a4, a5);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }

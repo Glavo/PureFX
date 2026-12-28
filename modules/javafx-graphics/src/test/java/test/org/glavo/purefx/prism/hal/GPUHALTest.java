@@ -22,12 +22,14 @@ package test.org.glavo.purefx.prism.hal;
 
 import org.glavo.purefx.internal.prism.hal.*;
 import org.glavo.purefx.internal.prism.hal.gl.GLBindings;
+import org.glavo.purefx.internal.prism.hal.gl.GLBindingsShim;
 import org.glavo.purefx.internal.prism.hal.gl.ProgramBinaryCache;
 import org.glavo.purefx.internal.prism.shader.PureShaderCatalog;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -35,6 +37,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 import static org.glavo.purefx.internal.prism.hal.HALPipelineState.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -48,6 +51,41 @@ class GPUHALTest {
         assertTrue(GLBindings.supportsCore(4, 1, 1));
         assertEquals(ValueLayout.ADDRESS.byteSize(), GLBindings.bufferLayout().byteSize());
         assertThrows(UnsupportedOperationException.class, () -> HALProvider.open("missing", null));
+        var prevFirst = System.getProperty("purefx.hal.serviceProvidersFirst");
+        try {
+            System.setProperty("purefx.hal.serviceProvidersFirst", "true");
+            assertThrows(UnsupportedOperationException.class, () -> HALProvider.open("missing", null));
+        } finally {
+            if (prevFirst == null)
+                System.clearProperty("purefx.hal.serviceProvidersFirst");
+            else
+                System.setProperty("purefx.hal.serviceProvidersFirst", prevFirst);
+        }
+    }
+
+    @Test
+    void glBindingsValidateRequiredAndOptionalSymbolsEagerly() {
+        var fake = MemorySegment.ofAddress(1);
+        var missingRequired = assertThrows(UnsupportedOperationException.class,
+                () -> GLBindingsShim.bindUnverified(name -> name.equals("glBindBuffer") ? MemorySegment.NULL : fake,
+                        false));
+        assertTrue(missingRequired.getMessage().contains("glBindBuffer"));
+
+        assertThrows(UnsupportedOperationException.class,
+                () -> GLBindingsShim.bindUnverified(name -> name.equals("glPolygonMode") ? MemorySegment.NULL : fake,
+                        false));
+        var gles = GLBindingsShim.bindUnverified(name -> name.equals("glPolygonMode") ? MemorySegment.NULL : fake,
+                true);
+        assertTrue(GLBindingsShim.hasProgramBinarySymbols(gles));
+
+        var all = GLBindingsShim.bindUnverified(_ -> fake, false);
+        assertTrue(GLBindingsShim.hasProgramBinarySymbols(all));
+
+        for (String optional : Set.of("glGetProgramBinary", "glProgramBinary", "glProgramParameteri")) {
+            var partial = GLBindingsShim.bindUnverified(name -> name.equals(optional) ? MemorySegment.NULL : fake,
+                    false);
+            assertFalse(GLBindingsShim.hasProgramBinarySymbols(partial), optional);
+        }
     }
 
     @Test

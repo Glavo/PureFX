@@ -22,6 +22,7 @@ package org.glavo.purefx.internal.prism.hal.d3d11;
 
 import org.glavo.purefx.internal.glass.spi.surface.NativeHandleCapability;
 import org.glavo.purefx.internal.prism.hal.*;
+import org.jetbrains.annotations.Nullable;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
@@ -42,6 +43,7 @@ final class D3D11Device implements HALDevice {
     private final ArrayList<COM> states = new ArrayList<>();
     private final EnumMap<HALPipelineState.Layout, D3D11Program.Vertex> vertices = new EnumMap<>(
             HALPipelineState.Layout.class);
+    private @Nullable D3D11Program prewarmedSolidColor;
     final MemorySegment[] samplers = new MemorySegment[4];
     final MemorySegment[] blends = new MemorySegment[HALPipelineState.Blend.values().length];
     final MemorySegment[] rasters = new MemorySegment[6];
@@ -63,8 +65,9 @@ final class D3D11Device implements HALDevice {
             info = describe(arena, warp);
             createStates(arena);
             commands = new Encoder(this);
-            // Detect compiler and feature-level incompatibilities before Prism installs the device.
-            createPipeline("PrismVertex", "Solid_Color", HALPipelineState.Layout.QUAD).close();
+            // Detect compiler and feature-level incompatibilities and keep the warmed shader for first use.
+            prewarmedSolidColor = (D3D11Program) createPipeline("PrismVertex", "Solid_Color",
+                    HALPipelineState.Layout.QUAD);
         } catch (RuntimeException | Error failure) {
             close();
             throw failure;
@@ -192,12 +195,21 @@ final class D3D11Device implements HALDevice {
         }
     }
 
+    boolean hasPrewarmedSolidColor() {
+        return prewarmedSolidColor != null;
+    }
+
     @Override
     public HALPipelineState createPipeline(String vertex, String fragment, HALPipelineState.Layout layout) {
         resources.checkOpen();
         String expected = layout == HALPipelineState.Layout.QUAD ? "PrismVertex" : "PhongVertex";
         if (!expected.equals(vertex))
             throw new IllegalArgumentException("Unexpected vertex shader " + vertex);
+        if (layout == HALPipelineState.Layout.QUAD && "Solid_Color".equals(fragment) && prewarmedSolidColor != null) {
+            var reused = prewarmedSolidColor;
+            prewarmedSolidColor = null;
+            return reused;
+        }
         var vs = vertices.computeIfAbsent(layout, key -> new D3D11Program.Vertex(this, vertex, key));
         return resources.track(new D3D11Program(this, vs, fragment, layout));
     }
@@ -208,6 +220,7 @@ final class D3D11Device implements HALDevice {
             return;
         resources.checkOpen();
         closed = true;
+        prewarmedSolidColor = null;
         try {
             ClearState.run(context());
             resources.close();

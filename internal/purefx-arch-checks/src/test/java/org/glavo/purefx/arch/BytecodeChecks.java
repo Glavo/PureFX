@@ -127,7 +127,7 @@ final class BytecodeChecks {
             "macos/internal/MacOSObjC$Native.<clinit>",
             "macos/internal/MacOSObjC$Native.lambda$static",
             "xdg/internal/XDGCall.link",
-            "d3d11/Call$Native.load",
+            "d3d11/Call$Native.downcall",
             "vulkan/VkLoader.<init>",
             "vulkan/VkLoader.resolve",
             "metal/MetalCalls$Native.link",
