@@ -25,6 +25,8 @@
 
 package test.javafx.concurrent;
 
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
 import javafx.concurrent.Task;
 import javafx.concurrent.Worker;
 import test.javafx.concurrent.mocks.EpicFailTask;
@@ -36,6 +38,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -80,29 +83,34 @@ public class TaskCancelTest {
         assertTrue(task.isDone());
     }
 
-    /**
-     * Since the task is an infinitely running task, and since there is a
-     * semaphore on the AbstractTask that tells me when certain state
-     * transitions have occurred, I can simply fire up another thread and
-     * run the infinite task, and then wait for that semaphore to trip. When
-     * it does, I know that we're running (and will never leave that state)
-     * so I can go ahead and then cancel it.
-     *
-     * @throws Exception shouldn't throw anything unless th.join fails
-     */
     @Test
     public void cancellingA_RUNNING_TaskShouldChangeStateTo_CANCELLED() throws Exception {
-        Thread th = new Thread(task);
-        th.start();
-        task.runningSemaphore.acquire();
-        assertTrue(task.cancel());
-        th.join();
-
-        assertEquals(Worker.State.CANCELLED, task.getState());
-        // TODO why is this commented out?
-//        assertNull(task.getException());
-        assertNull(task.getValue());
-        assertTrue(task.isDone());
+        // Serialize state transitions on the test thread, just as the FX event queue does.
+        var events = new LinkedBlockingQueue<Runnable>();
+        var running = new InfiniteTask() {
+            @Override public void runLater(Runnable event) {
+                events.add(event);
+            }
+        };
+        Thread worker = Thread.ofPlatform().daemon().start(running);
+        try {
+            while (running.getState() != Worker.State.RUNNING) {
+                Runnable event = events.poll(5, TimeUnit.SECONDS);
+                assertNotNull(event, "Task did not reach RUNNING");
+                event.run();
+            }
+            assertTrue(running.cancel());
+        } finally {
+            if (!running.isCancelled()) {
+                worker.interrupt();
+            }
+            worker.join(5000);
+        }
+        assertFalse(worker.isAlive());
+        events.forEach(Runnable::run);
+        assertEquals(Worker.State.CANCELLED, running.getState());
+        assertNull(running.getValue());
+        assertTrue(running.isDone());
     }
 
     /**

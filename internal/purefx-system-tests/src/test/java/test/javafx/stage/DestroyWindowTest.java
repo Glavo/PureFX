@@ -25,7 +25,6 @@
 package test.javafx.stage;
 
 import javafx.application.Application;
-import javafx.application.Platform;
 import javafx.scene.Scene;
 import javafx.scene.control.Label;
 import javafx.scene.layout.StackPane;
@@ -61,7 +60,10 @@ public class DestroyWindowTest {
 
     @Test
     public void closingOwnerWindowDoesNotThrowTest() throws Throwable {
-        assertTrue(stage.isShowing());
+        Util.runAndWait(() -> {
+            assertTrue(stage.isShowing());
+            stage.close();
+        });
         Util.waitForLatch(doneLatch, 10, "The test didn't finish");
         assertFalse(stage.isShowing());
         assertTrue(secondaryStage.isShowing());
@@ -82,7 +84,6 @@ public class DestroyWindowTest {
             stage = primaryStage;
 
             stage.setScene(new Scene(new StackPane(new Label("Main stage")), 300, 240));
-            stage.setOnShown(_ -> startupLatch.countDown());
             stage.show();
 
             secondaryStage = new Stage();
@@ -96,11 +97,8 @@ public class DestroyWindowTest {
 
             dialog.setOnHiding(_ -> secondaryStage.toFront());
             dialog.setOnHidden(_ -> doneLatch.countDown());
+            dialog.setOnShown(_ -> startupLatch.countDown());
             dialog.show();
-
-            // Close primary stage, which should hide the dialog, which should bring secondary stage to front
-            Platform.runLater(stage::close);
         }
     }
-
 }
