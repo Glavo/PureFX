@@ -120,7 +120,10 @@ record PureSystemFontDiscovery(
     static PureSystemFontDiscovery discover() {
         List<Entry> custom = customFontDirEntries();
         PureSystemFontDiscovery base;
-        if (WINDOWS) {
+        if ("web".equalsIgnoreCase(System.getProperty("glass.platform", "").strip())) {
+            base = new PureSystemFontDiscovery(FontDirectoryScanner.scan(systemDirectories().toArray(Path[]::new)),
+                    WINDOWS ? windowsAliases() : Map.of());
+        } else if (WINDOWS) {
             var nativeResult = Win32FontDiscovery.discover();
             if (nativeResult != null && !nativeResult.faces().isEmpty()) {
                 var fallbacks = nativeResult.fallbacks().stream()

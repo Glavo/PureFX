@@ -1,0 +1,108 @@
+/*
+ * Copyright (c) 2026 Glavo
+ *
+ * This code is free software; you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License version 2 only, as
+ * published by the Free Software Foundation. Glavo designates this
+ * particular file as subject to the "Classpath" exception as provided
+ * in the LICENSE file that accompanied this code.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT
+ * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+ * FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License
+ * version 2 for more details (a copy is included in the LICENSE file that
+ * accompanied this code).
+ *
+ * You should have received a copy of the GNU General Public License version
+ * 2 along with this work; if not, write to the Free Software Foundation,
+ * Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA.
+ */
+
+html, body, #desktop {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+}
+body {
+    font: 14px system-ui, sans-serif;
+    background: #30343a;
+    user-select: none;
+    touch-action: none;
+}
+.window {
+    position: absolute;
+    isolation: isolate;
+}
+.window canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+.window[aria-disabled=true]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: #1113;
+    z-index: 100;
+}
+.window[aria-disabled=true] > * {
+    pointer-events: none;
+}
+.caption {
+    position: absolute;
+    bottom: 100%;
+    height: 30px;
+    width: 100%;
+    color: #181b20;
+    background: #eaedf0;
+    cursor: move;
+    line-height: 30px;
+    text-indent: 10px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+}
+.caption button {
+    float: right;
+    height: 100%;
+    background: none;
+    border: none;
+    width: 36px;
+    font-size: 18px;
+}
+.caption button:hover {
+    background: #bc3232;
+    color: white;
+}
+.resize {
+    position: absolute;
+    bottom: -4px;
+    right: -4px;
+    width: 14px;
+    height: 14px;
+    cursor: nwse-resize;
+}
+#input {
+    position: fixed;
+    opacity: 0;
+    width: 1px;
+    height: 1em;
+    top: 0;
+    left: 0;
+    pointer-events: none;
+    font-size: 16px;
+    padding: 0;
+    border: none;
+}
+#status {
+    position: fixed;
+    top: 1rem;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #17191c;
+    color: white;
+    z-index: 2147483647;
+    padding: 8px 14px;
+    border-radius: 6px;
+}

@@ -28,6 +28,7 @@ import javafx.scene.paint.Color;
 import org.glavo.purefx.internal.glass.macos.MacOSPlatformHost;
 import org.glavo.purefx.internal.glass.spi.dialog.*;
 import org.glavo.purefx.internal.glass.spi.host.*;
+import org.glavo.purefx.internal.glass.web.WebPlatformHost;
 import org.glavo.purefx.internal.glass.win32.Win32PlatformHost;
 import org.glavo.purefx.internal.glass.win32.internal.Win32Robot;
 import org.glavo.purefx.internal.glass.xdg.XDGDisplayBackend;
@@ -90,6 +91,7 @@ final class DesktopApplication extends HeadlessApplication {
                 case "win32" -> new Win32PlatformHost();
                 case "macos" -> new MacOSPlatformHost();
                 case "xdg" -> XDGPlatformHost.create();
+                case "web" -> new WebPlatformHost();
                 default -> throw new AssertionError(platform);
             };
             try {
@@ -358,7 +360,8 @@ final class DesktopApplication extends HeadlessApplication {
 
     @Override
     protected boolean _supportsTransparentWindows() {
-        return host instanceof XDGPlatformHost xdg && xdg.activeBackend() == XDGDisplayBackend.WAYLAND;
+        return host instanceof WebPlatformHost
+                || host instanceof XDGPlatformHost xdg && xdg.activeBackend() == XDGDisplayBackend.WAYLAND;
     }
 
     @Override

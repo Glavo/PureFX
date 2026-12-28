@@ -68,6 +68,8 @@ public final class PurePlatformRegistry {
         String name = resolvePlatform(platform);
         if ("headless".equals(name))
             return new HeadlessPlatformFactory();
+        if ("web".equals(name))
+            return new DesktopFactory(name);
         for (PurePlatformProvider provider : ServiceLoader.load(PurePlatformProvider.class)) {
             if (name.equalsIgnoreCase(provider.platform()))
                 return provider.createFactory();
