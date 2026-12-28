@@ -173,6 +173,8 @@ final class VulkanDevice implements PureGPUDevice {
     void submit(long wait, long signal) {
         finishPresentation();
         if (!recording) return;
+        // Some drivers serialize image view destruction with unrelated work on the queue.
+        previous.retireIfReady();
         try (var a = Arena.ofConfined()) {
             endPass();
             check(vk.endCommandBuffer(frame.cmd));

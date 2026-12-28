@@ -92,11 +92,21 @@ final class VulkanFrameSlot implements AutoCloseable {
 
     boolean isPending() { return pending; }
 
+    void retireIfReady() {
+        if (!deferred.isEmpty()) await(0L);
+    }
+
     void await() {
+        await(-1L);
+    }
+
+    private void await(long timeout) {
         if (!pending) return;
         try (var a = Arena.ofConfined()) {
             var signal = a.allocateFrom(JAVA_LONG, fence);
-            d.check(d.vk.call(WAIT_FENCES, d.handle, 1, signal, 1, -1L));
+            long status = d.vk.call(WAIT_FENCES, d.handle, 1, signal, 1, timeout);
+            if (timeout == 0 && status == 2) return; // VK_TIMEOUT
+            d.check(status);
             d.check(d.vk.call(RESET_FENCES, d.handle, 1, signal));
         }
         pending = false;
