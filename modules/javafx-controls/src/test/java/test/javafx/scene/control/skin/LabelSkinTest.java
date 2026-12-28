@@ -1154,6 +1154,22 @@ public class LabelSkinTest {
      *                                                                          *
      ***************************************************************************/
 
+    @Test public void wrappedHeightTracksAvailableWidthAndMetrics() {
+        label.setText("one two three four five six seven eight");
+        label.setWrapText(true);
+        double narrow = label.prefHeight(100);
+        assertEquals(narrow, label.prefHeight(100));
+        assertTrue(label.prefHeight(500) < narrow);
+        assertEquals(narrow, label.prefHeight(100));
+        label.setLineSpacing(5);
+        assertTrue(label.prefHeight(100) > narrow);
+        label.setText("one");
+        assertTrue(label.prefHeight(100) < narrow);
+        double single = label.prefHeight(100);
+        label.setFont(Font.font(36));
+        assertTrue(label.prefHeight(100) > single);
+    }
+
     @Test public void whenTextHasNewlines_computePrefHeight_IncludesTheMultipleLinesInThePrefHeight() {
         label.setText("This\nis a test\nof the emergency\nbroadcast system.\nThis is only a test");
         label.setPadding(new Insets(0, 0, 0, 0));

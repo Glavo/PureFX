@@ -30,6 +30,8 @@ import static javafx.scene.control.ContentDisplay.LEFT;
 import static javafx.scene.control.ContentDisplay.RIGHT;
 import static javafx.scene.control.ContentDisplay.TOP;
 import static javafx.scene.control.OverrunStyle.CLIP;
+import java.util.Locale;
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
 import javafx.application.Platform;
 import javafx.beans.InvalidationListener;
@@ -54,6 +56,7 @@ import javafx.scene.input.Mnemonic;
 import javafx.scene.shape.Line;
 import javafx.scene.shape.Rectangle;
 import javafx.scene.text.Font;
+import javafx.scene.text.TextBoundsType;
 import com.sun.javafx.scene.control.LabeledHelper;
 import com.sun.javafx.scene.control.LabeledText;
 import com.sun.javafx.scene.control.behavior.MnemonicInfo;
@@ -98,6 +101,10 @@ public abstract class LabeledSkinBase<C extends Labeled> extends SkinBase<C> {
      * This is package private ONLY FOR THE SAKE OF TESTING
      */
     double textWidth = Double.NEGATIVE_INFINITY;
+
+    private record HeightMeasurement(String text, Font font, double width, double spacing,
+                                     TextBoundsType bounds, Locale locale, double height) {}
+    private HeightMeasurement lastHeight;
 
     /**
      * The cached width of the ellipsis string. This will be recomputed
@@ -384,10 +391,18 @@ public abstract class LabeledSkinBase<C extends Labeled> extends SkinBase<C> {
             txWidth -= (graphic.prefWidth(-1) + gap);
         }
 
-        // TODO figure out how to cache this effectively.
-        final double textHeight = Utils.computeTextHeight(font, cleanText,
-                labeled.isWrapText() ? txWidth : 0,
-                labeled.getLineSpacing(), text.getBoundsType());
+        // Parent measurement can revisit the same wrapped label many times in one layout pass.
+        double wrap = labeled.isWrapText() ? txWidth : 0;
+        double spacing = labeled.getLineSpacing();
+        TextBoundsType bounds = text.getBoundsType();
+        Locale locale = Locale.getDefault();
+        if (lastHeight == null || lastHeight.width != wrap || lastHeight.spacing != spacing
+                || lastHeight.font != font || lastHeight.bounds != bounds || lastHeight.locale != locale
+                || !Objects.equals(lastHeight.text, cleanText)) {
+            lastHeight = new HeightMeasurement(cleanText, font, wrap, spacing, bounds, locale,
+                    Utils.computeTextHeight(font, cleanText, wrap, spacing, bounds));
+        }
+        final double textHeight = lastHeight.height;
 
         double height;
         if (isIgnoreGraphic) {
@@ -900,6 +915,7 @@ public abstract class LabeledSkinBase<C extends Labeled> extends SkinBase<C> {
      * call to updateDisplayedText computes a new value, and call requestLayout.
      */
     private void textMetricsChanged() {
+        lastHeight = null;
         invalidText = true;
         getSkinnable().requestLayout();
     }
