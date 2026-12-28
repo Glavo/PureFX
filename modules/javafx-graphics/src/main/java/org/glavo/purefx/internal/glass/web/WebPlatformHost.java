@@ -163,6 +163,7 @@ public final class WebPlatformHost implements PlatformHost, DisplayTopologyCapab
         loop.requestExit();
         server.close();
         dialogs.close();
+        org.glavo.purefx.internal.prism.hal.webgl2.WebGL2Provider.setTransport(null);
         for (var window : List.copyOf(windows.values()))
             window.close();
     }

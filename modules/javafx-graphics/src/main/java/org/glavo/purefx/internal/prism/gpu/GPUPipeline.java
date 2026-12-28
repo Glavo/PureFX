@@ -22,6 +22,7 @@ package org.glavo.purefx.internal.prism.gpu;
 
 import com.sun.glass.ui.Screen;
 import com.sun.prism.GraphicsPipeline;
+import com.sun.prism.ResourceFactory;
 import com.sun.prism.impl.PrismSettings;
 import org.glavo.purefx.internal.prism.hal.HALDevice;
 import org.glavo.purefx.internal.prism.hal.HALProvider;
@@ -31,7 +32,7 @@ import java.util.List;
 
 /// One render thread and one resource namespace across all windows on this device.
 public abstract sealed class GPUPipeline extends GraphicsPipeline
-        permits D3D11Pipeline, VulkanPipeline, MetalPipeline, GLPipeline, GLESPipeline {
+        permits D3D11Pipeline, VulkanPipeline, MetalPipeline, GLPipeline, GLESPipeline, WebGL2Pipeline {
     private final String backend;
     private final ShaderType shaderType;
     private HALDevice device;
@@ -60,14 +61,14 @@ public abstract sealed class GPUPipeline extends GraphicsPipeline
     }
 
     @Override
-    public synchronized GPUResourceFactory getResourceFactory(Screen screen) {
+    public synchronized ResourceFactory getResourceFactory(Screen screen) {
         if (factory == null)
             factory = new GPUResourceFactory(screen, device);
         return factory;
     }
 
     @Override
-    public GPUResourceFactory getDefaultResourceFactory(List<Screen> screens) {
+    public ResourceFactory getDefaultResourceFactory(List<Screen> screens) {
         return getResourceFactory(Screen.getMainScreen());
     }
 
@@ -87,12 +88,12 @@ public abstract sealed class GPUPipeline extends GraphicsPipeline
     }
 
     @Override
-    public final String getBackendName() {
+    public String getBackendName() {
         return backend;
     }
 
     @Override
-    public final boolean isHardwareAccelerated() {
+    public boolean isHardwareAccelerated() {
         return true;
     }
 

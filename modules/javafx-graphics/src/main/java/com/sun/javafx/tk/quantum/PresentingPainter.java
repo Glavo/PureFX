@@ -65,6 +65,14 @@ final class PresentingPainter extends ViewPainter {
             sceneState.lock();
             locked = true;
 
+            if (GraphicsPipeline.getPipeline() instanceof org.glavo.purefx.internal.prism.gpu.WebGL2Pipeline web) {
+                if (!web.selected())
+                    return;
+                if (factory != null && factory != GraphicsPipeline.getDefaultResourceFactory()) {
+                    disposePresentable();
+                    factory = null;
+                }
+            }
             if (factory == null) {
                 factory = GraphicsPipeline.getDefaultResourceFactory();
             }

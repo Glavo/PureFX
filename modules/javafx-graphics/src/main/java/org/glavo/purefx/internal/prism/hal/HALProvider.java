@@ -42,6 +42,7 @@ public interface HALProvider {
         }
         HALProvider builtin = switch (name) {
             case "gl", "gles" -> new GLGPUHALProvider();
+            case "webgl2" -> new org.glavo.purefx.internal.prism.hal.webgl2.WebGL2Provider();
             case "vk" -> new VulkanGPUHALProvider();
             case "d3d11" -> new D3D11GPUHALProvider();
             case "mtl" -> new MetalGPUHALProvider();

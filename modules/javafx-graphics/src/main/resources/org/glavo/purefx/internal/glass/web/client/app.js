@@ -19,6 +19,7 @@
  */
 
 import {raster} from "./raster.js";
+import {createWebGL2} from "./webgl2.js";
 import {createInput} from "./input.js";
 import {createFiles} from "./files.js";
 import {project} from "./accessibility.js";
@@ -35,6 +36,8 @@ const windows = new Map();
 const canvas = id => windows.get(id)?.querySelector("canvas");
 const input = createInput(send);
 let socket;
+let gpu;
+let sequence = 0;
 let active = false;
 const files = createFiles(send, () => socket);
 const queries = ["prefers-color-scheme: dark", "prefers-contrast: more", "prefers-reduced-motion: reduce"]
@@ -109,6 +112,11 @@ function updateWindow(state) {
 
 async function receive(data) {
     if (typeof data !== "string") {
+        if (new Uint8Array(data)[0] === 71) {
+            const current = gpu;
+            if (await current(data) && current === gpu)
+                send({type: "gpuAck", sequence: ++sequence});
+        }
         if (new Uint8Array(data)[0] === 68)
             files.download(data);
         if (new Uint8Array(data)[0] === 82)
@@ -117,6 +125,22 @@ async function receive(data) {
     }
     const event = JSON.parse(data);
     switch (event.type) {
+        case "init": {
+            sequence = 0;
+            const connection = socket;
+            gpu = event.webgl2 ? createWebGL2(canvas, bytes => connection.send(bytes), () => {
+                if (connection === socket) {
+                    sequence = 0;
+                    send({type: "restore"});
+                }
+            }) : null;
+            send({...viewport("hello"), webgl2: !!gpu});
+            break;
+        }
+        case "error":
+            status.hidden = false;
+            status.textContent = event.message;
+            break;
         case "role":
             active = event.active;
             status.hidden = active;
@@ -146,7 +170,6 @@ function connect() {
     const connection = socket = new WebSocket(url);
     connection.binaryType = "arraybuffer";
     let pending = Promise.resolve();
-    connection.onopen = () => send(viewport("hello"));
     connection.onmessage = event => {
         pending = pending.then(() => connection === socket && receive(event.data)).catch(error => {
             console.error(error);

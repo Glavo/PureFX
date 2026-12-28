@@ -28,6 +28,7 @@ import org.glavo.purefx.internal.prism.gpu.GLPipeline;
 import org.glavo.purefx.internal.prism.gpu.GLESPipeline;
 import org.glavo.purefx.internal.prism.gpu.MetalPipeline;
 import org.glavo.purefx.internal.prism.gpu.VulkanPipeline;
+import org.glavo.purefx.internal.prism.gpu.WebGL2Pipeline;
 import org.glavo.purefx.internal.prism.sw.SWPipeline;
 
 import java.util.LinkedHashSet;
@@ -51,6 +52,7 @@ public final class PurePipelineRegistry {
             case "win32" -> pointerSize == 4 ? List.of("gl", "d3d11", "sw") : List.of("d3d11", "gl", "sw");
             case "xdg" -> List.of("vk", "gl", "gles", "sw");
             case "macos" -> List.of("mtl", "gl", "sw");
+            case "web" -> List.of("webgl2", "sw");
             default -> List.of("sw");
         };
     }
@@ -63,7 +65,7 @@ public final class PurePipelineRegistry {
             if (name.isEmpty())
                 continue;
             List<String> targets = switch (name) {
-                case "d3d11", "vk", "mtl", "gl", "gles", "sw" -> List.of(name);
+                case "d3d11", "vk", "mtl", "gl", "gles", "webgl2", "sw" -> List.of(name);
                 case "d3d" -> List.of("d3d11");
                 case "vulkan" -> List.of("vk");
                 case "metal" -> List.of("mtl");
@@ -96,6 +98,7 @@ public final class PurePipelineRegistry {
             case "mtl" -> new MetalPipeline();
             case "gl" -> new GLPipeline();
             case "gles" -> new GLESPipeline();
+            case "webgl2" -> new WebGL2Pipeline();
             default -> null;
         };
     }

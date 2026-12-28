@@ -82,6 +82,16 @@ class PurePlatformRegistryTest {
     }
 
     @Test
+    void webIsOptInAndDoesNotDependOnDesktopSupport() {
+        assertEquals("DesktopFactory", PurePlatformRegistry.create(" WEB ").getClass().getSimpleName());
+        assertEquals(List.of("webgl2", "sw"), PurePipelineRegistry.order("web", 4, null));
+        assertEquals(List.of("sw"), PurePipelineRegistry.order("web", 8, "sw"));
+        assertEquals(List.of("webgl2"), PurePipelineRegistry.order("web", 8, "webgl2"));
+        for (String os : List.of("Windows", "Linux", "Mac OS X", "FreeBSD", "Other"))
+            assertNotEquals("web", PurePlatformRegistry.defaultPlatform(os));
+    }
+
+    @Test
     void onlyExplicitHeadlessSelectsTheHeadlessFactory() {
         assertEquals("HeadlessPlatformFactory", PurePlatformRegistry.create(" HEADLESS ").getClass().getSimpleName());
         String mismatch = "win32".equals(PurePlatformRegistry.defaultPlatform()) ? "gtk" : "windows";
