@@ -31,6 +31,7 @@ import com.sun.javafx.geom.Rectangle;
 import com.sun.javafx.geom.transform.Affine3D;
 import com.sun.javafx.geom.transform.BaseTransform;
 import com.sun.javafx.geom.transform.Translate2D;
+import com.sun.javafx.sg.prism.NGGroup;
 import com.sun.javafx.sg.prism.NGNodeShim;
 import com.sun.javafx.sg.prism.NGPath;
 import com.sun.javafx.sg.prism.NGRectangle;
@@ -608,6 +609,27 @@ public class NGNodeTest extends NGTestBase {
 
         Rectangle clipRect = rectRef.get();
         assertEquals(1, clipRect.x);
+    }
+
+    @Test
+    public void viewportClipSkipsOffscreenChildrenAndRevealsThemAfterScrolling() {
+        var group = new NGGroup();
+        var child = new NGNodeMock() {
+            int visits;
+            @Override protected void renderContent(Graphics g) { visits++; }
+        };
+        child.setTransformedBounds(new RectBounds(0, 100, 40, 120), false);
+        group.add(0, child);
+        var graphics = new TestGraphics(200, 200);
+        graphics.setClipRect(new Rectangle(0, 0, 100, 60));
+        group.render(graphics);
+        assertEquals(0, child.visits);
+        graphics.translate(0, -41);
+        group.render(graphics);
+        assertEquals(1, child.visits);
+        graphics.translate(0, -100);
+        group.render(graphics);
+        assertEquals(1, child.visits);
     }
 
     class NGNodeMock extends NGNodeShim {

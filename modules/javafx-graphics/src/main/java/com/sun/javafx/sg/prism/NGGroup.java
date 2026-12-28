@@ -39,6 +39,7 @@ import com.sun.scenario.effect.Blend;
 import javafx.scene.Node;
 
 public class NGGroup extends NGNode {
+    private static final RectBounds TEMP_CHILD_BOUNDS = new RectBounds();
 
     // NOTE I need a special array list here where all nodes added can have
     // their parent set correctly, and all nodes removed have it cleared correctly.
@@ -212,9 +213,24 @@ public class NGGroup extends NGNode {
             }
         }
 
+        // A viewport can narrow the clip after dirty-region culling, including when
+        // rendering into an offscreen texture. Skip whole rows before building masks.
+        BaseTransform transform = g.getTransformNoClone();
+        RectBounds clip = renderRoot == null && g.getClipRectNoClone() != null
+                && transform.is2D() && g.getCameraNoClone() instanceof NGDefaultCamera
+                && !g.isDepthBuffer() ? g.getFinalClipNoClone() : null;
+
         // Guard against case where renderRoot is not part of orderedChildren
         for (int i = (startPos == -1 ? 0 : startPos); i < orderedChildren.size(); i++) {
             NGNode child = orderedChildren.get(i);
+            if (clip != null && !child.transformedBounds.isEmpty() && child.transformedBounds.is2D()) {
+                // Bounds already include the child's transform. Allow a pixel for antialiasing.
+                var bounds = transform.transform(child.transformedBounds, TEMP_CHILD_BOUNDS);
+                if (bounds.getMaxX() + 1 < clip.getMinX() || bounds.getMinX() - 1 > clip.getMaxX()
+                        || bounds.getMaxY() + 1 < clip.getMinY() || bounds.getMinY() - 1 > clip.getMaxY()) {
+                    continue;
+                }
+            }
             child.render(g);
         }
     }
