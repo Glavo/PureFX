@@ -125,7 +125,7 @@ public final class PureFontFile extends PrismFontFile {
 
     @Override
     public boolean isColorGlyph(int code) {
-        return code >= 0 && code < face.glyphCount() && (face.hasColorGlyph(code) || face.hasBitmapGlyph(code));
+        return code >= 0 && code < face.glyphCount() && face.hasColorArtwork(code);
     }
 
     @Override

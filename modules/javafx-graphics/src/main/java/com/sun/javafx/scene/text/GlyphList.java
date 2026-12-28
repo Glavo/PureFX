@@ -26,6 +26,7 @@
 package com.sun.javafx.scene.text;
 
 import java.util.concurrent.atomic.AtomicBoolean;
+import com.sun.javafx.font.FontResource;
 import com.sun.javafx.geom.Point2D;
 import com.sun.javafx.geom.RectBounds;
 
@@ -36,6 +37,16 @@ public interface GlyphList {
      * Returns the number of glyphs in GlyphList.
      */
     public int getGlyphCount();
+
+    /** Checks the final glyph IDs, including substitutions and fallback slots. */
+    default boolean hasColorGlyphs(FontResource font) {
+        for (int i = 0, count = getGlyphCount(); i < count; i++) {
+            if (font.isColorGlyph(getGlyphCode(i))) {
+                return true;
+            }
+        }
+        return false;
+    }
 
     /**
      * Returns the glyph code for the given glyphIndex.

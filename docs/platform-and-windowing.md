@@ -112,6 +112,7 @@ PureFX implements JavaFX's existing internal contracts cleanly so `javafx.scene.
 
 - **Font Formats**: `TTF`, `OTF`, `TTC`, `OTC`, `WOFF`, `WOFF2` (pure-Java Brotli decoder), and pure-Java macOS `.dfont` resource-fork parsing.
 - **Glyph Outlines & Color Fonts**: TrueType `glyf` (quadratic), PostScript `CFF`/`CFF2` (cubic), OpenType Variable Fonts (`fvar`/`gvar`/`HVAR`/`AVAR`), and Color Emoji (`COLRv0`/`COLRv1`, `CPAL`, `CBDT`/`CBLC`, `sbix`).
+- **OpenType SVG**: Glyphs use COLR, embedded SVG, bitmap strikes and finally monochrome outlines in that order. SVG supports local references, paths, fills, strokes, gradients, clips, group opacity, blend modes and CPAL palette variables. Solid text and selection colors supply `currentColor`. Other paints use black. SVG glyphs are static and do not load external resources.
 - **Unicode & Complex Shaping**: Precompiled Unicode tries for UAX #9 (Bidi), UAX #14 (Line Breaking, including Thai/Lao/Khmer/Myanmar dictionaries), UAX #29 (Grapheme Clusters), and UAX #50 (Vertical Orientation); full OpenType `GSUB`/`GPOS`/`GDEF` shaping covering Latin, Cyrillic, Greek, Arabic/Hebrew RTL, CJK, Hangul, Indic/USE scripts, Mongolian, and Emoji ZWJ sequences.
 - **Glyph Rasterization**: Prism uses physical pixel sizes for grayscale and LCD masks. At up to 32 ppem, uniform upright strikes use smooth TrueType or CFF fitting when available and script-specific automatic fitting otherwise, subject to the font's `gasp` policy. Design outlines and layout advances stay independent of mask fitting.
 

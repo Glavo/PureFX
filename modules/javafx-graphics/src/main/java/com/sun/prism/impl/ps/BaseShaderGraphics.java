@@ -1984,7 +1984,7 @@ public abstract class BaseShaderGraphics
     public void drawString(GlyphList gl, FontStrike strike, float x, float y,
                            Color selectColor, int selectStart, int selectEnd) {
 
-        if (strike.getFontResource().isColorGlyph(gl.getGlyphCode(0))) {
+        if (gl.hasColorGlyphs(strike.getFontResource())) {
             drawColorGlyph(gl, strike, x, y, selectColor, selectStart, selectEnd);
             return;
         }

@@ -848,7 +848,7 @@ abstract class PrintGraphicsBase
         int count = gl.getGlyphCount();
         if (count == 0) return;
 
-        if (strike.getFontResource().isColorGlyph(gl.getGlyphCode(0))) {
+        if (gl.hasColorGlyphs(strike.getFontResource())) {
             drawColorGlyph(gl, strike, x, y, selectColor, start, end);
             return;
         }

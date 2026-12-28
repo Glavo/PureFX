@@ -29,6 +29,7 @@ import java.nio.ByteBuffer;
 import com.sun.glass.ui.Screen;
 import com.sun.javafx.font.FontStrike;
 import com.sun.javafx.font.Glyph;
+import com.sun.javafx.geom.Point2D;
 import com.sun.javafx.geom.RectBounds;
 import com.sun.javafx.geom.Rectangle;
 import com.sun.javafx.geom.Shape;
@@ -41,6 +42,7 @@ import com.sun.javafx.sg.prism.NodePath;
 import com.sun.prism.Texture.WrapMode;
 import com.sun.prism.paint.Color;
 import com.sun.prism.paint.Paint;
+import org.glavo.purefx.internal.prism.GlyphRange;
 
 /**
  *
@@ -219,34 +221,81 @@ public interface Graphics {
     public float getPixelScaleFactorX();
     public float getPixelScaleFactorY();
 
-
     default void drawColorGlyph(GlyphList gl, FontStrike strike, float x, float y,
-                           Color selectColor, int selectStart, int selectEnd) {
+                                Color selectColor, int selectStart, int selectEnd) {
+        var font = strike.getFontResource();
+        Color paint = getPaint() instanceof Color color ? color : Color.BLACK;
+        int count = gl.getGlyphCount();
+        int start = 0;
+        for (int i = 0; i < count; i++) {
+            int code = gl.getGlyphCode(i);
+            if (!font.isColorGlyph(code)) {
+                continue;
+            }
+            if (start < i) {
+                drawString(new GlyphRange(gl, start, i), strike, x, y, selectColor, selectStart, selectEnd);
+            }
+            start = i + 1;
+            Color foreground = paint;
+            if (selectColor != null) {
+                int offset = gl.getCharOffset(i);
+                if (selectStart <= offset && offset < selectEnd) {
+                    foreground = selectColor;
+                }
+            }
+            drawGlyphTexture(strike, code, x + gl.getPosX(i), y + gl.getPosY(i), foreground);
+        }
+        if (start < count) {
+            drawString(new GlyphRange(gl, start, count), strike, x, y, selectColor, selectStart, selectEnd);
+        }
+    }
 
-      int glyphCode = gl.getGlyphCode(0);
-      Glyph glyph = strike.getGlyph(glyphCode);
-      if (glyph == null) {
-          return;
-      }
+    private void drawGlyphTexture(FontStrike strike, int code, float x, float y, Color foreground) {
+        Glyph glyph = strike.getGlyph(code);
+        if (glyph == null) {
+            return;
+        }
 
-      byte[] glyphImage = glyph.getPixelData(0);
-      int ox = glyph.getOriginX();
-      int oy = glyph.getOriginY();
-      int height = glyph.getHeight();
-      int bytesWidth = glyph.getWidth();
-      // glyph width is reported in bytes, so code here needs to know
-      // that the bytes-per-pixel is grey=1, lcd=3, color=4
-      int width = bytesWidth / 4;
+        // The strike has already transformed the glyph into device pixels.
+        BaseTransform tx = getTransformNoClone();
+        BaseTransform saved = null;
+        Point2D pen = new Point2D(x, y);
+        if (tx.is2D() && !tx.isTranslateOrIdentity() && !strike.getTransform().isIdentity()) {
+            saved = tx.copy();
+            tx.transform(pen, pen);
+        }
+        int phase = strike.getQuantizedPosition(pen);
+        byte[] glyphImage;
+        int width, height, stride;
+        synchronized (glyph) {
+            glyphImage = glyph.getPixelData(phase, foreground);
+            if (glyphImage == null || glyphImage.length == 0) {
+                return;
+            }
+            x = pen.x + glyph.getOriginX();
+            y = pen.y + glyph.getOriginY();
+            height = glyph.getHeight();
+            stride = glyph.getWidth();
+            width = stride / 4;
+        }
 
-      PixelFormat format = PixelFormat.BYTE_BGRA_PRE;
-      Texture tex = getResourceFactory().createTexture(
-            format, Texture.Usage.STATIC, WrapMode.CLAMP_NOT_NEEDED, width, height);
-      ByteBuffer bb = ByteBuffer.wrap(glyphImage);
-      int scan = width * tex.getPixelFormat().getBytesPerPixelUnit();
-      // format arg is the Buffer pixel format. Texture may not be created with the
-      // same as requested (ie the software pipeline).
-      tex.update(bb, format, 0, 0, 0, 0, width, height, scan, false);
-      drawTexture(tex, x+ox, y+oy, x+ox+width, y+oy+height, 0, 0, width, height);
-      tex.dispose();
+        PixelFormat format = PixelFormat.BYTE_BGRA_PRE;
+        Texture tex = getResourceFactory().createTexture(
+                format, Texture.Usage.STATIC, WrapMode.CLAMP_NOT_NEEDED, width, height);
+        if (tex == null) {
+            return;
+        }
+        try {
+            tex.update(ByteBuffer.wrap(glyphImage), format, 0, 0, 0, 0, width, height, stride, false);
+            if (saved != null) {
+                setTransform(BaseTransform.IDENTITY_TRANSFORM);
+            }
+            drawTexture(tex, x, y, x + width, y + height, 0, 0, width, height);
+        } finally {
+            if (saved != null) {
+                setTransform(saved);
+            }
+            tex.dispose();
+        }
     }
 }

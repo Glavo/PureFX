@@ -226,10 +226,7 @@ public final class FontFallbackChain {
 
     /// Mixed faces can contain monochrome and color glyphs.
     private static boolean color(FontEntry font, int glyph) {
-        var face = font.face();
-        return face.hasColorOutlines() && face.hasColorGlyph(glyph)
-                || face.hasSVGGlyph(glyph)
-                || face.hasBitmapStrikes() && face.hasBitmapGlyph(glyph);
+        return font.face().hasColorArtwork(glyph);
     }
 
     /// Selects one face for the grapheme, honoring text presentation before emoji defaults.

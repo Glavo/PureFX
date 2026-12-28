@@ -22,14 +22,21 @@ package test.org.glavo.purefx.font;
 
 import com.sun.javafx.font.CharToGlyphMapper;
 import com.sun.javafx.font.FontResource;
+import com.sun.javafx.font.FontStrike;
 import com.sun.javafx.font.PrismFontFactory;
 import com.sun.javafx.geom.transform.BaseTransform;
+import com.sun.javafx.scene.text.GlyphList;
 import com.sun.javafx.text.TextRun;
+import com.sun.prism.ResourceFactory;
+import com.sun.prism.Texture;
+import com.sun.prism.Texture.WrapMode;
 import com.sun.prism.paint.Color;
 import org.glavo.purefx.internal.font.FontFace;
 import org.glavo.purefx.internal.font.fx.PureFontFile;
 import org.glavo.purefx.internal.prism.sw.GlyphMaskCache;
+import org.glavo.purefx.internal.prism.sw.SWResourceFactory;
 import org.junit.jupiter.api.Test;
+import test.com.sun.javafx.sg.prism.TestGraphics;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -100,6 +107,123 @@ class GlyphMaskCacheTest {
         assertEquals(4, emoji.channels);
         assertArrayEquals(bytes(128, 0, 0, 128), Arrays.copyOf(emoji.pixels, 4));
         assertEquals(PrismFontFactory.getFontFactory().isLCDTextSupported() ? 3 : 1, draws.getLast().channels);
+    }
+
+    @Test
+    void softwareRendererResolvesForegroundAndSelectionOnEachDraw() {
+        var builder = SVGGlyphTest.svg("<svg><rect width='100' height='100' fill='currentColor'/></svg>");
+        var font = new PureFontFile(FontFace.parse(builder.build()));
+        var strike = font.getStrike(20, IDENTITY_TRANSFORM, FontResource.AA_GREYSCALE);
+        var factory = new SWResourceFactory(null);
+        var target = factory.createRTTexture(8, 2, WrapMode.CLAMP_TO_EDGE);
+        try {
+            var g = target.createGraphics();
+            var run = run(1);
+            g.setPaint(Color.RED);
+            g.drawString(run, strike, 0, 0, null, 0, 0);
+            g.setPaint(Color.BLUE);
+            g.drawString(run, strike, 2, 0, null, 0, 0);
+            g.drawString(run, strike, 4, 0, Color.GREEN, 0, 1);
+            g.drawString(run, strike, 6, 0, null, 0, 0);
+            int[] pixels = target.getPixels();
+            assertEquals(0xffff0000, pixels[0]);
+            assertEquals(0xff0000ff, pixels[2]);
+            assertEquals(0xff00ff00, pixels[4]);
+            assertEquals(0xff0000ff, pixels[6]);
+        } finally {
+            target.dispose();
+            factory.dispose();
+        }
+    }
+
+    @Test
+    void prismTextureUploadUsesForegroundAndSelection() {
+        var builder = SVGGlyphTest.svg("<svg><rect width='100' height='100' fill='currentColor'/></svg>");
+        var font = new PureFontFile(FontFace.parse(builder.build()));
+        var strike = font.getStrike(20, IDENTITY_TRANSFORM, FontResource.AA_GREYSCALE);
+        var factory = new SWResourceFactory(null);
+        var target = factory.createRTTexture(4, 2, WrapMode.CLAMP_TO_EDGE);
+        try {
+            var dst = target.createGraphics();
+            var g = new TestGraphics(4, 2) {
+                @Override
+                public ResourceFactory getResourceFactory() {
+                    return factory;
+                }
+
+                @Override
+                public void drawTexture(Texture texture, float x1, float y1, float x2, float y2,
+                        float u1, float v1, float u2, float v2) {
+                    dst.drawTexture(texture, x1, y1, x2, y2, u1, v1, u2, v2);
+                    target.flush();
+                }
+            };
+            g.setPaint(Color.BLUE);
+            g.drawColorGlyph(run(1), strike, 0, 0, null, 0, 0);
+            g.drawColorGlyph(run(1), strike, 2, 0, Color.RED, 0, 1);
+            int[] pixels = target.getPixels();
+            assertEquals(0xff0000ff, pixels[0]);
+            assertEquals(0xffff0000, pixels[2]);
+        } finally {
+            target.dispose();
+            factory.dispose();
+        }
+    }
+
+    @Test
+    void mixedRunKeepsShapedPositionsAndAppliesTheTransformOnce() {
+        var builder = SVGGlyphTest.svg("<svg><rect width='100' height='100' fill='currentColor'/></svg>");
+        var font = new PureFontFile(FontFace.parse(builder.build()));
+        var tx = BaseTransform.getInstance(2, 0, 0, 2, 5, 7);
+        var strike = font.getStrike(20, tx, FontResource.AA_GREYSCALE);
+        var factory = new SWResourceFactory(null);
+        var target = factory.createRTTexture(136, 18, WrapMode.CLAMP_TO_EDGE);
+        try {
+            var dst = target.createGraphics();
+            var order = new ArrayList<Integer>();
+            var g = new TestGraphics(136, 18) {
+                @Override
+                public ResourceFactory getResourceFactory() {
+                    return factory;
+                }
+
+                @Override
+                public void drawString(GlyphList gl, FontStrike fs, float x, float y,
+                        Color selection, int start, int end) {
+                    assertFalse(gl.hasColorGlyphs(font));
+                    assertEquals(tx, getTransformNoClone());
+                    for (int i = 0; i < gl.getGlyphCount(); i++) {
+                        assertEquals(gl.getCharOffset(i) * 12f, gl.getPosX(i));
+                        order.add(gl.getCharOffset(i));
+                    }
+                }
+
+                @Override
+                public void drawTexture(Texture texture, float x1, float y1, float x2, float y2,
+                        float u1, float v1, float u2, float v2) {
+                    assertTrue(getTransformNoClone().isIdentity());
+                    assertEquals(4f, x2 - x1);
+                    assertEquals(11f, y1);
+                    order.add((int) (x1 - 7) / 24);
+                    dst.drawTexture(texture, x1, y1, x2, y2, u1, v1, u2, v2);
+                    target.flush();
+                }
+            };
+            var run = run(2, 1, 1, 2, 2, 1);
+            assertTrue(run.hasColorGlyphs(font));
+            g.setTransform(tx);
+            g.setPaint(Color.BLUE);
+            g.drawColorGlyph(run, strike, 1, 2, Color.RED, 2, 3);
+            assertEquals(tx, g.getTransformNoClone());
+            assertEquals(java.util.List.of(0, 1, 2, 3, 4, 5), order);
+            int[] pixels = target.getPixels();
+            assertEquals(0xff0000ff, pixels[11 * 136 + 31]);
+            assertEquals(0xffff0000, pixels[11 * 136 + 55]);
+            assertEquals(0xff0000ff, pixels[11 * 136 + 127]);
+        } finally {
+            target.dispose();
+            factory.dispose();
+        }
     }
 
     @Test

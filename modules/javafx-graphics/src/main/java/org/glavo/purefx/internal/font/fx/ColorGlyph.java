@@ -27,19 +27,19 @@ import org.glavo.purefx.internal.font.FontFace;
 import org.glavo.purefx.internal.font.color.COLRColorLine;
 import org.glavo.purefx.internal.font.color.COLRCompositeMode;
 import org.glavo.purefx.internal.font.color.COLRExtend;
-import org.glavo.purefx.internal.font.color.COLRPainter;
 import org.glavo.purefx.internal.geom.Affine;
 import org.glavo.purefx.internal.geom.Color;
 import org.glavo.purefx.internal.geom.Point;
 import org.glavo.purefx.internal.geom.Rect;
+import org.glavo.purefx.internal.svg.SVGDocument;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 
-/// Collects transformed COLR clips before allocating the bounded image and its isolated layers.
-final class COLRGlyph implements COLRPainter {
+/// Collects transformed COLR and SVG clips before allocating the bounded image and its isolated layers.
+final class ColorGlyph implements SVGDocument.Painter {
     private final FontFace face;
     private final ArrayDeque<Affine> transforms = new ArrayDeque<>();
     private final ArrayDeque<Path2D> clips = new ArrayDeque<>();
@@ -49,7 +49,7 @@ final class COLRGlyph implements COLRPainter {
 
     private sealed interface Command {}
 
-    private record Push(COLRCompositeMode mode) implements Command {}
+    private record Push(COLRCompositeMode mode, int opacity) implements Command {}
 
     private enum Pop implements Command {
         INSTANCE
@@ -57,17 +57,34 @@ final class COLRGlyph implements COLRPainter {
 
     private record Fill(Path2D clip, Affine inverse, COLRPaint paint) implements Command {}
 
-    private record Layer(COLRCompositeMode mode, int[] backdrop) {}
+    private record Layer(COLRCompositeMode mode, int opacity, int[] backdrop) {}
 
-    private COLRGlyph(FontFace face, float size, Affine transform) {
+    private ColorGlyph(FontFace face, Affine transform) {
         this.face = face;
-        float scale = size / face.unitsPerEm();
-        transforms.push(transform.multiply(Affine.scale(scale, -scale)));
+        transforms.push(transform);
     }
 
-    static COLRGlyph read(FontFace face, int code, float size, Affine transform) {
-        var glyph = new COLRGlyph(face, size, transform);
-        face.paintColorGlyph(code, face.selectColorPalette(false), Color.BLACK, glyph);
+    private static int palette(FontFace face, Color foreground) {
+        boolean lightText = .2126f * foreground.c0() + .7152f * foreground.c1() + .0722f * foreground.c2() > .5f;
+        return face.selectColorPalette(lightText);
+    }
+
+    static ColorGlyph fromCOLR(FontFace face, int code, float size, Affine transform, Color foreground) {
+        float scale = size / face.unitsPerEm();
+        var glyph = new ColorGlyph(face, transform.multiply(Affine.scale(scale, -scale)));
+        face.paintColorGlyph(code, palette(face, foreground), foreground, glyph);
+        return glyph;
+    }
+
+    static ColorGlyph fromSVG(FontFace face, int code, float size, Affine transform, Color foreground) {
+        var document = face.svgArtwork(code);
+        if (document == null) {
+            return null;
+        }
+        // SVG shares the baseline origin, but its positive Y axis points down.
+        float scale = size / face.unitsPerEm();
+        var glyph = new ColorGlyph(face, transform.multiply(Affine.scale(scale, scale)));
+        document.paint(glyph, foreground, face.colorPalette(), palette(face, foreground));
         return glyph;
     }
 
@@ -100,7 +117,8 @@ final class COLRGlyph implements COLRPainter {
         pushClip(BitmapGlyph.rectangle(bounds));
     }
 
-    private void pushClip(Path2D path) {
+    @Override
+    public void pushClip(Path2D path) {
         path.transform(GlyphMask.transform(transforms.element()));
         if (!clips.isEmpty()) {
             var area = new Area(path);
@@ -108,7 +126,7 @@ final class COLRGlyph implements COLRPainter {
             path = new Path2D(area);
         }
         if ((remaining -= path.getNumCommands()) < 0)
-            throw new IllegalArgumentException("Excessive COLR clip complexity");
+            throw new IllegalArgumentException("Excessive color glyph clip complexity");
         clips.push(path);
     }
 
@@ -119,7 +137,12 @@ final class COLRGlyph implements COLRPainter {
 
     @Override
     public void pushLayer(COLRCompositeMode mode) {
-        commands.add(new Push(mode));
+        pushLayer(mode, 1);
+    }
+
+    @Override
+    public void pushLayer(COLRCompositeMode mode, float opacity) {
+        commands.add(new Push(mode, Math.round(opacity * 255)));
     }
 
     @Override
@@ -135,7 +158,7 @@ final class COLRGlyph implements COLRPainter {
             return;
         var path = clips.element();
         if ((remaining -= path.getNumCommands()) < 0)
-            throw new IllegalArgumentException("Excessive COLR paint complexity");
+            throw new IllegalArgumentException("Excessive color glyph paint complexity");
         bounds.unionWith(path.getBounds());
         commands.add(new Fill(path, inverse, paint));
     }
@@ -198,18 +221,19 @@ final class COLRGlyph implements COLRPainter {
         long budget = 64L << 20;
         for (Command command : commands) {
             switch (command) {
-                case Push(var mode) -> {
+                case Push(var mode, var opacity) -> {
                     if ((long) target.length * (layers.size() + 2) > 16_777_216)
                         return GlyphMask.EMPTY;
                     if ((budget -= target.length) < 0)
                         return GlyphMask.EMPTY;
-                    layers.push(new Layer(mode, target));
+                    layers.push(new Layer(mode, opacity, target));
                     target = new int[target.length];
                 }
                 case Pop ignored -> {
                     var layer = layers.pop();
                     for (int i = 0; i < target.length; i++) {
-                        layer.backdrop[i] = COLRPaint.blend(layer.mode, target[i], layer.backdrop[i]);
+                        int src = layer.opacity == 255 ? target[i] : COLRPaint.scale(target[i], layer.opacity);
+                        layer.backdrop[i] = COLRPaint.blend(layer.mode, src, layer.backdrop[i]);
                     }
                     target = layer.backdrop;
                 }

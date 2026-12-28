@@ -26,6 +26,7 @@ import org.glavo.purefx.internal.font.internal.autohint.*;
 import org.glavo.purefx.internal.geom.Color;
 import org.glavo.purefx.internal.geom.Rect;
 import org.glavo.purefx.internal.font.color.*;
+import org.glavo.purefx.internal.svg.SVGDocument;
 import org.glavo.purefx.internal.font.table.GDEFTable;
 import org.glavo.purefx.internal.font.table.GPOSTable;
 import org.glavo.purefx.internal.font.table.GSUBTable;
@@ -512,6 +513,36 @@ public final class FontFace {
     public @Nullable SVGGlyphDocument findSVGGlyph(int glyphID) {
         Objects.checkIndex(glyphID, glyphCount);
         return svg == null ? null : svgDirectory().find(glyphID);
+    }
+
+    /// Resolves the requested glyph in a shared SVG document, preserving dynamic colors.
+    public @Nullable SVGDocument svgArtwork(int glyphID) {
+        Objects.checkIndex(glyphID, glyphCount);
+        return svg == null ? null : svgDirectory().artwork(glyphID);
+    }
+
+    /// Tests optional artwork independently so a corrupt table cannot hide another format.
+    public boolean hasColorArtwork(int glyphID) {
+        Objects.checkIndex(glyphID, glyphCount);
+        try {
+            if (hasColorGlyph(glyphID)) {
+                return true;
+            }
+        } catch (FontException ignored) {
+            // Continue with SVG and embedded strikes.
+        }
+        try {
+            if (hasSVGGlyph(glyphID)) {
+                return true;
+            }
+        } catch (FontException ignored) {
+            // Continue with embedded strikes.
+        }
+        try {
+            return hasBitmapStrikes() && hasBitmapGlyph(glyphID);
+        } catch (FontException ignored) {
+            return false;
+        }
     }
 
     /// Reports whether the face advertises COLR, SVG or bitmap artwork for any glyph.

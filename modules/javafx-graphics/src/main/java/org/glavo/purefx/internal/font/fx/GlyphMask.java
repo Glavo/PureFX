@@ -83,12 +83,17 @@ record GlyphMask(int x, int y, int stride, int height, byte[] pixels) {
         return new GlyphMask(left, mask.y, stride, mask.height, output);
     }
 
-    GlyphMask asBlack() {
+    GlyphMask tinted(int foreground) {
         if (this == EMPTY)
             return EMPTY;
         byte[] bgra = new byte[pixels.length * 4];
-        for (int i = 0; i < pixels.length; i++)
-            bgra[i * 4 + 3] = pixels[i];
+        for (int i = 0; i < pixels.length; i++) {
+            int argb = COLRPaint.scale(foreground, pixels[i] & 255);
+            bgra[i * 4] = (byte) argb;
+            bgra[i * 4 + 1] = (byte) (argb >>> 8);
+            bgra[i * 4 + 2] = (byte) (argb >>> 16);
+            bgra[i * 4 + 3] = (byte) (argb >>> 24);
+        }
         return new GlyphMask(x, y, stride * 4, height, bgra);
     }
 }

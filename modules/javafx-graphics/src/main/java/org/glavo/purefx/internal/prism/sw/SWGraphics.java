@@ -576,6 +576,11 @@ public final class SWGraphics implements ReadbackGraphics, GlyphMaskCache.Sink {
     }
 
     @Override
+    public Color foreground() {
+        return paint instanceof Color color ? color : Color.BLACK;
+    }
+
+    @Override
     public void glyph(int x, int y, int width, int height, byte[] pixels, int count, Color override) {
         if (override == null && count != 4)
             preparePaint();

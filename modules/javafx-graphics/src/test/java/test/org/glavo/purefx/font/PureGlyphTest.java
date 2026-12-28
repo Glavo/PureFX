@@ -233,7 +233,11 @@ class PureGlyphTest {
         var record = cat(bytes(1, 1, -1, 1, 1), ints(png.length), png);
         var cblc = cat(ints(0x30000, 1, 56, 24, 1, 0), new byte[24], words(1, 1),
                 bytes(20, 20, 32, 1), words(1, 1), ints(8), words(1, 17), ints(4, 0, record.length));
-        var cbdt = glyph(new TestFontBuilder().put(CBLC, cblc).put(CBDT, cat(ints(0x30000), record)));
+        var svg = glyph(SVGGlyphTest.svg("<svg><rect width='50' height='50' fill='blue'/></svg>")
+                .put(CBLC, cblc).put(CBDT, cat(ints(0x30000), record)));
+        assertArrayEquals(bytes(255, 0, 0, 255), svg.getPixelData());
+        var cbdt = glyph(SVGGlyphTest.svg("<svg><path d='!' /></svg>")
+                .put(CBLC, cblc).put(CBDT, cat(ints(0x30000), record)));
         assertArrayEquals(bytes(0, 0, 255, 255), cbdt.getPixelData());
         assertEquals(-1, cbdt.getOriginX());
         assertEquals(-1, cbdt.getOriginY());

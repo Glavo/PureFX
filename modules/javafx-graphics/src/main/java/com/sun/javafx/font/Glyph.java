@@ -27,6 +27,7 @@ package com.sun.javafx.font;
 
 import com.sun.javafx.geom.RectBounds;
 import com.sun.javafx.geom.Shape;
+import com.sun.prism.paint.Color;
 
 public interface Glyph {
     public int getGlyphCode();
@@ -43,6 +44,12 @@ public interface Glyph {
      * @see FontStrike#getQuantizedPosition(com.sun.javafx.geom.Point2D)
      */
     public byte[] getPixelData(int subPixel);
+
+    /** Supplies the foreground for color glyphs that reference the text paint. */
+    default byte[] getPixelData(int subPixel, Color foreground) {
+        return getPixelData(subPixel);
+    }
+
     public float getPixelXAdvance();
     public float getPixelYAdvance();
     public boolean isLCDGlyph();

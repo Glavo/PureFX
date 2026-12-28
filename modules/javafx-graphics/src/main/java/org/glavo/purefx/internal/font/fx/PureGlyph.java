@@ -32,6 +32,12 @@ import org.glavo.purefx.internal.font.GlyphOutlineScratch;
 import org.glavo.purefx.internal.font.GlyphOutlineSink;
 import org.glavo.purefx.internal.font.OutlineHinting;
 import org.glavo.purefx.internal.geom.Affine;
+import org.glavo.purefx.internal.geom.Color;
+import org.glavo.purefx.internal.svg.SVGException;
+
+import java.util.function.Function;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 public final class PureGlyph implements Glyph {
     private static final boolean BGR = "bgr".equalsIgnoreCase(System.getProperty("prism.lcdorder"));
@@ -41,6 +47,7 @@ public final class PureGlyph implements Glyph {
     private final boolean color;
     private final int phases;
     private GlyphMask[] cache;
+    private com.sun.prism.paint.Color cachedForeground;
     private int originX, originY, width, height;
 
     PureGlyph(PureFontStrike strike, int code, int phases) {
@@ -69,21 +76,52 @@ public final class PureGlyph implements Glyph {
         if (code < 0 || code >= face.glyphCount() || !(size > 0 && Float.isFinite(size))) {
             return new Path2D();
         }
-        try {
-            if (face.hasColorGlyph(code)) {
-                var path = COLRGlyph.read(face, code, size, Affine.IDENTITY).outline();
-                if (path.getNumCommands() != 0)
-                    return path;
+        if (face.hasColorArtwork(code)) {
+            var path = artwork(face, code, size, Affine.IDENTITY, Color.BLACK, ColorGlyph::outline,
+                    outline -> outline.getNumCommands() > 0, () -> {
+                        var bitmap = face.findBitmapGlyph(code, size);
+                        return bitmap == null ? null : BitmapGlyph.outline(face, bitmap, size);
+                    });
+            if (path != null) {
+                return path;
             }
-            if (face.hasBitmapGlyph(code)) {
-                var bitmap = face.findBitmapGlyph(code, size);
-                if (bitmap != null)
-                    return BitmapGlyph.outline(face, bitmap, size);
-            }
-        } catch (FontException | IllegalArgumentException ignored) {
-            // A broken optional color table can still have a usable monochrome outline.
         }
         return contour(face, code, size, true);
+    }
+
+    // Both vector outlines and device masks must try each optional representation independently.
+    private static <T> T artwork(FontFace face, int code, float size, Affine tx, Color foreground,
+            Function<ColorGlyph, T> render, Predicate<T> valid,
+            Supplier<T> bitmap) {
+        try {
+            if (face.hasColorGlyph(code)) {
+                T result = render.apply(ColorGlyph.fromCOLR(face, code, size, tx, foreground));
+                if (valid.test(result)) {
+                    return result;
+                }
+            }
+        } catch (FontException | IllegalArgumentException ignored) {
+            // A malformed COLR graph may have an independent SVG representation.
+        }
+        try {
+            if (face.hasSVGOutlines()) {
+                var glyph = ColorGlyph.fromSVG(face, code, size, tx, foreground);
+                if (glyph != null) {
+                    T result = render.apply(glyph);
+                    if (valid.test(result)) {
+                        return result;
+                    }
+                }
+            }
+        } catch (FontException | SVGException | IllegalArgumentException ignored) {
+            // Unsupported SVG artwork may have a bitmap strike.
+        }
+        try {
+            return face.hasBitmapGlyph(code) ? bitmap.get() : null;
+        } catch (FontException | IllegalArgumentException ignored) {
+            // Fall back to the base contour.
+        }
+        return null;
     }
 
     public static RectBounds bounds(FontFace face, int code, float size) {
@@ -157,13 +195,22 @@ public final class PureGlyph implements Glyph {
     }
 
     @Override
-    public synchronized byte[] getPixelData(int subPixel) {
+    public byte[] getPixelData(int subPixel) {
+        return getPixelData(subPixel, com.sun.prism.paint.Color.BLACK);
+    }
+
+    @Override
+    public synchronized byte[] getPixelData(int subPixel, com.sun.prism.paint.Color foreground) {
+        if (color && !foreground.equals(cachedForeground)) {
+            cachedForeground = foreground;
+            cache = null;
+        }
         int phase = Math.floorMod(subPixel, phases);
         if (cache == null)
             cache = new GlyphMask[phases];
         GlyphMask current = cache[phase];
         if (current == null) {
-            current = rasterize((float) phase / phases);
+            current = rasterize((float) phase / phases, foreground);
             // Large glyphs are already cached by the rendering pipeline.
             if (current.pixels().length <= 4096)
                 cache[phase] = current;
@@ -204,7 +251,7 @@ public final class PureGlyph implements Glyph {
         return path;
     }
 
-    private GlyphMask rasterize(float phase) {
+    private GlyphMask rasterize(float phase, com.sun.prism.paint.Color paint) {
         FontFace face = strike.getFontResource().face();
         float size = strike.getSize();
         if (code < 0 || code >= face.glyphCount() || !(size > 0 && Float.isFinite(size))) {
@@ -214,19 +261,11 @@ public final class PureGlyph implements Glyph {
         var transform = new Affine((float) tx.getMxx(), (float) tx.getMxy(), phase,
                 (float) tx.getMyx(), (float) tx.getMyy(), 0);
         if (color) {
-            try {
-                if (face.hasColorGlyph(code)) {
-                    var result = COLRGlyph.read(face, code, size, transform).render();
-                    if (result != GlyphMask.EMPTY)
-                        return result;
-                }
-                if (face.hasBitmapGlyph(code)) {
-                    var result = BitmapGlyph.render(face, code, size, transform);
-                    if (result != GlyphMask.EMPTY)
-                        return result;
-                }
-            } catch (FontException | IllegalArgumentException ignored) {
-                // Keep the BGRA texture format when falling back to the base contour.
+            var foreground = Color.srgb(paint.getRed(), paint.getGreen(), paint.getBlue(), paint.getAlpha());
+            var mask = artwork(face, code, size, transform, foreground, ColorGlyph::render,
+                    result -> result != GlyphMask.EMPTY, () -> BitmapGlyph.render(face, code, size, transform));
+            if (mask != null && mask != GlyphMask.EMPTY) {
+                return mask;
             }
         }
         Path2D path = rasterOutline(face, size, transform);
@@ -235,6 +274,6 @@ public final class PureGlyph implements Glyph {
         if (isLCDGlyph())
             return GlyphMask.lcd(path, BGR);
         GlyphMask mask = GlyphMask.coverage(path);
-        return color ? mask.asBlack() : mask;
+        return color ? mask.tinted(paint.getIntArgbPre()) : mask;
     }
 }

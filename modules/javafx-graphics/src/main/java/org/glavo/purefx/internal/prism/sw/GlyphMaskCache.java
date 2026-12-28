@@ -34,7 +34,7 @@ import org.glavo.purefx.internal.font.fx.PureGlyph;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 
-/// Device-space masks independent of origin, paint, selection and clipping.
+/// Only color masks can depend on foreground paint or selection.
 public final class GlyphMaskCache {
     private static final int MAX_ENTRIES = 2048;
     private static final int MAX_BYTES = 8 << 20;
@@ -46,12 +46,16 @@ public final class GlyphMaskCache {
 
     @FunctionalInterface
     public interface Sink {
+        default Color foreground() {
+            return Color.BLACK;
+        }
+
         /// Receives a read-only row-major mask. Channels are gray, LCD in display order, or premultiplied BGRA.
         void glyph(int x, int y, int width, int height, byte[] pixels, int channels, Color override);
     }
 
-    private record Mask(int x, int y, int width, int height, byte[] pixels, int channels) {
-        private static final Mask EMPTY = new Mask(0, 0, 0, 0, new byte[0], 1);
+    private record Mask(int x, int y, int width, int height, byte[] pixels, int channels, Color foreground) {
+        private static final Mask EMPTY = new Mask(0, 0, 0, 0, new byte[0], 1, null);
     }
 
     private static final class Key {
@@ -108,28 +112,33 @@ public final class GlyphMaskCache {
             pen.setLocation(x + gl.getPosX(i), y + gl.getPosY(i));
             transform.transform(pen, pen);
             int phase = strike.getQuantizedPosition(pen);
-            Mask mask = get(strike, code, phase);
-            if (mask == Mask.EMPTY)
-                continue;
             Color override = null;
             if (selectColor != null) {
                 int offset = gl.getCharOffset(i);
                 if (selectStart <= offset && offset < selectEnd)
                     override = selectColor;
             }
+            Mask mask = get(strike, code, phase, override != null ? override : sink.foreground());
+            if (mask == Mask.EMPTY)
+                continue;
             sink.glyph(Math.round(pen.x) + mask.x, Math.round(pen.y) + mask.y,
                     mask.width, mask.height, mask.pixels, mask.channels, override);
         }
     }
 
-    private Mask get(FontStrike strike, int code, int phase) {
+    private Mask get(FontStrike strike, int code, int phase, Color foreground) {
         probe.set(strike, code, phase);
         Mask hit = entries.get(probe);
+        if (hit != null && hit.foreground != null && !hit.foreground.equals(foreground)) {
+            entries.remove(probe);
+            retained -= hit.pixels.length;
+            hit = null;
+        }
         probe.strike = null;
         if (hit != null)
             return hit;
 
-        Mask mask = rasterize(strike, code, phase);
+        Mask mask = rasterize(strike, code, phase, foreground);
         if (mask.pixels.length <= MAX_BYTES) {
             while (entries.size() >= MAX_ENTRIES || retained + mask.pixels.length > MAX_BYTES) {
                 retained -= entries.pollFirstEntry().getValue().pixels.length;
@@ -142,13 +151,13 @@ public final class GlyphMaskCache {
         return mask;
     }
 
-    private static Mask rasterize(FontStrike strike, int code, int phase) {
+    private static Mask rasterize(FontStrike strike, int code, int phase, Color foreground) {
         Glyph glyph = strike.getGlyph(code);
         if (glyph == null)
             return Mask.EMPTY;
         // Pixel bounds belong to the most recently requested phase.
         synchronized (glyph) {
-            byte[] pixels = glyph.getPixelData(phase);
+            byte[] pixels = glyph.getPixelData(phase, foreground);
             if (pixels == null || pixels.length == 0)
                 return Mask.EMPTY;
             int stride = glyph.getWidth(), height = glyph.getHeight();
@@ -158,7 +167,8 @@ public final class GlyphMaskCache {
             }
             if (!(glyph instanceof PureGlyph))
                 pixels = Arrays.copyOf(pixels, stride * height);
-            return new Mask(glyph.getOriginX(), glyph.getOriginY(), stride / channels, height, pixels, channels);
+            return new Mask(glyph.getOriginX(), glyph.getOriginY(), stride / channels, height, pixels, channels,
+                    channels == 4 ? foreground : null);
         }
     }
 

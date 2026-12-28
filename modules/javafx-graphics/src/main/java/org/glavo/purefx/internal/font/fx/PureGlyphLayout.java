@@ -116,7 +116,6 @@ public final class PureGlyphLayout extends GlyphLayout {
                 if (Character.isIdeographic(cp))
                     flags |= FLAGS_HAS_CJK;
                 int tag = UnicodeProperties.openTypeScriptTag(cp).value();
-                // Prism chooses a color renderer based on the first glyph in the run.
                 boolean emoji = UnicodeProperties.isEmojiPresentation(cp)
                         || UnicodeProperties.isExtendedPictographic(cp)
                         || (next > p + 1 && text.charAt(next - 1) == 0x20e3);

@@ -25,6 +25,8 @@ import java.io.*;
 import java.lang.foreign.*;
 import java.util.zip.GZIPInputStream;
 import org.glavo.purefx.internal.font.color.SVGGlyphDocument;
+import org.glavo.purefx.internal.svg.SVGDocument;
+import org.glavo.purefx.internal.svg.SVGParseOptions;
 import static org.glavo.purefx.internal.font.internal.Bytes.*;
 
 /// Validated, sorted SVG document ranges with lazy bounded decompression.
@@ -41,6 +43,34 @@ final class SVGTable {
 
     /// The last document is commonly shared by consecutive glyphs.
     private volatile @Nullable SVGGlyphDocument recent;
+
+    private int first = -1;
+    private int last = -1;
+    private @Nullable SVGDocument.OpenTypeGlyphs index;
+    private int lastGlyph = -1;
+    private @Nullable SVGDocument artwork;
+
+    /// Retains one XML index and the last compiled glyph across strikes, transforms and palettes.
+    synchronized @Nullable SVGDocument artwork(int glyph) {
+        if (glyph < first || glyph > last) {
+            var document = find(glyph);
+            if (document == null) {
+                return null;
+            }
+            first = document.startGlyphID();
+            last = document.endGlyphID();
+            index = null;
+            artwork = null;
+            lastGlyph = -1;
+            index = new SVGDocument.OpenTypeGlyphs(document.xmlUtf8(), SVGParseOptions.DEFAULT);
+        }
+        if (index != null && glyph != lastGlyph) {
+            lastGlyph = glyph;
+            artwork = null;
+            artwork = index.glyph(glyph);
+        }
+        return artwork;
+    }
 
     /// Validates all directory offsets before admitting lookups.
     SVGTable(MemorySegment data, int glyphs) {
