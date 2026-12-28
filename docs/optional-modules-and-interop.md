@@ -102,9 +102,54 @@ Run `./gradlew :javafx-web:test` for the headless mock or use a desktop
 smoke test with an installed engine, for example
 `./gradlew :javafx-web:webSmoke "-Ppurefx.web.backend=webview2-osr" "-Ppurefx.gpu.backend=d3d11"`.
 
-## 5. Deferred Module: `javafx.media`
+## 5. `javafx.media`
 
-`javafx.media` is **excluded from initial releases**.
+Use `org.glavo.purefx:javafx-media` on the module path (or include it in `jlink`
+from `build/jmods`). It requires neither `java.desktop` nor any bundled native
+binaries (no GStreamer, GLib, libffi, or JNI libraries are shipped).
 
-- Upstream `javafx.media` bundles GStreamer, GLib, libffi, and platform codec glue.
-- If added in a later phase, it will follow the same zero-bundle, provider-SPI pattern (FFM bindings to native OS media frameworks such as Windows Media Foundation, macOS AVFoundation, or system GStreamer/FFmpeg libraries where present, returning clean unsupported errors elsewhere).
+```sh
+java --module-path build/sdk/lib --add-modules javafx.media,javafx.controls \
+    --enable-native-access=javafx.graphics,javafx.media -cp out example.Player
+```
+
+On the class path use `--enable-native-access=ALL-UNNAMED`.
+
+### Media Backends & Audio Sinks
+
+`-Dpurefx.media.backend` selects decoding backends (`auto`, `none`, a single ID,
+or a comma-separated fallback list). Defaults are `mf,wav,ffmpeg` on Windows,
+`avfoundation,wav,ffmpeg` on macOS, and `gstreamer,wav,ffmpeg` on Linux/FreeBSD.
+
+| Backend ID | Runtime requirement | Notes |
+| --- | --- | --- |
+| `mf` | Windows Vista+ (`mfplat.dll`, `mfreadwrite.dll`, `ole32.dll`, `shlwapi.dll`) | H.264/AAC MP4, M4A, M4V, MP3, WAV; `file:`, `http(s):`, and in-memory `jar:`/`jrt:`/`resource:` streams (zero temp files) |
+| `avfoundation` | macOS 10.9+ (`AVFoundation`, `CoreMedia`, `CoreVideo`) | Architecture-aware `objc_msgSend_stret` dispatch for `CMTime`/`CMTimeRange` on x86_64 |
+| `gstreamer` | Linux / FreeBSD system GStreamer 1.0 (`libgstreamer-1.0.so.0`, `libgstapp-1.0.so.0`, `libgobject-2.0.so.0`, `libglib-2.0.so.0`) | `appsink` pull pipeline; never starts a GLib/GTK main loop |
+| `wav` | Built-in pure Java | Uncompressed PCM 8/16/24/32-bit, IEEE Float 32/64-bit, `WAVE_FORMAT_EXTENSIBLE`, AIFF/AIFC (`NONE`/`sowt`/`fl32`/`fl64`), ID3v2 tag reader |
+| `ffmpeg` | Optional system `libavformat`/`libavcodec`/`libavutil`/`libswscale`/`libswresample` | Probe-only placeholder (currently reports `MEDIA_UNSUPPORTED`) |
+| `synthetic` | Built-in pure Java (`synthetic://`) | Deterministic audio/video generator for headless CI and smoke tests |
+
+`-Dpurefx.media.audio` selects audio output (`auto`, `null`, `wasapi`, `waveout`,
+`audioqueue`, `pulse`, `alsa`, `oss`). Audio falls back cleanly to a silent
+`NullAudioSink` when no hardware audio endpoint is available.
+
+### Pure-Java DSP & Graceful Errors
+
+- Equalization (`AudioEqualizer` / `EqualizerBand`), spectrum analysis
+  (`AudioSpectrumListener`, Hann-windowed radix-2 FFT), playback rate
+  resampling (`0.0` to `8.0`), volume/balance/mute, `AudioClip` polyphonic
+  mixing (up to 32 voices with priority eviction), and BT.601/BT.709 NV12/I420
+  conversion are all implemented in pure Java.
+- `BGRA_PRE` video frames share the same memory byte order as little-endian
+  `INT_ARGB_PRE`, enabling zero-copy `MediaFrame` views and direct GPU upload.
+- Missing codecs or unsupported formats throw standard JavaFX `MediaException`
+  (`MEDIA_UNSUPPORTED`, `MEDIA_UNAVAILABLE`, `MEDIA_INACCESSIBLE`) without
+  `UnsatisfiedLinkError`.
+
+Run `./gradlew :javafx-media:test` for the headless suite, or exercise desktop
+playback with:
+
+```sh
+./gradlew :javafx-media:mediaSmoke -Ppurefx.media.backend=mf,wav -Ppurefx.gpu.backend=d3d11 -Ppurefx.media.file=file:///path/to/video.mp4
+```
