@@ -30,6 +30,7 @@ import java.nio.file.*;
 import java.nio.file.attribute.FileTime;
 import java.util.List;
 import org.jetbrains.annotations.NotNullByDefault;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -159,5 +160,100 @@ class FontDirectoryScannerAndCacheTest {
         Files.write(file, new byte[1]);
         assertEquals(expected, cache.scan(root));
         assertArrayEquals(good, Files.readAllBytes(file));
+    }
+
+    /// Relative and overlapping roots canonicalize once and deduplicate consistently.
+    @Test
+    void canonicalAndOverlappingRoots(@TempDir Path root) throws IOException {
+        var child = Files.createDirectories(root.resolve("a/b"));
+        Files.write(root.resolve("root.ttf"), classified().build().toArray(JAVA_BYTE));
+        Files.write(child.resolve("nested.ttf"), classified().build().toArray(JAVA_BYTE));
+        var viaParent = child.resolve("../..");
+        var direct = FontDirectoryScanner.scan(root);
+        var overlapped = FontDirectoryScanner.scan(viaParent, child);
+        assertEquals(direct, overlapped);
+        for (var entry : overlapped) {
+            assertTrue(entry.filePath().isAbsolute());
+            assertEquals(entry.filePath().toRealPath(), entry.filePath());
+        }
+    }
+
+    /// Symbolic links inside scanned directories are never followed.
+    @Test
+    void skipsSymbolicLinks(@TempDir Path root) throws IOException {
+        var realDir = Files.createDirectories(root.resolve("real"));
+        var target = Files.write(root.resolve("target.ttf"), classified().build().toArray(JAVA_BYTE));
+        var link = realDir.resolve("link.ttf");
+        try {
+            Files.createSymbolicLink(link, target);
+        } catch (IOException | UnsupportedOperationException unavailable) {
+            Assumptions.assumeTrue(false, "Symbolic links are unavailable in this environment");
+        }
+        Files.write(realDir.resolve("regular.ttf"), classified().build().toArray(JAVA_BYTE));
+        var entries = FontDirectoryScanner.scan(realDir);
+        assertEquals(1, entries.size());
+        assertEquals(realDir.resolve("regular.ttf").toRealPath(), entries.getFirst().filePath());
+    }
+
+    /// Parallel cold reads match sequential ordering and subsequent scans hit the persistent cache.
+    @Test
+    void parallelColdReadMatchesOrderAndCaches(@TempDir Path root) throws IOException {
+        var dir = Files.createDirectories(root.resolve("fonts"));
+        for (int i = 0; i < 24; i++) {
+            var font = classified();
+            ByteBuffer.wrap(font.table(OS2)).putShort(4, (short) (100 + i * 25));
+            Files.write(dir.resolve(String.format("font-%02d.ttf", i)), font.build().toArray(JAVA_BYTE));
+        }
+        var index = root.resolve("cache/index.bin");
+        var cache = new FontIndexCache(index);
+        var cold = cache.scan(dir);
+        assertEquals(24, cold.size());
+        for (int i = 0; i < 24; i++) {
+            assertEquals(String.format("font-%02d.ttf", i), cold.get(i).filePath().getFileName().toString());
+            assertEquals(100 + i * 25, cold.get(i).style().weightClass());
+        }
+        var stamp = Files.getLastModifiedTime(index);
+        var warm = cache.scan(dir);
+        assertEquals(cold, warm);
+        assertEquals(stamp, Files.getLastModifiedTime(index));
+        assertEquals(cold, new FontIndexCache(null).scan(dir));
+        assertEquals(cold, FontIndexCache.readFiles(cold.stream().map(FontDirectoryScanner.Entry::filePath).toList()));
+    }
+
+    /// System properties control whether the default font index cache is enabled and where it lives.
+    @Test
+    void systemDefaultProperties(@TempDir Path root) throws IOException {
+        var dir = Files.createDirectories(root.resolve("fonts"));
+        Files.write(dir.resolve("sample.ttf"), classified().build().toArray(JAVA_BYTE));
+        var tempCache = root.resolve("custom/font-index.bin");
+        var prevEnabled = System.getProperty("purefx.font.indexCache");
+        var prevFile = System.getProperty("purefx.font.indexCacheFile");
+        try {
+            System.setProperty("purefx.font.indexCache", "false");
+            System.setProperty("purefx.font.indexCacheFile", tempCache.toString());
+            var disabled = FontIndexCache.systemDefault();
+            assertFalse(disabled.isEnabled());
+            assertFalse(disabled.hasReadableCache());
+            assertEquals(1, disabled.scan(dir).size());
+            assertFalse(Files.exists(tempCache));
+
+            System.setProperty("purefx.font.indexCache", "true");
+            var configured = FontIndexCache.systemDefault();
+            assertTrue(configured.isEnabled());
+            assertFalse(configured.hasReadableCache());
+            assertEquals(1, configured.scan(dir).size());
+            assertTrue(configured.hasReadableCache());
+        } finally {
+            restoreProperty("purefx.font.indexCache", prevEnabled);
+            restoreProperty("purefx.font.indexCacheFile", prevFile);
+        }
+    }
+
+    /// Restores or clears a system property changed by a test.
+    private static void restoreProperty(String key, @org.jetbrains.annotations.Nullable String value) {
+        if (value == null)
+            System.clearProperty(key);
+        else
+            System.setProperty(key, value);
     }
 }

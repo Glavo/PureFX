@@ -78,23 +78,33 @@ public final class FontDirectoryScanner {
         for (Path dir : directories) {
             if (!Files.isDirectory(dir, LinkOption.NOFOLLOW_LINKS))
                 continue;
+            Path root;
+            try {
+                root = dir.toRealPath();
+            } catch (IOException ignored) {
+                continue;
+            }
             var files = new TreeMap<Path, BasicFileAttributes>();
             try {
-                Files.walkFileTree(dir, Set.of(), maxDepth, new SimpleFileVisitor<>() {
-                    /// Indexes regular font files by canonical path.
+                Files.walkFileTree(root, Set.of(), maxDepth, new SimpleFileVisitor<>() {
+                    /// Skips symbolic link and junction subdirectories without leaving the root.
+                    @Override
+                    public FileVisitResult preVisitDirectory(Path dirPath, BasicFileAttributes attrs) {
+                        if (!dirPath.equals(root) && (attrs.isSymbolicLink() || attrs.isOther()))
+                            return FileVisitResult.SKIP_SUBTREE;
+                        return FileVisitResult.CONTINUE;
+                    }
+
+                    /// Indexes regular font files under the canonicalized root path.
                     @Override
                     public FileVisitResult visitFile(Path path, BasicFileAttributes attrs) {
-                        if (!attrs.isRegularFile())
+                        if (!attrs.isRegularFile() || attrs.isSymbolicLink())
                             return FileVisitResult.CONTINUE;
                         String name = path.getFileName().toString().toLowerCase(Locale.ROOT);
                         if (name.endsWith(".ttf") || name.endsWith(".otf") ||
                                 name.endsWith(".woff") || name.endsWith(".woff2") ||
                                 name.endsWith(".ttc") || name.endsWith(".otc") || name.endsWith(".dfont")) {
-                            try {
-                                files.put(path.toRealPath(), attrs);
-                            } catch (IOException ignored) {
-                                // A file may disappear during a scan.
-                            }
+                            files.put(path, attrs);
                         }
                         return FileVisitResult.CONTINUE;
                     }

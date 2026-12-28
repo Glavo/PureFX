@@ -21,8 +21,8 @@
 package org.glavo.purefx.internal.font.fx;
 
 import org.glavo.purefx.internal.ffi.FontConfig;
-import org.glavo.purefx.internal.font.FontDirectoryScanner;
 import org.glavo.purefx.internal.font.FontDirectoryScanner.Entry;
+import org.glavo.purefx.internal.font.FontIndexCache;
 import org.glavo.purefx.internal.glass.win32.internal.Win32Appearance;
 
 import java.nio.file.Path;
@@ -36,41 +36,30 @@ record PureSystemFontDiscovery(List<Entry> faces, Map<String, String> aliases) {
     private static final boolean WINDOWS = OS.startsWith("windows");
     private static final boolean MAC = OS.startsWith("mac");
 
+    static boolean isWindows() {
+        return WINDOWS;
+    }
+
     static Path systemDirectory() {
         if (WINDOWS)
             return Path.of(System.getenv().getOrDefault("WINDIR", "C:\\Windows"), "Fonts");
         return Path.of(MAC ? "/System/Library/Fonts" : "/usr/share/fonts");
     }
 
-    static PureSystemFontDiscovery discover() {
+    static List<Path> systemDirectories() {
         List<Path> roots = new ArrayList<>();
-        Map<String, String> aliases = Map.of();
         roots.add(systemDirectory());
         String home = System.getProperty("user.home");
         if (WINDOWS) {
             String local = System.getenv("LOCALAPPDATA");
             if (local != null)
                 roots.add(Path.of(local, "Microsoft", "Windows", "Fonts"));
-            String family = Win32Appearance.messageFontFamily();
-            if (family != null)
-                aliases = Map.of("system", family);
         } else if (MAC) {
             // The recursive scan includes Supplemental.
             roots.add(Path.of("/Library/Fonts"));
             if (home != null)
                 roots.add(Path.of(home, "Library/Fonts"));
         } else {
-            if (OS.equals("linux") || OS.equals("freebsd")) {
-                var config = FontConfig.query(OS.equals("freebsd"));
-                List<Entry> entries = new ArrayList<>();
-                for (Path path : config.files()) {
-                    var faces = FontDirectoryScanner.read(path);
-                    if (faces != null)
-                        entries.addAll(faces);
-                }
-                if (!entries.isEmpty())
-                    return new PureSystemFontDiscovery(entries, config.families());
-            }
             roots.add(Path.of("/usr/local/share/fonts"));
             String data = System.getenv("XDG_DATA_HOME");
             if (data != null && !data.isBlank())
@@ -80,7 +69,29 @@ record PureSystemFontDiscovery(List<Entry> faces, Map<String, String> aliases) {
                 roots.add(Path.of(home, ".fonts"));
             }
         }
-        return new PureSystemFontDiscovery(FontDirectoryScanner.scan(roots.toArray(Path[]::new)), aliases);
+        return roots;
+    }
+
+    static Map<String, String> windowsAliases() {
+        String family = Win32Appearance.messageFontFamily();
+        return family == null ? Map.of() : Map.of("system", family);
+    }
+
+    static PureSystemFontDiscovery discover(FontIndexCache cache, Map<String, String> aliases) {
+        return new PureSystemFontDiscovery(cache.scan(systemDirectories().toArray(Path[]::new)), aliases);
+    }
+
+    static PureSystemFontDiscovery discover() {
+        if (WINDOWS)
+            return discover(FontIndexCache.systemDefault(), windowsAliases());
+        if (MAC)
+            return discover(FontIndexCache.systemDefault(), Map.of());
+        if (OS.equals("linux") || OS.equals("freebsd")) {
+            var config = FontConfig.query(OS.equals("freebsd"));
+            if (!config.faces().isEmpty())
+                return new PureSystemFontDiscovery(config.faces(), config.families());
+        }
+        return discover(FontIndexCache.systemDefault(), Map.of());
     }
 
     List<String> candidates(String alias) {

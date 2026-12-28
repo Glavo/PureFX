@@ -23,8 +23,11 @@ package org.glavo.purefx.internal.font;
 import org.glavo.purefx.internal.font.FontDirectoryScanner.Entry;
 import java.io.*;
 import java.nio.file.*;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.zip.CRC32;
 import java.util.zip.CheckedInputStream;
 import java.util.zip.CheckedOutputStream;
@@ -42,6 +45,12 @@ public final class FontIndexCache {
     /// Increment when the binary layout or metadata interpretation changes.
     private static final int VERSION = 3;
 
+    /// Minimum number of uncached font files before fanning out across worker threads.
+    private static final int PARALLEL_THRESHOLD = 16;
+
+    /// Upper bound on short-lived indexing worker threads (including the calling thread).
+    private static final int MAX_WORKERS = 4;
+
     /// Null disables both reads and writes.
     private final @Nullable Path cacheFile;
 
@@ -54,11 +63,38 @@ public final class FontIndexCache {
         this.cacheFile = cacheFile == null ? null : cacheFile.toAbsolutePath().normalize();
     }
 
-    /// Per-user system font index, disabled if no home directory is configured.
+    /// Per-user system font index, configurable via `purefx.font.indexCache` and `purefx.font.indexCacheFile`.
     public static FontIndexCache systemDefault() {
+        if (!Boolean.parseBoolean(System.getProperty("purefx.font.indexCache", "true")))
+            return new FontIndexCache(null);
+        @Nullable
+        String explicit = System.getProperty("purefx.font.indexCacheFile");
+        if (explicit != null && !explicit.isBlank()) {
+            try {
+                return new FontIndexCache(Path.of(explicit));
+            } catch (InvalidPathException ignored) {
+                return new FontIndexCache(null);
+            }
+        }
         @Nullable
         String home = System.getProperty("user.home");
-        return new FontIndexCache(home == null || home.isBlank() ? null : Path.of(home, ".purefx", "font-index.bin"));
+        if (home == null || home.isBlank())
+            return new FontIndexCache(null);
+        try {
+            return new FontIndexCache(Path.of(home, ".cache", "purefx", "font-index.bin"));
+        } catch (InvalidPathException ignored) {
+            return new FontIndexCache(null);
+        }
+    }
+
+    /// Returns whether this cache is configured with a backing file path.
+    public boolean isEnabled() {
+        return cacheFile != null;
+    }
+
+    /// Performs a lightweight check for an existing cache file without scanning font directories.
+    public boolean hasReadableCache() {
+        return cacheFile != null && Files.isRegularFile(cacheFile);
     }
 
     /// Scans to the default depth, preserving the ordering of a fresh scan.
@@ -68,32 +104,164 @@ public final class FontIndexCache {
 
     /// Reuses unchanged canonical paths and drops absent files from the index.
     public @Unmodifiable List<Entry> scan(int maxDepth, Path... directories) {
-        var files = FontDirectoryScanner.files(maxDepth, directories);
+        return scanFiles(FontDirectoryScanner.files(maxDepth, directories));
+    }
+
+    /// Scans a pre-enumerated map of font files, reading missing or modified entries in parallel when large.
+    public @Unmodifiable List<Entry> scanFiles(Map<Path, BasicFileAttributes> files) {
         @Nullable
         Map<Path, Snapshot> previous = cacheFile == null ? null : load(cacheFile);
-        var updated = new LinkedHashMap<Path, Snapshot>();
-        var result = new ArrayList<Entry>();
+        int total = files.size();
+        var paths = new Path[total];
+        var modified = new long[total];
+        var sizes = new long[total];
+        @Nullable
+        Snapshot[] snapshots = new Snapshot[total];
+        var dirty = new ArrayList<Integer>();
+        int idx = 0;
         for (var file : files.entrySet()) {
             Path path = file.getKey();
-            long modified = file.getValue().lastModifiedTime().to(TimeUnit.NANOSECONDS);
+            long mtime = file.getValue().lastModifiedTime().to(TimeUnit.NANOSECONDS);
             long size = file.getValue().size();
+            paths[idx] = path;
+            modified[idx] = mtime;
+            sizes[idx] = size;
             @Nullable
             Snapshot snapshot = previous == null ? null : previous.get(path);
-            if (snapshot == null || modified != snapshot.modifiedNanos || size != snapshot.size) {
-                @Nullable
-                @Unmodifiable
-                List<Entry> entries = FontDirectoryScanner.read(path);
-                if (entries == null)
-                    continue;
-                snapshot = new Snapshot(modified, size, entries);
+            if (snapshot == null || mtime != snapshot.modifiedNanos || size != snapshot.size)
+                dirty.add(idx);
+            else
+                snapshots[idx] = snapshot;
+            idx++;
+        }
+        if (!dirty.isEmpty()) {
+            int threads = dirty.size() >= PARALLEL_THRESHOLD
+                    ? Math.min(MAX_WORKERS, Runtime.getRuntime().availableProcessors())
+                    : 1;
+            if (threads <= 1) {
+                for (int slot : dirty) {
+                    @Nullable
+                    @Unmodifiable
+                    List<Entry> entries = FontDirectoryScanner.read(paths[slot]);
+                    if (entries != null)
+                        snapshots[slot] = new Snapshot(modified[slot], sizes[slot], entries);
+                }
+            } else {
+                var cursor = new AtomicInteger();
+                var failure = new AtomicReference<@Nullable Throwable>();
+                runWorkers(threads, () -> {
+                    while (failure.get() == null) {
+                        int pos = cursor.getAndIncrement();
+                        if (pos >= dirty.size())
+                            return;
+                        int slot = dirty.get(pos);
+                        try {
+                            @Nullable
+                            @Unmodifiable
+                            List<Entry> entries = FontDirectoryScanner.read(paths[slot]);
+                            if (entries != null)
+                                snapshots[slot] = new Snapshot(modified[slot], sizes[slot], entries);
+                        } catch (Throwable error) {
+                            failure.compareAndSet(null, error);
+                            return;
+                        }
+                    }
+                });
+                rethrowIfPresent(failure.get());
             }
+        }
+        var updated = new LinkedHashMap<Path, Snapshot>();
+        var result = new ArrayList<Entry>();
+        for (int i = 0; i < total; i++) {
+            @Nullable
+            Snapshot snapshot = snapshots[i];
+            if (snapshot == null)
+                continue;
             result.addAll(snapshot.entries);
             if (cacheFile != null)
-                updated.put(path, snapshot);
+                updated.put(paths[i], snapshot);
         }
         if (cacheFile != null && !updated.equals(previous))
             store(cacheFile, updated);
         return List.copyOf(result);
+    }
+
+    /// Reads an ordered collection of font files, using bounded parallelism for large batches.
+    public static @Unmodifiable List<Entry> readFiles(Collection<Path> paths) {
+        int total = paths.size();
+        if (total == 0)
+            return List.of();
+        Path[] array = paths.toArray(Path[]::new);
+        @SuppressWarnings("unchecked")
+        @Nullable
+        List<Entry>[] results = new List[total];
+        int threads = total >= PARALLEL_THRESHOLD
+                ? Math.min(MAX_WORKERS, Runtime.getRuntime().availableProcessors())
+                : 1;
+        if (threads <= 1) {
+            for (int i = 0; i < total; i++)
+                results[i] = FontDirectoryScanner.read(array[i]);
+        } else {
+            var cursor = new AtomicInteger();
+            var failure = new AtomicReference<@Nullable Throwable>();
+            runWorkers(threads, () -> {
+                while (failure.get() == null) {
+                    int i = cursor.getAndIncrement();
+                    if (i >= total)
+                        return;
+                    try {
+                        results[i] = FontDirectoryScanner.read(array[i]);
+                    } catch (Throwable error) {
+                        failure.compareAndSet(null, error);
+                        return;
+                    }
+                }
+            });
+            rethrowIfPresent(failure.get());
+        }
+        var merged = new ArrayList<Entry>();
+        for (int i = 0; i < total; i++) {
+            @Nullable
+            List<Entry> entries = results[i];
+            if (entries != null)
+                merged.addAll(entries);
+        }
+        return List.copyOf(merged);
+    }
+
+    /// Executes `work` across `threads - 1` short-lived daemon workers plus the calling thread.
+    private static void runWorkers(int threads, Runnable work) {
+        var workers = new Thread[threads - 1];
+        for (int i = 0; i < workers.length; i++) {
+            workers[i] = Thread.ofPlatform().daemon(true).name("PureFX-Font-Scan-" + i).start(work);
+        }
+        try {
+            work.run();
+        } finally {
+            boolean interrupted = false;
+            for (Thread worker : workers) {
+                while (true) {
+                    try {
+                        worker.join();
+                        break;
+                    } catch (InterruptedException ignored) {
+                        interrupted = true;
+                    }
+                }
+            }
+            if (interrupted)
+                Thread.currentThread().interrupt();
+        }
+    }
+
+    /// Propagates any error or runtime failure captured on a worker thread.
+    private static void rethrowIfPresent(@Nullable Throwable error) {
+        if (error instanceof Error fatal)
+            throw fatal;
+        if (error instanceof RuntimeException runtime)
+            throw runtime;
+        if (error != null)
+            throw new IllegalStateException("Font scan worker failed", error);
     }
 
     /// Verifies the stream checksum before returning any entries.
@@ -170,7 +338,11 @@ public final class FontIndexCache {
                     }
                     out.writeInt((int) crc.getValue());
                 }
-                Files.move(temporary, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                try {
+                    Files.move(temporary, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                } catch (AtomicMoveNotSupportedException unsupported) {
+                    Files.move(temporary, path, StandardCopyOption.REPLACE_EXISTING);
+                }
             } finally {
                 Files.deleteIfExists(temporary);
             }
