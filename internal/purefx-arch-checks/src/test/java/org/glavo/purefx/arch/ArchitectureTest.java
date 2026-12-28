@@ -32,6 +32,7 @@ import java.lang.constant.ClassDesc;
 import java.lang.constant.MethodTypeDesc;
 import java.lang.constant.ModuleDesc;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Consumer;
@@ -108,6 +109,9 @@ class ArchitectureTest {
                 .pop();
         assertEquals(Set.of("java/lang/foreign/Linker", "java/lang/foreign/MemorySegment.reinterpret"),
                 probe("org.glavo.purefx.internal.glassware.Probe", foreignCall));
+        for (String web : List.of("glass.web", "prism.hal.webgl2"))
+            assertEquals(Set.of("java/lang/foreign/Linker", "java/lang/foreign/MemorySegment.reinterpret"),
+                    probe("org.glavo.purefx.internal." + web + ".Probe", foreignCall));
         assertEquals(Set.of(), probe(BACKEND, foreignCall));
         assertEquals(Set.of("java/lang/invoke/MethodHandle.invokeWithArguments"),
                 probe(BACKEND,

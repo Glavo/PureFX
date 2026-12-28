@@ -321,6 +321,9 @@
   ],
   "resources": [
     {
+      "glob": "org/glavo/purefx/internal/glass/web/client/**"
+    },
+    {
       "glob": "com/sun/glass/ui/**"
     },
     {

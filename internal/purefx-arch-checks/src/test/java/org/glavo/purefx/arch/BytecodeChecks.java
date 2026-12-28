@@ -59,9 +59,10 @@ final class BytecodeChecks {
 
     private BytecodeChecks(String name) {
         internal = name.startsWith(INTERNAL);
-        backend = name.startsWith(INTERNAL + "ffi/") || name.startsWith(INTERNAL + "glass/")
+        boolean browser = name.startsWith(INTERNAL + "glass/web/") || name.startsWith(INTERNAL + "prism/hal/webgl2/");
+        backend = !browser && (name.startsWith(INTERNAL + "ffi/") || name.startsWith(INTERNAL + "glass/")
                 || name.startsWith(INTERNAL + "prism/hal/") || name.startsWith(INTERNAL + "web/system/")
-                || name.startsWith(INTERNAL + "media/system/");
+                || name.startsWith(INTERNAL + "media/system/"));
     }
 
     static Set<String> violations(ClassModel model) {
