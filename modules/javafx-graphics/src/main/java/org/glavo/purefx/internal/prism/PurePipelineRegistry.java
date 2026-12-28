@@ -23,8 +23,12 @@ package org.glavo.purefx.internal.prism;
 import com.sun.javafx.PlatformUtil;
 import com.sun.prism.GraphicsPipeline;
 import org.glavo.purefx.internal.glass.PurePlatformRegistry;
-import org.glavo.purefx.internal.prism.gpu.PureGPUPipeline;
-import org.glavo.purefx.internal.prism.sw.PureSWPipeline;
+import org.glavo.purefx.internal.prism.gpu.D3D11Pipeline;
+import org.glavo.purefx.internal.prism.gpu.GLPipeline;
+import org.glavo.purefx.internal.prism.gpu.GLESPipeline;
+import org.glavo.purefx.internal.prism.gpu.MetalPipeline;
+import org.glavo.purefx.internal.prism.gpu.VulkanPipeline;
+import org.glavo.purefx.internal.prism.sw.SWPipeline;
 
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -84,8 +88,12 @@ public final class PurePipelineRegistry {
 
     public static GraphicsPipeline create(String name) {
         return switch (name) {
-            case "sw" -> new PureSWPipeline();
-            case "gl", "gles", "d3d11", "vk", "mtl" -> new PureGPUPipeline(name);
+            case "sw" -> new SWPipeline();
+            case "d3d11" -> new D3D11Pipeline();
+            case "vk" -> new VulkanPipeline();
+            case "mtl" -> new MetalPipeline();
+            case "gl" -> new GLPipeline();
+            case "gles" -> new GLESPipeline();
             default -> null;
         };
     }

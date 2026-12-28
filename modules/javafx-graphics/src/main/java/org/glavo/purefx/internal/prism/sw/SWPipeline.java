@@ -25,7 +25,7 @@ import com.sun.prism.GraphicsPipeline;
 import java.util.HashMap;
 import java.util.List;
 
-public final class PureSWPipeline extends GraphicsPipeline {
+public final class SWPipeline extends GraphicsPipeline {
     private final HashMap<Screen, PureSWResourceFactory> factories = new HashMap<>();
 
     @Override public boolean init() {
@@ -43,6 +43,8 @@ public final class PureSWPipeline extends GraphicsPipeline {
         return getResourceFactory(Screen.getMainScreen());
     }
 
+    @Override public String getBackendName() { return "sw"; }
+    @Override public boolean isHardwareAccelerated() { return false; }
     @Override public boolean is3DSupported() { return true; }
     @Override public boolean isVsyncSupported() { return false; }
     @Override public boolean isUploading() { return true; }

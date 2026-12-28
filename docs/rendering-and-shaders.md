@@ -8,13 +8,13 @@ This document defines PureFX's graphics subsystem inside `javafx.graphics`: a un
 
 Upstream OpenJFX maintains separate, heavily duplicated native Prism pipelines (`prism_d3d`, `prism_es2`, `prism_mtl`, `prism_sw`), each reimplementing resource management, shader binding, render targets, and 3D Phong pipelines in C/C++/Objective-C.
 
-PureFX collapses this into **two clean Prism pipelines** sharing a common resource and shader model:
+PureFX shares a GPU pipeline implementation across five backends and provides a separate software pipeline.
 
 ```text
 ┌─────────────────────────────────────────────────────────────────────────┐
 │  JavaFX SceneGraph (NGNode, QuantumToolkit, Canvas, Decora Effects, 3D) │
 ├───────────────────────────────────┬─────────────────────────────────────┤
-│  PureGPUPipeline (Hardware)       │  PureSWPipeline (Software Fallback) │
+│  PureGPUPipeline (Hardware)       │  SWPipeline (Software Fallback)     │
 │  BaseShaderContext / Graphics     │  Tiled Pure-Java 2D + Phong 3D     │
 │  Unified 2D + Decora + 3D Phong   │  Sparse Strips + Damage Coalescing  │
 ├───────────────────────────────────┼─────────────────────────────────────┤
@@ -28,6 +28,24 @@ PureFX collapses this into **two clean Prism pipelines** sharing a common resour
 │    └── GL / GLES HAL (OpenGL 3.3 Core & OpenGL ES 3.0 unified driver)   │
 └─────────────────────────────────────────────────────────────────────────┘
 ```
+
+### Identifying the active pipeline
+
+After JavaFX startup, `GraphicsPipeline.getPipeline()` returns the pipeline that initialized successfully.
+Its `getBackendName()` reports the canonical name after alias expansion and fallback.
+
+| Backend | Runtime class | `isHardwareAccelerated()` |
+|---|---|---|
+| `d3d11` | `D3D11Pipeline` | `true` |
+| `vk` | `VulkanPipeline` | `true` |
+| `mtl` | `MetalPipeline` | `true` |
+| `gl` | `GLPipeline` | `true` |
+| `gles` | `GLESPipeline` | `true` |
+| `sw` | `SWPipeline` | `false` |
+
+The five GPU classes extend `PureGPUPipeline`. A GPU pipeline can run on a software driver such as WARP or llvmpipe.
+Prism is internal. When using JavaFX modules, grant the caller access to `com.sun.prism`, for example with
+`--add-exports javafx.graphics/com.sun.prism=ALL-UNNAMED` for a classpath application.
 
 ### Why Preserve Prism's `BaseShaderContext` Seam?
 
@@ -148,7 +166,7 @@ candidates fail. It preserves every entry in `prism.order`, including an explici
 
 ---
 
-## 4. High-Performance Pure-Java Software Rasterizer (`PureSWPipeline`)
+## 4. High-Performance Pure-Java Software Rasterizer (`SWPipeline`)
 
 Instead of porting upstream's slow, single-threaded C Pisces implementation (`native-prism-sw`), PureFX writes a **modern, high-performance pure-Java software rasterizer** directly inspired by `oruto-render-cpu` and `oruto-3d`.
 
@@ -173,7 +191,7 @@ Instead of porting upstream's slow, single-threaded C Pisces implementation (`na
    - Uses `jslc`'s pure-Java `JSW` effect peers out of the box for 100% functional parity with all `javafx.scene.effect.*` nodes.
    - Replaces the hottest effect peers (`BoxBlur`, `GaussianBlur`, `DropShadow`, `InnerShadow`, `ColorAdjust`) with separable, tile-parallel, allocation-free Java implementations (optionally leveraging Java 25 auto-vectorizable loops).
 7. **Software 3D**
-   - `PureSWPipeline` rasterizes depth-tested triangles in 64 × 64 tiles. Meshes use perspective-correct interpolation and Blinn–Phong shading. Translucent triangles are sorted back to front and read the depth buffer without writing to it.
+   - `SWPipeline` rasterizes depth-tested triangles in 64 × 64 tiles. Meshes use perspective-correct interpolation and Blinn–Phong shading. Translucent triangles are sorted back to front and read the depth buffer without writing to it.
    - The software pipeline supports headless 3D snapshots with single-sample rendering. Intersecting translucent surfaces can expose the limits of triangle sorting.
 
 ---

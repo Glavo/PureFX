@@ -29,7 +29,7 @@ import org.glavo.purefx.internal.glass.PureGlassWindow;
 import org.glavo.purefx.internal.glass.base.geometry.IntRect;
 import org.glavo.purefx.internal.glass.spi.nativeview.*;
 import org.glavo.purefx.internal.glass.spi.surface.NativeHandleCapability;
-import org.glavo.purefx.internal.prism.gpu.PureGPUPipeline;
+import org.glavo.purefx.internal.prism.gpu.D3D11Pipeline;
 
 /// Application-thread access to an owned child slot and borrowed window handles.
 public final class NativeViewHost implements AutoCloseable {
@@ -40,7 +40,7 @@ public final class NativeViewHost implements AutoCloseable {
     public static String platform() { return PureGlassWindow.platformName().toLowerCase(java.util.Locale.ROOT); }
 
     public static boolean isD3D11() {
-        return GraphicsPipeline.getPipeline() instanceof PureGPUPipeline pipeline && "d3d11".equals(pipeline.backend());
+        return GraphicsPipeline.getPipeline() instanceof D3D11Pipeline;
     }
 
     private static PureGlassWindow window(Node node) {

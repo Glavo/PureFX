@@ -30,13 +30,16 @@ import java.util.HashMap;
 import java.util.List;
 
 /// One render thread and one resource namespace across all windows on this device.
-public final class PureGPUPipeline extends GraphicsPipeline {
+public abstract sealed class PureGPUPipeline extends GraphicsPipeline
+        permits D3D11Pipeline, VulkanPipeline, MetalPipeline, GLPipeline, GLESPipeline {
     private final String backend;
+    private final ShaderType shaderType;
     private PureGPUDevice device;
     private PureGPUResourceFactory factory;
 
-    public PureGPUPipeline(String backend) {
+    PureGPUPipeline(String backend, ShaderType shaderType) {
         this.backend = backend;
+        this.shaderType = shaderType;
     }
 
     @Override public boolean init() {
@@ -63,15 +66,10 @@ public final class PureGPUPipeline extends GraphicsPipeline {
     @Override public boolean is3DSupported() { return device.info().supports3D(); }
     @Override public boolean isMSAASupported() { return device.info().maxSamples() >= 2; }
     @Override public boolean isVsyncSupported() { return true; }
-    public String backend() { return backend; }
-    @Override public boolean supportsShaderType(ShaderType type) {
-        return type == switch (backend) {
-            case "d3d11" -> ShaderType.HLSL;
-            case "vk" -> ShaderType.SPIRV;
-            case "mtl" -> ShaderType.MSL;
-            default -> ShaderType.GLSL;
-        };
-    }
+    @Override public final String getBackendName() { return backend; }
+    @Override public final boolean isHardwareAccelerated() { return true; }
+    public final String backend() { return getBackendName(); }
+    @Override public boolean supportsShaderType(ShaderType type) { return type == shaderType; }
     @Override public boolean supportsShaderModel(ShaderModel model) { return model == ShaderModel.SM3; }
 
     @Override public void dispose() {

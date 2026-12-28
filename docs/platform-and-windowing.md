@@ -50,7 +50,7 @@ Every native host and GPU HAL follows strict safety invariants (verified statica
 - **Windows XP / Vista / 7 Compatibility**:
   - All structures use pointer-size-aware layouts (`MemoryLayout` computed from `ValueLayout.ADDRESS.byteSize()`) supporting both ILP32 and LLP64.
   - DPI scaling ladder: `GetDpiForWindow` / `SetProcessDpiAwarenessContext` (Win10 1703+) → `GetDpiForMonitor` via `shcore.dll` (Win8.1+) → `SetProcessDPIAware` + `GetDeviceCaps(LOGPIXELSX)` (Vista/Win7) → 96 DPI default (WinXP).
-  - Window presentation: D3D11/Vulkan/WGL OpenGL 3.3 surface when GPU-accelerated; `BitBlt`/`StretchDIBits` DIB section blitting when running on `PureSWPipeline` (works back to WinXP).
+  - Window presentation: D3D11/Vulkan/WGL OpenGL 3.3 surface when GPU-accelerated; `BitBlt`/`StretchDIBits` DIB section blitting when running on `SWPipeline` (works back to WinXP).
   - Supports Win32 IME (`ImmGetContext`/`WM_IME_COMPOSITION`), OLE clipboard & drag-and-drop, common file dialogs (`IFileDialog` on Vista+ with `GetOpenFileNameW` fallback on XP), system dark-mode/accent-color platform preferences (`Platform.Preferences`), and UI Automation accessibility (Vista+/UIAutomationCore when present).
 
 ### 3.2 XDG Host (`pure-xdg`, Linux & FreeBSD)
@@ -82,7 +82,7 @@ PureFX completely drops GTK (`native-glass/gtk`), targeting XDG desktop standard
     - The internal ObjC bridge abstracts this completely behind typed helper methods so AppKit/Metal code never branches on CPU architecture.
 - **Windowing, Menus & Presentation**:
   - AppKit (`NSApplication`, `NSWindow`, `NSView`, `NSScreen`, `NSMenu` for macOS global menu bar, `NSOpenPanel`/`NSSavePanel`, `NSPasteboard`, `NSDraggingDestination`, `NSTextInputClient` for IME, `NSAccessibility`).
-  - Presentation layer adapts to active Prism backend: `CAMetalLayer` (Metal), `NSOpenGLContext` (OpenGL 3.3 Core for pre-Metal 10.x or fallback), or `CALayer.contents` / `CGImage` (`PureSWPipeline`).
+  - Presentation layer adapts to active Prism backend: `CAMetalLayer` (Metal), `NSOpenGLContext` (OpenGL 3.3 Core for pre-Metal 10.x or fallback), or `CALayer.contents` / `CGImage` (`SWPipeline`).
   - Uses `respondsToSelector:` / `dlsym` checks for post-10.9 APIs (dark mode `NSAppearance`, `NSScreen.safeAreaInsets`, Metal 2+, etc.) so legacy macOS 10.x degrades gracefully.
 
 ### 3.4 Headless Host (`headless`)

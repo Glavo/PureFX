@@ -20,6 +20,7 @@
 
 package test.org.glavo.purefx.prism;
 
+import com.sun.prism.GraphicsPipeline.ShaderType;
 import org.glavo.purefx.internal.prism.PurePipelineRegistry;
 import org.junit.jupiter.api.Test;
 
@@ -28,6 +29,27 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class PipelineOrderTest {
+    @Test
+    void runtimeTypeAndCapabilitiesIdentifyTheCanonicalBackend() {
+        checkBackend("d3d11", "D3D11Pipeline", ShaderType.HLSL);
+        checkBackend("vk", "VulkanPipeline", ShaderType.SPIRV);
+        checkBackend("mtl", "MetalPipeline", ShaderType.MSL);
+        checkBackend("gl", "GLPipeline", ShaderType.GLSL);
+        checkBackend("gles", "GLESPipeline", ShaderType.GLSL);
+        checkBackend("sw", "SWPipeline", null);
+    }
+
+    private static void checkBackend(String name, String type, ShaderType shader) {
+        var pipeline = PurePipelineRegistry.create(name);
+        assertEquals(name, pipeline.getBackendName());
+        assertEquals(shader != null, pipeline.isHardwareAccelerated());
+        String className = pipeline.getClass().getName();
+        assertEquals(type, className.substring(className.lastIndexOf('.') + 1));
+        for (var candidate : ShaderType.values()) {
+            assertEquals(candidate == shader, pipeline.supportsShaderType(candidate));
+        }
+    }
+
     @Test
     void platformDefaults() {
         assertEquals(List.of("d3d11", "gl", "sw"), PurePipelineRegistry.order("win32", 8, null));

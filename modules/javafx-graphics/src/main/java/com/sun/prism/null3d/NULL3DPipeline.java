@@ -35,6 +35,9 @@ import java.util.HashMap;
 
 public class NULL3DPipeline extends GraphicsPipeline {
 
+    @Override public String getBackendName() { return "null3d"; }
+    @Override public boolean isHardwareAccelerated() { return false; }
+
     @Override
     public boolean init() {
         return true;

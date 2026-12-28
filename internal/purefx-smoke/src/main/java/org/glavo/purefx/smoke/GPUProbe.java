@@ -21,6 +21,7 @@
 package org.glavo.purefx.smoke;
 
 import com.sun.prism.GraphicsPipeline;
+import com.sun.prism.impl.PrismSettings;
 import javafx.application.ConditionalFeature;
 import javafx.application.Platform;
 import javafx.scene.*;
@@ -36,7 +37,7 @@ import javafx.scene.text.FontSmoothingType;
 import javafx.scene.text.Text;
 import javafx.scene.transform.Rotate;
 import org.glavo.purefx.internal.prism.gpu.PureGPUPipeline;
-import org.glavo.purefx.internal.prism.sw.PureSWPipeline;
+import org.glavo.purefx.internal.prism.sw.SWPipeline;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -53,11 +54,13 @@ public final class GPUProbe {
         Platform.startup(() -> Platform.runLater(() -> {
             try {
                 var pipeline = GraphicsPipeline.getPipeline();
-                if (reference == null ? !(pipeline instanceof PureSWPipeline) : !(pipeline instanceof PureGPUPipeline)) {
+                if (reference == null ? !(pipeline instanceof SWPipeline) : !(pipeline instanceof PureGPUPipeline)) {
                     throw new AssertionError("Unexpected pipeline " + pipeline);
                 }
-                if (pipeline instanceof PureGPUPipeline gpu && !gpu.backend().equals(System.getProperty("prism.order"))) {
-                    throw new AssertionError("Unexpected fallback to " + gpu.backend());
+                String expected = reference == null ? "sw" : PrismSettings.tryOrder.getFirst();
+                if (pipeline.isHardwareAccelerated() != (reference != null)
+                        || !pipeline.getBackendName().equals(expected)) {
+                    throw new AssertionError("Unexpected backend " + pipeline.getBackendName());
                 }
                 var controls = SnapshotScenes.controls();
                 capture(directory, reference, "modena", controls);

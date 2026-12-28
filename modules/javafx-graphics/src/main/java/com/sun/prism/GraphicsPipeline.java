@@ -110,6 +110,12 @@ public abstract class GraphicsPipeline {
      */
     public abstract ResourceFactory getDefaultResourceFactory(List<Screen> screens);
 
+    /// Returns the canonical name of this backend, independent of aliases and fallback order.
+    public abstract String getBackendName();
+
+    /// Identifies a GPU pipeline. The graphics driver may itself use software emulation.
+    public abstract boolean isHardwareAccelerated();
+
     public abstract boolean is3DSupported();
 
     public boolean isMSAASupported() { return false; }

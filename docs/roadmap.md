@@ -29,15 +29,15 @@ This roadmap sequences PureFX into incremental, testable milestones so that ever
 ### Key Deliverables
 - **Pure-Java Typography & Shaping** (adapted from `oruto-font` + `oruto-text` under GPLv2+CE with Glavo copyright): `PureFontFactory`, `PureFontResource`, `PureFontStrike`, `PureGlyphLayout`, variable/color font support, system font discovery.
 - **Pure-Java JPEG Decoder** replacing `native-iio` (`libjpeg`).
-- **High-Performance Pure-Java Software Rasterizer (`PureSWPipeline`)**:
+- **High-Performance Pure-Java Software Rasterizer (`SWPipeline`)**:
   - 32 × 32 tiled renderer, 4 × 4 sparse-strip analytical AA, multi-lane deterministic worker pool, `IntDamageRegion` coalescing, zero steady-state frame allocations, LCD & grayscale text blitting, Decora `JSW` + optimized blur/shadow fast paths.
 - **Headless Glass** (`com.sun.glass.ui.headless`) wired via static `PurePlatformRegistry` (no `Class.forName`).
 - `internal/purefx-benchmarks` JMH suites for software rasterizer & text shaping.
 
 ### Exit Criteria
-- Upstream `javafx.graphics` and `javafx.controls` headless unit tests run and pass against `PureSWPipeline` + `PureFontFactory`.
+- Upstream `javafx.graphics` and `javafx.controls` headless unit tests run and pass against `SWPipeline` + `PureFontFactory`.
 - Offscreen `Node.snapshot(...)` visual golden tests verify Modena controls, CJK/RTL/Emoji text, gradients, clips, Canvas, JPEG/PNG/GIF images, and Decora effects.
-- Single-lane and multi-lane `PureSWPipeline` produce byte-identical frames with `0 B/frame` steady-state hot-loop allocations.
+- Single-lane and multi-lane `SWPipeline` produce byte-identical frames with `0 B/frame` steady-state hot-loop allocations.
 
 ---
 
@@ -69,7 +69,7 @@ This roadmap sequences PureFX into incremental, testable milestones so that ever
 - **D3D11 HAL (`pure-gpu-d3d11`)**: Win32 x64/ARM64 primary backend (flip-discard/sequential/legacy DXGI/WARP, `d3dcompiler_47`/`43` + disk DXBC cache).
 - **Vulkan HAL (`pure-gpu-vulkan`)**: XDG Linux/FreeBSD primary backend consuming build-time SPIR-V with persistent `VkPipelineCache` and Wayland/XCB/Win32 WSI.
 - **Metal HAL (`pure-gpu-metal`)**: macOS 10.11+ primary backend with `CAMetalLayer`, runtime MSL compilation + pipeline caching, and selector gating for macOS 10.11–10.15.
-- **Software 3D Z-Buffer Fallback (Optional/Stretch)**: Enable 3D `SubScene` rendering on `PureSWPipeline` for GPU-less and headless environments.
+- **Software 3D Z-Buffer Fallback (Optional/Stretch)**: Enable 3D `SubScene` rendering on `SWPipeline` for GPU-less and headless environments.
 - **GraalVM 25 `native-image` Hardening**: Complete `reachability-metadata.json` across all modules, zero internal `Class.forName` in backends, CI jobs building and executing standalone native binaries on Windows, Linux, and macOS.
 - **Release Infrastructure**: Maven Central publishing (`org.glavo.purefx:javafx-*` + `purefx-bom`), universal `purefx-sdk` and `purefx-jmods` GitHub Release archives, cross-platform `jlink` verification, and migration guide (including `org.openjfx` substitution recipes).
 
@@ -101,7 +101,7 @@ This roadmap sequences PureFX into incremental, testable milestones so that ever
 | :--- | :--- |
 | **Static Architecture** | `internal/purefx-arch-checks`: FFM quarantine, zero `NativeLibLoader`, zero backend `Class.forName`, `reachability-metadata.json` validation |
 | **API & Behavioral Compatibility** | Imported upstream OpenJFX unit tests (`base`, `fxml`, `graphics`, `controls`, `swing`) |
-| **Visual Correctness** | Deterministic headless pixel-golden suite comparing `PureSWPipeline` and GPU HAL backends across 2D, text, effects, and 3D |
+| **Visual Correctness** | Deterministic headless pixel-golden suite comparing `SWPipeline` and GPU HAL backends across 2D, text, effects, and 3D |
 | **Performance** | `internal/purefx-benchmarks` JMH suites (`-prof gc` verifying `0 B/frame` steady-state software rasterizer allocations) |
 | **Packaging & AOT** | Cross-platform `jlink` without `java.desktop`, Maven dependency-substitution tests, GraalVM 25 `native-image` CI smoke tests |
 | **Platform Matrix** | Windows 11 x64, Windows XP/7 x86 (Encore JDK + non-Encore headless check), Linux Wayland & X11, FreeBSD, macOS ARM64 & 10.x x64 |

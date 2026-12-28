@@ -110,7 +110,9 @@ public final class SnapshotProbe {
         var pipeline = com.sun.prism.GraphicsPipeline.getPipeline();
         if (!(toolkit instanceof com.sun.javafx.tk.quantum.QuantumToolkit)
                 || !(glass instanceof com.sun.glass.ui.headless.HeadlessApplication)
-                || !(pipeline instanceof org.glavo.purefx.internal.prism.sw.PureSWPipeline)) {
+                || !(pipeline instanceof org.glavo.purefx.internal.prism.sw.SWPipeline)
+                || pipeline.isHardwareAccelerated() || !"sw".equals(pipeline.getBackendName())
+                || !pipeline.getClass().getName().endsWith(".SWPipeline")) {
             throw new AssertionError("Unexpected rendering backend: " + toolkit + ", " + glass + ", " + pipeline);
         }
         int lanes = org.glavo.purefx.internal.prism.sw.PureRasterWorkers.lanes();
