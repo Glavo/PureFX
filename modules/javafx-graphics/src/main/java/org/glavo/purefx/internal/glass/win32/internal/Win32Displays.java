@@ -38,21 +38,29 @@ import static org.glavo.purefx.internal.glass.win32.internal.Call.*;
 final class Win32Displays implements DisplayTopologyCapability {
     /// Last complete snapshot.
     private @Unmodifiable List<DisplayInfo> current = List.of();
+
     /// Pending enumeration.
     private final List<DisplayInfo> pending = new ArrayList<>();
+
     /// Failure caught at the callback boundary.
     private @Nullable Throwable failure;
+
     /// Platform-thread subscriber.
     private @Nullable Runnable listener;
 
     /// Initializes lazily, including on private window stations.
-    @Override public @Unmodifiable List<DisplayInfo> displays() {
-        if (current.isEmpty()) refresh();
+    @Override
+    public @Unmodifiable List<DisplayInfo> displays() {
+        if (current.isEmpty())
+            refresh();
         return current;
     }
 
     /// Replaces the observer.
-    @Override public void setListener(@Nullable Runnable listener) { this.listener = listener; }
+    @Override
+    public void setListener(@Nullable Runnable listener) {
+        this.listener = listener;
+    }
 
     /// Refreshes on display changes.
     @SuppressWarnings("restricted")
@@ -62,7 +70,8 @@ final class Win32Displays implements DisplayTopologyCapability {
         try (var arena = Arena.ofConfined()) {
             // Keep the callback signature constant so Native Image can resolve the target at build time.
             var callback = MethodHandles.lookup().findVirtual(Win32Displays.class, "monitor",
-                    MethodType.methodType(int.class, MemorySegment.class, MemorySegment.class, MemorySegment.class, long.class));
+                    MethodType.methodType(int.class, MemorySegment.class, MemorySegment.class, MemorySegment.class,
+                            long.class));
             var stub = Linker.nativeLinker().upcallStub(MethodHandles.explicitCastArguments(
                     callback.bindTo(this), MONITOR.toMethodType()), MONITOR, arena, WindowsABI.options());
             if (EnumDisplayMonitors.number(NULL, NULL, stub, 0L) == 0)
@@ -81,7 +90,8 @@ final class Win32Displays implements DisplayTopologyCapability {
                 var bp = base.physicalBounds();
                 var bl = base.logicalBounds();
                 for (int j = 1; j < pending.size(); j++) {
-                    if (placed[j]) continue;
+                    if (placed[j])
+                        continue;
                     var d = pending.get(j);
                     var r = d.physicalBounds();
                     float s = d.scaleFactor();
@@ -105,15 +115,17 @@ final class Win32Displays implements DisplayTopologyCapability {
                     } else {
                         continue;
                     }
-                    pending.set(j, new DisplayInfo(d.displayID(), d.name(), false, new Rect(x, y, b.width(), b.height()),
-                            new Rect(x + a.x() - b.x(), y + a.y() - b.y(), a.width(), a.height()), r, s));
+                    pending.set(j,
+                            new DisplayInfo(d.displayID(), d.name(), false, new Rect(x, y, b.width(), b.height()),
+                                    new Rect(x + a.x() - b.x(), y + a.y() - b.y(), a.width(), a.height()), r, s));
                     placed[j] = true;
                     queue.add(j);
                 }
             }
             var main = pending.getFirst();
             for (int i = 1; i < pending.size(); i++) {
-                if (placed[i]) continue;
+                if (placed[i])
+                    continue;
                 var d = pending.get(i);
                 var r = d.physicalBounds();
                 float x = r.x() >= main.physicalBounds().width() ? main.logicalBounds().width()
@@ -126,9 +138,11 @@ final class Win32Displays implements DisplayTopologyCapability {
                         new Rect(x + a.x() - b.x(), y + a.y() - b.y(), a.width(), a.height()), r, d.scaleFactor()));
             }
         }
-        if (current.equals(pending)) return;
+        if (current.equals(pending))
+            return;
         current = List.copyOf(pending);
-        if (listener != null) listener.run();
+        if (listener != null)
+            listener.run();
     }
 
     /// Collects MONITORINFOEXW without unwinding across native frames.
@@ -140,7 +154,8 @@ final class Win32Displays implements DisplayTopologyCapability {
             float scale = Win32DPI.monitor(handle, arena, 0) / 96f;
             var bounds = rect(info, 4);
             pending.add(new DisplayInfo(handle.address(), info.getString(40, StandardCharsets.UTF_16LE),
-                    (info.get(JAVA_INT, 36)&1) != 0, logical(bounds, scale), logical(rect(info, 20), scale), bounds, scale));
+                    (info.get(JAVA_INT, 36) & 1) != 0, logical(bounds, scale), logical(rect(info, 20), scale), bounds,
+                    scale));
             return 1;
         } catch (Throwable error) {
             failure = error;
@@ -150,20 +165,20 @@ final class Win32Displays implements DisplayTopologyCapability {
 
     /// Reads a native RECT.
     static IntRect rect(MemorySegment p, int i) {
-        int x = p.get(JAVA_INT,i), y = p.get(JAVA_INT,i+4);
-        return new IntRect(x,y,p.get(JAVA_INT,i+8)-x,p.get(JAVA_INT,i+12)-y);
+        int x = p.get(JAVA_INT, i), y = p.get(JAVA_INT, i + 4);
+        return new IntRect(x, y, p.get(JAVA_INT, i + 8) - x, p.get(JAVA_INT, i + 12) - y);
     }
 
     /// Converts monitor metrics before aligning desktop origins.
     private static Rect logical(IntRect r, float s) {
-        return new Rect(r.x()/s,r.y()/s,r.width()/s,r.height()/s);
+        return new Rect(r.x() / s, r.y() / s, r.width() / s, r.height() / s);
     }
 
     /// Selects the monitor with the largest logical intersection.
     DisplayInfo target(Rect r) {
         return displays().stream().max(Comparator.comparingDouble(d -> {
             var a = d.logicalBounds().intersect(r);
-            return a.width()*a.height();
+            return a.width() * a.height();
         })).orElseThrow();
     }
 }

@@ -28,16 +28,22 @@ import org.jetbrains.annotations.NotNullByDefault;
 public enum ColorSpace {
     /// Standard sRGB.
     SRGB(CICP.SRGB),
+
     /// Linear light with sRGB primaries.
     LINEAR_SRGB(CICP.LINEAR_SRGB),
+
     /// P3 primaries with the sRGB transfer curve.
     DISPLAY_P3(CICP.DISPLAY_P3),
+
     /// BT.2020 SDR.
     REC2020(CICP.REC2020),
+
     /// Extended-range linear sRGB (scRGB).
     EXTENDED_LINEAR_SRGB(CICP.LINEAR_SRGB),
+
     /// BT.2100 perceptual quantizer.
     REC2100_PQ(CICP.REC2100_PQ),
+
     /// BT.2100 hybrid log-gamma.
     REC2100_HLG(CICP.REC2100_HLG);
 

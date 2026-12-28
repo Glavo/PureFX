@@ -58,22 +58,34 @@ final class D3D11Buffer extends D3D11Resource implements PureGPUBuffer {
         }
     }
 
-    @Override public int capacity() { return capacity; }
-    @Override public Kind kind() { return kind; }
+    @Override
+    public int capacity() {
+        return capacity;
+    }
+
+    @Override
+    public Kind kind() {
+        return kind;
+    }
 
     MemorySegment ptr(D3D11Device owner, Kind expected) {
         require(owner);
-        if (expected != kind) throw new IllegalArgumentException("Expected " + expected + " buffer");
+        if (expected != kind)
+            throw new IllegalArgumentException("Expected " + expected + " buffer");
         return buffer.ptr();
     }
 
-    @Override public void upload(ByteBuffer data) {
+    @Override
+    public void upload(ByteBuffer data) {
         require(device);
-        if (data.remaining() > capacity) throw new IllegalArgumentException("Buffer upload exceeds capacity");
+        if (data.remaining() > capacity)
+            throw new IllegalArgumentException("Buffer upload exceeds capacity");
         var source = MemorySegment.ofBuffer(data);
         size = data.remaining();
-        if (constants != null) constants.copyFrom(source);
-        else write(source, false);
+        if (constants != null)
+            constants.copyFrom(source);
+        else
+            write(source, false);
     }
 
     MemorySegment uniform(D3D11Device owner, int slot) {
@@ -101,5 +113,8 @@ final class D3D11Buffer extends D3D11Resource implements PureGPUBuffer {
         }
     }
 
-    @Override void destroy() { buffer.close(); }
+    @Override
+    void destroy() {
+        buffer.close();
+    }
 }

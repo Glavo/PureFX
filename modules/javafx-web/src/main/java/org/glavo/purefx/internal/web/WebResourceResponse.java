@@ -23,11 +23,18 @@ package org.glavo.purefx.internal.web;
 import java.nio.charset.StandardCharsets;
 
 /// Immutable in-memory response.
-public record WebResourceResponse(int status, String mimeType, byte [] body) {
+public record WebResourceResponse(int status, String mimeType, byte[] body) {
     /// Snapshots the response.
-    public WebResourceResponse { body = body.clone(); }
+    public WebResourceResponse {
+        body = body.clone();
+    }
+
     /// Returns an independent copy.
-    @Override public byte [] body() { return body.clone(); }
+    @Override
+    public byte[] body() {
+        return body.clone();
+    }
+
     /// UTF-8 HTML success.
     public static WebResourceResponse html(String html) {
         return new WebResourceResponse(200, "text/html", html.getBytes(StandardCharsets.UTF_8));

@@ -59,10 +59,12 @@ public final class Win32ClassicDialogs {
     /// Decodes one absolute path or a directory followed by relative file names.
     public static @Unmodifiable List<Path> parse(String buffer, boolean multiple) {
         int end = buffer.indexOf(0);
-        if (end <= 0) return List.of();
+        if (end <= 0)
+            return List.of();
         var first = Path.of(buffer.substring(0, end));
         int start = end + 1;
-        if (!multiple || start == buffer.length() || buffer.charAt(start) == 0) return List.of(first);
+        if (!multiple || start == buffer.length() || buffer.charAt(start) == 0)
+            return List.of(first);
         var paths = new ArrayList<Path>();
         while ((end = buffer.indexOf(0, start)) > start) {
             paths.add(first.resolve(buffer.substring(start, end)));
@@ -73,11 +75,13 @@ public final class Win32ClassicDialogs {
 
     /// Runs on the same initialized STA as the modern dialogs.
     static @Unmodifiable List<Path> show(MemorySegment owner, FileDialogRequest request, Arena arena) {
-        if (request.mode() == FileDialogMode.SELECT_DIRECTORY) return folder(owner, request, arena);
+        if (request.mode() == FileDialogMode.SELECT_DIRECTORY)
+            return folder(owner, request, arena);
         boolean save = request.mode() == FileDialogMode.SAVE_FILE;
         boolean multiple = request.mode() == FileDialogMode.OPEN_MULTIPLE;
         var call = save ? GetSaveFileNameW : GetOpenFileNameW;
-        if (!call.available()) throw new UnsupportedOperationException(call.name());
+        if (!call.available())
+            throw new UnsupportedOperationException(call.name());
         var layout = CURRENT.openFile;
         var spec = arena.allocate(layout);
         spec.set(JAVA_INT, 0, (int) layout.byteSize());
@@ -97,16 +101,19 @@ public final class Win32ClassicDialogs {
             spec.set(ADDRESS, offset(layout, "lpstrDefExt"), arena.allocateFrom(extension, UTF_16LE));
         }
         var file = arena.allocate(CAPACITY * 2L, 2);
-        if (request.defaultFileName() != null) file.setString(0, request.defaultFileName(), UTF_16LE);
+        if (request.defaultFileName() != null)
+            file.setString(0, request.defaultFileName(), UTF_16LE);
         spec.set(ADDRESS, offset(layout, "lpstrFile"), file);
         spec.set(JAVA_INT, offset(layout, "nMaxFile"), CAPACITY);
         int flags = 0x80000 | 0x8 | 0x800; // EXPLORER | NOCHANGEDIR | PATHMUSTEXIST
         flags |= save ? 2 : 0x1000; // OVERWRITEPROMPT or FILEMUSTEXIST
-        if (multiple) flags |= 0x200;
+        if (multiple)
+            flags |= 0x200;
         spec.set(JAVA_INT, offset(layout, "Flags"), flags);
         if (call.number(spec) == 0) {
             int error = CommDlgExtendedError.available() ? CommDlgExtendedError.number() : 0;
-            if (error != 0) throw new IllegalStateException(call.name() + " failed with code " + error);
+            if (error != 0)
+                throw new IllegalStateException(call.name() + " failed with code " + error);
             return List.of();
         }
         // A single result may leave part of the initial file name after its terminator.
@@ -127,7 +134,8 @@ public final class Win32ClassicDialogs {
         spec.set(ADDRESS, offset(layout, "lpszTitle"), arena.allocateFrom(request.title(), UTF_16LE));
         spec.set(JAVA_INT, offset(layout, "ulFlags"), 0x41); // RETURNONLYFSDIRS | NEWDIALOGSTYLE
         var item = SHBrowseForFolderW.pointer(spec);
-        if (item.address() == 0) return List.of();
+        if (item.address() == 0)
+            return List.of();
         try {
             SHGetPathFromIDListW.check(item, path);
             return List.of(Path.of(path.getString(0, UTF_16LE)));

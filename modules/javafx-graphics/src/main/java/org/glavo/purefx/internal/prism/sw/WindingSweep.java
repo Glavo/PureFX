@@ -26,16 +26,22 @@ import com.sun.javafx.geom.PathIterator;
 final class WindingSweep {
     /// Start events sorted by nonnegative device y.
     private long[] starts = new long[64];
+
     /// Live chains in increasing x order.
     private int[] active = new int[64];
+
     /// Current edge, step in input order and signed fill boundary direction per chain.
     private int[] edge = new int[64], step = new int[64], direction = new int[64];
+
     /// Horizontal position at the current event and change in x per unit y of each edge.
     private double[] x = new double[64], slope = new double[64];
+
     /// Limits of the unprocessed interval and the chain's horizontal bounds.
     private double[] begin = new double[64], end = new double[64], left = new double[64], right = new double[64];
+
     /// Next intersection for each pair of neighboring chains.
     private int[] neighbor = new int[64];
+
     /// Ordinate at which the cached order must be reconsidered.
     private double[] until = new double[64];
 
@@ -97,15 +103,19 @@ final class WindingSweep {
             int kept = 0;
             for (int j = 0; j < size; j++) {
                 int i = active[j];
-                if (end[i] > y) active[kept++] = i;
-                else advance(lines, bins, i, end[i], true);
+                if (end[i] > y)
+                    active[kept++] = i;
+                else
+                    advance(lines, bins, i, end[i], true);
             }
             size = kept;
             if (size == 0) {
-                if (cursor == count) break;
+                if (cursor == count)
+                    break;
                 y = start(cursor);
             }
-            while (cursor < count && start(cursor) <= y) active[size++] = (int) starts[cursor++];
+            while (cursor < count && start(cursor) <= y)
+                active[size++] = (int) starts[cursor++];
             double next = cursor < count ? start(cursor) : Double.POSITIVE_INFINITY;
             for (int j = 0; j < size; j++) {
                 int i = active[j];
@@ -166,7 +176,8 @@ final class WindingSweep {
     /// Finds the earliest exchange of order between adjacent chains.
     private double crossing(LineBuffer lines, int a, int b, double y) {
         double stop = Math.min(end[a], end[b]);
-        if (right[a] < left[b]) return stop;
+        if (right[a] < left[b])
+            return stop;
         int u = edge[a], v = edge[b];
         double top = y;
         while (top < stop) {
@@ -175,10 +186,13 @@ final class WindingSweep {
             if (slope[u] > slope[v]) {
                 double distance = position(lines, v, top) - position(lines, u, top);
                 double event = top + Math.max(0, distance) / (slope[u] - slope[v]);
-                if (event > y && event < bottom) return event;
+                if (event > y && event < bottom)
+                    return event;
             }
-            if (yu == bottom) u += step[a];
-            if (yv == bottom) v += step[b];
+            if (yu == bottom)
+                u += step[a];
+            if (yv == bottom)
+                v += step[b];
             top = bottom;
         }
         return stop;
@@ -189,11 +203,14 @@ final class WindingSweep {
         int k = edge[i];
         while (true) {
             double bottom = Math.max(lines.y0[k], lines.y1[k]);
-            if (bottom > y && !close) break;
+            if (bottom > y && !close)
+                break;
             double to = Math.min(bottom, y);
-            if (direction[i] != 0 && to > begin[i]) bins.segment(lines, k, slope[k], begin[i], to, direction[i]);
+            if (direction[i] != 0 && to > begin[i])
+                bins.segment(lines, k, slope[k], begin[i], to, direction[i]);
             begin[i] = to;
-            if (bottom > y || bottom == end[i]) break;
+            if (bottom > y || bottom == end[i])
+                break;
             k += step[i];
         }
         edge[i] = k;

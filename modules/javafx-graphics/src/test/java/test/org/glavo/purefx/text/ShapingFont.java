@@ -32,15 +32,18 @@ final class ShapingFont {
 
     private static byte[] words(int... values) {
         var b = ByteBuffer.allocate(2 * values.length);
-        for (int value : values) b.putShort((short) value);
+        for (int value : values)
+            b.putShort((short) value);
         return b.array();
     }
 
     private static byte[] join(byte[]... parts) {
         int length = 0;
-        for (var part : parts) length += part.length;
+        for (var part : parts)
+            length += part.length;
         var b = ByteBuffer.allocate(length);
-        for (var part : parts) b.put(part);
+        for (var part : parts)
+            b.put(part);
         return b.array();
     }
 
@@ -62,7 +65,8 @@ final class ShapingFont {
         // 12..15 CJK, 16..18 the woman-technologist sequence.
         var map = new TreeMap<Integer, Integer>();
         int id = 1;
-        for (int cp : " AVfiB\u0301\u0628\u062a\u0915\u093f\u4e2d\u65e5\u3042\ud55c\ud83d\udc69\u200d\ud83d\udcbb".codePoints().toArray()) {
+        for (int cp : " AVfiB\u0301\u0628\u062a\u0915\u093f\u4e2d\u65e5\u3042\ud55c\ud83d\udc69\u200d\ud83d\udcbb"
+                .codePoints().toArray()) {
             map.put(cp, id++);
         }
         int size = 16 + 12 * map.size();
@@ -125,7 +129,8 @@ final class ShapingFont {
 
     private static int checksum(ByteBuffer bytes, int start, int end) {
         int sum = 0;
-        for (int i = start; i < end; i += 4) sum += bytes.getInt(i);
+        for (int i = start; i < end; i += 4)
+            sum += bytes.getInt(i);
         return sum;
     }
 
@@ -133,12 +138,14 @@ final class ShapingFont {
         int n = tables.size(), power = Integer.highestOneBit(n);
         int offset = 12 + n * 16;
         int size = offset;
-        for (var bytes : tables.values()) size += (bytes.length + 3) & ~3;
+        for (var bytes : tables.values())
+            size += (bytes.length + 3) & ~3;
         var file = ByteBuffer.allocate(size).putInt(0x10000)
                 .put(words(n, power * 16, Integer.numberOfTrailingZeros(power), (n - power) * 16));
         int head = 0;
         for (var table : tables.entrySet()) {
-            if ("head".equals(table.getKey())) head = offset;
+            if ("head".equals(table.getKey()))
+                head = offset;
             var bytes = table.getValue();
             file.put(offset, bytes).put(table.getKey().getBytes(StandardCharsets.US_ASCII))
                     .putInt(checksum(file, offset, offset + bytes.length)).putInt(offset).putInt(bytes.length);

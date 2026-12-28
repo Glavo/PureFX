@@ -54,7 +54,10 @@ public final class MetalCalls {
         DOWNLOAD(message(ADDRESS, JAVA_LONG, JAVA_LONG, SIZE, SIZE, ADDRESS, JAVA_LONG, JAVA_LONG, JAVA_LONG));
 
         final FunctionDescriptor descriptor;
-        Operation(FunctionDescriptor descriptor) { this.descriptor = descriptor; }
+
+        Operation(FunctionDescriptor descriptor) {
+            this.descriptor = descriptor;
+        }
 
         private static FunctionDescriptor message(MemoryLayout... parameters) {
             return FunctionDescriptor.ofVoid(ADDRESS, ADDRESS).appendArgumentLayouts(parameters);
@@ -72,7 +75,8 @@ public final class MetalCalls {
         static final Map<Operation, MethodHandle> CALLS = link();
 
         private static Map<Operation, MethodHandle> link() {
-            var symbols = SymbolLookup.libraryLookup("/System/Library/Frameworks/Metal.framework/Metal", Arena.global());
+            var symbols = SymbolLookup.libraryLookup("/System/Library/Frameworks/Metal.framework/Metal",
+                    Arena.global());
             var functions = new LinkedHashMap<Operation, MethodHandle>();
             for (var op : Operation.values()) {
                 var address = op == Operation.DEVICE ? symbols.find("MTLCreateSystemDefaultDevice").orElseThrow()
@@ -101,7 +105,9 @@ public final class MetalCalls {
         invoke(op, values);
     }
 
-    static MemorySegment defaultDevice() { return (MemorySegment) invoke(Operation.DEVICE); }
+    static MemorySegment defaultDevice() {
+        return (MemorySegment) invoke(Operation.DEVICE);
+    }
 
     static MemorySegment buffer(MemorySegment device, long length) {
         return require((MemorySegment) invoke(Operation.ALLOCATE, device, sel("newBufferWithLength:options:"),
@@ -121,17 +127,20 @@ public final class MetalCalls {
     }
 
     static MemorySegment require(MemorySegment value, String label) {
-        if (value.address() == 0) throw new IllegalStateException("Cannot create Metal " + label);
+        if (value.address() == 0)
+            throw new IllegalStateException("Cannot create Metal " + label);
         return value;
     }
 
     static MemorySegment checked(MemorySegment result, MemorySegment error, String label) {
-        if (result.address() != 0) return result;
+        if (result.address() != 0)
+            return result;
         var cause = error.get(ADDRESS, 0);
         throw new IllegalStateException("Cannot compile " + label + ": " + text(ptr(cause, "localizedDescription")));
     }
 
     static void release(MemorySegment value) {
-        if (value != null && value.address() != 0) send(value, "release");
+        if (value != null && value.address() != 0)
+            send(value, "release");
     }
 }

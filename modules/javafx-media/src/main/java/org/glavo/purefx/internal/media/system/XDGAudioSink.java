@@ -54,13 +54,17 @@ public final class XDGAudioSink {
         }
         if ("auto".equals(requested) || "pulse".equals(requested)) {
             Optional<PureAudioSink> pulse = openPulse(sampleRate, channels);
-            if (pulse.isPresent()) return pulse;
-            if ("pulse".equals(requested)) return Optional.empty();
+            if (pulse.isPresent())
+                return pulse;
+            if ("pulse".equals(requested))
+                return Optional.empty();
         }
         if ("auto".equals(requested) || "alsa".equals(requested)) {
             Optional<PureAudioSink> alsa = openAlsa(sampleRate, channels);
-            if (alsa.isPresent()) return alsa;
-            if ("alsa".equals(requested)) return Optional.empty();
+            if (alsa.isPresent())
+                return alsa;
+            if ("alsa".equals(requested))
+                return Optional.empty();
         }
         if ("auto".equals(requested) || "oss".equals(requested)) {
             return openOss(sampleRate, channels);
@@ -70,14 +74,16 @@ public final class XDGAudioSink {
 
     private static Optional<PureAudioSink> openPulse(int sampleRate, int channels) {
         Optional<SymbolLookup> libOpt = tryLoadLibrary("libpulse-simple.so.0", "libpulse-simple.so");
-        if (libOpt.isEmpty()) return Optional.empty();
+        if (libOpt.isEmpty())
+            return Optional.empty();
         SymbolLookup lib = libOpt.get();
         Optional<MemorySegment> newFn = lib.find("pa_simple_new");
         Optional<MemorySegment> writeFn = lib.find("pa_simple_write");
         Optional<MemorySegment> latencyFn = lib.find("pa_simple_get_latency");
         Optional<MemorySegment> flushFn = lib.find("pa_simple_flush");
         Optional<MemorySegment> freeFn = lib.find("pa_simple_free");
-        if (newFn.isEmpty() || writeFn.isEmpty() || freeFn.isEmpty()) return Optional.empty();
+        if (newFn.isEmpty() || writeFn.isEmpty() || freeFn.isEmpty())
+            return Optional.empty();
 
         Arena arena = Arena.ofShared();
         try {
@@ -110,7 +116,7 @@ public final class XDGAudioSink {
         private volatile boolean closed;
 
         PulseSink(Arena arena, MemorySegment pa, MemorySegment writeFn,
-                  MemorySegment latencyFn, MemorySegment flushFn, MemorySegment freeFn, int channels) {
+                MemorySegment latencyFn, MemorySegment flushFn, MemorySegment freeFn, int channels) {
             this.arena = arena;
             this.pa = pa;
             this.writeFn = writeFn;
@@ -123,7 +129,8 @@ public final class XDGAudioSink {
 
         @Override
         public synchronized void write(float[] interleaved, int offset, int frameCount) {
-            if (closed || frameCount <= 0) return;
+            if (closed || frameCount <= 0)
+                return;
             int samples = frameCount * channels;
             try (Arena callArena = Arena.ofConfined()) {
                 MemorySegment buf = callArena.allocate((long) samples * 4L, 4);
@@ -134,16 +141,22 @@ public final class XDGAudioSink {
 
         @Override
         public double latencySeconds() {
-            if (closed || latencyFn.address() == 0) return 0.0;
+            if (closed || latencyFn.address() == 0)
+                return 0.0;
             long usec = (long) call("lpp", latencyFn, pa, err);
             return usec > 0 ? usec / 1_000_000.0 : 0.0;
         }
 
-        @Override public void flush() { if (!closed && flushFn.address() != 0) call("ipp", flushFn, pa, err); }
+        @Override
+        public void flush() {
+            if (!closed && flushFn.address() != 0)
+                call("ipp", flushFn, pa, err);
+        }
 
         @Override
         public synchronized void close() {
-            if (closed) return;
+            if (closed)
+                return;
             closed = true;
             call("vp", freeFn, pa);
             arena.close();
@@ -152,7 +165,8 @@ public final class XDGAudioSink {
 
     private static Optional<PureAudioSink> openAlsa(int sampleRate, int channels) {
         Optional<SymbolLookup> libOpt = tryLoadLibrary("libasound.so.2", "libasound.so");
-        if (libOpt.isEmpty()) return Optional.empty();
+        if (libOpt.isEmpty())
+            return Optional.empty();
         SymbolLookup lib = libOpt.get();
         Optional<MemorySegment> openFn = lib.find("snd_pcm_open");
         Optional<MemorySegment> paramsFn = lib.find("snd_pcm_set_params");
@@ -166,7 +180,8 @@ public final class XDGAudioSink {
         Arena arena = Arena.ofShared();
         try {
             MemorySegment pcmPtr = arena.allocate(ADDRESS);
-            int rc = (int) call("ippii", openFn.get(), pcmPtr, arena.allocateFrom("default"), SND_PCM_STREAM_PLAYBACK, 0);
+            int rc = (int) call("ippii", openFn.get(), pcmPtr, arena.allocateFrom("default"), SND_PCM_STREAM_PLAYBACK,
+                    0);
             if (rc < 0) {
                 arena.close();
                 return Optional.empty();
@@ -195,7 +210,7 @@ public final class XDGAudioSink {
         private volatile boolean closed;
 
         AlsaSink(Arena arena, MemorySegment pcm, MemorySegment writeFn,
-                 MemorySegment recoverFn, MemorySegment dropFn, MemorySegment closeFn, int channels) {
+                MemorySegment recoverFn, MemorySegment dropFn, MemorySegment closeFn, int channels) {
             this.arena = arena;
             this.pcm = pcm;
             this.writeFn = writeFn;
@@ -207,7 +222,8 @@ public final class XDGAudioSink {
 
         @Override
         public synchronized void write(float[] interleaved, int offset, int frameCount) {
-            if (closed || frameCount <= 0) return;
+            if (closed || frameCount <= 0)
+                return;
             try (Arena callArena = Arena.ofConfined()) {
                 int samples = frameCount * channels;
                 MemorySegment buf = callArena.allocate((long) samples * 4L, 4);
@@ -219,14 +235,24 @@ public final class XDGAudioSink {
             }
         }
 
-        @Override public double latencySeconds() { return 0.1; }
-        @Override public void flush() { if (!closed && dropFn.address() != 0) call("ip", dropFn, pcm); }
+        @Override
+        public double latencySeconds() {
+            return 0.1;
+        }
+
+        @Override
+        public void flush() {
+            if (!closed && dropFn.address() != 0)
+                call("ip", dropFn, pcm);
+        }
 
         @Override
         public synchronized void close() {
-            if (closed) return;
+            if (closed)
+                return;
             closed = true;
-            if (dropFn.address() != 0) call("ip", dropFn, pcm);
+            if (dropFn.address() != 0)
+                call("ip", dropFn, pcm);
             call("ip", closeFn, pcm);
             arena.close();
         }
@@ -243,7 +269,8 @@ public final class XDGAudioSink {
         }
         try (Arena init = Arena.ofConfined()) {
             int fd = (int) call("ipi", openFn.get(), init.allocateFrom("/dev/dsp"), O_WRONLY);
-            if (fd < 0) return Optional.empty();
+            if (fd < 0)
+                return Optional.empty();
             MemorySegment val = init.allocate(JAVA_INT);
             val.set(JAVA_INT, 0, AFMT_S16_LE);
             call("iilp", ioctlFn.get(), fd, SNDCTL_DSP_SETFMT, val);
@@ -272,7 +299,8 @@ public final class XDGAudioSink {
 
         @Override
         public synchronized void write(float[] interleaved, int offset, int frameCount) {
-            if (closed || frameCount <= 0) return;
+            if (closed || frameCount <= 0)
+                return;
             int samples = frameCount * channels;
             try (Arena callArena = Arena.ofConfined()) {
                 MemorySegment buf = callArena.allocate((long) samples * 2L, 2);
@@ -284,11 +312,15 @@ public final class XDGAudioSink {
             }
         }
 
-        @Override public double latencySeconds() { return 0.05; }
+        @Override
+        public double latencySeconds() {
+            return 0.05;
+        }
 
         @Override
         public synchronized void close() {
-            if (closed) return;
+            if (closed)
+                return;
             closed = true;
             call("ii", closeFn, fd);
         }

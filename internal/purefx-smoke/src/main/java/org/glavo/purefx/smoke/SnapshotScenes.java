@@ -85,7 +85,8 @@ final class SnapshotScenes {
         chart.getData().add(series);
         add(root, chart, 404, 80, 436, 220);
 
-        var sample = new Text(24, 351, "PureFX   \u4e2d\u6587   \u0645\u0631\u062d\u0628\u0627   \ud83d\udc69\u200d\ud83d\udcbb");
+        var sample = new Text(24, 351,
+                "PureFX   \u4e2d\u6587   \u0645\u0631\u062d\u0628\u0627   \ud83d\udc69\u200d\ud83d\udcbb");
         sample.setFont(Font.font(24));
         sample.setId("scripts");
         root.getChildren().add(sample);
@@ -176,7 +177,8 @@ final class SnapshotScenes {
     private static void checkBars(Scene scene, PixelReader pixels) {
         var chart = (BarChart<?, ?>) scene.lookup("#values");
         var bars = chart.getData().getFirst().getData();
-        if (bars.size() != 3) throw new AssertionError("Expected three chart bars");
+        if (bars.size() != 3)
+            throw new AssertionError("Expected three chart bars");
         for (var value : bars) {
             var bar = value.getNode();
             var bounds = bar.localToScene(bar.getLayoutBounds());

@@ -29,10 +29,13 @@ import org.jetbrains.annotations.Nullable;
 public final class WaylandScrollFrame {
     /// Combined axes in the current pointer frame.
     private float pendingScrollDx, pendingScrollDy;
+
     /// Whether this frame contains an axis sample.
     private boolean hasPendingScroll;
+
     /// Whether this frame ends a scroll gesture.
     private boolean pendingScrollStop;
+
     /// Axis source applies only to the current frame.
     private HostScrollSource pendingScrollSource = HostScrollSource.UNKNOWN;
 
@@ -41,8 +44,10 @@ public final class WaylandScrollFrame {
 
     /// Adds one fixed-point sample converted to logical units.
     public void axis(int axis, float delta) {
-        if (axis == 0) pendingScrollDy += delta;
-        else pendingScrollDx += delta;
+        if (axis == 0)
+            pendingScrollDy += delta;
+        else
+            pendingScrollDx += delta;
         hasPendingScroll = true;
     }
 
@@ -76,8 +81,10 @@ public final class WaylandScrollFrame {
         }
         boolean precise = pendingScrollSource == HostScrollSource.TRACKPAD
                 || pendingScrollSource == HostScrollSource.CONTINUOUS;
-        var phase = pendingScrollStop ? HostScrollPhase.ENDED : precise ? HostScrollPhase.CHANGED : HostScrollPhase.NONE;
-        var event = new HostPointerEvent(1, HostPointerKind.MOUSE, HostPointerAction.SCROLL, x, y, pendingScrollDx, pendingScrollDy,
+        var phase = pendingScrollStop ? HostScrollPhase.ENDED
+                : precise ? HostScrollPhase.CHANGED : HostScrollPhase.NONE;
+        var event = new HostPointerEvent(1, HostPointerKind.MOUSE, HostPointerAction.SCROLL, x, y, pendingScrollDx,
+                pendingScrollDy,
                 0, buttons, modifiers, System.nanoTime(), pendingScrollSource, phase, precise, false);
         reset();
         return event;

@@ -39,49 +39,87 @@ final class GPUShader implements Shader {
         params = PureGPUContext.bytes(layout.byteSize());
     }
 
-    @Override public void enable() { context.shader = this; }
-    @Override public void disable() { if (context.shader == this) context.shader = null; }
-    @Override public void dispose() { disposed = true; }
-    @Override public boolean isValid() { return !disposed && !context.isDisposed(); }
+    @Override
+    public void enable() {
+        context.shader = this;
+    }
+
+    @Override
+    public void disable() {
+        if (context.shader == this)
+            context.shader = null;
+    }
+
+    @Override
+    public void dispose() {
+        disposed = true;
+    }
+
+    @Override
+    public boolean isValid() {
+        return !disposed && !context.isDisposed();
+    }
 
     private int offset(int id) {
         int offset = layout.offset(id);
-        if (offset < 0) throw new IllegalArgumentException("Unknown parameter " + id + " in " + layout.name());
+        if (offset < 0)
+            throw new IllegalArgumentException("Unknown parameter " + id + " in " + layout.name());
         return offset;
     }
 
-    @Override public void setConstant(int id, int a) { params.putInt(offset(id), a); }
-    @Override public void setConstant(int id, int a, int b) {
+    @Override
+    public void setConstant(int id, int a) {
+        params.putInt(offset(id), a);
+    }
+
+    @Override
+    public void setConstant(int id, int a, int b) {
         int o = offset(id);
         params.putInt(o, a).putInt(o + 4, b);
     }
-    @Override public void setConstant(int id, int a, int b, int c) {
+
+    @Override
+    public void setConstant(int id, int a, int b, int c) {
         int o = offset(id);
         params.putInt(o, a).putInt(o + 4, b).putInt(o + 8, c);
     }
-    @Override public void setConstant(int id, int a, int b, int c, int d) {
+
+    @Override
+    public void setConstant(int id, int a, int b, int c, int d) {
         int o = offset(id);
         params.putInt(o, a).putInt(o + 4, b).putInt(o + 8, c).putInt(o + 12, d);
     }
-    @Override public void setConstant(int id, float a) { params.putFloat(offset(id), a); }
-    @Override public void setConstant(int id, float a, float b) {
+
+    @Override
+    public void setConstant(int id, float a) {
+        params.putFloat(offset(id), a);
+    }
+
+    @Override
+    public void setConstant(int id, float a, float b) {
         int o = offset(id);
         params.putFloat(o, a).putFloat(o + 4, b);
     }
-    @Override public void setConstant(int id, float a, float b, float c) {
+
+    @Override
+    public void setConstant(int id, float a, float b, float c) {
         int o = offset(id);
         params.putFloat(o, a).putFloat(o + 4, b).putFloat(o + 8, c);
     }
-    @Override public void setConstant(int id, float a, float b, float c, float d) {
+
+    @Override
+    public void setConstant(int id, float a, float b, float c, float d) {
         int o = offset(id);
         params.putFloat(o, a).putFloat(o + 4, b).putFloat(o + 8, c).putFloat(o + 12, d);
     }
 
-    @Override public void setConstants(int id, IntBuffer buf, int off, int count) {
+    @Override
+    public void setConstants(int id, IntBuffer buf, int off, int count) {
         params.asIntBuffer().put(offset(id) / 4, buf, buf.position() + off * 4, count * 4);
     }
 
-    @Override public void setConstants(int id, FloatBuffer buf, int off, int count) {
+    @Override
+    public void setConstants(int id, FloatBuffer buf, int off, int count) {
         params.asFloatBuffer().put(offset(id) / 4, buf, buf.position() + off * 4, count * 4);
     }
 }

@@ -30,6 +30,7 @@ import org.jetbrains.annotations.NotNullByDefault;
 public final class TextLayoutEngine {
     /// Reused substitution and positioning scratch.
     private final TextShaper shaper = new TextShaper();
+
     /// Dictionary policy for complex-context scripts.
     private final ComplexLineBreakProvider dictionary;
 

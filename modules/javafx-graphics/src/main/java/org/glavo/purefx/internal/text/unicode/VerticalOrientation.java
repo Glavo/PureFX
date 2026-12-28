@@ -28,10 +28,13 @@ import org.jetbrains.annotations.NotNullByDefault;
 public enum VerticalOrientation {
     /// Rotated.
     R,
+
     /// Transformed Rotated.
     TR,
+
     /// Transformed Upright.
     TU,
+
     /// Upright.
     U
 }

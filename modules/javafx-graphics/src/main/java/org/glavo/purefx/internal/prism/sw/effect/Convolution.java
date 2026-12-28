@@ -60,7 +60,7 @@ public final class Convolution implements PureRasterWorkers.Task {
 
     /** Expands the filtered dimension by kernel - 1, treating out-of-bounds samples as transparent. */
     public void box(int[] src, int srcWidth, int srcHeight, int srcStride,
-                    int[] dst, int dstStride, boolean horizontal, int kernel, Color4f color) {
+            int[] dst, int dstStride, boolean horizontal, int kernel, Color4f color) {
         this.box = true;
         this.dstWidth = horizontal ? srcWidth + kernel - 1 : srcWidth;
         this.dstHeight = horizontal ? srcHeight : srcHeight + kernel - 1;
@@ -69,8 +69,8 @@ public final class Convolution implements PureRasterWorkers.Task {
 
     /** The destination origin is in source pixels relative to the unpadded source rectangle. */
     public void weighted(int[] src, int srcWidth, int srcHeight, int srcStride,
-                         int[] dst, int dstWidth, int dstHeight, int dstStride, int originX, int originY,
-                         boolean horizontal, FloatBuffer coefficients, int kernel, Color4f color) {
+            int[] dst, int dstWidth, int dstHeight, int dstStride, int originX, int originY,
+            boolean horizontal, FloatBuffer coefficients, int kernel, Color4f color) {
         this.box = false;
         this.dstWidth = dstWidth;
         this.dstHeight = dstHeight;
@@ -81,7 +81,7 @@ public final class Convolution implements PureRasterWorkers.Task {
     }
 
     private void apply(int[] src, int srcWidth, int srcHeight, int srcStride, int[] dst, int dstStride,
-                       boolean horizontal, int kernel, Color4f color) {
+            boolean horizontal, int kernel, Color4f color) {
         this.src = src;
         this.srcWidth = srcWidth;
         this.srcHeight = srcHeight;
@@ -151,9 +151,10 @@ public final class Convolution implements PureRasterWorkers.Task {
             int leaving = i >= kernel ? src[source + (i - kernel) * inputStep] : 0;
             a += (entering >>> 24) - (leaving >>> 24);
             if (shadow) {
-                dst[destination] = a < kernel ? 0 : a == kernel * 255 ? shadowPixel
-                        : ((a * alphaScale >>> 23) << 24) | ((a * redScale >>> 23) << 16)
-                        | ((a * greenScale >>> 23) << 8) | (a * blueScale >>> 23);
+                dst[destination] = a < kernel ? 0
+                        : a == kernel * 255 ? shadowPixel
+                                : ((a * alphaScale >>> 23) << 24) | ((a * redScale >>> 23) << 16)
+                                        | ((a * greenScale >>> 23) << 8) | (a * blueScale >>> 23);
             } else {
                 r += ((entering >>> 16) & 255) - ((leaving >>> 16) & 255);
                 g += ((entering >>> 8) & 255) - ((leaving >>> 8) & 255);

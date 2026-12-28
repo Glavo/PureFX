@@ -31,7 +31,8 @@ final class VulkanProgram implements PureGPUPipelineState {
     final int fragmentSize;
     boolean closed;
 
-    VulkanProgram(VulkanDevice device, Layout layout, long vertex, long fragment, List<String> samplers, int fragmentSize) {
+    VulkanProgram(VulkanDevice device, Layout layout, long vertex, long fragment, List<String> samplers,
+            int fragmentSize) {
         this.device = device;
         this.layout = layout;
         this.vertex = vertex;
@@ -40,10 +41,15 @@ final class VulkanProgram implements PureGPUPipelineState {
         this.fragmentSize = fragmentSize;
     }
 
-    @Override public Layout layout() { return layout; }
+    @Override
+    public Layout layout() {
+        return layout;
+    }
 
-    @Override public void close() {
-        if (closed) return;
+    @Override
+    public void close() {
+        if (closed)
+            return;
         device.resources.release(this);
         closed = true;
     }

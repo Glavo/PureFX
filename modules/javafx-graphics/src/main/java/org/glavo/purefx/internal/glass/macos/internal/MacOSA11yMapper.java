@@ -28,6 +28,7 @@ import org.glavo.purefx.internal.glass.spi.a11y.*;
 public final class MacOSA11yMapper {
     /// Static conversion only.
     private MacOSA11yMapper() {}
+
     /// AppKit role identifier.
     public static String role(A11yRole role) {
         return switch (role) {
@@ -56,16 +57,22 @@ public final class MacOSA11yMapper {
             default -> "AXGroup";
         };
     }
+
     /// Tests a published semantic flag.
-    public static boolean has(A11yNodeSnapshot node, A11yFlag flag) { return (node.flags() & flag.mask()) != 0; }
+    public static boolean has(A11yNodeSnapshot node, A11yFlag flag) {
+        return (node.flags() & flag.mask()) != 0;
+    }
+
     /// Redacts numeric and textual values equally.
     public static Object value(A11yNodeSnapshot n) {
-        if (has(n,A11yFlag.PASSWORD) || has(n,A11yFlag.SENSITIVE)) return "";
-        if (n.valueNow()!=null) return n.valueNow();
+        if (has(n, A11yFlag.PASSWORD) || has(n, A11yFlag.SENSITIVE))
+            return "";
+        if (n.valueNow() != null)
+            return n.valueNow();
         return switch (n.role()) {
-            case CHECKBOX, SWITCH, RADIO, TAB -> has(n,A11yFlag.MIXED) ? 2L :
-                    has(n,A11yFlag.CHECKED) || has(n,A11yFlag.SELECTED) ? 1L : 0L;
-            default -> n.value()==null ? "" : n.value();
+            case CHECKBOX, SWITCH, RADIO, TAB ->
+                has(n, A11yFlag.MIXED) ? 2L : has(n, A11yFlag.CHECKED) || has(n, A11yFlag.SELECTED) ? 1L : 0L;
+            default -> n.value() == null ? "" : n.value();
         };
     }
 }

@@ -96,7 +96,7 @@ class PureFontFactoryTest {
         assertSame(file, factory.getFontResource("alias", null, false));
         assertSame(file, factory.getFontResource("Family-Regular", null, false));
         assertTrue(List.of(factory.getFontFamilyNames()).contains("Family"));
-        assertArrayEquals(new String[]{"Full Name"}, factory.getFontFullNames("Family"));
+        assertArrayEquals(new String[] { "Full Name" }, factory.getFontFullNames("Family"));
         var physical = (PureFontFile) file;
         assertTrue(physical.getNumHMetrics() > 0);
         assertEquals(0, physical.getIndexToLocFormat());
@@ -137,7 +137,7 @@ class PureFontFactoryTest {
         Path file = Files.write(directory.resolve("linked.ttf"), new TestFontBuilder().build().toArray(JAVA_BYTE));
         var isolated = new PureFontFactory(List.of(directory));
         var linked = isolated.getFallbacks(null);
-        assertArrayEquals(new String[]{"Full Name"}, linked.getFontNames());
+        assertArrayEquals(new String[] { "Full Name" }, linked.getFontNames());
         assertNull(linked.getFonts()[0]);
         Files.delete(file);
         var missing = isolated.getFontResource(linked.getFontNames()[0], linked.getFontFiles()[0], false);
@@ -152,7 +152,7 @@ class PureFontFactoryTest {
         var family = Win32Appearance.messageFontFamily();
         assertNotNull(family);
         var system = new PureFontFactory();
-        for (boolean bold : new boolean[]{false, true}) {
+        for (boolean bold : new boolean[] { false, true }) {
             var expected = system.getFontResource(family, bold, false, false);
             assertNotNull(expected, family);
             assertSame(expected, system.getFontResource("System", bold, false, false));

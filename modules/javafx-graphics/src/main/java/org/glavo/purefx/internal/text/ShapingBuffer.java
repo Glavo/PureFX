@@ -30,28 +30,40 @@ import org.jetbrains.annotations.NotNullByDefault;
 final class ShapingBuffer {
     /// Number of emitted glyphs.
     int size;
+
     /// Font-local glyph indices.
     int[] glyphIDs = new int[0];
+
     /// Absolute UTF-16 starts and exclusive ends of source clusters.
     int[] clusters = new int[0], clusterEnds = new int[0];
+
     /// Number of original components represented by each glyph.
     int[] component = new int[0];
+
     /// Number of source components.
     int[] ligatureComponentCount = new int[0];
+
     /// Eligible OpenType features and fallback classification.
     int[] featureMasks = new int[0];
+
     /// Positive inline advances and screen-space placement deltas.
     float[] advances = new float[0], xOffset = new float[0], yOffset = new float[0];
+
     /// Cross-axis pen increment after GPOS and engine rotation.
     float[] crossAdvance = new float[0];
+
     /// Engine rotation after font substitutions.
     GlyphOrientation[] orientations = new GlyphOrientation[0];
+
     /// Inline pen position used to resolve attachment distances.
     float[] origins = new float[0];
+
     /// Logical base of each attached mark, or -1.
     int[] cursiveParent = new int[0];
+
     /// Mark attachment parent.
     int[] attachment = new int[0];
+
     /// Per-run expansion bound for untrusted substitution tables.
     private int limit;
 
@@ -64,8 +76,10 @@ final class ShapingBuffer {
 
     /// Grows all arrays together and rejects pathological cascades of MultipleSubst.
     private void reserve(int count) {
-        if (count > limit) throw new CorruptFontException("Excessive substitution expansion");
-        if (count <= glyphIDs.length) return;
+        if (count > limit)
+            throw new CorruptFontException("Excessive substitution expansion");
+        if (count <= glyphIDs.length)
+            return;
         int n = Math.max(count, Math.max(16, glyphIDs.length * 2));
         glyphIDs = Arrays.copyOf(glyphIDs, n);
         clusters = Arrays.copyOf(clusters, n);

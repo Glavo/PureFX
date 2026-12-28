@@ -39,8 +39,10 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 final class PipelineCacheFile {
     /// Maximum retained cache size including the checksum.
     static final int LIMIT = 64 << 20;
+
     /// First 32 bytes of a version-one Vulkan cache.
     private final byte[] header;
+
     /// Null disables persistence without disabling in-memory cache reuse.
     private final Path path;
 
@@ -59,9 +61,11 @@ final class PipelineCacheFile {
     /// A sandbox lacking a writable user directory can always compile from scratch.
     private static Path cachePath(String file) {
         try {
-            if (!Boolean.parseBoolean(System.getProperty("purefx.vulkan.pipelineCache", "true"))) return null;
+            if (!Boolean.parseBoolean(System.getProperty("purefx.vulkan.pipelineCache", "true")))
+                return null;
             String dir = System.getProperty("purefx.vulkan.pipelineCacheDir");
-            if (dir != null) return Path.of(dir).resolve(file);
+            if (dir != null)
+                return Path.of(dir).resolve(file);
             String home = System.getProperty("user.home");
             return home == null ? null : Path.of(home, ".cache", "purefx", "vulkan", file);
         } catch (InvalidPathException | SecurityException ignored) {
@@ -79,7 +83,8 @@ final class PipelineCacheFile {
                         Arrays.equals(header, 0, header.length, raw, 0, header.length)) {
                     var crc = new CRC32();
                     crc.update(raw, 0, size);
-                    if ((int) crc.getValue() == ByteBuffer.wrap(raw).getInt(size)) return Arrays.copyOf(raw, size);
+                    if ((int) crc.getValue() == ByteBuffer.wrap(raw).getInt(size))
+                        return Arrays.copyOf(raw, size);
                 }
             } catch (IOException | SecurityException ignored) {
                 // Missing or unreadable caches are cold starts.
@@ -95,7 +100,8 @@ final class PipelineCacheFile {
 
     /// Publishes a complete cache atomically or leaves the old one intact.
     void save(MemorySegment data) {
-        if (path == null) return;
+        if (path == null)
+            return;
         var crc = new CRC32();
         crc.update(data.asByteBuffer());
         byte[] raw = ByteBuffer.allocate(Math.toIntExact(data.byteSize()) + 4)

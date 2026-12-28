@@ -48,14 +48,17 @@ final class MacOSGLPlatform implements GLPlatform {
     MacOSGLPlatform() {
         try (var pool = pool(); var arena = Arena.ofConfined()) {
             var format = format(arena, NS_OPENGL_PROFILE_4_1_CORE);
-            if (format.address() == 0) format = format(arena, NS_OPENGL_PROFILE_3_2_CORE);
-            if (format.address() == 0) throw new UnsupportedOperationException("No core NSOpenGLPixelFormat");
+            if (format.address() == 0)
+                format = format(arena, NS_OPENGL_PROFILE_3_2_CORE);
+            if (format.address() == 0)
+                throw new UnsupportedOperationException("No core NSOpenGLPixelFormat");
             try {
                 context = ptr(ptr(cls("NSOpenGLContext"), "alloc"), "initWithFormat:shareContext:", format, NULL);
             } finally {
                 send(format, "release");
             }
-            if (context.address() == 0) throw new UnsupportedOperationException("Cannot create NSOpenGLContext");
+            if (context.address() == 0)
+                throw new UnsupportedOperationException("Cannot create NSOpenGLContext");
             try {
                 send(context, "makeCurrentContext");
                 if (ptr(cls("NSOpenGLContext"), "currentContext").address() != context.address())
@@ -74,12 +77,25 @@ final class MacOSGLPlatform implements GLPlatform {
         return ptr(ptr(cls("NSOpenGLPixelFormat"), "alloc"), "initWithAttributes:", attributes);
     }
 
-    @Override public MemorySegment procAddress(String name) { return OPEN_GL.find(name).orElse(NULL); }
-    @Override public boolean isGLES() { return false; }
-    @Override public String platformName() { return "NSOpenGL"; }
+    @Override
+    public MemorySegment procAddress(String name) {
+        return OPEN_GL.find(name).orElse(NULL);
+    }
 
-    @Override public void makeDeviceContextCurrent() {
-        if (closed) throw new IllegalStateException("NSOpenGLContext is closed");
+    @Override
+    public boolean isGLES() {
+        return false;
+    }
+
+    @Override
+    public String platformName() {
+        return "NSOpenGL";
+    }
+
+    @Override
+    public void makeDeviceContextCurrent() {
+        if (closed)
+            throw new IllegalStateException("NSOpenGLContext is closed");
         if (currentView.address() != 0) {
             try (var pool = pool()) {
                 send(context, "clearDrawable");
@@ -88,7 +104,8 @@ final class MacOSGLPlatform implements GLPlatform {
         }
     }
 
-    @Override public NativeSurface createSurface(NativeHandleCapability handles, int width, int height) {
+    @Override
+    public NativeSurface createSurface(NativeHandleCapability handles, int width, int height) {
         if ((handles.nativeSurfaceKind() != NativeSurfaceKind.MACOS_CALAYER
                 && handles.nativeSurfaceKind() != NativeSurfaceKind.MACOS_NSVIEW) || handles.nativeViewHandle() == 0)
             throw new IllegalArgumentException("Missing NSView");
@@ -97,9 +114,12 @@ final class MacOSGLPlatform implements GLPlatform {
             private boolean released;
             private boolean dirty = true;
 
-            @Override public void makeCurrent() {
-                if (closed || released) throw new IllegalStateException("NSOpenGL surface is closed");
-                if (currentView.address() == view.address() && !dirty) return;
+            @Override
+            public void makeCurrent() {
+                if (closed || released)
+                    throw new IllegalStateException("NSOpenGL surface is closed");
+                if (currentView.address() == view.address() && !dirty)
+                    return;
                 try (var pool = pool()) {
                     if (view.address() != currentView.address()) {
                         send(context, "setView:", view);
@@ -111,9 +131,13 @@ final class MacOSGLPlatform implements GLPlatform {
                 }
             }
 
-            @Override public void resize(int width, int height) { dirty = true; }
+            @Override
+            public void resize(int width, int height) {
+                dirty = true;
+            }
 
-            @Override public void swapBuffers(boolean vsync) {
+            @Override
+            public void swapBuffers(boolean vsync) {
                 try (var pool = pool()) {
                     int requested = vsync ? 1 : 0;
                     if (requested != interval) {
@@ -127,17 +151,22 @@ final class MacOSGLPlatform implements GLPlatform {
                 }
             }
 
-            @Override public void close() {
-                if (released) return;
+            @Override
+            public void close() {
+                if (released)
+                    return;
                 released = true;
-                if (!closed && currentView.address() == view.address()) makeDeviceContextCurrent();
+                if (!closed && currentView.address() == view.address())
+                    makeDeviceContextCurrent();
                 send(view, "release");
             }
         };
     }
 
-    @Override public void close() {
-        if (closed) return;
+    @Override
+    public void close() {
+        if (closed)
+            return;
         closed = true;
         try (var pool = pool()) {
             send(cls("NSOpenGLContext"), "clearCurrentContext");

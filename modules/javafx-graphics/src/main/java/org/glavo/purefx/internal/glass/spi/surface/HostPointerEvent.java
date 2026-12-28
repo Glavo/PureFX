@@ -28,11 +28,11 @@ import java.util.Objects;
 @SuppressWarnings("exports")
 @NotNullByDefault
 public record HostPointerEvent(int pointerID, HostPointerKind kind, HostPointerAction action,
-                               float logicalX, float logicalY, float scrollDeltaX, float scrollDeltaY,
-                               int button, int buttonsMask, int modifiersMask, long timestampNanos,
-                               HostScrollSource scrollSource, HostScrollPhase scrollPhase,
-                               boolean preciseScroll, boolean momentumScroll,
-                               float gestureScale, float gestureRotationRadians) {
+        float logicalX, float logicalY, float scrollDeltaX, float scrollDeltaY,
+        int button, int buttonsMask, int modifiersMask, long timestampNanos,
+        HostScrollSource scrollSource, HostScrollPhase scrollPhase,
+        boolean preciseScroll, boolean momentumScroll,
+        float gestureScale, float gestureRotationRadians) {
     /// Requires finite gesture values and a positive incremental scale.
     public HostPointerEvent {
         Objects.requireNonNull(kind);
@@ -46,10 +46,10 @@ public record HostPointerEvent(int pointerID, HostPointerKind kind, HostPointerA
 
     /// Creates a sample with scroll metadata and an identity gesture transform.
     public HostPointerEvent(int pointerID, HostPointerKind kind, HostPointerAction action,
-                            float logicalX, float logicalY, float scrollDeltaX, float scrollDeltaY,
-                            int button, int buttonsMask, int modifiersMask, long timestampNanos,
-                            HostScrollSource scrollSource, HostScrollPhase scrollPhase,
-                            boolean preciseScroll, boolean momentumScroll) {
+            float logicalX, float logicalY, float scrollDeltaX, float scrollDeltaY,
+            int button, int buttonsMask, int modifiersMask, long timestampNanos,
+            HostScrollSource scrollSource, HostScrollPhase scrollPhase,
+            boolean preciseScroll, boolean momentumScroll) {
         this(pointerID, kind, action, logicalX, logicalY, scrollDeltaX, scrollDeltaY,
                 button, buttonsMask, modifiersMask, timestampNanos, scrollSource, scrollPhase,
                 preciseScroll, momentumScroll, 1f, 0f);
@@ -57,8 +57,8 @@ public record HostPointerEvent(int pointerID, HostPointerKind kind, HostPointerA
 
     /// Creates a sample without platform scroll metadata.
     public HostPointerEvent(int pointerID, HostPointerKind kind, HostPointerAction action,
-                            float logicalX, float logicalY, float scrollDeltaX, float scrollDeltaY,
-                            int button, int buttonsMask, int modifiersMask, long timestampNanos) {
+            float logicalX, float logicalY, float scrollDeltaX, float scrollDeltaY,
+            int button, int buttonsMask, int modifiersMask, long timestampNanos) {
         this(pointerID, kind, action, logicalX, logicalY, scrollDeltaX, scrollDeltaY,
                 button, buttonsMask, modifiersMask, timestampNanos,
                 HostScrollSource.UNKNOWN, HostScrollPhase.NONE, false, false);

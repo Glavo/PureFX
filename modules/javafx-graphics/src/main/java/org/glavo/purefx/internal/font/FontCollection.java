@@ -33,8 +33,10 @@ import static org.glavo.purefx.internal.font.internal.Bytes.*;
 public final class FontCollection {
     /// Read-only view including all TTC faces and shared tables.
     private final MemorySegment data;
+
     /// Number of offset tables.
     private final int count;
+
     /// True for a TTC even when it contains only one face.
     private final boolean collection;
     private final java.util.List<MemorySegment> resources;
@@ -49,7 +51,8 @@ public final class FontCollection {
         };
         if (collection) {
             int version = word(data, 4);
-            if (version != 0x10000 && version != 0x20000) throw new UnsupportedFontException("Unknown TTC version");
+            if (version != 0x10000 && version != 0x20000)
+                throw new UnsupportedFontException("Unknown TTC version");
             count = word(data, 8);
             require(count > 0 && count <= 65535);
             long end = 12 + 4L * count;
@@ -65,7 +68,8 @@ public final class FontCollection {
         for (int i = 0; i < count; i++) {
             MemorySegment data = data(i);
             long p = directory(i);
-            if (seen != null && !seen.add(p)) continue;
+            if (seen != null && !seen.add(p))
+                continue;
             int version = word(data, p);
             if (version != 0x10000 && version != 0x74727565 && version != 0x4F54544F) {
                 throw new CorruptFontException("Invalid SFNT signature");
@@ -106,5 +110,7 @@ public final class FontCollection {
     }
 
     /// Decoded SFNT or TTC storage for directory scans.
-    MemorySegment data(int i) { return resources.isEmpty() ? data : resources.get(i); }
+    MemorySegment data(int i) {
+        return resources.isEmpty() ? data : resources.get(i);
+    }
 }

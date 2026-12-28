@@ -32,7 +32,9 @@ public interface IMEInputCapability {
     void setActive(boolean active, IMEInputMode mode);
 
     /// Whether this connection accepts a bounded snapshot of committed text.
-    default boolean needsSurroundingText() { return false; }
+    default boolean needsSurroundingText() {
+        return false;
+    }
 
     /// Supplies a document slice and slice-relative UTF-16 selection. Never used for passwords.
     default void updateSurroundingText(String text, int documentOffset, int start, int end) {}

@@ -29,8 +29,12 @@ public enum FontSynthesis {
     NONE, WEIGHT, STYLE, ALL;
 
     /// Whether a regular face can be emboldened.
-    public boolean allowsWeight() { return this == WEIGHT || this == ALL; }
+    public boolean allowsWeight() {
+        return this == WEIGHT || this == ALL;
+    }
 
     /// Whether an upright face can be slanted.
-    public boolean allowsStyle() { return this == STYLE || this == ALL; }
+    public boolean allowsStyle() {
+        return this == STYLE || this == ALL;
+    }
 }

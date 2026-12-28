@@ -106,10 +106,13 @@ public final class AllocationProbe {
 
     private <S extends Frame> void sample(S state, ToIntFunction<S> draw, int frames) {
         // Read the caller last before rendering and first after the synchronous flush.
-        for (int i = ids.length - 1; i >= 0; i--) before[i] = bean.getThreadAllocatedBytes(ids[i]);
+        for (int i = ids.length - 1; i >= 0; i--)
+            before[i] = bean.getThreadAllocatedBytes(ids[i]);
         int result = 0;
-        for (int i = 0; i < frames; i++) result += draw.applyAsInt(state);
-        for (int i = 0; i < ids.length; i++) after[i] = bean.getThreadAllocatedBytes(ids[i]);
+        for (int i = 0; i < frames; i++)
+            result += draw.applyAsInt(state);
+        for (int i = 0; i < ids.length; i++)
+            after[i] = bean.getThreadAllocatedBytes(ids[i]);
         sink = result;
         for (int i = 0; i < ids.length; i++) {
             if (before[i] < 0 || after[i] < before[i]) {

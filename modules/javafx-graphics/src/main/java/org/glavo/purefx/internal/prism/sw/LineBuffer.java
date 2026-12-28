@@ -26,6 +26,7 @@ import java.util.Arrays;
 final class LineBuffer {
     /// Directed segment endpoints.
     float[] x0 = new float[64], y0 = new float[64], x1 = new float[64], y1 = new float[64];
+
     /// Active edges and clip bounds.
     int size, left, top, right, bottom;
 
@@ -34,8 +35,10 @@ final class LineBuffer {
 
     /// Dense strokes defer clipping until their sweep direction is known.
     private boolean adaptive;
+
     /// Whether the stored coordinates and clip are transposed.
     boolean transposed;
+
     /// First device row of the original clip, before microtile alignment.
     int clipTop;
 
@@ -58,8 +61,10 @@ final class LineBuffer {
 
     /// Clips only the vertical extent. Horizontal edges have zero signed area.
     void accept(float ax, float ay, float bx, float by) {
-        if (!Float.isFinite(ax) || !Float.isFinite(ay) || !Float.isFinite(bx) || !Float.isFinite(by)) return;
-        if (!adaptive && outside(ax, ay, bx, by)) return;
+        if (!Float.isFinite(ax) || !Float.isFinite(ay) || !Float.isFinite(bx) || !Float.isFinite(by))
+            return;
+        if (!adaptive && outside(ax, ay, bx, by))
+            return;
         if (size == x0.length) {
             int n = size * 2;
             x0 = Arrays.copyOf(x0, n);
@@ -82,8 +87,8 @@ final class LineBuffer {
     /// Tracks the active row range of a retained edge.
     private void collect(float ax, float ay, float bx, float by) {
         float u = Math.clamp(ay, top, bottom), v = Math.clamp(by, top, bottom);
-        minRow = Math.min(minRow, (int)Math.min(u, v));
-        maxRow = Math.max(maxRow, (int)Math.ceil(Math.max(u, v)));
+        minRow = Math.min(minRow, (int) Math.min(u, v));
+        maxRow = Math.max(maxRow, (int) Math.ceil(Math.max(u, v)));
         store(ax, ay, bx, by);
     }
 
@@ -97,7 +102,8 @@ final class LineBuffer {
 
     /// Chooses a sweep before discarding horizontal edges or clipping to the work window.
     void prepare() {
-        if (!adaptive) return;
+        if (!adaptive)
+            return;
         adaptive = false;
         transposed = preferX();
         if (transposed) {
@@ -120,13 +126,15 @@ final class LineBuffer {
         size = 0;
         for (int i = 0; i < n; i++) {
             float ax = x0[i], ay = y0[i], bx = x1[i], by = y1[i];
-            if (!outside(ax, ay, bx, by)) collect(ax, ay, bx, by);
+            if (!outside(ax, ay, bx, by))
+                collect(ax, ay, bx, by);
         }
     }
 
     /// Total edge travel divided by span estimates mean active chains on each axis.
     private boolean preferX() {
-        if (size < 512) return false;
+        if (size < 512)
+            return false;
         float l = x0[0], r = l, t = y0[0], b = t;
         double dx = 0, dy = 0;
         for (int i = 0; i < size; i++) {

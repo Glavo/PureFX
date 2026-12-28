@@ -30,13 +30,16 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 public enum D3D11SwapchainDesc {
     /// Windows 10 flip model.
     FLIP_DISCARD(4, 2),
+
     /// Windows 8 flip model.
     FLIP_SEQUENTIAL(3, 2),
+
     /// Original windowed blit model.
     DISCARD(0, 1);
 
     /// Native DXGI_SWAP_EFFECT value.
     private final int effect;
+
     /// Number of DXGI buffers used at creation and resize.
     public final int bufferCount;
 

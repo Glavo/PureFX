@@ -30,11 +30,13 @@ import java.util.ServiceLoader;
 
 public interface PureGPUHALProvider {
     boolean supports(String name);
+
     PureGPUDevice createDevice(String name, NativeHandleCapability target);
 
     static PureGPUDevice open(String name, NativeHandleCapability target) {
         for (var provider : ServiceLoader.load(PureGPUHALProvider.class)) {
-            if (provider.supports(name)) return provider.createDevice(name, target);
+            if (provider.supports(name))
+                return provider.createDevice(name, target);
         }
         PureGPUHALProvider provider = switch (name) {
             case "gl", "gles" -> new GLGPUHALProvider();

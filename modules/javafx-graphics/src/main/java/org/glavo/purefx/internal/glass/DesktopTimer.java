@@ -40,18 +40,26 @@ final class DesktopTimer extends Timer {
         this.loop = loop;
     }
 
-    @Override protected long _start(Runnable task) { return _start(task, 16); }
-    @Override protected long _start(Runnable task, int period) {
+    @Override
+    protected long _start(Runnable task) {
+        return _start(task, 16);
+    }
+
+    @Override
+    protected long _start(Runnable task, int period) {
         this.task = task;
         interval = TimeUnit.MILLISECONDS.toNanos(Math.max(1, period));
         paused = true;
         _resume(1);
         return 1;
     }
-    @Override public synchronized void stop() {
+
+    @Override
+    public synchronized void stop() {
         long tick = activeTick;
         super.stop();
-        if (tick == 0 || loop.isPlatformThread()) return;
+        if (tick == 0 || loop.isPlatformThread())
+            return;
 
         // Release the timer monitor while waiting so the callback can still pause the timer.
         boolean interrupted = false;
@@ -62,36 +70,52 @@ final class DesktopTimer extends Timer {
                 interrupted = true;
             }
         }
-        if (interrupted) Thread.currentThread().interrupt();
+        if (interrupted)
+            Thread.currentThread().interrupt();
     }
 
-    @Override protected void _stop(long timer) { _pause(timer); task = null; }
-    @Override protected void _pause(long timer) {
+    @Override
+    protected void _stop(long timer) {
+        _pause(timer);
+        task = null;
+    }
+
+    @Override
+    protected void _pause(long timer) {
         paused = true;
         generation++;
         if (cancel != null) {
             var action = cancel;
             cancel = null;
-            if (loop.isPlatformThread()) action.run();
-            else loop.post(action);
+            if (loop.isPlatformThread())
+                action.run();
+            else
+                loop.post(action);
         }
     }
-    @Override protected void _resume(long timer) {
-        if (!paused) return;
+
+    @Override
+    protected void _resume(long timer) {
+        if (!paused)
+            return;
         paused = false;
         long token = ++generation;
-        if (loop.isPlatformThread()) arm(token);
-        else loop.post(() -> arm(token));
+        if (loop.isPlatformThread())
+            arm(token);
+        else
+            loop.post(() -> arm(token));
     }
 
     private synchronized void arm(long token) {
-        if (generation == token) cancel = loop.scheduleAt(System.nanoTime() + interval, () -> tick(token));
+        if (generation == token)
+            cancel = loop.scheduleAt(System.nanoTime() + interval, () -> tick(token));
     }
 
     private void tick(long token) {
         Runnable current;
         synchronized (this) {
-            if (generation != token) return;
+            if (generation != token)
+                return;
             activeTick = token;
             current = task;
             cancel = null;

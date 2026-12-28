@@ -26,11 +26,13 @@ import org.glavo.purefx.internal.prism.hal.PureGPUDevice;
 import org.glavo.purefx.internal.prism.hal.PureGPUHALProvider;
 
 public final class D3D11GPUHALProvider implements PureGPUHALProvider {
-    @Override public boolean supports(String name) {
+    @Override
+    public boolean supports(String name) {
         return name.equals("d3d11");
     }
 
-    @Override public PureGPUDevice createDevice(String name, NativeHandleCapability target) {
+    @Override
+    public PureGPUDevice createDevice(String name, NativeHandleCapability target) {
         if (!supports(name) || !System.getProperty("os.name").startsWith("Windows")) {
             throw new UnsupportedOperationException("D3D11 requires Windows");
         }
@@ -38,7 +40,8 @@ public final class D3D11GPUHALProvider implements PureGPUHALProvider {
         if (!Call.compilerAvailable() && !DXBC.hasPackagedShaders()) {
             throw new UnsupportedOperationException("Neither DXBC resources nor D3DCompiler are available");
         }
-        if (Boolean.getBoolean("purefx.d3d11.warp")) return new D3D11Device(true);
+        if (Boolean.getBoolean("purefx.d3d11.warp"))
+            return new D3D11Device(true);
         try {
             return new D3D11Device(false);
         } catch (RuntimeException hardware) {

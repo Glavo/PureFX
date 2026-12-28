@@ -54,8 +54,10 @@ final class EGLPlatform implements GLPlatform {
     private static final int EGL_CONTEXT_MINOR_VERSION = 0x30FB;
     private static final int EGL_CONTEXT_OPENGL_PROFILE_MASK = 0x30FD;
     private static final int EGL_CONTEXT_OPENGL_CORE_PROFILE_BIT = 0x00000001;
+
     /// Khronos GBM platform token.
     public static final int EGL_PLATFORM_GBM_KHR = 0x31D7;
+
     /// Native pixel format of an EGL configuration.
     private static final int EGL_NATIVE_VISUAL_ID = 0x302E;
     private static final int EGL_PLATFORM_WAYLAND_KHR = 0x31D8;
@@ -66,10 +68,13 @@ final class EGLPlatform implements GLPlatform {
 
     private final boolean gles;
     private final @Nullable XDGConnection lease;
+
     /// Borrowed GBM device or zero for other platforms.
     private final long gbmDevice;
+
     /// Native format query for GBM.
     private final MethodHandle eglGetConfigAttrib;
+
     /// EGL 1.4 window constructor.
     private final MethodHandle eglCreateWindowSurface;
     private final @Nullable SymbolLookup fallbackLib;
@@ -97,7 +102,8 @@ final class EGLPlatform implements GLPlatform {
     private boolean closed;
 
     static GLPlatform open(boolean gles, @Nullable NativeHandleCapability target) {
-        if (ADDRESS.byteSize() != 8) throw new UnsupportedOperationException("EGL requires LP64");
+        if (ADDRESS.byteSize() != 8)
+            throw new UnsupportedOperationException("EGL requires LP64");
         XDGConnection lease = null;
         if (target == null && !"headless".equalsIgnoreCase(System.getProperty("glass.platform"))) {
             String preference = System.getProperty("purefx.xdg.backend", "auto");
@@ -105,7 +111,8 @@ final class EGLPlatform implements GLPlatform {
                 try {
                     lease = XDGConnection.acquire(NativeSurfaceKind.WAYLAND_SURFACE, true);
                 } catch (RuntimeException unavailable) {
-                    if (preference.equalsIgnoreCase("wayland") || !notBlank(System.getenv("DISPLAY"))) throw unavailable;
+                    if (preference.equalsIgnoreCase("wayland") || !notBlank(System.getenv("DISPLAY")))
+                        throw unavailable;
                 }
             }
             if (lease == null && !preference.equalsIgnoreCase("wayland") && notBlank(System.getenv("DISPLAY"))) {
@@ -116,8 +123,10 @@ final class EGLPlatform implements GLPlatform {
         try {
             return new EGLPlatform(gles, target, lease);
         } catch (RuntimeException | LinkageError failure) {
-            if (lease != null) lease.close();
-            if (gles || target == null || target.nativeSurfaceKind() != NativeSurfaceKind.XCB_WINDOW) throw failure;
+            if (lease != null)
+                lease.close();
+            if (gles || target == null || target.nativeSurfaceKind() != NativeSurfaceKind.XCB_WINDOW)
+                throw failure;
             try {
                 return new GLXPlatform();
             } catch (RuntimeException | LinkageError fallback) {
@@ -133,7 +142,8 @@ final class EGLPlatform implements GLPlatform {
             throw new IllegalArgumentException("Missing native display handle");
         }
         gbmDevice = target != null && target.nativeSurfaceKind() == NativeSurfaceKind.GBM_SURFACE
-                ? target.nativeDisplayHandle() : 0;
+                ? target.nativeDisplayHandle()
+                : 0;
         this.gles = gles;
         var global = Arena.global();
         var egl = library("libEGL.so.1", global);
@@ -167,16 +177,20 @@ final class EGLPlatform implements GLPlatform {
 
         if (gbmDevice != 0) {
             var nativeDisplay = MemorySegment.ofAddress(gbmDevice);
-            if (eglGetPlatformDisplay != null) display = callPlatformDisplay(EGL_PLATFORM_GBM_KHR, nativeDisplay);
-            if (display.address() == 0) display = callGetDisplay(nativeDisplay);
+            if (eglGetPlatformDisplay != null)
+                display = callPlatformDisplay(EGL_PLATFORM_GBM_KHR, nativeDisplay);
+            if (display.address() == 0)
+                display = callGetDisplay(nativeDisplay);
         } else if (target != null) {
             if (eglGetPlatformDisplay == null || eglCreatePlatformWindowSurface == null)
                 throw new UnsupportedOperationException("EGL platform window extensions unavailable");
-            if (target.nativeSurfaceKind() == NativeSurfaceKind.WAYLAND_SURFACE) WaylandEGL.load();
+            if (target.nativeSurfaceKind() == NativeSurfaceKind.WAYLAND_SURFACE)
+                WaylandEGL.load();
             display = windowDisplay(target);
         } else {
             display = callPlatformDisplay(EGL_PLATFORM_SURFACELESS_MESA, MemorySegment.NULL);
-            if (display.address() == 0) display = callGetDisplay(MemorySegment.NULL);
+            if (display.address() == 0)
+                display = callGetDisplay(MemorySegment.NULL);
         }
         if (display.address() == 0) {
             throw new UnsupportedOperationException("No EGL display available");
@@ -189,7 +203,8 @@ final class EGLPlatform implements GLPlatform {
             }
             int eglAPI = gles ? EGL_OPENGL_ES_API : EGL_OPENGL_API;
             if (!callBindAPI(eglAPI)) {
-                throw new UnsupportedOperationException("eglBindAPI failed for " + (gles ? "OpenGL ES 3.0" : "OpenGL 3.3 Core"));
+                throw new UnsupportedOperationException(
+                        "eglBindAPI failed for " + (gles ? "OpenGL ES 3.0" : "OpenGL 3.3 Core"));
             }
             config = gbmDevice != 0 ? chooseGBMConfig(local)
                     : chooseConfig(local, display, target == null ? EGL_PBUFFER_BIT : EGL_WINDOW_BIT,
@@ -198,11 +213,13 @@ final class EGLPlatform implements GLPlatform {
                 config = chooseConfig(local, display, 0, 8);
             }
             if (config.address() == 0) {
-                throw new UnsupportedOperationException("No matching EGLConfig for " + (gles ? "OpenGL ES 3.0" : "OpenGL 3.3 Core"));
+                throw new UnsupportedOperationException(
+                        "No matching EGLConfig for " + (gles ? "OpenGL ES 3.0" : "OpenGL 3.3 Core"));
             }
             context = createContext(local, display, config);
             if (context.address() == 0) {
-                throw new UnsupportedOperationException("eglCreateContext failed for " + (gles ? "OpenGL ES 3.0" : "OpenGL 3.3 Core"));
+                throw new UnsupportedOperationException(
+                        "eglCreateContext failed for " + (gles ? "OpenGL ES 3.0" : "OpenGL 3.3 Core"));
             }
             // Try surfaceless first; fall back to a 1x1 PBuffer surface if required.
             if (!callMakeCurrent(display, MemorySegment.NULL, MemorySegment.NULL, context)) {
@@ -222,8 +239,10 @@ final class EGLPlatform implements GLPlatform {
 
     /// Ranks XR24 first, then AR24, then an unspecified RGBA8 visual.
     public static int visualRank(int visual, int alpha) {
-        if (visual == 0x34325258) return 3;
-        if (visual == 0x34325241) return 2;
+        if (visual == 0x34325258)
+            return 3;
+        if (visual == 0x34325241)
+            return 2;
         return visual == 0 && alpha == 8 ? 1 : 0;
     }
 
@@ -238,7 +257,8 @@ final class EGLPlatform implements GLPlatform {
             if ((int) eglChooseConfig.invokeExact(display, attrs, MemorySegment.NULL, 0, count) == 0)
                 return MemorySegment.NULL;
             int capacity = count.get(JAVA_INT, 0);
-            if (capacity <= 0) return MemorySegment.NULL;
+            if (capacity <= 0)
+                return MemorySegment.NULL;
             var configs = local.allocate(ADDRESS, capacity);
             if ((int) eglChooseConfig.invokeExact(display, attrs, configs, capacity, count) == 0)
                 return MemorySegment.NULL;
@@ -313,11 +333,13 @@ final class EGLPlatform implements GLPlatform {
         }
     }
 
-    @Override public MemorySegment procAddress(String name) {
+    @Override
+    public MemorySegment procAddress(String name) {
         try (var local = Arena.ofConfined()) {
             var cname = local.allocateFrom(name);
             var addr = (MemorySegment) eglGetProcAddress.invokeExact(cname);
-            if (addr.address() != 0) return addr;
+            if (addr.address() != 0)
+                return addr;
         } catch (Throwable ignored) {
             // Fall through to shared library lookup.
         }
@@ -327,31 +349,42 @@ final class EGLPlatform implements GLPlatform {
         return MemorySegment.NULL;
     }
 
-    @Override public void makeDeviceContextCurrent() {
-        if (closed) return;
+    @Override
+    public void makeDeviceContextCurrent() {
+        if (closed)
+            return;
         long target = dummySurface.address();
-        if (currentSurfaceAddr == target) return;
+        if (currentSurfaceAddr == target)
+            return;
         if (!callMakeCurrent(display, dummySurface, dummySurface, context)) {
             throw new IllegalStateException("eglMakeCurrent failed restoring device context");
         }
         currentSurfaceAddr = target;
     }
 
-    @Override public boolean isGLES() { return gles; }
+    @Override
+    public boolean isGLES() {
+        return gles;
+    }
 
-    @Override public String platformName() { return "EGL"; }
+    @Override
+    public String platformName() {
+        return "EGL";
+    }
 
     /// EGL identifies displays by the connection, even for two connections to the same server.
     private MemorySegment windowDisplay(NativeHandleCapability handles) {
         int platform = switch (handles.nativeSurfaceKind()) {
             case WAYLAND_SURFACE -> EGL_PLATFORM_WAYLAND_KHR;
             case XCB_WINDOW -> EGL_PLATFORM_XCB_EXT;
-            default -> throw new UnsupportedOperationException("Unsupported EGL surface kind: " + handles.nativeSurfaceKind());
+            default ->
+                throw new UnsupportedOperationException("Unsupported EGL surface kind: " + handles.nativeSurfaceKind());
         };
         return callPlatformDisplay(platform, MemorySegment.ofAddress(handles.nativeDisplayHandle()));
     }
 
-    @Override public NativeSurface createSurface(NativeHandleCapability handles, int width, int height) {
+    @Override
+    public NativeSurface createSurface(NativeHandleCapability handles, int width, int height) {
         if (handles == null || handles.nativeHandle() == 0 || handles.nativeDisplayHandle() == 0) {
             throw new IllegalStateException("Window lacks native display or surface handle");
         }
@@ -363,7 +396,8 @@ final class EGLPlatform implements GLPlatform {
                 var surface = eglCreatePlatformWindowSurface != null
                         ? callCreatePlatformWindowSurface(display, config, ptr)
                         : (MemorySegment) eglCreateWindowSurface.invokeExact(display, config, ptr, MemorySegment.NULL);
-                if (surface.address() == 0) throw new IllegalStateException("GBM window creation failed");
+                if (surface.address() == 0)
+                    throw new IllegalStateException("GBM window creation failed");
                 return new EGLSurface(display, surface, null, MemorySegment.NULL, 0);
             } catch (Throwable t) {
                 throw rethrow(t);
@@ -383,12 +417,15 @@ final class EGLPlatform implements GLPlatform {
         }
         try (var local = Arena.ofConfined()) {
             var winCfg = config;
-            if (winCfg.address() == 0) throw new IllegalStateException("No window EGLConfig for " + (gles ? "OpenGL ES 3.0" : "OpenGL 3.3 Core"));
+            if (winCfg.address() == 0)
+                throw new IllegalStateException(
+                        "No window EGLConfig for " + (gles ? "OpenGL ES 3.0" : "OpenGL 3.3 Core"));
             if (kind == NativeSurfaceKind.WAYLAND_SURFACE) {
                 var wl = WaylandEGL.load();
                 int top = handles.nativeTopInset();
                 var wlWindow = wl.create(MemorySegment.ofAddress(handles.nativeHandle()), width, height + top);
-                if (wlWindow.address() == 0) throw new IllegalStateException("wl_egl_window_create failed");
+                if (wlWindow.address() == 0)
+                    throw new IllegalStateException("wl_egl_window_create failed");
                 var eglSurf = callCreatePlatformWindowSurface(winDisplay, winCfg, wlWindow);
                 if (eglSurf.address() == 0) {
                     wl.destroy(wlWindow);
@@ -406,13 +443,16 @@ final class EGLPlatform implements GLPlatform {
         }
     }
 
-    @Override public void close() {
-        if (closed) return;
+    @Override
+    public void close() {
+        if (closed)
+            return;
         closed = true;
         try {
             releaseDisplay();
         } finally {
-            if (lease != null) lease.close();
+            if (lease != null)
+                lease.close();
         }
     }
 
@@ -446,7 +486,7 @@ final class EGLPlatform implements GLPlatform {
         private int currentSwapInterval = -1;
 
         EGLSurface(MemorySegment surfDisplay, MemorySegment eglSurface,
-                   @Nullable WaylandEGL wayland, MemorySegment wlWindow, int top) {
+                @Nullable WaylandEGL wayland, MemorySegment wlWindow, int top) {
             this.top = top;
             this.surfDisplay = surfDisplay;
             this.eglSurface = eglSurface;
@@ -454,23 +494,28 @@ final class EGLPlatform implements GLPlatform {
             this.wlWindow = wlWindow;
         }
 
-        @Override public void makeCurrent() {
-            if (released || closed) throw new IllegalStateException("EGL surface is closed");
+        @Override
+        public void makeCurrent() {
+            if (released || closed)
+                throw new IllegalStateException("EGL surface is closed");
             long target = eglSurface.address();
-            if (currentSurfaceAddr == target) return;
+            if (currentSurfaceAddr == target)
+                return;
             if (!callMakeCurrent(surfDisplay, eglSurface, eglSurface, context)) {
                 throw new IllegalStateException("eglMakeCurrent failed for window surface");
             }
             currentSurfaceAddr = target;
         }
 
-        @Override public void resize(int width, int height) {
+        @Override
+        public void resize(int width, int height) {
             if (wayland != null && wlWindow.address() != 0) {
                 wayland.resize(wlWindow, width, height + top, 0, 0);
             }
         }
 
-        @Override public void swapBuffers(boolean vsync) {
+        @Override
+        public void swapBuffers(boolean vsync) {
             int interval = vsync ? 1 : 0;
             if (currentSwapInterval != interval) {
                 currentSwapInterval = interval;
@@ -482,14 +527,17 @@ final class EGLPlatform implements GLPlatform {
             }
             try {
                 int ok = (int) eglSwapBuffers.invokeExact(surfDisplay, eglSurface);
-                if (ok == 0) throw new IllegalStateException("eglSwapBuffers failed");
+                if (ok == 0)
+                    throw new IllegalStateException("eglSwapBuffers failed");
             } catch (Throwable t) {
                 throw rethrow(t);
             }
         }
 
-        @Override public void close() {
-            if (released) return;
+        @Override
+        public void close() {
+            if (released)
+                return;
             released = true;
             if (!closed && currentSurfaceAddr == eglSurface.address()) {
                 makeDeviceContextCurrent();
@@ -497,7 +545,8 @@ final class EGLPlatform implements GLPlatform {
             try {
                 callDestroySurface(surfDisplay, eglSurface);
             } finally {
-                if (wayland != null) wayland.destroy(wlWindow);
+                if (wayland != null)
+                    wayland.destroy(wlWindow);
             }
         }
     }
@@ -520,18 +569,32 @@ final class EGLPlatform implements GLPlatform {
             static final WaylandEGL INSTANCE = new WaylandEGL(library("libwayland-egl.so.1", Arena.global()));
         }
 
-        static WaylandEGL load() { return Holder.INSTANCE; }
+        static WaylandEGL load() {
+            return Holder.INSTANCE;
+        }
 
         MemorySegment create(MemorySegment surface, int w, int h) {
-            try { return (MemorySegment) create.invokeExact(surface, w, h); } catch (Throwable t) { throw rethrow(t); }
+            try {
+                return (MemorySegment) create.invokeExact(surface, w, h);
+            } catch (Throwable t) {
+                throw rethrow(t);
+            }
         }
 
         void resize(MemorySegment win, int w, int h, int dx, int dy) {
-            try { resize.invokeExact(win, w, h, dx, dy); } catch (Throwable t) { throw rethrow(t); }
+            try {
+                resize.invokeExact(win, w, h, dx, dy);
+            } catch (Throwable t) {
+                throw rethrow(t);
+            }
         }
 
         void destroy(MemorySegment win) {
-            try { destroy.invokeExact(win); } catch (Throwable t) { throw rethrow(t); }
+            try {
+                destroy.invokeExact(win);
+            } catch (Throwable t) {
+                throw rethrow(t);
+            }
         }
     }
 
@@ -539,7 +602,8 @@ final class EGLPlatform implements GLPlatform {
         try {
             return SymbolLookup.libraryLookup(name, arena);
         } catch (IllegalArgumentException unavailable) {
-            if (!XDGCall.bsd()) throw unavailable;
+            if (!XDGCall.bsd())
+                throw unavailable;
             return SymbolLookup.libraryLookup("/usr/local/lib/" + name, arena);
         }
     }
@@ -553,59 +617,100 @@ final class EGLPlatform implements GLPlatform {
     }
 
     private static MethodHandle bind(SymbolLookup lookup, String name, FunctionDescriptor descriptor) {
-        return LINKER.downcallHandle(lookup.find(name).orElseThrow(() ->
-                new UnsupportedOperationException("Missing EGL symbol: " + name)), descriptor);
+        return LINKER.downcallHandle(
+                lookup.find(name).orElseThrow(() -> new UnsupportedOperationException("Missing EGL symbol: " + name)),
+                descriptor);
     }
 
-    private static @Nullable MethodHandle bindOptional(SymbolLookup lookup, String name, FunctionDescriptor descriptor) {
+    private static @Nullable MethodHandle bindOptional(SymbolLookup lookup, String name,
+            FunctionDescriptor descriptor) {
         return lookup.find(name).map(addr -> LINKER.downcallHandle(addr, descriptor)).orElse(null);
     }
 
     private MemorySegment callGetDisplay(MemorySegment nativeDisplay) {
-        try { return (MemorySegment) eglGetDisplay.invokeExact(nativeDisplay); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            return (MemorySegment) eglGetDisplay.invokeExact(nativeDisplay);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     private MemorySegment callPlatformDisplay(int platform, MemorySegment nativeDisplay) {
-        if (eglGetPlatformDisplay == null) return MemorySegment.NULL;
+        if (eglGetPlatformDisplay == null)
+            return MemorySegment.NULL;
         try {
             return (MemorySegment) eglGetPlatformDisplay.invokeExact(platform, nativeDisplay, MemorySegment.NULL);
-        } catch (Throwable t) { throw rethrow(t); }
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     private boolean callInitialize(MemorySegment dpy, MemorySegment major, MemorySegment minor) {
-        try { return ((int) eglInitialize.invokeExact(dpy, major, minor)) != 0; } catch (Throwable t) { throw rethrow(t); }
+        try {
+            return ((int) eglInitialize.invokeExact(dpy, major, minor)) != 0;
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     private void callTerminate(MemorySegment dpy) {
-        try { int ignored = (int) eglTerminate.invokeExact(dpy); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            int ignored = (int) eglTerminate.invokeExact(dpy);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     private boolean callBindAPI(int apiEnum) {
-        try { return ((int) eglBindAPI.invokeExact(apiEnum)) != 0; } catch (Throwable t) { throw rethrow(t); }
+        try {
+            return ((int) eglBindAPI.invokeExact(apiEnum)) != 0;
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     private MemorySegment callCreatePbuffer(MemorySegment dpy, MemorySegment cfg, MemorySegment attribs) {
-        try { return (MemorySegment) eglCreatePbufferSurface.invokeExact(dpy, cfg, attribs); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            return (MemorySegment) eglCreatePbufferSurface.invokeExact(dpy, cfg, attribs);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
-    private MemorySegment callCreatePlatformWindowSurface(MemorySegment dpy, MemorySegment cfg, MemorySegment nativeWindow) {
-        if (eglCreatePlatformWindowSurface == null) return MemorySegment.NULL;
+    private MemorySegment callCreatePlatformWindowSurface(MemorySegment dpy, MemorySegment cfg,
+            MemorySegment nativeWindow) {
+        if (eglCreatePlatformWindowSurface == null)
+            return MemorySegment.NULL;
         try {
             return (MemorySegment) eglCreatePlatformWindowSurface.invokeExact(
                     dpy, cfg, nativeWindow, MemorySegment.NULL);
-        } catch (Throwable t) { throw rethrow(t); }
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     private void callDestroySurface(MemorySegment dpy, MemorySegment surf) {
-        try { int ignored = (int) eglDestroySurface.invokeExact(dpy, surf); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            int ignored = (int) eglDestroySurface.invokeExact(dpy, surf);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     private void callDestroyContext(MemorySegment dpy, MemorySegment ctx) {
-        try { int ignored = (int) eglDestroyContext.invokeExact(dpy, ctx); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            int ignored = (int) eglDestroyContext.invokeExact(dpy, ctx);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     private boolean callMakeCurrent(MemorySegment dpy, MemorySegment draw, MemorySegment read, MemorySegment ctx) {
-        try { return ((int) eglMakeCurrent.invokeExact(dpy, draw, read, ctx)) != 0; } catch (Throwable t) { throw rethrow(t); }
+        try {
+            return ((int) eglMakeCurrent.invokeExact(dpy, draw, read, ctx)) != 0;
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     private static boolean notBlank(@Nullable String value) {
@@ -613,8 +718,10 @@ final class EGLPlatform implements GLPlatform {
     }
 
     private static RuntimeException rethrow(Throwable t) {
-        if (t instanceof RuntimeException r) return r;
-        if (t instanceof Error e) throw e;
+        if (t instanceof RuntimeException r)
+            return r;
+        if (t instanceof Error e)
+            throw e;
         return new IllegalStateException("EGL call failed", t);
     }
 }

@@ -29,8 +29,7 @@ import static test.org.glavo.purefx.font.TestFontBuilder.*;
 @NotNullByDefault
 final class LayoutFixtures {
     /// No instances.
-    private LayoutFixtures() {
-    }
+    private LayoutFixtures() {}
 
     /// Single glyph coverage.
     private static byte[] coverage(int glyph) {
@@ -46,7 +45,8 @@ final class LayoutFixtures {
 
     /// Wraps a single subtable, optionally through an extension lookup.
     static byte[] lookup(int type, int extension, byte[] sub) {
-        if (extension == 0) return cat(words(type, 0, 1, 8), sub);
+        if (extension == 0)
+            return cat(words(type, 0, 1, 8), sub);
         return cat(words(extension, 16, 1, 10, 0), words(1, type), ints(8), sub);
     }
 

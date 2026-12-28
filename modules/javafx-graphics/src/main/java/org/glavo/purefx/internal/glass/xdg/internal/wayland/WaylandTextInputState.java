@@ -34,7 +34,8 @@ public final class WaylandTextInputState {
     public record Context(String text, int base, int start, int end) {
         /// Limits the UTF-8 payload to the protocol maximum without splitting code points.
         public static Context slice(String text, int base, int start, int end) {
-            if (end - start > 4000 || bytes(text, start, end) > 4000) return new Context("", base + start, 0, 0);
+            if (end - start > 4000 || bytes(text, start, end) > 4000)
+                return new Context("", base + start, 0, 0);
             int available = 4000 - bytes(text, start, end);
             int left = advance(text, start, available / 2, false);
             int right = advance(text, end, available - bytes(text, left, start), true);
@@ -43,30 +44,45 @@ public final class WaylandTextInputState {
         }
 
         /// Wire offset of the selection anchor.
-        public int anchorBytes() { return bytes(text, 0, start); }
+        public int anchorBytes() {
+            return bytes(text, 0, start);
+        }
+
         /// Wire offset of the cursor.
-        public int cursorBytes() { return bytes(text, 0, end); }
+        public int cursorBytes() {
+            return bytes(text, 0, end);
+        }
     }
 
     /// Context associated with the current activation.
     private Context context = new Context("", 0, 0, 0);
+
     /// Composition visible to the editor.
     private boolean composing;
+
     /// Buffered replacement and provisional strings.
     private @Nullable String committed, preedit;
+
     /// Pending wire offsets in bytes.
     private int begin, end, before, after;
+
     /// Receiver of complete operations.
     private final Consumer<IMEEvent> sink;
 
     /// Starts with no pending composition.
-    public WaylandTextInputState(Consumer<IMEEvent> sink) { this.sink = sink; }
+    public WaylandTextInputState(Consumer<IMEEvent> sink) {
+        this.sink = sink;
+    }
 
     /// Sets the committed document window.
-    public void context(Context value) { context = value; }
+    public void context(Context value) {
+        context = value;
+    }
 
     /// Counts bytes for a Unicode scalar.
-    private static int width(int cp) { return cp < 128 ? 1 : cp < 2048 ? 2 : cp < 65536 ? 3 : 4; }
+    private static int width(int cp) {
+        return cp < 128 ? 1 : cp < 2048 ? 2 : cp < 65536 ? 3 : 4;
+    }
 
     /// UTF-8 length between two UTF-16 boundaries.
     private static int bytes(String s, int a, int b) {
@@ -83,7 +99,8 @@ public final class WaylandTextInputState {
     private static int advance(String s, int pos, int remaining, boolean forward) {
         while (forward ? pos < s.length() : pos > 0) {
             int cp = forward ? s.codePointAt(pos) : s.codePointBefore(pos);
-            if (remaining < width(cp)) break;
+            if (remaining < width(cp))
+                break;
             remaining -= width(cp);
             pos += (forward ? 1 : -1) * Character.charCount(cp);
         }
@@ -98,7 +115,9 @@ public final class WaylandTextInputState {
     }
 
     /// Stages committed text.
-    public void commitString(@Nullable String text) { committed = text == null ? "" : text; }
+    public void commitString(@Nullable String text) {
+        committed = text == null ? "" : text;
+    }
 
     /// Stages deletion around the committed selection.
     public void deleteSurroundingText(int beforeBytes, int afterBytes) {
@@ -119,22 +138,27 @@ public final class WaylandTextInputState {
 
     /// Publishes deletion and insertion as one replacement before any new preedit.
     public void done(int serial) {
-        @Nullable String next = preedit;
-        @Nullable String value = committed;
+        @Nullable
+        String next = preedit;
+        @Nullable
+        String value = committed;
         int a = Math.min(begin, end), b = Math.max(begin, end);
         int first = -1, last = -1;
         if ((before | after) != 0 && before >= 0 && after >= 0 && !context.text.isEmpty()) {
             first = context.base + advance(context.text, context.start, before, false);
             last = context.base + advance(context.text, context.end, after, true);
-            if (value == null) value = "";
+            if (value == null)
+                value = "";
         }
         clear();
         if (value != null) {
             composing = false;
-            sink.accept(new IMEEvent(IMEEventKind.COMMIT, value, first, last, List.of(), value.length(), value.length()));
+            sink.accept(
+                    new IMEEvent(IMEEventKind.COMMIT, value, first, last, List.of(), value.length(), value.length()));
         }
         if (next != null && !next.isEmpty()) {
-            if (!composing) signal(IMEEventKind.START_COMPOSITION);
+            if (!composing)
+                signal(IMEEventKind.START_COMPOSITION);
             composing = true;
             sink.accept(new IMEEvent(IMEEventKind.UPDATE_PREEDIT, next, -1, -1,
                     a == b ? List.of() : List.of(new IMECompositionClause(a, b, true)), a, b));
@@ -144,14 +168,17 @@ public final class WaylandTextInputState {
     }
 
     /// Sends a textless lifecycle event.
-    private void signal(IMEEventKind kind) { sink.accept(new IMEEvent(kind, "", -1, -1, List.of(), 0, 0)); }
+    private void signal(IMEEventKind kind) {
+        sink.accept(new IMEEvent(kind, "", -1, -1, List.of(), 0, 0));
+    }
 
     /// Discards buffered edits and retires a visible composition once.
     public void cancelComposition() {
         clear();
         boolean active = composing;
         composing = false;
-        if (active) signal(IMEEventKind.CANCEL);
+        if (active)
+            signal(IMEEventKind.CANCEL);
     }
 
     /// Forgets all editor data on focus loss.
@@ -161,7 +188,10 @@ public final class WaylandTextInputState {
     }
 
     /// HIDDEN_TEXT and SENSITIVE_DATA forbid displaying or learning secret text.
-    public static int hints(IMEInputMode mode) { return mode == IMEInputMode.PASSWORD ? 0xc0 : 0; }
+    public static int hints(IMEInputMode mode) {
+        return mode == IMEInputMode.PASSWORD ? 0xc0 : 0;
+    }
+
     /// Wayland content purpose.
     public static int purpose(IMEInputMode mode) {
         return switch (mode) {
@@ -175,7 +205,8 @@ public final class WaylandTextInputState {
 
     /// Wire content hints. Secure input suppresses all learning and layout hints.
     public static int hints(IMEInputOptions options) {
-        if (options.mode() == IMEInputMode.PASSWORD) return 0xc0;
+        if (options.mode() == IMEInputMode.PASSWORD)
+            return 0xc0;
         return (options.autocorrect() ? 2 : 0) | (options.autocapitalize() ? 4 : 0)
                 | (options.multiline() ? 0x200 : 0)
                 | (options.mode() == IMEInputMode.URL || options.mode() == IMEInputMode.EMAIL ? 0x100 : 0);

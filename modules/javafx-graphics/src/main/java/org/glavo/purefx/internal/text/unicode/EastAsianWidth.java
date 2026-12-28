@@ -28,14 +28,19 @@ import org.jetbrains.annotations.NotNullByDefault;
 public enum EastAsianWidth {
     /// Ambiguous.
     A,
+
     /// Fullwidth.
     F,
+
     /// Halfwidth.
     H,
+
     /// Neutral.
     N,
+
     /// Narrow.
     NA,
+
     /// Wide.
     W
 }

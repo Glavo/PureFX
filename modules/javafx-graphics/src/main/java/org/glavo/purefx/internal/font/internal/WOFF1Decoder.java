@@ -48,7 +48,8 @@ public final class WOFF1Decoder {
             long start = u32(data, p + 4), compressed = u32(data, p + 8);
             int original = word(data, p + 12);
             require(start >= directory && start % 4 == 0 && compressed <= original && start + compressed <= length);
-            if (compressed != 0) require(spans.put(start, start + compressed) == null);
+            if (compressed != 0)
+                require(spans.put(start, start + compressed) == null);
             total += SFNT.padded(original);
         }
         require(total == size);
@@ -64,14 +65,16 @@ public final class WOFF1Decoder {
                 int compressed = word(data, p + 8);
                 byte[] table = new byte[word(data, p + 12)];
                 var input = data.asSlice(u32(data, p + 4), compressed);
-                if (compressed == table.length) MemorySegment.ofArray(table).copyFrom(input);
+                if (compressed == table.length)
+                    MemorySegment.ofArray(table).copyFrom(input);
                 else {
                     inflater.reset();
                     inflater.setInput(input.asByteBuffer());
                     int off = 0;
                     while (off < table.length && !inflater.finished()) {
                         int n = inflater.inflate(table, off, table.length - off);
-                        if (n == 0) break;
+                        if (n == 0)
+                            break;
                         off += n;
                     }
                     // Consume the trailing Adler-32 checksum when the exact output fill did not finish in the same call.
@@ -87,7 +90,8 @@ public final class WOFF1Decoder {
             throw new CorruptFontException("Invalid WOFF zlib stream");
         }
         if (tables.containsKey(GLYF.value())) {
-            require(tables.containsKey(LOCA.value()) && tables.containsKey(HEAD.value()) && tables.containsKey(MAXP.value()));
+            require(tables.containsKey(LOCA.value()) && tables.containsKey(HEAD.value())
+                    && tables.containsKey(MAXP.value()));
             int format = u16(MemorySegment.ofArray(tables.get(HEAD.value())), 50);
             int glyphs = u16(MemorySegment.ofArray(tables.get(MAXP.value())), 4);
             GlyphData.validate(ByteBuffer.wrap(tables.get(GLYF.value())), ByteBuffer.wrap(tables.get(LOCA.value())),

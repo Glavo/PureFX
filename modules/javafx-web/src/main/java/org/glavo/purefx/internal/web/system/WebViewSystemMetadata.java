@@ -31,7 +31,8 @@ import static java.lang.foreign.ValueLayout.*;
 public final class WebViewSystemMetadata {
     /// Registered function signatures.
     private static final List<String> DOWN = List.of(
-            "l", "plipp", "i", "ipd", "vpd", "vppd", "ii", "iqp", "ipip", "ipppii", "ipipipiippp", "ippiilp", "ippiil", "ippiiip", "ipiiil", "vppi",
+            "l", "plipp", "i", "ipd", "vpd", "vppd", "ii", "iqp", "ipip", "ipppii", "ipipipiippp", "ippiilp", "ippiil",
+            "ippiiip", "ipiiil", "vppi",
             "bpp", "bppp", "bpppp", "ibippp", "ip", "ipi", "ipl", "ipllii",
             "ipp", "ippi", "ippiip", "ippippp", "ippp", "ipppp", "ipppppp", "ipr", "lp",
             "lpppppi", "p", "pi", "pp", "ppi", "ppiipp", "ppl", "ppp",
@@ -43,8 +44,10 @@ public final class WebViewSystemMetadata {
             "ip", "ipip", "ippp", "pppp", "ppppppp", "vpip", "vpp", "vppp", "vpppp", "vppppp", "vpppppp", "vppppppp");
     /// Constant-time membership lookup sets matching {@link #DOWN} and {@link #UP}.
     private static final Set<String> DOWN_SET = Set.copyOf(DOWN);
+
     /// Constant-time callback membership lookup set.
     private static final Set<String> UP_SET = Set.copyOf(UP);
+
     /// No instances.
     private WebViewSystemMetadata() {}
 
@@ -66,8 +69,9 @@ public final class WebViewSystemMetadata {
 
     /// Fixed prototype for an FFM call.
     private static FunctionDescriptor descriptor(String code) {
-        var args = code.substring(1).chars().mapToObj(c -> layout((char)c)).toArray(MemoryLayout[]::new);
-        return code.startsWith("v") ? FunctionDescriptor.ofVoid(args) : FunctionDescriptor.of(layout(code.charAt(0)), args);
+        var args = code.substring(1).chars().mapToObj(c -> layout((char) c)).toArray(MemoryLayout[]::new);
+        return code.startsWith("v") ? FunctionDescriptor.ofVoid(args)
+                : FunctionDescriptor.of(layout(code.charAt(0)), args);
     }
 
     /// C names recognized by native-image.
@@ -89,9 +93,11 @@ public final class WebViewSystemMetadata {
     /// Canonical JSON entries.
     private static String entries(List<String> codes) {
         return codes.stream().map(code -> "      {\"returnType\": \"" + type(code.charAt(0))
-                + "\", \"parameterTypes\": [" + code.substring(1).chars().mapToObj(c -> "\"" + type((char)c) + "\"")
-                .collect(Collectors.joining(", ")) + "]}").collect(Collectors.joining(",\n"));
+                + "\", \"parameterTypes\": [" + code.substring(1).chars().mapToObj(c -> "\"" + type((char) c) + "\"")
+                        .collect(Collectors.joining(", "))
+                + "]}").collect(Collectors.joining(",\n"));
     }
+
     /// Complete GraalVM metadata.
     public static String metadata() {
         return "{\n  \"foreign\": {\n    \"downcalls\": [\n" + entries(DOWN)
@@ -100,28 +106,37 @@ public final class WebViewSystemMetadata {
 
     /// Reuses unbound handles for COM and Objective-C dispatch.
     private static final Map<String, MethodHandle> CALLS = new java.util.concurrent.ConcurrentHashMap<>();
+
     /// Invokes a registered prototype.
     static Object call(String code, MemorySegment fn, Object... args) {
-        if (!DOWN_SET.contains(code)) throw new IllegalArgumentException("Unregistered ABI " + code);
+        if (!DOWN_SET.contains(code))
+            throw new IllegalArgumentException("Unregistered ABI " + code);
         var handle = CALLS.computeIfAbsent(code, WebViewSystemMetadata::link);
-        try { return (Object) handle.invokeExact(fn, args); }
-        catch (Throwable t) { throw new IllegalStateException("Native call " + code, t); }
+        try {
+            return (Object) handle.invokeExact(fn, args);
+        } catch (Throwable t) {
+            throw new IllegalStateException("Native call " + code, t);
+        }
     }
 
     /// Binds a statically named callback with an explicit lifetime.
     static MemorySegment stub(String code, MethodHandles.Lookup lookup, String name, Arena arena) {
-        if (!UP_SET.contains(code)) throw new IllegalArgumentException("Unregistered callback " + code);
+        if (!UP_SET.contains(code))
+            throw new IllegalArgumentException("Unregistered callback " + code);
         var descriptor = descriptor(code);
         try {
             var method = lookup.findStatic(lookup.lookupClass(), name, descriptor.toMethodType());
             return Linker.nativeLinker().upcallStub(method, descriptor, arena);
-        } catch (ReflectiveOperationException e) { throw new ExceptionInInitializerError(e); }
+        } catch (ReflectiveOperationException e) {
+            throw new ExceptionInInitializerError(e);
+        }
     }
 
     /// Resolves one required system export.
     static MemorySegment symbol(SymbolLookup lib, String name) {
         return lib.find(name).orElseThrow(() -> new UnsatisfiedLinkError(name));
     }
+
     /// Decodes a borrowed UTF-8 string before returning to native code.
     static String utf8(MemorySegment ptr) {
         return ptr.address() == 0 ? "" : ptr.reinterpret(Integer.MAX_VALUE).getString(0);
@@ -139,7 +154,8 @@ public final class WebViewSystemMetadata {
 
     /// Links only the registered ABI.
     private static MethodHandle exact(String code) {
-        if (!DOWN_SET.contains(code)) throw new IllegalArgumentException(code);
+        if (!DOWN_SET.contains(code))
+            throw new IllegalArgumentException(code);
         return EXACT.computeIfAbsent(code, key -> Linker.nativeLinker().downcallHandle(descriptor(key)));
     }
 

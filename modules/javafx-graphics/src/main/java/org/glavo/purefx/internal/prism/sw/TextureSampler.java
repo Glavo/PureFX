@@ -72,7 +72,8 @@ final class TextureSampler {
 
     private int pixel(int x, int y) {
         if (x < 0 || y < 0 || x >= width || y >= height) {
-            if (zero) return 0;
+            if (zero)
+                return 0;
             if (repeat) {
                 x = Math.floorMod(x, width);
                 y = Math.floorMod(y, height);
@@ -86,18 +87,20 @@ final class TextureSampler {
     }
 
     int sample(double x, double y) {
-        if (!linear) return pixel((int) Math.floor(x), (int) Math.floor(y));
+        if (!linear)
+            return pixel((int) Math.floor(x), (int) Math.floor(y));
         x = x * scaleX - .5;
         y = y * scaleY - .5;
         int ix = (int) Math.floor(x), iy = (int) Math.floor(y);
         double u = x - ix, v = y - iy;
-        if (u == 0 && v == 0) return pixel(ix, iy);
+        if (u == 0 && v == 0)
+            return pixel(ix, iy);
         if (cubic) {
             return cubic(row(ix, iy - 1, u), row(ix, iy, u), row(ix, iy + 1, u), row(ix, iy + 2, u), v);
         }
-        int t = (int)(u * 256 + .5);
+        int t = (int) (u * 256 + .5);
         return ARGB.lerp(ARGB.lerp(pixel(ix, iy), pixel(ix + 1, iy), t),
-                ARGB.lerp(pixel(ix, iy + 1), pixel(ix + 1, iy + 1), t), (int)(v * 256 + .5));
+                ARGB.lerp(pixel(ix, iy + 1), pixel(ix + 1, iy + 1), t), (int) (v * 256 + .5));
     }
 
     private int row(int x, int y, double u) {
@@ -115,8 +118,8 @@ final class TextureSampler {
         b = b >>> shift & 255;
         c = c >>> shift & 255;
         d = d >>> shift & 255;
-        return Math.clamp((int)(b + .5 + .5 * t * (c - a + t * (2*a - 5*b + 4*c - d
-                + t * (3*(b - c) + d - a)))), 0, max);
+        return Math.clamp((int) (b + .5 + .5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d
+                + t * (3 * (b - c) + d - a)))), 0, max);
     }
 
     static void area(int[] src, int stride, int width, int height, int[] dst, int w, int h) {
@@ -135,8 +138,8 @@ final class TextureSampler {
                     }
                 }
                 int n = (bottom - top) * (right - left);
-                dst[y * w + x] = (int)((a + n/2)/n) << 24 | (int)((r + n/2)/n) << 16
-                        | (int)((g + n/2)/n) << 8 | (int)((b + n/2)/n);
+                dst[y * w + x] = (int) ((a + n / 2) / n) << 24 | (int) ((r + n / 2) / n) << 16
+                        | (int) ((g + n / 2) / n) << 8 | (int) ((b + n / 2) / n);
             }
         }
     }

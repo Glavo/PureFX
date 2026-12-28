@@ -31,6 +31,7 @@ import static org.glavo.purefx.internal.font.table.OpenTypeLayout.*;
 public final class GSUBTable {
     /// Table-relative address space.
     private final MemorySegment data;
+
     /// Shared layout directories.
     private final OpenTypeLayout layout;
 
@@ -81,8 +82,10 @@ public final class GSUBTable {
         int format = u16(data, p);
         require(format == 1 || format == 2);
         int i = coverageIndex(data, ref(data, p, p + 2L), glyphID);
-        if (i < 0) return -1;
-        if (format == 1) return (glyphID + s16(data, p + 4L)) & 65535;
+        if (i < 0)
+            return -1;
+        if (format == 1)
+            return (glyphID + s16(data, p + 4L)) & 65535;
         index(i, u16(data, p + 4L));
         return u16(data, p + 6L + 2L * i);
     }
@@ -91,14 +94,16 @@ public final class GSUBTable {
     private int set(int p, int glyph) {
         require(u16(data, p) == 1);
         int i = coverageIndex(data, ref(data, p, p + 2L), glyph);
-        if (i < 0) return 0;
+        if (i < 0)
+            return 0;
         index(i, u16(data, p + 4L));
         return ref(data, p, p + 6L + 2L * i);
     }
 
     /// Reads the size of an optional counted array.
     private int size(int set) {
-        if (set == 0) return 0;
+        if (set == 0)
+            return 0;
         int n = u16(data, set);
         range(data, set + 2L, 2L * n);
         return n;

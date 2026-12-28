@@ -21,8 +21,16 @@
 package org.glavo.purefx.internal.prism.hal;
 
 public record GPUAdapterInfo(String vendor, String renderer, String version, int maxTextureSize,
-                             int maxSamples, boolean gles) {
-    public boolean supports3D() { return true; }
-    public boolean supportsNPOT() { return true; }
-    public boolean supportsLCD() { return true; }
+        int maxSamples, boolean gles) {
+    public boolean supports3D() {
+        return true;
+    }
+
+    public boolean supportsNPOT() {
+        return true;
+    }
+
+    public boolean supportsLCD() {
+        return true;
+    }
 }

@@ -37,7 +37,8 @@ final class GLBuffer extends GLResource implements PureGPUBuffer {
 
     GLBuffer(GLDevice device, Kind kind, int capacity) {
         super(device);
-        if (capacity <= 0) throw new IllegalArgumentException("Empty GL buffer");
+        if (capacity <= 0)
+            throw new IllegalArgumentException("Empty GL buffer");
         this.capacity = capacity;
         this.kind = kind;
         names = new int[kind == Kind.UNIFORM ? 3 : 1];
@@ -55,19 +56,29 @@ final class GLBuffer extends GLResource implements PureGPUBuffer {
         }
     }
 
-    @Override public Kind kind() { return kind; }
-    @Override public int capacity() { return capacity; }
+    @Override
+    public Kind kind() {
+        return kind;
+    }
+
+    @Override
+    public int capacity() {
+        return capacity;
+    }
 
     int handle(GLDevice owner, Kind expected) {
         require(owner);
-        if (kind != expected) throw new IllegalArgumentException("Expected " + expected + " buffer");
+        if (kind != expected)
+            throw new IllegalArgumentException("Expected " + expected + " buffer");
         return names[slot];
     }
 
-    @Override public void upload(ByteBuffer data) {
+    @Override
+    public void upload(ByteBuffer data) {
         require(device);
         int bytes = data.remaining();
-        if (bytes > capacity) throw new IllegalArgumentException("GL buffer upload exceeds capacity");
+        if (bytes > capacity)
+            throw new IllegalArgumentException("GL buffer upload exceeds capacity");
         var source = MemorySegment.ofBuffer(data);
         if (!source.isNative()) {
             var staging = device.stage(bytes);
@@ -76,12 +87,17 @@ final class GLBuffer extends GLResource implements PureGPUBuffer {
         }
         slot = (slot + 1) % names.length;
         gl.bindBuffer(GL_COPY_WRITE_BUFFER, names[slot]);
-        if (bytes == capacity) gl.bufferData(GL_COPY_WRITE_BUFFER, bytes, source, GL_STREAM_DRAW);
-        else if (bytes != 0) gl.bufferSubData(GL_COPY_WRITE_BUFFER, 0, bytes, source);
+        if (bytes == capacity)
+            gl.bufferData(GL_COPY_WRITE_BUFFER, bytes, source, GL_STREAM_DRAW);
+        else if (bytes != 0)
+            gl.bufferSubData(GL_COPY_WRITE_BUFFER, 0, bytes, source);
         size = bytes;
     }
 
-    @Override void destroy() {
-        for (int name : names) if (name != 0) gl.deleteBuffers(1, device.id(name));
+    @Override
+    void destroy() {
+        for (int name : names)
+            if (name != 0)
+                gl.deleteBuffers(1, device.id(name));
     }
 }

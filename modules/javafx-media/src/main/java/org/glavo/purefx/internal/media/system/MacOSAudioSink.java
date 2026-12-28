@@ -147,7 +147,8 @@ public final class MacOSAudioSink implements PureAudioSink {
                 Thread.currentThread().interrupt();
                 return;
             }
-            if (closed) return;
+            if (closed)
+                return;
             // AudioQueueBuffer: mAudioDataBytesCapacity (0), mAudioData (8), mAudioDataByteSize (16)
             MemorySegment view = aqBuf.reinterpret(32);
             int chunk = Math.min(remaining, BUFFER_FRAMES);
@@ -161,14 +162,33 @@ public final class MacOSAudioSink implements PureAudioSink {
         }
     }
 
-    @Override public double latencySeconds() { return (BUFFER_FRAMES * 2.0) / sampleRate; }
-    @Override public void pause() { if (!closed) call("ip", Symbols.PAUSE, queue); }
-    @Override public void resume() { if (!closed) call("ipp", Symbols.START, queue, NULL); }
-    @Override public void flush() { if (!closed) call("ip", Symbols.RESET, queue); }
+    @Override
+    public double latencySeconds() {
+        return (BUFFER_FRAMES * 2.0) / sampleRate;
+    }
+
+    @Override
+    public void pause() {
+        if (!closed)
+            call("ip", Symbols.PAUSE, queue);
+    }
+
+    @Override
+    public void resume() {
+        if (!closed)
+            call("ipp", Symbols.START, queue, NULL);
+    }
+
+    @Override
+    public void flush() {
+        if (!closed)
+            call("ip", Symbols.RESET, queue);
+    }
 
     @Override
     public synchronized void close() {
-        if (closed) return;
+        if (closed)
+            return;
         closed = true;
         LIVE.remove(id);
         call("ipb", Symbols.STOP, queue, (byte) 1);

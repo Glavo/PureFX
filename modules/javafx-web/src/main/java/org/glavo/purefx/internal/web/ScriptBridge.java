@@ -49,17 +49,22 @@ public final class ScriptBridge {
     public void callback(Runnable action) {
         boolean previous = IN_CALLBACK.get();
         IN_CALLBACK.set(true);
-        try { action.run(); }
-        finally { IN_CALLBACK.set(previous); }
+        try {
+            action.run();
+        } finally {
+            IN_CALLBACK.set(previous);
+        }
     }
 
     public void message(String channel, String payload) {
         var receiver = callbacks.get(channel);
-        if (receiver != null) receiver.accept(payload);
+        if (receiver != null)
+            receiver.accept(payload);
     }
 
     public Object evaluate(WebViewEngine engine, String script) {
-        if (waiting || IN_CALLBACK.get()) throw new JSException("Reentrant script execution");
+        if (waiting || IN_CALLBACK.get())
+            throw new JSException("Reentrant script execution");
         String program = """
                 (() => {
                     try {
@@ -81,14 +86,17 @@ public final class ScriptBridge {
             var future = engine.evaluateJs(program).orTimeout(
                     Math.max(1L, Long.getLong("purefx.web.scriptTimeoutMillis", 5000L)), TimeUnit.MILLISECONDS);
             if (!future.isDone()) {
-                if (!Platform.canStartNestedEventLoop()) throw new JSException("Cannot block during layout or animation");
+                if (!Platform.canStartNestedEventLoop())
+                    throw new JSException("Cannot block during layout or animation");
                 var key = new Object();
                 future.whenComplete((value, error) -> Platform.runLater(() -> Platform.exitNestedEventLoop(key, null)));
                 Platform.enterNestedEventLoop(key);
             }
-            if (generation != ticket) throw new JSException("Page changed during script execution");
+            if (generation != ticket)
+                throw new JSException("Page changed during script execution");
             String result = WebViewBridgeScripts.unquote(future.join());
-            if (result.isEmpty() || result.equals("null")) throw new JSException("Script returned no result");
+            if (result.isEmpty() || result.equals("null"))
+                throw new JSException("Script returned no result");
             String value = result.substring(1);
             return switch (result.charAt(0)) {
                 case 'n' -> null;
@@ -107,8 +115,11 @@ public final class ScriptBridge {
     }
 
     private static Number number(String value) {
-        try { return Integer.valueOf(value); }
-        catch (NumberFormatException ignored) { return Double.valueOf(value); }
+        try {
+            return Integer.valueOf(value);
+        } catch (NumberFormatException ignored) {
+            return Double.valueOf(value);
+        }
     }
 
     private final class Handle extends JSObject {
@@ -122,17 +133,23 @@ public final class ScriptBridge {
         }
 
         private Object run(String expression) {
-            if (page != generation || !Platform.isFxApplicationThread()) throw new JSException("Invalid script context");
+            if (page != generation || !Platform.isFxApplicationThread())
+                throw new JSException("Invalid script context");
             return evaluate(engine, expression);
         }
 
         @SuppressWarnings("unchecked")
         private String encode(Object value) {
-            if (value == null) return "null";
-            if (value instanceof String s) return escapeJsString(s);
-            if (value instanceof Boolean b) return b.toString();
-            if (value instanceof Number n) return Double.toString(n.doubleValue());
-            if (value instanceof Handle h && h.engine == engine && h.page == page) return h.reference;
+            if (value == null)
+                return "null";
+            if (value instanceof String s)
+                return escapeJsString(s);
+            if (value instanceof Boolean b)
+                return b.toString();
+            if (value instanceof Number n)
+                return Double.toString(n.doubleValue());
+            if (value instanceof Handle h && h.engine == engine && h.page == page)
+                return h.reference;
             if (value instanceof Consumer<?> c) {
                 String id = UUID.randomUUID().toString();
                 callbacks.put(id, (Consumer<String>) c);
@@ -141,18 +158,43 @@ public final class ScriptBridge {
             throw new JSException("Only primitives, page handles and Consumer<String> are supported");
         }
 
-        private String member(String name) { return reference + "[" + escapeJsString(name) + "]"; }
+        private String member(String name) {
+            return reference + "[" + escapeJsString(name) + "]";
+        }
 
-        @Override public Object call(String name, Object... args) {
+        @Override
+        public Object call(String name, Object... args) {
             return run(member(name) + Stream.of(args).map(this::encode).collect(Collectors.joining(",", "(", ")")));
         }
-        @Override public Object eval(String script) {
+
+        @Override
+        public Object eval(String script) {
             return run("(function(){return eval(" + escapeJsString(script) + ")}).call(" + reference + ")");
         }
-        @Override public Object getMember(String name) { return run(member(name)); }
-        @Override public void setMember(String name, Object value) { run("void (" + member(name) + "=" + encode(value) + ")"); }
-        @Override public void removeMember(String name) { run("delete " + member(name)); }
-        @Override public Object getSlot(int index) { return getMember(Integer.toString(index)); }
-        @Override public void setSlot(int index, Object value) { setMember(Integer.toString(index), value); }
+
+        @Override
+        public Object getMember(String name) {
+            return run(member(name));
+        }
+
+        @Override
+        public void setMember(String name, Object value) {
+            run("void (" + member(name) + "=" + encode(value) + ")");
+        }
+
+        @Override
+        public void removeMember(String name) {
+            run("delete " + member(name));
+        }
+
+        @Override
+        public Object getSlot(int index) {
+            return getMember(Integer.toString(index));
+        }
+
+        @Override
+        public void setSlot(int index, Object value) {
+            setMember(Integer.toString(index), value);
+        }
     }
 }

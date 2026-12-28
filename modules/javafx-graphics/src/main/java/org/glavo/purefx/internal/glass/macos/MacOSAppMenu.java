@@ -34,24 +34,31 @@ import static java.lang.foreign.MemorySegment.NULL;
 final class MacOSAppMenu implements AppMenuCapability {
     /// Owning application thread.
     private final MacOSPlatformHost host;
+
     /// Retained original menu, including standard responder actions.
     private MemorySegment original = NULL;
+
     /// NSMenuItem targets are non-retaining.
     private MemorySegment target = NULL;
+
     /// Actions keyed by native sender rather than visible title.
     private final Map<Long, Runnable> actions = new HashMap<>();
 
     private final Map<Long, AppMenu> submenus = new HashMap<>();
 
     /// Creates a dormant menu owner.
-    MacOSAppMenu(MacOSPlatformHost host) { this.host = host; }
+    MacOSAppMenu(MacOSPlatformHost host) {
+        this.host = host;
+    }
 
     /// AppKit must be accessed from its event thread.
     private void checkThread() {
-        if (!host.loop.isPlatformThread()) throw new IllegalStateException("Expected AppKit thread");
+        if (!host.loop.isPlatformThread())
+            throw new IllegalStateException("Expected AppKit thread");
     }
 
-    @Override public void setApplicationMenu(@Unmodifiable List<AppMenu> menus) {
+    @Override
+    public void setApplicationMenu(@Unmodifiable List<AppMenu> menus) {
         checkThread();
         clearApplicationMenu();
         try (var pool = pool()) {
@@ -60,7 +67,8 @@ final class MacOSAppMenu implements AppMenuCapability {
             MacOSClasses.MENUS.put(target.address(), this);
             var bar = ptr(original, "copy");
             try {
-                for (long i = number(bar, "numberOfItems") - 1; i > 0; i--) msg("vl", bar, "removeItemAtIndex:", i);
+                for (long i = number(bar, "numberOfItems") - 1; i > 0; i--)
+                    msg("vl", bar, "removeItemAtIndex:", i);
                 for (var menu : menus) {
                     var item = ptr(bar, "addItemWithTitle:action:keyEquivalent:", str(menu.title()), NULL, str(""));
                     set(item, "setEnabled:", menu.enabled());
@@ -96,8 +104,10 @@ final class MacOSAppMenu implements AppMenuCapability {
                 msg("vl", item, "setKeyEquivalentModifierMask:", key.modifiers());
                 msg("vl", item, "setState:", entry.checked() ? 1L : 0L);
                 set(item, "setEnabled:", entry.enabled());
-                if (entry.icon() != null) MacOSPixels.setIcon(item, "setImage:", entry.icon());
-                if (!leaf) populate(item, entry.submenu());
+                if (entry.icon() != null)
+                    MacOSPixels.setIcon(item, "setImage:", entry.icon());
+                if (!leaf)
+                    populate(item, entry.submenu());
                 else if (entry.enabled()) {
                     send(item, "setTarget:", target);
                     actions.put(item.address(), entry.action());
@@ -111,21 +121,29 @@ final class MacOSAppMenu implements AppMenuCapability {
     /// Lifecycle events run synchronously. Commands run after menu tracking ends.
     void dispatch(String selector, MemorySegment sender) {
         long id = sender.address();
-        @Nullable var definition = submenus.get(id);
+        @Nullable
+        var definition = submenus.get(id);
         if (definition != null) {
-            if (selector.equals("menuWillOpen:")) definition.opening().run();
-            else definition.closed().run();
+            if (selector.equals("menuWillOpen:"))
+                definition.opening().run();
+            else
+                definition.closed().run();
         } else {
-            @Nullable var action = actions.get(id);
-            if (action != null) host.loop.post(action);
+            @Nullable
+            var action = actions.get(id);
+            if (action != null)
+                host.loop.post(action);
         }
     }
 
-    @Override public void clearApplicationMenu() {
+    @Override
+    public void clearApplicationMenu() {
         checkThread();
-        if (original.address() == 0) return;
+        if (original.address() == 0)
+            return;
         try (var pool = pool()) {
-            for (long address : submenus.keySet()) send(MemorySegment.ofAddress(address), "setDelegate:", NULL);
+            for (long address : submenus.keySet())
+                send(MemorySegment.ofAddress(address), "setDelegate:", NULL);
             submenus.clear();
             send(host.loop.app, "setMainMenu:", original);
             MacOSClasses.MENUS.remove(target.address());

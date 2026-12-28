@@ -122,7 +122,8 @@ public final class PureMediaPlayer implements MediaPlayer, VideoRenderControl {
 
     private record CachedError(Object source, int code, String message) {}
 
-    public PureMediaPlayer(PureMediaRuntime runtime, PureMedia media, PureMediaSource source, PureMediaBackend backend) {
+    public PureMediaPlayer(PureMediaRuntime runtime, PureMedia media, PureMediaSource source,
+            PureMediaBackend backend) {
         this.runtime = runtime;
         this.media = media;
         this.source = source;
@@ -163,7 +164,8 @@ public final class PureMediaPlayer implements MediaPlayer, VideoRenderControl {
             emitState(PlayerState.READY, startTime, null);
         } catch (Throwable failure) {
             int code = failure instanceof MediaException me && me.getMediaError() != null
-                    ? me.getMediaError().code() : MediaError.ERROR_MEDIA_CORRUPTED.code();
+                    ? me.getMediaError().code()
+                    : MediaError.ERROR_MEDIA_CORRUPTED.code();
             emitError(this, code, failure.getMessage() == null ? failure.toString() : failure.getMessage());
             emitState(PlayerState.HALTED, 0.0, failure.getMessage());
         }
@@ -270,13 +272,15 @@ public final class PureMediaPlayer implements MediaPlayer, VideoRenderControl {
             eosEmitted.set(false);
             seekGeneration.incrementAndGet();
 
-            if (!resumeFromFinish && decoder.hasVideo() && (state == PlayerState.PAUSED || state == PlayerState.READY)) {
+            if (!resumeFromFinish && decoder.hasVideo()
+                    && (state == PlayerState.PAUSED || state == PlayerState.READY)) {
                 try {
                     PureVideoBuffer preroll = decoder.nextVideoFrame();
                     if (preroll != null) {
                         publishFrame(preroll, false);
                     }
-                } catch (IOException ignored) {}
+                } catch (IOException ignored) {
+                }
             }
             if (resumeFromFinish) {
                 pauseRequested = false;
@@ -566,7 +570,8 @@ public final class PureMediaPlayer implements MediaPlayer, VideoRenderControl {
                 case STALLED -> listener.onStall(event);
                 case FINISHED -> listener.onFinish(event);
                 case HALTED -> listener.onHalt(event);
-                default -> {}
+                default -> {
+                }
             }
         }
     }
@@ -644,105 +649,139 @@ public final class PureMediaPlayer implements MediaPlayer, VideoRenderControl {
         }
     }
 
-    @Override public void addMediaErrorListener(MediaErrorListener listener) {
-        if (listener == null) throw new IllegalArgumentException("listener == null");
+    @Override
+    public void addMediaErrorListener(MediaErrorListener listener) {
+        if (listener == null)
+            throw new IllegalArgumentException("listener == null");
         List<CachedError> replay;
         synchronized (cacheLock) {
             errorListeners.add(new WeakReference<>(listener));
             replay = List.copyOf(cachedErrorEvents);
             cachedErrorEvents.clear();
         }
-        for (CachedError e : replay) listener.onError(e.source(), e.code(), e.message());
+        for (CachedError e : replay)
+            listener.onError(e.source(), e.code(), e.message());
     }
 
-    @Override public void removeMediaErrorListener(MediaErrorListener listener) {
-        if (listener == null) throw new IllegalArgumentException("listener == null");
+    @Override
+    public void removeMediaErrorListener(MediaErrorListener listener) {
+        if (listener == null)
+            throw new IllegalArgumentException("listener == null");
         errorListeners.removeIf(r -> r.get() == null || r.get() == listener);
     }
 
-    @Override public void addMediaPlayerListener(PlayerStateListener listener) {
-        if (listener == null) throw new IllegalArgumentException("listener == null");
+    @Override
+    public void addMediaPlayerListener(PlayerStateListener listener) {
+        if (listener == null)
+            throw new IllegalArgumentException("listener == null");
         List<PlayerStateEvent> replay;
         synchronized (cacheLock) {
             stateListeners.add(new WeakReference<>(listener));
             replay = List.copyOf(cachedStateEvents);
             cachedStateEvents.clear();
         }
-        for (PlayerStateEvent e : replay) dispatchState(e);
+        for (PlayerStateEvent e : replay)
+            dispatchState(e);
     }
 
-    @Override public void removeMediaPlayerListener(PlayerStateListener listener) {
-        if (listener == null) throw new IllegalArgumentException("listener == null");
+    @Override
+    public void removeMediaPlayerListener(PlayerStateListener listener) {
+        if (listener == null)
+            throw new IllegalArgumentException("listener == null");
         stateListeners.removeIf(r -> r.get() == null || r.get() == listener);
     }
 
-    @Override public void addMediaTimeListener(PlayerTimeListener listener) {
-        if (listener == null) throw new IllegalArgumentException("listener == null");
+    @Override
+    public void addMediaTimeListener(PlayerTimeListener listener) {
+        if (listener == null)
+            throw new IllegalArgumentException("listener == null");
         List<Double> replay;
         synchronized (cacheLock) {
             timeListeners.add(new WeakReference<>(listener));
             replay = List.copyOf(cachedTimeEvents);
             cachedTimeEvents.clear();
         }
-        for (double d : replay) listener.onDurationChanged(d);
+        for (double d : replay)
+            listener.onDurationChanged(d);
     }
 
-    @Override public void removeMediaTimeListener(PlayerTimeListener listener) {
-        if (listener == null) throw new IllegalArgumentException("listener == null");
+    @Override
+    public void removeMediaTimeListener(PlayerTimeListener listener) {
+        if (listener == null)
+            throw new IllegalArgumentException("listener == null");
         timeListeners.removeIf(r -> r.get() == null || r.get() == listener);
     }
 
-    @Override public void addVideoTrackSizeListener(VideoTrackSizeListener listener) {
-        if (listener == null) throw new IllegalArgumentException("listener == null");
+    @Override
+    public void addVideoTrackSizeListener(VideoTrackSizeListener listener) {
+        if (listener == null)
+            throw new IllegalArgumentException("listener == null");
         sizeListeners.add(new WeakReference<>(listener));
         if (frameWidth > 0 && frameHeight > 0) {
             listener.onSizeChanged(frameWidth, frameHeight);
         }
     }
 
-    @Override public void removeVideoTrackSizeListener(VideoTrackSizeListener listener) {
-        if (listener == null) throw new IllegalArgumentException("listener == null");
+    @Override
+    public void removeVideoTrackSizeListener(VideoTrackSizeListener listener) {
+        if (listener == null)
+            throw new IllegalArgumentException("listener == null");
         sizeListeners.removeIf(r -> r.get() == null || r.get() == listener);
     }
 
-    @Override public void addMarkerListener(MarkerListener listener) {
-        if (listener == null) throw new IllegalArgumentException("listener == null");
+    @Override
+    public void addMarkerListener(MarkerListener listener) {
+        if (listener == null)
+            throw new IllegalArgumentException("listener == null");
         markerListeners.add(new WeakReference<>(listener));
     }
 
-    @Override public void removeMarkerListener(MarkerListener listener) {
-        if (listener == null) throw new IllegalArgumentException("listener == null");
+    @Override
+    public void removeMarkerListener(MarkerListener listener) {
+        if (listener == null)
+            throw new IllegalArgumentException("listener == null");
         markerListeners.removeIf(r -> r.get() == null || r.get() == listener);
     }
 
-    @Override public void addBufferListener(BufferListener listener) {
-        if (listener == null) throw new IllegalArgumentException("listener == null");
+    @Override
+    public void addBufferListener(BufferListener listener) {
+        if (listener == null)
+            throw new IllegalArgumentException("listener == null");
         List<BufferProgressEvent> replay;
         synchronized (cacheLock) {
             bufferListeners.add(new WeakReference<>(listener));
             replay = List.copyOf(cachedBufferEvents);
             cachedBufferEvents.clear();
         }
-        for (BufferProgressEvent e : replay) listener.onBufferProgress(e);
+        for (BufferProgressEvent e : replay)
+            listener.onBufferProgress(e);
     }
 
-    @Override public void removeBufferListener(BufferListener listener) {
-        if (listener == null) throw new IllegalArgumentException("listener == null");
+    @Override
+    public void removeBufferListener(BufferListener listener) {
+        if (listener == null)
+            throw new IllegalArgumentException("listener == null");
         bufferListeners.removeIf(r -> r.get() == null || r.get() == listener);
     }
 
-    @Override public void addAudioSpectrumListener(AudioSpectrumListener listener) {
-        if (listener == null) throw new IllegalArgumentException("listener == null");
+    @Override
+    public void addAudioSpectrumListener(AudioSpectrumListener listener) {
+        if (listener == null)
+            throw new IllegalArgumentException("listener == null");
         spectrumListeners.add(new WeakReference<>(listener));
     }
 
-    @Override public void removeAudioSpectrumListener(AudioSpectrumListener listener) {
-        if (listener == null) throw new IllegalArgumentException("listener == null");
+    @Override
+    public void removeAudioSpectrumListener(AudioSpectrumListener listener) {
+        if (listener == null)
+            throw new IllegalArgumentException("listener == null");
         spectrumListeners.removeIf(r -> r.get() == null || r.get() == listener);
     }
 
-    @Override public void addVideoRendererListener(VideoRendererListener listener) {
-        if (listener == null) return;
+    @Override
+    public void addVideoRendererListener(VideoRendererListener listener) {
+        if (listener == null)
+            return;
         synchronized (firstFrameLock) {
             if (cachedFirstFrame != null) {
                 listener.videoFrameUpdated(cachedFirstFrame);
@@ -751,27 +790,64 @@ public final class PureMediaPlayer implements MediaPlayer, VideoRenderControl {
         videoListeners.add(new WeakReference<>(listener));
     }
 
-    @Override public void removeVideoRendererListener(VideoRendererListener listener) {
-        if (listener == null) return;
+    @Override
+    public void removeVideoRendererListener(VideoRendererListener listener) {
+        if (listener == null)
+            return;
         videoListeners.removeIf(r -> r.get() == null || r.get() == listener);
     }
 
-    @Override public void addVideoFrameRateListener(VideoFrameRateListener listener) {
-        if (listener != null) fpsListeners.add(new WeakReference<>(listener));
+    @Override
+    public void addVideoFrameRateListener(VideoFrameRateListener listener) {
+        if (listener != null)
+            fpsListeners.add(new WeakReference<>(listener));
     }
 
-    @Override public void removeVideoFrameRateListener(VideoFrameRateListener listener) {
-        if (listener != null) fpsListeners.removeIf(r -> r.get() == null || r.get() == listener);
+    @Override
+    public void removeVideoFrameRateListener(VideoFrameRateListener listener) {
+        if (listener != null)
+            fpsListeners.removeIf(r -> r.get() == null || r.get() == listener);
     }
 
-    @Override public int getFrameWidth() { return frameWidth; }
-    @Override public int getFrameHeight() { return frameHeight; }
-    @Override public VideoRenderControl getVideoRenderControl() { return this; }
-    @Override public MediaPlayerOverlay getMediaPlayerOverlay() { return null; }
-    @Override public Media getMedia() { return media; }
-    @Override public void setAudioSyncDelay(long delay) { this.audioSyncDelayMillis = delay; }
-    @Override public long getAudioSyncDelay() { return audioSyncDelayMillis; }
-    @Override public float getRate() { return rate; }
+    @Override
+    public int getFrameWidth() {
+        return frameWidth;
+    }
+
+    @Override
+    public int getFrameHeight() {
+        return frameHeight;
+    }
+
+    @Override
+    public VideoRenderControl getVideoRenderControl() {
+        return this;
+    }
+
+    @Override
+    public MediaPlayerOverlay getMediaPlayerOverlay() {
+        return null;
+    }
+
+    @Override
+    public Media getMedia() {
+        return media;
+    }
+
+    @Override
+    public void setAudioSyncDelay(long delay) {
+        this.audioSyncDelayMillis = delay;
+    }
+
+    @Override
+    public long getAudioSyncDelay() {
+        return audioSyncDelayMillis;
+    }
+
+    @Override
+    public float getRate() {
+        return rate;
+    }
 
     @Override
     public void setRate(float rate) {
@@ -783,21 +859,80 @@ public final class PureMediaPlayer implements MediaPlayer, VideoRenderControl {
         }
     }
 
-    @Override public double getPresentationTime() { return clock.currentTimeSeconds(); }
-    @Override public float getVolume() { return volume; }
-    @Override public void setVolume(float volume) { this.volume = (float) Math.clamp(volume, 0.0, 1.0); }
-    @Override public boolean getMute() { return mute; }
-    @Override public void setMute(boolean enable) { this.mute = enable; }
-    @Override public float getBalance() { return balance; }
-    @Override public void setBalance(float balance) { this.balance = (float) Math.clamp(balance, -1.0, 1.0); }
-    @Override public AudioEqualizer getEqualizer() { return equalizer; }
-    @Override public AudioSpectrum getAudioSpectrum() { return spectrum; }
-    @Override public double getDuration() { return durationSeconds; }
-    @Override public double getStartTime() { return startTime; }
-    @Override public void setStartTime(double streamTime) { this.startTime = Math.max(0.0, streamTime); }
-    @Override public double getStopTime() { return stopTime; }
-    @Override public void setStopTime(double streamTime) { this.stopTime = streamTime <= 0.0 ? Double.POSITIVE_INFINITY : streamTime; }
-    @Override public PlayerState getState() { return state; }
+    @Override
+    public double getPresentationTime() {
+        return clock.currentTimeSeconds();
+    }
+
+    @Override
+    public float getVolume() {
+        return volume;
+    }
+
+    @Override
+    public void setVolume(float volume) {
+        this.volume = (float) Math.clamp(volume, 0.0, 1.0);
+    }
+
+    @Override
+    public boolean getMute() {
+        return mute;
+    }
+
+    @Override
+    public void setMute(boolean enable) {
+        this.mute = enable;
+    }
+
+    @Override
+    public float getBalance() {
+        return balance;
+    }
+
+    @Override
+    public void setBalance(float balance) {
+        this.balance = (float) Math.clamp(balance, -1.0, 1.0);
+    }
+
+    @Override
+    public AudioEqualizer getEqualizer() {
+        return equalizer;
+    }
+
+    @Override
+    public AudioSpectrum getAudioSpectrum() {
+        return spectrum;
+    }
+
+    @Override
+    public double getDuration() {
+        return durationSeconds;
+    }
+
+    @Override
+    public double getStartTime() {
+        return startTime;
+    }
+
+    @Override
+    public void setStartTime(double streamTime) {
+        this.startTime = Math.max(0.0, streamTime);
+    }
+
+    @Override
+    public double getStopTime() {
+        return stopTime;
+    }
+
+    @Override
+    public void setStopTime(double streamTime) {
+        this.stopTime = streamTime <= 0.0 ? Double.POSITIVE_INFINITY : streamTime;
+    }
+
+    @Override
+    public PlayerState getState() {
+        return state;
+    }
 
     @Override
     public boolean isErrorEventCached() {

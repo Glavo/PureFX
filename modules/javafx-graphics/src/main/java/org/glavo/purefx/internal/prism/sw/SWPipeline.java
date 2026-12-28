@@ -28,31 +28,66 @@ import java.util.List;
 public final class SWPipeline extends GraphicsPipeline {
     private final HashMap<Screen, PureSWResourceFactory> factories = new HashMap<>();
 
-    @Override public boolean init() {
+    @Override
+    public boolean init() {
         setDeviceDetails(new HashMap<>());
         return true;
     }
 
-    @Override public int getAdapterOrdinal(Screen screen) { return Screen.getScreens().indexOf(screen); }
+    @Override
+    public int getAdapterOrdinal(Screen screen) {
+        return Screen.getScreens().indexOf(screen);
+    }
 
-    @Override public synchronized PureSWResourceFactory getResourceFactory(Screen screen) {
+    @Override
+    public synchronized PureSWResourceFactory getResourceFactory(Screen screen) {
         return factories.computeIfAbsent(screen, PureSWResourceFactory::new);
     }
 
-    @Override public PureSWResourceFactory getDefaultResourceFactory(List<Screen> screens) {
+    @Override
+    public PureSWResourceFactory getDefaultResourceFactory(List<Screen> screens) {
         return getResourceFactory(Screen.getMainScreen());
     }
 
-    @Override public String getBackendName() { return "sw"; }
-    @Override public boolean isHardwareAccelerated() { return false; }
-    @Override public boolean is3DSupported() { return true; }
-    @Override public boolean isVsyncSupported() { return false; }
-    @Override public boolean isUploading() { return true; }
-    @Override public boolean supportsShaderType(ShaderType type) { return false; }
-    @Override public boolean supportsShaderModel(ShaderModel model) { return false; }
+    @Override
+    public String getBackendName() {
+        return "sw";
+    }
 
-    @Override public synchronized void dispose() {
-        for (var factory : factories.values()) factory.dispose();
+    @Override
+    public boolean isHardwareAccelerated() {
+        return false;
+    }
+
+    @Override
+    public boolean is3DSupported() {
+        return true;
+    }
+
+    @Override
+    public boolean isVsyncSupported() {
+        return false;
+    }
+
+    @Override
+    public boolean isUploading() {
+        return true;
+    }
+
+    @Override
+    public boolean supportsShaderType(ShaderType type) {
+        return false;
+    }
+
+    @Override
+    public boolean supportsShaderModel(ShaderModel model) {
+        return false;
+    }
+
+    @Override
+    public synchronized void dispose() {
+        for (var factory : factories.values())
+            factory.dispose();
         factories.clear();
         super.dispose();
     }

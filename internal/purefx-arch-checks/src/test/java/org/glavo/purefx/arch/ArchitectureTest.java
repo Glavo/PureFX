@@ -57,7 +57,8 @@ class ArchitectureTest {
                     try (var input = jar.getInputStream(entry)) {
                         var model = CLASS_FILE.parse(input.readAllBytes());
                         if (entry.getName().equals("module-info.class")) {
-                            module = model.findAttribute(Attributes.module()).orElseThrow().moduleName().name().stringValue();
+                            module = model.findAttribute(Attributes.module()).orElseThrow().moduleName().name()
+                                    .stringValue();
                         } else {
                             classes++;
                         }
@@ -71,14 +72,15 @@ class ArchitectureTest {
                 assertTrue(modules.add(module), "Duplicate module in " + path);
             }
         }
-        assertEquals(Set.of("javafx.base", "javafx.graphics", "javafx.controls", "javafx.fxml", "javafx.swing", "javafx.web", "jdk.jsobject",
+        assertEquals(Set.of("javafx.base", "javafx.graphics", "javafx.controls", "javafx.fxml", "javafx.swing",
+                "javafx.web", "jdk.jsobject",
                 "javafx.media", "javafx.swt", "jfx.incubator.input", "jfx.incubator.richtext"), modules);
         assertTrue(failures.isEmpty(), () -> String.join("\n", failures));
     }
 
     private static Set<String> probe(String name, Consumer<CodeBuilder> body) {
-        return BytecodeChecks.violations(CLASS_FILE.parse(CLASS_FILE.build(ClassDesc.of(name), builder ->
-                builder.withMethodBody("probe", MethodTypeDesc.of(CD_void), ClassFile.ACC_STATIC, code -> {
+        return BytecodeChecks.violations(CLASS_FILE.parse(CLASS_FILE.build(ClassDesc.of(name),
+                builder -> builder.withMethodBody("probe", MethodTypeDesc.of(CD_void), ClassFile.ACC_STATIC, code -> {
                     body.accept(code);
                     code.return_();
                 }))));
@@ -86,12 +88,13 @@ class ArchitectureTest {
 
     @Test
     void rejectsNativeMethodsAndLoads() {
-        var bytes = CLASS_FILE.build(ClassDesc.of("Probe"), builder ->
-                builder.withMethod("nativeCall", MethodTypeDesc.of(CD_void), ClassFile.ACC_NATIVE, _ -> {}));
+        var bytes = CLASS_FILE.build(ClassDesc.of("Probe"),
+                builder -> builder.withMethod("nativeCall", MethodTypeDesc.of(CD_void), ClassFile.ACC_NATIVE, _ -> {
+                }));
         assertEquals(Set.of("native method nativeCall()V"), BytecodeChecks.violations(CLASS_FILE.parse(bytes)));
         assertEquals(Set.of("java/lang/System.load", "java/lang/Runtime.loadLibrary"),
                 probe(BACKEND, code -> code.ldc("file").invokestatic(ClassDesc.of("java.lang.System"),
-                                "load", MethodTypeDesc.of(CD_void, CD_String))
+                        "load", MethodTypeDesc.of(CD_void, CD_String))
                         .aconst_null().ldc("lib").invokevirtual(ClassDesc.of("java.lang.Runtime"),
                                 "loadLibrary", MethodTypeDesc.of(CD_void, CD_String))));
     }
@@ -101,13 +104,15 @@ class ArchitectureTest {
         var segment = ClassDesc.of("java.lang.foreign.MemorySegment");
         Consumer<CodeBuilder> foreignCall = code -> code.ldc(ClassDesc.of("java.lang.foreign.Linker").arrayType())
                 .pop().aconst_null().lconst_0().invokeinterface(segment, "reinterpret",
-                        MethodTypeDesc.of(segment, CD_long)).pop();
+                        MethodTypeDesc.of(segment, CD_long))
+                .pop();
         assertEquals(Set.of("java/lang/foreign/Linker", "java/lang/foreign/MemorySegment.reinterpret"),
                 probe("org.glavo.purefx.internal.glassware.Probe", foreignCall));
         assertEquals(Set.of(), probe(BACKEND, foreignCall));
-        assertEquals(Set.of("java/lang/invoke/MethodHandle.invokeWithArguments"), probe(BACKEND, code ->
-                code.aconst_null().aconst_null().invokevirtual(CD_MethodHandle, "invokeWithArguments",
-                        MethodTypeDesc.of(CD_Object, CD_Object.arrayType())).pop()));
+        assertEquals(Set.of("java/lang/invoke/MethodHandle.invokeWithArguments"),
+                probe(BACKEND,
+                        code -> code.aconst_null().aconst_null().invokevirtual(CD_MethodHandle, "invokeWithArguments",
+                                MethodTypeDesc.of(CD_Object, CD_Object.arrayType())).pop()));
     }
 
     @Test
@@ -119,10 +124,13 @@ class ArchitectureTest {
         var segment = ClassDesc.of("java.lang.foreign.MemorySegment");
         assertEquals(Set.of("Unreviewed desktop downcall in probe", "Missing desktop upcall exception barrier"),
                 probe(BACKEND, code -> code.aconst_null().aconst_null().aconst_null()
-                        .invokeinterface(linker, "downcallHandle", MethodTypeDesc.of(CD_MethodHandle, descriptor, options)).pop()
+                        .invokeinterface(linker, "downcallHandle",
+                                MethodTypeDesc.of(CD_MethodHandle, descriptor, options))
+                        .pop()
                         .aconst_null().aconst_null().aconst_null().aconst_null().aconst_null()
                         .invokeinterface(linker, "upcallStub",
-                                MethodTypeDesc.of(segment, CD_MethodHandle, descriptor, arena, options)).pop()));
+                                MethodTypeDesc.of(segment, CD_MethodHandle, descriptor, arena, options))
+                        .pop()));
     }
 
     @Test
@@ -147,9 +155,9 @@ class ArchitectureTest {
 
     @Test
     void requiresOptionalDesktop() {
-        for (int flags : new int[] {0, ClassFile.ACC_STATIC_PHASE}) {
-            var descriptor = ModuleAttribute.of(ModuleDesc.of("javafx.graphics"), builder ->
-                    builder.requires(ModuleDesc.of("java.desktop"), flags, null));
+        for (int flags : new int[] { 0, ClassFile.ACC_STATIC_PHASE }) {
+            var descriptor = ModuleAttribute.of(ModuleDesc.of("javafx.graphics"),
+                    builder -> builder.requires(ModuleDesc.of("java.desktop"), flags, null));
             var model = CLASS_FILE.parse(CLASS_FILE.buildModule(descriptor));
             assertEquals(flags == ClassFile.ACC_STATIC_PHASE, BytecodeChecks.violations(model).isEmpty());
         }

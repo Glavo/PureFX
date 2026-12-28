@@ -34,37 +34,39 @@ import static org.glavo.purefx.internal.glass.macos.internal.MacOSStructs.*;
 @SuppressWarnings("restricted")
 public final class MacOSObjC {
     /// Absolute framework symbols with their result and parameter types.
-    private static final @Unmodifiable Map<String,String> FUNCTIONS = Map.ofEntries(
-            Map.entry("objc_getClass","pp"),
-            Map.entry("sel_registerName","pp"), Map.entry("objc_allocateClassPair","pppl"),
-            Map.entry("class_addMethod","bpppp"), Map.entry("objc_registerClassPair","vp"),
-            Map.entry("objc_getProtocol","pp"), Map.entry("class_addProtocol","bpp"),
-            Map.entry("objc_autoreleasePoolPush","p"), Map.entry("objc_autoreleasePoolPop","vp"),
-            Map.entry("CGColorSpaceCreateDeviceRGB","p"), Map.entry("CGColorSpaceRelease","vp"),
-            Map.entry("CFDataCreate","pppl"), Map.entry("CFRelease","vp"),
-            Map.entry("CGDataProviderCreateWithCFData","pp"), Map.entry("CGDataProviderRelease","vp"),
+    private static final @Unmodifiable Map<String, String> FUNCTIONS = Map.ofEntries(
+            Map.entry("objc_getClass", "pp"),
+            Map.entry("sel_registerName", "pp"), Map.entry("objc_allocateClassPair", "pppl"),
+            Map.entry("class_addMethod", "bpppp"), Map.entry("objc_registerClassPair", "vp"),
+            Map.entry("objc_getProtocol", "pp"), Map.entry("class_addProtocol", "bpp"),
+            Map.entry("objc_autoreleasePoolPush", "p"), Map.entry("objc_autoreleasePoolPop", "vp"),
+            Map.entry("CGColorSpaceCreateDeviceRGB", "p"), Map.entry("CGColorSpaceRelease", "vp"),
+            Map.entry("CFDataCreate", "pppl"), Map.entry("CFRelease", "vp"),
+            Map.entry("CGDataProviderCreateWithCFData", "pp"), Map.entry("CGDataProviderRelease", "vp"),
             Map.entry("CGEventCreate", "pp"), Map.entry("CGEventGetLocation", "Pp"),
             Map.entry("CGEventCreateKeyboardEvent", "ppsb"), Map.entry("CGEventCreateMouseEvent", "ppiPi"),
             Map.entry("CGEventCreateScrollWheelEvent", "ppiii"), Map.entry("CGEventPost", "vip"),
             Map.entry("CGEventSetFlags", "vpl"), Map.entry("CGPreflightPostEventAccess", "b"),
-            Map.entry("CGDisplayCreateImage","pi"), Map.entry("CGWindowListCreateImage","pRiii"),
-            Map.entry("CGPreflightScreenCaptureAccess","b"),
-            Map.entry("CGImageGetWidth","lp"), Map.entry("CGImageGetHeight","lp"),
-            Map.entry("CGBitmapContextCreate","ppllllpi"), Map.entry("CGContextDrawImage","vpRp"),
-            Map.entry("CGContextRelease","vp"),
-            Map.entry("CGImageCreate","plllllpippbi"), Map.entry("CGImageRelease","vp"),
-            Map.entry("NSAccessibilityPostNotification","vpp"));
+            Map.entry("CGDisplayCreateImage", "pi"), Map.entry("CGWindowListCreateImage", "pRiii"),
+            Map.entry("CGPreflightScreenCaptureAccess", "b"),
+            Map.entry("CGImageGetWidth", "lp"), Map.entry("CGImageGetHeight", "lp"),
+            Map.entry("CGBitmapContextCreate", "ppllllpi"), Map.entry("CGContextDrawImage", "vpRp"),
+            Map.entry("CGContextRelease", "vp"),
+            Map.entry("CGImageCreate", "plllllpippbi"), Map.entry("CGImageRelease", "vp"),
+            Map.entry("NSAccessibilityPostNotification", "vpp"));
     /// Objective-C signatures omit self and _cmd.
     private static final @Unmodifiable List<String> MESSAGES = List.of(
-            "f","p","pp","ppp","pppp","ppl","pl","pd","pR","pRllb","plppb","plPldlpsll",
-            "l","ll","s","d","b","bp","bpp","v","vp","vpp","vppp","vpppp","vl","vd","vb","vpb",
-            "vpl","vpi","vP","vRp","vR","vRb","P","PP","PPp","R","RR","RRp","V","bl","pRlpp","ppP");
+            "f", "p", "pp", "ppp", "pppp", "ppl", "pl", "pd", "pR", "pRllb", "plppb", "plPldlpsll",
+            "l", "ll", "s", "d", "b", "bp", "bpp", "v", "vp", "vpp", "vppp", "vpppp", "vl", "vd", "vb", "vpb",
+            "vpl", "vpi", "vP", "vRp", "vR", "vRb", "P", "PP", "PPp", "R", "RR", "RRp", "V", "bl", "pRlpp", "ppP");
     /// Callback signatures include implicit parameters.
     private static final @Unmodifiable List<String> CALLBACKS = List.of(
-            "lpppl","vpppPl","bpp","bppp","vpp","vppp","ppp","pppP","pppl","lppp","lppP",
-            "vpppNN","vpppN","Npp","RppNp","pppNp","vppb","vpl","ppppll","Rpp","vp");
+            "lpppl", "vpppPl", "bpp", "bppp", "vpp", "vppp", "ppp", "pppP", "pppl", "lppp", "lppP",
+            "vpppNN", "vpppN", "Npp", "RppNp", "pppNp", "vppb", "vpl", "ppppll", "Rpp", "vp");
+
     /// Static bridge only.
     private MacOSObjC() {}
+
     /// Native type for one signature character.
     private static MemoryLayout layout(char c) {
         return switch (c) {
@@ -82,13 +84,19 @@ public final class MacOSObjC {
             default -> throw new IllegalArgumentException("Unknown ABI code " + c);
         };
     }
+
     /// Inserts receiver and selector for messages.
-    private static String full(String code) { return code.charAt(0) + "pp" + code.substring(1); }
+    private static String full(String code) {
+        return code.charAt(0) + "pp" + code.substring(1);
+    }
+
     /// Fixed non-variadic ABI.
     private static FunctionDescriptor descriptor(String code) {
-        var args = code.substring(1).chars().mapToObj(c -> layout((char)c)).toArray(MemoryLayout[]::new);
-        return code.startsWith("v") ? FunctionDescriptor.ofVoid(args) : FunctionDescriptor.of(layout(code.charAt(0)), args);
+        var args = code.substring(1).chars().mapToObj(c -> layout((char) c)).toArray(MemoryLayout[]::new);
+        return code.startsWith("v") ? FunctionDescriptor.ofVoid(args)
+                : FunctionDescriptor.of(layout(code.charAt(0)), args);
     }
+
     private static final class MainThread {
         static final Linker LINKER = Linker.nativeLinker();
         static final MethodHandle CHECK = LINKER.downcallHandle(
@@ -96,8 +104,11 @@ public final class MacOSObjC {
     }
 
     public static boolean mainThread() {
-        try { return (int) MainThread.CHECK.invokeExact() != 0; }
-        catch (Throwable failure) { throw new IllegalStateException("Cannot verify the AppKit thread", failure); }
+        try {
+            return (int) MainThread.CHECK.invokeExact() != 0;
+        } catch (Throwable failure) {
+            throw new IllegalStateException("Cannot verify the AppKit thread", failure);
+        }
     }
 
     /// The JVM launcher pumps CoreFoundation on thread zero. A source avoids
@@ -126,14 +137,16 @@ public final class MacOSObjC {
         }
 
         static synchronized void enqueue(Runnable task) {
-            if (pending != null) throw new IllegalStateException("Glass launch already pending");
+            if (pending != null)
+                throw new IllegalStateException("Glass launch already pending");
             try (var arena = Arena.ofConfined()) {
                 // CFRunLoopSourceContext version 0 copies ten LP64 fields.
                 var context = arena.allocate(80, 8);
                 context.set(ADDRESS, 72, PERFORM);
                 var loop = (MemorySegment) MAIN.invokeExact();
                 source = (MemorySegment) CREATE.invokeExact(NULL, 0L, context);
-                if (source.address() == 0) throw new IllegalStateException("Cannot create AppKit launch source");
+                if (source.address() == 0)
+                    throw new IllegalStateException("Cannot create AppKit launch source");
                 pending = task;
                 ADD.invokeExact(loop, source, MODE);
                 SIGNAL.invokeExact(source);
@@ -152,7 +165,8 @@ public final class MacOSObjC {
 
         private static void release() {
             pending = null;
-            if (source.address() == 0) return;
+            if (source.address() == 0)
+                return;
             try {
                 INVALIDATE.invokeExact(source);
                 RELEASE.invokeExact(source);
@@ -174,7 +188,8 @@ public final class MacOSObjC {
         boolean intel = architecture.equals("amd64") || architecture.equals("x86_64");
         var result = descriptor(full(code)).returnLayout().orElse(null);
         return intel && result instanceof GroupLayout group && group.byteSize() > 16
-                ? "objc_msgSend_stret" : "objc_msgSend";
+                ? "objc_msgSend_stret"
+                : "objc_msgSend";
     }
 
     /// Process lifetime matches runtime-registered classes.
@@ -182,27 +197,33 @@ public final class MacOSObjC {
     private static final class Native {
         /// Fixed downcalls.
         static final Map<String, MethodHandle> HANDLES = new HashMap<>();
+
         /// Selector table.
         static final Map<String, MemorySegment> SELECTORS = new ConcurrentHashMap<>();
+
         /// Loaded system exports.
         static final SymbolLookup SYMBOLS;
+
         /// Exact handles for fixed message overloads.
         static final java.util.Map<String, java.lang.invoke.MethodHandle> EXACT = new java.util.HashMap<>();
         static {
             var linker = Linker.nativeLinker();
-            var symbols = linker.defaultLookup().or(SymbolLookup.libraryLookup("/usr/lib/libobjc.A.dylib", Arena.global()));
-            for (var name : List.of("Foundation","CoreGraphics","CoreFoundation","QuartzCore","AppKit"))
+            var symbols = linker.defaultLookup()
+                    .or(SymbolLookup.libraryLookup("/usr/lib/libobjc.A.dylib", Arena.global()));
+            for (var name : List.of("Foundation", "CoreGraphics", "CoreFoundation", "QuartzCore", "AppKit"))
                 symbols = symbols.or(SymbolLookup.libraryLookup("/System/Library/Frameworks/" + name
                         + ".framework/" + name, Arena.global()));
             SYMBOLS = symbols;
             FUNCTIONS.forEach((name, code) -> {
                 if (name.equals("CGDisplayCreateImage") || name.equals("CGWindowListCreateImage")
                         || name.equals("CGPreflightScreenCaptureAccess") || name.equals("CGPreflightPostEventAccess")) {
-                    SYMBOLS.find(name).ifPresent(address -> HANDLES.put(name, linker.downcallHandle(address, descriptor(code))));
+                    SYMBOLS.find(name)
+                            .ifPresent(address -> HANDLES.put(name, linker.downcallHandle(address, descriptor(code))));
                 } else if (name.equals("CGEventCreateScrollWheelEvent")) {
                     HANDLES.put(name, linker.downcallHandle(symbol(name), descriptor(code),
                             Linker.Option.firstVariadicArg(4)));
-                } else HANDLES.put(name, linker.downcallHandle(symbol(name), descriptor(code)));
+                } else
+                    HANDLES.put(name, linker.downcallHandle(symbol(name), descriptor(code)));
             });
             String architecture = System.getProperty("os.arch");
             for (var code : MESSAGES) {
@@ -214,86 +235,124 @@ public final class MacOSObjC {
             HANDLES.replaceAll((key, handle) -> adapt(handle));
         }
     }
+
     /// Tests for an optional native entry point.
-    public static boolean available(String name) { return Native.HANDLES.containsKey(name); }
+    public static boolean available(String name) {
+        return Native.HANDLES.containsKey(name);
+    }
+
     /// Required native symbol.
-    public static MemorySegment symbol(String name) { return Native.SYMBOLS.find(name).orElseThrow(); }
+    public static MemorySegment symbol(String name) {
+        return Native.SYMBOLS.find(name).orElseThrow();
+    }
+
     /// Dispatches a prelinked fixed signature.
     public static Object call(String name, Object... args) {
         try {
             var method = Objects.requireNonNull(Native.HANDLES.get(name), name);
             return Objects.requireNonNullElse((Object) method.invokeExact(args), NULL);
-        } catch (Throwable failure) { throw new IllegalStateException("AppKit call failed: " + name, failure); }
+        } catch (Throwable failure) {
+            throw new IllegalStateException("AppKit call failed: " + name, failure);
+        }
     }
+
     /// Looks up a class, protocol or selector.
     public static MemorySegment lookup(String function, String name) {
-        try (var a = Arena.ofConfined()) { return (MemorySegment) call(function, a.allocateFrom(name)); }
+        try (var a = Arena.ofConfined()) {
+            return (MemorySegment) call(function, a.allocateFrom(name));
+        }
     }
+
     /// Objective-C class.
-    public static MemorySegment cls(String name) { return lookup("objc_getClass", name); }
+    public static MemorySegment cls(String name) {
+        return lookup("objc_getClass", name);
+    }
+
     /// Interned selector.
     public static MemorySegment sel(String name) {
         return Native.SELECTORS.computeIfAbsent(name, n -> lookup("sel_registerName", n));
     }
+
     /// Tests an optional selector without sending messages to a missing receiver.
     public static boolean responds(MemorySegment receiver, String selectorName) {
         return receiver.address() != 0 && (byte) msg("bp", receiver, "respondsToSelector:", sel(selectorName)) != 0;
     }
+
     /// Dispatches a typed message including optional aggregate result storage.
     public static Object msg(String code, MemorySegment receiver, String name, Object... args) {
         int n = code.startsWith("R") || code.startsWith("P") || code.startsWith("V") ? 1 : 0;
         var values = new Object[args.length + 2];
-        if (n == 1) values[0] = args[0];
+        if (n == 1)
+            values[0] = args[0];
         values[n] = receiver;
-        values[n+1] = sel(name);
-        System.arraycopy(args,n,values,n+2,args.length-n);
+        values[n + 1] = sel(name);
+        System.arraycopy(args, n, values, n + 2, args.length - n);
         return call(code, values);
     }
+
     /// Pointer-only arguments and pointer result.
     public static MemorySegment ptr(MemorySegment receiver, String name, MemorySegment... args) {
-        return (MemorySegment) msg("p".repeat(args.length+1), receiver, name, (Object[])args);
+        return (MemorySegment) msg("p".repeat(args.length + 1), receiver, name, (Object[]) args);
     }
+
     /// Pointer-only arguments without result.
     public static void send(MemorySegment receiver, String name, MemorySegment... args) {
-        msg("v"+"p".repeat(args.length), receiver, name, (Object[])args);
+        msg("v" + "p".repeat(args.length), receiver, name, (Object[]) args);
     }
+
     /// Temporary NSString.
     public static MemorySegment str(String text) {
-        try (var a = Arena.ofConfined()) { return ptr(cls("NSString"),"stringWithUTF8String:",a.allocateFrom(text)); }
+        try (var a = Arena.ofConfined()) {
+            return ptr(cls("NSString"), "stringWithUTF8String:", a.allocateFrom(text));
+        }
     }
+
     /// Copies a borrowed NSString.
     public static String text(MemorySegment value) {
-        if (value.address() == 0) return "";
-        long bytes = (long) msg("ll",value,"lengthOfBytesUsingEncoding:",4L);
-        return ptr(value,"UTF8String").reinterpret(bytes+1).getString(0);
+        if (value.address() == 0)
+            return "";
+        long bytes = (long) msg("ll", value, "lengthOfBytesUsingEncoding:", 4L);
+        return ptr(value, "UTF8String").reinterpret(bytes + 1).getString(0);
     }
+
     /// Opens a thread-local autorelease scope.
-    public static Pool pool() { return new Pool((MemorySegment)call("objc_autoreleasePoolPush")); }
+    public static Pool pool() {
+        return new Pool((MemorySegment) call("objc_autoreleasePoolPush"));
+    }
+
     /// Drains on the creating thread.
     @NotNullByDefault
     public record Pool(MemorySegment token) implements AutoCloseable {
         /// Ends this scope.
-        @Override public void close() { call("objc_autoreleasePoolPop", token); }
+        @Override
+        public void close() {
+            call("objc_autoreleasePoolPop", token);
+        }
     }
+
     /// Callback body with native carrier arguments.
-    @FunctionalInterface @NotNullByDefault
+    @FunctionalInterface
+    @NotNullByDefault
     public interface Callback {
         /// Returns the expected carrier or NULL for void.
         Object run(Object[] args);
     }
+
     /// Registered Objective-C methods remain callable for the life of their classes.
     public static MemorySegment stub(String signature, Callback callback) {
-        return Linker.nativeLinker().upcallStub(callbackHandle(signature, callback), descriptor(signature), Arena.global());
+        return Linker.nativeLinker().upcallStub(callbackHandle(signature, callback), descriptor(signature),
+                Arena.global());
     }
 
     /// Converts failures, including invalid return carriers, to an ABI-safe zero.
     public static MethodHandle callbackHandle(String signature, Callback callback) {
-        if (!CALLBACKS.contains(signature)) throw new IllegalArgumentException(signature);
+        if (!CALLBACKS.contains(signature))
+            throw new IllegalArgumentException(signature);
         var fd = descriptor(signature);
         try {
-            var handle = MethodHandles.lookup().findVirtual(Callback.class,"run",
-                    MethodType.methodType(Object.class,Object[].class)).bindTo(callback)
-                    .asCollector(Object[].class, signature.length()-1).asType(fd.toMethodType());
+            var handle = MethodHandles.lookup().findVirtual(Callback.class, "run",
+                    MethodType.methodType(Object.class, Object[].class)).bindTo(callback)
+                    .asCollector(Object[].class, signature.length() - 1).asType(fd.toMethodType());
             Object fallback = switch (signature.charAt(0)) {
                 case 'b' -> (byte) 0;
                 case 'l' -> 0L;
@@ -304,7 +363,9 @@ public final class MacOSObjC {
                     MethodType.methodType(Object.class, Object.class, Throwable.class))
                     .bindTo(fallback).asType(MethodType.methodType(handle.type().returnType(), Throwable.class));
             return MethodHandles.catchException(handle, Throwable.class, report);
-        } catch (NoSuchMethodException | IllegalAccessException e) { throw new AssertionError(e); }
+        } catch (NoSuchMethodException | IllegalAccessException e) {
+            throw new AssertionError(e);
+        }
     }
 
     private static Object failedCallback(Object fallback, Throwable failure) {
@@ -362,7 +423,8 @@ public final class MacOSObjC {
     }
 
     /// Direct Objective-C message with ABI pppp.
-    public static MemorySegment ptr(MemorySegment receiver, String name, MemorySegment a0, MemorySegment a1, MemorySegment a2) {
+    public static MemorySegment ptr(MemorySegment receiver, String name, MemorySegment a0, MemorySegment a1,
+            MemorySegment a2) {
         try {
             return (MemorySegment) Native.EXACT.get("pppp").invokeExact(receiver, sel(name), a0, a1, a2);
         } catch (Throwable failure) {

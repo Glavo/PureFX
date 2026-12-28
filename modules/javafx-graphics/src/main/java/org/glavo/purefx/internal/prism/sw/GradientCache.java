@@ -29,23 +29,28 @@ final class GradientCache {
 
     int[] get(Gradient gradient) {
         int[] ramp = ramps.get(gradient);
-        if (ramp != null) return ramp;
+        if (ramp != null)
+            return ramp;
         var stops = gradient.getStops();
         ramp = new int[1025];
         int index = 0;
         for (int i = 0; i <= 1024; i++) {
             float t = i / 1024f;
-            while (index + 1 < stops.size() && t >= stops.get(index + 1).getOffset()) index++;
+            while (index + 1 < stops.size() && t >= stops.get(index + 1).getOffset())
+                index++;
             var a = stops.get(index);
             var b = stops.get(Math.min(index + 1, stops.size() - 1));
             float span = b.getOffset() - a.getOffset();
             int weight = span <= 0 ? 0 : Math.clamp(Math.round(256 * (t - a.getOffset()) / span), 0, 256);
             ramp[i] = ARGB.lerp(a.getColor().getIntArgbPre(), b.getColor().getIntArgbPre(), weight);
         }
-        if (ramps.size() == 256) ramps.pollFirstEntry();
+        if (ramps.size() == 256)
+            ramps.pollFirstEntry();
         ramps.put(gradient, ramp);
         return ramp;
     }
 
-    void clear() { ramps.clear(); }
+    void clear() {
+        ramps.clear();
+    }
 }

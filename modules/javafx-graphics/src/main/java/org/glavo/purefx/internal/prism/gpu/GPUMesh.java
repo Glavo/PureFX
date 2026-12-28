@@ -38,11 +38,15 @@ final class GPUMesh extends BaseMesh {
         PureGPUBuffer vertices, indices;
         boolean disposed;
 
-        @Override public void dispose() {
-            if (disposed) return;
+        @Override
+        public void dispose() {
+            if (disposed)
+                return;
             disposed = true;
-            if (vertices != null) vertices.close();
-            if (indices != null) indices.close();
+            if (vertices != null)
+                vertices.close();
+            if (indices != null)
+                indices.close();
             count--;
         }
     }
@@ -54,33 +58,40 @@ final class GPUMesh extends BaseMesh {
         count++;
     }
 
-    @Override public boolean buildNativeGeometry(float[] vertices, int length, short[] indices, int size) {
+    @Override
+    public boolean buildNativeGeometry(float[] vertices, int length, short[] indices, int size) {
         return upload(vertices, length, null, indices, size);
     }
 
-    @Override public boolean buildNativeGeometry(float[] vertices, int length, int[] indices, int size) {
+    @Override
+    public boolean buildNativeGeometry(float[] vertices, int length, int[] indices, int size) {
         return upload(vertices, length, indices, null, size);
     }
 
     private boolean upload(float[] vertices, int length, int[] ints, short[] shorts, int size) {
-        if (!isValid() || length == 0 || size == 0) return false;
+        if (!isValid() || length == 0 || size == 0)
+            return false;
         wide = ints != null;
         int vBytes = Math.multiplyExact(length, Float.BYTES);
         int iBytes = Math.multiplyExact(size, wide ? Integer.BYTES : Short.BYTES);
         if (buffers.vertices == null || buffers.vertices.capacity() < vBytes) {
-            if (buffers.vertices != null) buffers.vertices.close();
+            if (buffers.vertices != null)
+                buffers.vertices.close();
             buffers.vertices = device.createBuffer(VERTEX, vBytes);
         }
         if (buffers.indices == null || buffers.indices.capacity() < iBytes) {
-            if (buffers.indices != null) buffers.indices.close();
+            if (buffers.indices != null)
+                buffers.indices.close();
             buffers.indices = device.createBuffer(INDEX, iBytes);
         }
         var data = PureGPUContext.bytes(Math.max(vBytes, iBytes));
         data.asFloatBuffer().put(vertices, 0, length);
         buffers.vertices.upload(data.limit(vBytes));
         data.clear().limit(iBytes);
-        if (wide) data.asIntBuffer().put(ints, 0, size);
-        else data.asShortBuffer().put(shorts, 0, size);
+        if (wide)
+            data.asIntBuffer().put(ints, 0, size);
+        else
+            data.asShortBuffer().put(shorts, 0, size);
         buffers.indices.upload(data);
         indexCount = size;
         return true;
@@ -90,7 +101,18 @@ final class GPUMesh extends BaseMesh {
         device.encoder().drawIndexed(buffers.vertices, buffers.indices, 0, indexCount, wide);
     }
 
-    @Override public boolean isValid() { return !buffers.disposed; }
-    @Override public int getCount() { return count; }
-    @Override public void dispose() { buffers.dispose(); }
+    @Override
+    public boolean isValid() {
+        return !buffers.disposed;
+    }
+
+    @Override
+    public int getCount() {
+        return count;
+    }
+
+    @Override
+    public void dispose() {
+        buffers.dispose();
+    }
 }

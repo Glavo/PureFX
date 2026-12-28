@@ -36,14 +36,22 @@ final class VkUtil {
     }
 
     /// Writes a native 32-bit field.
-    static void i(MemorySegment data, int offset, int value) { data.set(JAVA_INT, offset, value); }
+    static void i(MemorySegment data, int offset, int value) {
+        data.set(JAVA_INT, offset, value);
+    }
 
     /// Writes a native 64-bit field.
-    static void put(MemorySegment data, int offset, long value) { data.set(JAVA_LONG, offset, value); }
+    static void put(MemorySegment data, int offset, long value) {
+        data.set(JAVA_LONG, offset, value);
+    }
 
     /// Writes an address field.
-    static void ptr(MemorySegment data, int offset, MemorySegment value) { data.set(ADDRESS, offset, value); }
+    static void ptr(MemorySegment data, int offset, MemorySegment value) {
+        data.set(ADDRESS, offset, value);
+    }
 
     /// Writes a single precision field.
-    static void f(MemorySegment data, int offset, float value) { data.set(JAVA_FLOAT, offset, value); }
+    static void f(MemorySegment data, int offset, float value) {
+        data.set(JAVA_FLOAT, offset, value);
+    }
 }

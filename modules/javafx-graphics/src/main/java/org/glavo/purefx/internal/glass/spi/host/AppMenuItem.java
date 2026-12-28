@@ -27,6 +27,7 @@ import org.glavo.purefx.internal.glass.spi.tray.TrayIconImage;
 @NotNullByDefault
 @SuppressWarnings("exports")
 public record AppMenuItem(String label, String shortcut, boolean enabled, boolean checked, boolean separator,
-                          @Nullable AppMenu submenu, @Nullable TrayIconImage icon, Runnable action) {
-    public static final AppMenuItem SEPARATOR = new AppMenuItem("", "", false, false, true, null, null, () -> {});
+        @Nullable AppMenu submenu, @Nullable TrayIconImage icon, Runnable action) {
+    public static final AppMenuItem SEPARATOR = new AppMenuItem("", "", false, false, true, null, null, () -> {
+    });
 }

@@ -67,16 +67,14 @@ public final class MediaSystemABI {
             "lipl", "lp", "lpp", "lppl",
             "p", "pp", "ppi", "ppip", "ppl", "ppp", "pppb", "pppi", "pppipppppp", "pppl", "pppp", "ppppp",
             "RTT", "Spp", "Tdi", "Tp", "Tpp",
-            "v", "vp", "vpp", "vppp", "vpppp", "vppR"
-    );
+            "v", "vp", "vpp", "vppp", "vpppp", "vppR");
 
     /// Registered variadic downcall signatures mapped to their firstVariadicArg index.
     private static final Map<String, Integer> VARIADIC_DOWN = Map.of("vpppp", 2);
 
     /// Registered callback signatures.
     private static final List<String> UP = List.of(
-            "vppp"
-    );
+            "vppp");
 
     private static final Set<String> DOWN_SET = Set.copyOf(DOWN);
     private static final Set<String> UP_SET = Set.copyOf(UP);
@@ -91,9 +89,17 @@ public final class MediaSystemABI {
 
     private MediaSystemABI() {}
 
-    public static boolean isWindows() { return WINDOWS; }
-    public static boolean isMacOS() { return MACOS; }
-    public static boolean isLinuxOrBSD() { return !WINDOWS && !MACOS; }
+    public static boolean isWindows() {
+        return WINDOWS;
+    }
+
+    public static boolean isMacOS() {
+        return MACOS;
+    }
+
+    public static boolean isLinuxOrBSD() {
+        return !WINDOWS && !MACOS;
+    }
 
     /// Whether Windows stdcall calls can be linked safely on this JVM (always true on 64-bit).
     public static boolean isWindowsABISupported() {
@@ -109,9 +115,10 @@ public final class MediaSystemABI {
             var type = lookup.findClass("jdk.encore.foreign.ExtendedLinkerOptions");
             var factory = lookup.findStatic(type, "stdcall", MethodType.methodType(Linker.Option.class));
             Linker.Option option = (Linker.Option) factory.invokeExact();
-            return option == null ? null : new Linker.Option[]{option};
+            return option == null ? null : new Linker.Option[] { option };
         } catch (Throwable unavailable) {
-            if (unavailable instanceof VirtualMachineError fatal) throw fatal;
+            if (unavailable instanceof VirtualMachineError fatal)
+                throw fatal;
             return null;
         }
     }
@@ -136,7 +143,8 @@ public final class MediaSystemABI {
     /// Builds a {@link FunctionDescriptor} from a compact ABI code string.
     public static FunctionDescriptor descriptor(String code) {
         MemoryLayout[] args = code.substring(1).chars().mapToObj(c -> layout((char) c)).toArray(MemoryLayout[]::new);
-        return code.startsWith("v") ? FunctionDescriptor.ofVoid(args) : FunctionDescriptor.of(layout(code.charAt(0)), args);
+        return code.startsWith("v") ? FunctionDescriptor.ofVoid(args)
+                : FunctionDescriptor.of(layout(code.charAt(0)), args);
     }
 
     private static String cType(char c) {
@@ -161,7 +169,8 @@ public final class MediaSystemABI {
             String base = "      {\"returnType\": \"" + cType(code.charAt(0))
                     + "\", \"parameterTypes\": ["
                     + code.substring(1).chars().mapToObj(c -> "\"" + cType((char) c) + "\"")
-                    .collect(Collectors.joining(", ")) + "]";
+                            .collect(Collectors.joining(", "))
+                    + "]";
             Integer varArg = variadic.get(code);
             return varArg == null ? base + "}" : base + ", \"options\": {\"firstVariadicArg\": " + varArg + "}}";
         }).collect(Collectors.joining(",\n"));
@@ -181,7 +190,8 @@ public final class MediaSystemABI {
         boolean intel = arch.equals("amd64") || arch.equals("x86_64");
         MemoryLayout ret = descriptor(code).returnLayout().orElse(null);
         return intel && ret instanceof GroupLayout group && group.byteSize() > 16
-                ? "objc_msgSend_stret" : "objc_msgSend";
+                ? "objc_msgSend_stret"
+                : "objc_msgSend";
     }
 
     /// Links an unbound downcall handle for a registered ABI signature.
@@ -218,7 +228,8 @@ public final class MediaSystemABI {
     public static Object callVariadic(String code, int firstVariadicArg, MemorySegment fn, Object... args) {
         Integer registered = VARIADIC_DOWN.get(code);
         if (registered == null || registered != firstVariadicArg) {
-            throw new IllegalArgumentException("Unregistered variadic media downcall ABI: " + code + "@" + firstVariadicArg);
+            throw new IllegalArgumentException(
+                    "Unregistered variadic media downcall ABI: " + code + "@" + firstVariadicArg);
         }
         return callInternal(code, false, firstVariadicArg, fn, args);
     }
@@ -228,7 +239,8 @@ public final class MediaSystemABI {
         return callInternal(code, true, -1, fn, args);
     }
 
-    private static Object callInternal(String code, boolean winStdcall, int firstVariadicArg, MemorySegment fn, Object... args) {
+    private static Object callInternal(String code, boolean winStdcall, int firstVariadicArg, MemorySegment fn,
+            Object... args) {
         if (!DOWN_SET.contains(code)) {
             throw new IllegalArgumentException("Unregistered media downcall ABI: " + code);
         }
@@ -254,7 +266,7 @@ public final class MediaSystemABI {
 
     /// Creates an exception-guarded upcall stub for a registered callback signature.
     public static MemorySegment stub(String code, MethodHandles.Lookup lookup, String methodName,
-                                     Arena arena, boolean winStdcall) {
+            Arena arena, boolean winStdcall) {
         if (!UP_SET.contains(code)) {
             throw new IllegalArgumentException("Unregistered media upcall ABI: " + code);
         }
@@ -301,7 +313,8 @@ public final class MediaSystemABI {
                     if (Files.isRegularFile(bsd)) {
                         try {
                             return Optional.of(SymbolLookup.libraryLookup(bsd, Arena.global()));
-                        } catch (IllegalArgumentException | IllegalCallerException | UnsatisfiedLinkError ignored2) {}
+                        } catch (IllegalArgumentException | IllegalCallerException | UnsatisfiedLinkError ignored2) {
+                        }
                     }
                 }
             }

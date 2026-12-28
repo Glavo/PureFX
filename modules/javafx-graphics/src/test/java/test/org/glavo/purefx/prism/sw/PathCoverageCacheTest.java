@@ -116,7 +116,7 @@ class PathCoverageCacheTest {
     @Test
     void strokeCacheSnapshotsCapsDashesAndAlignment() {
         var line = new Line2D(4, 8, 36, 8);
-        float[] dash = {4, 4};
+        float[] dash = { 4, 4 };
         var stroke = new BasicStroke(2, CAP_BUTT, JOIN_MITER, 10, dash, 0);
         var a = cache.get(line, stroke, IDENTITY_TRANSFORM, 40, 16, true);
         assertEquals(255, a.alpha(7, 7));
@@ -142,9 +142,11 @@ class PathCoverageCacheTest {
     @Test
     void denseVerticalStripsAndGeneralShapePairs() {
         var path = new Path2D();
-        for (int i = 0; i < 256; i++) rect(path, 2 * i, 0, 2 * i + 1, 19);
+        for (int i = 0; i < 256; i++)
+            rect(path, 2 * i, 0, 2 * i + 1, 19);
         var stripes = cache.get(path, null, IDENTITY_TRANSFORM, 511, 17, true);
-        for (int x = 0; x < 511; x++) assertEquals(x % 2 == 0 ? 255 : 0, stripes.alpha(x, 16));
+        for (int x = 0; x < 511; x++)
+            assertEquals(x % 2 == 0 ? 255 : 0, stripes.alpha(x, 16));
 
         var pair = new GeneralShapePair(new RoundRectangle2D(2, 2, 20, 20, 0, 0),
                 new RoundRectangle2D(4, 4, 8, 8, 0, 0), ShapePair.TYPE_SUBTRACT);

@@ -37,14 +37,19 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 public final class DataTransfer {
     /// Plain Unicode text.
     public static final String TEXT_PLAIN = "text/plain";
+
     /// HTML fragment without native clipboard headers.
     public static final String TEXT_HTML = "text/html";
+
     /// URI list.
     public static final String TEXT_URI_LIST = "text/uri-list";
+
     /// Encoded PNG bytes.
     public static final String IMAGE_PNG = "image/png";
+
     /// Shared empty snapshot.
     private static final DataTransfer EMPTY = new DataTransfer(Map.of());
+
     /// Copy-time entries shared by snapshots of an unchanged builder.
     private final @Unmodifiable Map<String, Entry> entries;
 
@@ -80,7 +85,8 @@ public final class DataTransfer {
 
     /// Whether a platform can defer requesting this format.
     public boolean isLazy(String mime) {
-        @Nullable Entry entry = entries.get(mime);
+        @Nullable
+        Entry entry = entries.get(mime);
         return entry != null && entry.pending();
     }
 
@@ -96,13 +102,15 @@ public final class DataTransfer {
 
     /// Decodes one optional text format without allocating a defensive byte copy.
     private @Nullable String decode(String mime) {
-        @Nullable Entry entry = entries.get(mime);
+        @Nullable
+        Entry entry = entries.get(mime);
         return entry == null ? null : entry.decodeUTF8();
     }
 
     /// A caller-owned copy, evaluating a delayed entry on its first read.
     public byte @Nullable [] getBytes(String mime) {
-        @Nullable Entry entry = entries.get(mime);
+        @Nullable
+        Entry entry = entries.get(mime);
         return entry == null ? null : entry.copy();
     }
 
@@ -111,6 +119,7 @@ public final class DataTransfer {
     private static final class Entry {
         /// Delayed producer until first successful read.
         private @Nullable Supplier<byte[]> supplier;
+
         /// Private frozen data.
         private byte @Nullable @Unmodifiable [] bytes;
 
@@ -181,7 +190,8 @@ public final class DataTransfer {
 
         /// Rejects invalid native format names.
         private static String valid(String mime) {
-            if (mime.isBlank() || mime.indexOf('\0') >= 0) throw new IllegalArgumentException("Invalid MIME type");
+            if (mime.isBlank() || mime.indexOf('\0') >= 0)
+                throw new IllegalArgumentException("Invalid MIME type");
             return mime;
         }
 

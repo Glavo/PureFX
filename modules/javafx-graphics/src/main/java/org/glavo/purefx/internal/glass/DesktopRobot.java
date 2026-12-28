@@ -46,58 +46,98 @@ final class DesktopRobot extends GlassRobot {
         topology = app.host().queryCapability(DisplayTopologyCapability.class);
     }
 
-    @Override public void create() {
+    @Override
+    public void create() {
         Application.checkEventThread();
         input = app.host().queryCapability(DesktopRobotInput.class);
     }
 
-    @Override public void destroy() { input = null; }
+    @Override
+    public void destroy() {
+        input = null;
+    }
 
     private DesktopRobotInput input() {
         Application.checkEventThread();
-        if (input == null) throw new UnsupportedOperationException("The desktop does not support synthetic input");
+        if (input == null)
+            throw new UnsupportedOperationException("The desktop does not support synthetic input");
         return input;
     }
 
-    @Override public void keyPress(KeyCode key) { input().key(key, true); }
-    @Override public void keyRelease(KeyCode key) { input().key(key, false); }
-    @Override public double getMouseX() { return input().x(); }
-    @Override public double getMouseY() { return input().y(); }
-    @Override public void mouseMove(double x, double y) { input().move(x, y); }
-    @Override public void mouseWheel(int amount) { input().wheel(amount); }
-
-    @Override public void mousePress(MouseButton... buttons) {
-        for (var button : buttons) input().button(button, true);
+    @Override
+    public void keyPress(KeyCode key) {
+        input().key(key, true);
     }
 
-    @Override public void mouseRelease(MouseButton... buttons) {
-        for (var button : buttons) input().button(button, false);
+    @Override
+    public void keyRelease(KeyCode key) {
+        input().key(key, false);
     }
 
-    @Override public Color getPixelColor(double x, double y) {
+    @Override
+    public double getMouseX() {
+        return input().x();
+    }
+
+    @Override
+    public double getMouseY() {
+        return input().y();
+    }
+
+    @Override
+    public void mouseMove(double x, double y) {
+        input().move(x, y);
+    }
+
+    @Override
+    public void mouseWheel(int amount) {
+        input().wheel(amount);
+    }
+
+    @Override
+    public void mousePress(MouseButton... buttons) {
+        for (var button : buttons)
+            input().button(button, true);
+    }
+
+    @Override
+    public void mouseRelease(MouseButton... buttons) {
+        for (var button : buttons)
+            input().button(button, false);
+    }
+
+    @Override
+    public Color getPixelColor(double x, double y) {
         Application.checkEventThread();
-        if (topology == null || capture == null) return Color.TRANSPARENT;
+        if (topology == null || capture == null)
+            return Color.TRANSPARENT;
         for (var display : topology.displays()) {
-            if (!display.logicalBounds().contains((float) x, (float) y)) continue;
+            if (!display.logicalBounds().contains((float) x, (float) y))
+                continue;
             float pixel = 1 / display.scaleFactor();
             var region = new Rect((float) x, (float) y, pixel, pixel);
             try (var frame = app.await(capture.captureRegion(region))) {
-                if (frame != null) return convertFromIntArgb(pixel(frame, 0, 0));
+                if (frame != null)
+                    return convertFromIntArgb(pixel(frame, 0, 0));
             }
         }
         return Color.TRANSPARENT;
     }
 
-    @Override public void getScreenCapture(int x, int y, int width, int height, int[] data, boolean scaleToFit) {
+    @Override
+    public void getScreenCapture(int x, int y, int width, int height, int[] data, boolean scaleToFit) {
         Application.checkEventThread();
-        if (capture == null || topology == null) throw new UnsupportedOperationException("No screen capture service");
+        if (capture == null || topology == null)
+            throw new UnsupportedOperationException("No screen capture service");
         var primary = Screen.getMainScreen();
         float sx = primary.getRecommendedOutputScaleX(), sy = primary.getRecommendedOutputScaleY();
         var area = new Rect(x / sx, y / sy, width / sx, height / sy).intersect(topology.virtualDesktopLogicalBounds());
         java.util.Arrays.fill(data, 0);
-        if (area.isEmpty()) return;
+        if (area.isEmpty())
+            return;
         try (var frame = app.await(capture.captureRegion(area))) {
-            if (frame == null) return;
+            if (frame == null)
+                return;
             int left = Math.max(0, Math.round(area.x() * sx) - x);
             int top = Math.max(0, Math.round(area.y() * sy) - y);
             int w = Math.min(width - left, Math.round(area.width() * sx));

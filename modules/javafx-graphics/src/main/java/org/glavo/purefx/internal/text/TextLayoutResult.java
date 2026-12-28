@@ -38,41 +38,55 @@ import static org.glavo.purefx.internal.text.ParagraphLayout.*;
 public final class TextLayoutResult {
     /// Caller-supplied snapshot version.
     private final long revision;
+
     /// Paragraph writing axes.
     private final WritingMode writingMode;
+
     /// Resolved direction of the first paragraph.
     private final TextDirection resolvedBaseDirection;
+
     /// Physical box including alignment space.
     private final Size extent;
+
     /// Rows or columns in reading order.
     private final @Unmodifiable List<TextLine> lines;
+
     /// Visual glyphs with source ranges and styles.
     private final @Unmodifiable List<PositionedGlyphRun> positionedGlyphRuns;
+
     /// Render-ready runs in paragraph coordinates.
     private final @Unmodifiable List<GlyphRun> glyphRuns;
+
     /// Visual placements of inline objects.
     private final @Unmodifiable List<PlacedInlineEmbed> inlineEmbeds;
+
     /// Whether the source continues beyond the visible text.
     private final boolean truncated;
+
     /// Physical line decoration segments.
     private final @Unmodifiable List<DecorationSegment> decorations;
 
     /// Whether the source continues beyond the visible text.
-    public boolean truncated() { return truncated; }
+    public boolean truncated() {
+        return truncated;
+    }
 
     /// Physical line decorations in visual order.
-    public @Unmodifiable List<DecorationSegment> decorations() { return decorations; }
+    public @Unmodifiable List<DecorationSegment> decorations() {
+        return decorations;
+    }
 
     /// Grapheme stops and direction flags.
     private final byte @Unmodifiable [] flags;
+
     /// Physical inline edges indexed by grapheme start.
     private final float @Unmodifiable [] leading, trailing;
 
     /// Takes ownership of geometry after placement.
     TextLayoutResult(long revision, WritingMode mode, TextDirection direction, Size extent,
-                     List<TextLine> lines, List<PositionedGlyphRun> runs, List<PlacedInlineEmbed> embeds,
-                     byte[] flags, float[] leading, float[] trailing, boolean truncated,
-                     List<DecorationSegment> decorations) {
+            List<TextLine> lines, List<PositionedGlyphRun> runs, List<PlacedInlineEmbed> embeds,
+            byte[] flags, float[] leading, float[] trailing, boolean truncated,
+            List<DecorationSegment> decorations) {
         this.truncated = truncated;
         this.decorations = List.copyOf(decorations);
         this.revision = revision;
@@ -142,7 +156,9 @@ public final class TextLayoutResult {
     public int nextGraphemeOffset(int offset) {
         Objects.checkIndex(offset, flags.length);
         if (offset < flags.length - 1) {
-            do offset++; while ((flags[offset] & STOP) == 0);
+            do
+                offset++;
+            while ((flags[offset] & STOP) == 0);
         }
         return offset;
     }
@@ -151,7 +167,9 @@ public final class TextLayoutResult {
     public int previousGraphemeOffset(int offset) {
         Objects.checkIndex(offset, flags.length);
         if (offset > 0) {
-            do offset--; while ((flags[offset] & STOP) == 0);
+            do
+                offset--;
+            while ((flags[offset] & STOP) == 0);
         }
         return offset;
     }
@@ -161,8 +179,10 @@ public final class TextLayoutResult {
         int lo = 0, hi = lines.size();
         while (lo + 1 < hi) {
             int mid = (lo + hi) >>> 1;
-            if (lines.get(mid).startUTF16() <= p) lo = mid;
-            else hi = mid;
+            if (lines.get(mid).startUTF16() <= p)
+                lo = mid;
+            else
+                hi = mid;
         }
         return upstream && lo > 0 && lines.get(lo - 1).endUTF16() == p ? lo - 1 : lo;
     }
@@ -185,14 +205,17 @@ public final class TextLayoutResult {
 
     /// Divides only coincident edges. Ordinary caret queries require no scan.
     private Band band(TextLine line, int offset, float edge, float start, float end) {
-        if ((flags[line.startUTF16()] & AMBIGUOUS) == 0) return new Band(start, end);
+        if ((flags[line.startUTF16()] & AMBIGUOUS) == 0)
+            return new Band(start, end);
         int count = 0, rank = 0;
         for (int p = line.startUTF16();; p = nextGraphemeOffset(p)) {
             if (touches(line, p, edge)) {
-                if (p < offset) rank++;
+                if (p < offset)
+                    rank++;
                 count++;
             }
-            if (p == line.endUTF16()) break;
+            if (p == line.endUTF16())
+                break;
         }
         float step = (end - start) / count;
         return new Band(start + rank * step, start + (rank + 1) * step);
@@ -201,9 +224,11 @@ public final class TextLayoutResult {
     /// Exposes both visual locations at a bidi transition, with affinity choosing the primary.
     public CaretMetrics caretFor(TextPosition position) {
         int p = Objects.checkIndex(position.utf16Offset(), flags.length);
-        if (truncated) p = Math.min(p, lines.getLast().endUTF16());
+        if (truncated)
+            p = Math.min(p, lines.getLast().endUTF16());
         boolean up = position.affinity() == CaretAffinity.UPSTREAM;
-        if ((flags[p] & STOP) == 0) p = up ? previousGraphemeOffset(p) : nextGraphemeOffset(p);
+        if ((flags[p] & STOP) == 0)
+            p = up ? previousGraphemeOffset(p) : nextGraphemeOffset(p);
         int index = lineAt(p, up);
         TextLine line = lines.get(index);
         Rect box = line.bounds();
@@ -231,7 +256,8 @@ public final class TextLayoutResult {
 
     /// Finds the nearest inline edge. The block coordinate disambiguates coincident stops.
     public TextPosition hitTest(float x, float y) {
-        if (!Float.isFinite(x) || !Float.isFinite(y)) throw new IllegalArgumentException("Nonfinite point");
+        if (!Float.isFinite(x) || !Float.isFinite(y))
+            throw new IllegalArgumentException("Nonfinite point");
         boolean vertical = writingMode.isVertical();
         float inline = vertical ? y : x, block = vertical ? x : y;
         int lo = 0, hi = lines.size() - 1;
@@ -240,12 +266,15 @@ public final class TextLayoutResult {
             Rect box = lines.get(mid).bounds();
             boolean later = writingMode == WritingMode.VERTICAL_RL ? block < box.x()
                     : block >= (vertical ? box.maxX() : box.maxY());
-            if (later) lo = mid + 1;
-            else hi = mid;
+            if (later)
+                lo = mid + 1;
+            else
+                hi = mid;
         }
         TextLine line = lines.get(lo);
         int first = line.startUTF16(), limit = line.endUTF16();
-        if (first == limit) return new TextPosition(first, CaretAffinity.DOWNSTREAM);
+        if (first == limit)
+            return new TextPosition(first, CaretAffinity.DOWNSTREAM);
         int best = first, ties = 0;
         float nearest = leading[first], distance = Float.POSITIVE_INFINITY;
         for (int p = first; p < limit; p = nextGraphemeOffset(p)) {
@@ -283,14 +312,17 @@ public final class TextLayoutResult {
     /// Returns disjoint visual rectangles. Partial graphemes are selected as whole clusters.
     public @Unmodifiable List<Rect> selectionRects(int startUTF16, int endUTF16) {
         Objects.checkFromToIndex(startUTF16, endUTF16, flags.length - 1);
-        if (startUTF16 == endUTF16) return List.of();
-        if ((flags[startUTF16] & STOP) == 0) startUTF16 = previousGraphemeOffset(startUTF16);
+        if (startUTF16 == endUTF16)
+            return List.of();
+        if ((flags[startUTF16] & STOP) == 0)
+            startUTF16 = previousGraphemeOffset(startUTF16);
         boolean vertical = writingMode.isVertical();
         var result = new ArrayList<Rect>();
         var spans = new ArrayList<Rect>();
         for (int i = lineAt(startUTF16, false); i < lines.size(); i++) {
             var line = lines.get(i);
-            if (line.startUTF16() >= endUTF16) break;
+            if (line.startUTF16() >= endUTF16)
+                break;
             var box = line.bounds();
             spans.clear();
             int p = Math.max(startUTF16, line.startUTF16());
@@ -314,7 +346,8 @@ public final class TextLayoutResult {
                 if (result.size() > base && (vertical ? result.getLast().maxY() >= span.y()
                         : result.getLast().maxX() >= span.x())) {
                     result.add(result.removeLast().union(span));
-                } else result.add(span);
+                } else
+                    result.add(span);
             }
         }
         return List.copyOf(result);

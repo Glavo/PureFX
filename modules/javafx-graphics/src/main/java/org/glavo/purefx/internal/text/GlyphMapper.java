@@ -37,23 +37,29 @@ import static org.glavo.purefx.internal.text.ShapingPlan.*;
 final class GlyphMapper {
     /// Scripts using positional forms.
     static final TableTag ARABIC = TableTag.of("arab"), MONGOLIAN = TableTag.of("mong");
+
     /// Reusable boundary state for a linear pass through regional indicators.
     private final GraphemeBreaker.State graphemes = new GraphemeBreaker.State();
+
     /// Index of the preceding glyph capable of joining forward.
     private int pending;
+
     /// Whether a leading joiner forces a connecting form.
     private boolean forced;
 
     /// Returns whether the input can use a direct horizontal monospace grid.
     static boolean grid(String text, int start, int end, FontFace face, TextStyle style) {
         if (!face.style().monospace() || face.gsub() != null || face.gpos() != null
-                || face.hasTable(TableTag.KERN) && ShapingPlan.kernEnabled(style)) return false;
+                || face.hasTable(TableTag.KERN) && ShapingPlan.kernEnabled(style))
+            return false;
         for (int i = 0; i < style.features().size(); i++) {
-            if (style.features().get(i).value() != 0) return false;
+            if (style.features().get(i).value() != 0)
+                return false;
         }
         for (int i = start; i < end; i++) {
             char c = text.charAt(i);
-            if (c < ' ' || c > '~') return false;
+            if (c < ' ' || c > '~')
+                return false;
         }
         return true;
     }
@@ -76,14 +82,15 @@ final class GlyphMapper {
 
     /// Resolves the run from a disconnected initial state, including after line wrapping.
     void map(ShapingBuffer b, String text, int start, int end, FontFace face, TableTag script,
-             boolean rtl, boolean vertical, TextOrientation policy) {
+            boolean rtl, boolean vertical, TextOrientation policy) {
         boolean mongolian = MONGOLIAN.equals(script);
         boolean cursive = ShapingPlan.cursive(script);
         pending = -1;
         forced = false;
         int barrier = 0;
         graphemes.reset();
-        if (start < end) graphemes.accept(text.codePointAt(start));
+        if (start < end)
+            graphemes.accept(text.codePointAt(start));
         for (int cluster = start, next; cluster < end; cluster = next) {
             int first = text.codePointAt(cluster);
             next = cluster + Character.charCount(first);
@@ -96,7 +103,8 @@ final class GlyphMapper {
                 default -> UnicodeProperties.verticalOrientation(first);
             };
             GlyphOrientation orientation = vo == VerticalOrientation.R || vo == VerticalOrientation.TR
-                    ? GlyphOrientation.ROTATED_90_CW : GlyphOrientation.HORIZONTAL_0;
+                    ? GlyphOrientation.ROTATED_90_CW
+                    : GlyphOrientation.HORIZONTAL_0;
             int verticalForms = !vertical || vo == VerticalOrientation.R ? 0 : VERT;
             if (HangulShaper.form(first) != 0 || first >= 0xac00 && first <= 0xd7a3) {
                 HangulShaper.map(b, face, text, cluster, next, COMMON | verticalForms | barrier, orientation);
@@ -108,7 +116,8 @@ final class GlyphMapper {
                 if (extended > next) {
                     next = extended;
                     graphemes.reset();
-                    if (next < end) graphemes.accept(text.codePointAt(next));
+                    if (next < end)
+                        graphemes.accept(text.codePointAt(next));
                 }
                 IndicShaper.map(b, face, text, cluster, next, COMMON | verticalForms | barrier, orientation);
                 barrier = text.charAt(next - 1) == 0x200c ? BARRIER : 0;
@@ -118,41 +127,51 @@ final class GlyphMapper {
             for (int p = cluster; p < next;) {
                 int cp = text.codePointAt(p);
                 p += Character.charCount(cp);
-                if (selector(cp)) continue;
+                if (selector(cp))
+                    continue;
                 int mask = COMMON | verticalForms;
-                if (cursive) mask |= joining(b, cp, mongolian);
+                if (cursive)
+                    mask |= joining(b, cp, mongolian);
                 var cls = UnicodeProperties.graphemeBreakClass(cp);
                 if (cp == 0x200c) {
                     barrier = BARRIER;
                     sequence = b.size;
                 }
                 if (mongolian && cp == 0x180e) {
-                    if (face.glyphID(cp) == 0) continue;
+                    if (face.glyphID(cp) == 0)
+                        continue;
                     mask |= MVS;
-                } else if (hidden(cp, cls, cursive)) continue;
-                if (cls == GraphemeBreakClass.EXTEND) mask |= MARK;
+                } else if (hidden(cp, cls, cursive))
+                    continue;
+                if (cls == GraphemeBreakClass.EXTEND)
+                    mask |= MARK;
                 int mapped = rtl ? UnicodeProperties.bidiMirror(cp) : cp;
                 int base = face.glyphID(mapped), id = base;
                 while (p < next && selector(text.codePointAt(p))) {
                     int vs = text.codePointAt(p);
                     int variant = face.glyphID(mapped, vs);
-                    if (variant != 0 && variant != base) id = variant;
-                    else if (mongolian && vs >= 0x180b && vs <= 0x180f) break;
+                    if (variant != 0 && variant != base)
+                        id = variant;
+                    else if (mongolian && vs >= 0x180b && vs <= 0x180f)
+                        break;
                     p += Character.charCount(vs);
                 }
-                if (id == 0 && (cp == 0x200d || cp >= 0x1f3fb && cp <= 0x1f3ff || cp == 0x20e3)) continue;
+                if (id == 0 && (cp == 0x200d || cp >= 0x1f3fb && cp <= 0x1f3ff || cp == 0x20e3))
+                    continue;
                 b.add(id, cluster, next, 1, mask | barrier, orientation);
                 int main = b.size - 1;
                 while (p < next && selector(text.codePointAt(p))) {
                     int vs = text.codePointAt(p);
                     int gid = face.glyphID(vs);
-                    if (gid != 0) b.add(gid, cluster, next, 1, mask | FVS, orientation);
+                    if (gid != 0)
+                        b.add(gid, cluster, next, 1, mask | FVS, orientation);
                     p += Character.charCount(vs);
                 }
                 // All marks in a grapheme share its original UTF-16 interval.
                 int ccc = cp < 0x300 ? 0 : UnicodeProperties.combiningClass(cp);
                 int i = main;
-                if (ccc == 0) sequence = b.size;
+                if (ccc == 0)
+                    sequence = b.size;
                 else {
                     int boundary = (b.featureMasks[sequence] | barrier) & BARRIER;
                     while (i > sequence && b.attachment[i - 1] > ccc) {
@@ -173,10 +192,13 @@ final class GlyphMapper {
 
     /// Keeps a mapped emoji joiner available to a ligature lookup.
     private static boolean hidden(int cp, GraphemeBreakClass cls, boolean cursive) {
-        if (cp == 0x200d) return cursive;
+        if (cp == 0x200d)
+            return cursive;
         // MVS influences joining but some fonts map it to a visible control symbol.
-        if (cp == 0x180e) return true;
-        if (cp == '\t') return false;
+        if (cp == 0x180e)
+            return true;
+        if (cp == '\t')
+            return false;
         return UnicodeProperties.isDefaultIgnorable(cp) || cls == GraphemeBreakClass.CONTROL
                 || cls == GraphemeBreakClass.CR || cls == GraphemeBreakClass.LF;
     }
@@ -195,7 +217,8 @@ final class GlyphMapper {
             return 0;
         }
         JoiningType type = UnicodeProperties.joiningType(cp);
-        if (type == JoiningType.T) return 0;
+        if (type == JoiningType.T)
+            return 0;
         boolean joinsBack = type == JoiningType.D || type == JoiningType.R || type == JoiningType.C;
         boolean connected = joinsBack && (pending >= 0 || forced);
         if (connected && pending >= 0) {
@@ -206,7 +229,8 @@ final class GlyphMapper {
         }
         forced = type == JoiningType.C;
         pending = type == JoiningType.L || type == JoiningType.D ? b.size : -1;
-        if (type == JoiningType.U || type == JoiningType.C) return 0;
+        if (type == JoiningType.U || type == JoiningType.C)
+            return 0;
         return connected ? FINA : ISOL;
     }
 }

@@ -46,7 +46,7 @@ record Win32Dialogs(Win32EventLoop loop) implements FileDialogCapability {
     /// Captures only the validated native owner handle for the STA.
     @Override
     public CompletableFuture<@Unmodifiable List<Path>> showFileDialog(@Nullable WindowSurface owner,
-                                                                     FileDialogRequest request) {
+            FileDialogRequest request) {
         Objects.requireNonNull(request);
         loop.requireOpen();
         long handle = 0;
@@ -62,7 +62,8 @@ record Win32Dialogs(Win32EventLoop loop) implements FileDialogCapability {
         Thread.ofPlatform().daemon().name("PureFX shell dialog").start(() -> {
             try (var arena = Arena.ofConfined()) {
                 check(CoInitializeEx.number(NULL, 6));
-                @Unmodifiable List<Path> paths;
+                @Unmodifiable
+                List<Path> paths;
                 try {
                     paths = show(hwnd, request, arena);
                 } finally {
@@ -91,18 +92,21 @@ record Win32Dialogs(Win32EventLoop loop) implements FileDialogCapability {
     /// Returns selected filesystem items, or an empty list after cancellation.
     private static @Unmodifiable List<Path> show(MemorySegment owner, FileDialogRequest request, Arena arena)
             throws Throwable {
-        if (!SHCreateItemFromParsingName.available()) return Win32ClassicDialogs.show(owner, request, arena);
+        if (!SHCreateItemFromParsingName.available())
+            return Win32ClassicDialogs.show(owner, request, arena);
         boolean save = request.mode() == FileDialogMode.SAVE_FILE;
         var cls = guid(arena, save ? "c0b4e2f3-ba21-4773-8dba-335ec946eb8b" : "dc1c5a9c-e88a-4dde-a5a1-60f82a20aef7");
         var iid = guid(arena, save ? "84bccd23-5fde-4cdb-aea4-af64b83d78ab" : "d57c7288-d4ad-4768-be02-9d969532d960");
         var out = arena.allocate(ADDRESS);
         int result = CoCreateInstance.number(cls, NULL, 1, iid, out);
-        if (result == 0x80040154) return Win32ClassicDialogs.show(owner, request, arena); // REGDB_E_CLASSNOTREG
+        if (result == 0x80040154)
+            return Win32ClassicDialogs.show(owner, request, arena); // REGDB_E_CLASSNOTREG
         check(result);
         var dialog = out.get(ADDRESS, 0);
         try {
             configure(dialog, request, arena);
-            if (SHOW.call(dialog, owner) == 0x800704C7) return List.of();
+            if (SHOW.call(dialog, owner) == 0x800704C7)
+                return List.of();
             if (request.mode() != FileDialogMode.OPEN_MULTIPLE) {
                 GET_RESULT.call(dialog, out);
                 return List.of(path(out.get(ADDRESS, 0), arena));
@@ -131,8 +135,10 @@ record Win32Dialogs(Win32EventLoop loop) implements FileDialogCapability {
         var options = arena.allocate(JAVA_INT);
         GET_OPTIONS.call(dialog, options);
         int flags = options.get(JAVA_INT, 0) | 0x40 | 8; // FOS_FORCEFILESYSTEM | FOS_NOCHANGEDIR
-        if (request.mode() == FileDialogMode.OPEN_MULTIPLE) flags |= 0x200;
-        if (request.mode() == FileDialogMode.SELECT_DIRECTORY) flags |= 0x20;
+        if (request.mode() == FileDialogMode.OPEN_MULTIPLE)
+            flags |= 0x200;
+        if (request.mode() == FileDialogMode.SELECT_DIRECTORY)
+            flags |= 0x20;
         SET_OPTIONS.call(dialog, flags);
         SET_TITLE.call(dialog, arena.allocateFrom(request.title(), UTF_16LE));
         if (request.defaultFileName() != null) {
@@ -141,7 +147,8 @@ record Win32Dialogs(Win32EventLoop loop) implements FileDialogCapability {
         if (request.initialDirectory() != null) {
             var out = arena.allocate(ADDRESS);
             var name = arena.allocateFrom(request.initialDirectory().toAbsolutePath().toString(), UTF_16LE);
-            check(SHCreateItemFromParsingName.number(name, NULL, guid(arena, "43826d1e-e718-42ee-bc55-a1e261c37bfe"), out));
+            check(SHCreateItemFromParsingName.number(name, NULL, guid(arena, "43826d1e-e718-42ee-bc55-a1e261c37bfe"),
+                    out));
             var folder = out.get(ADDRESS, 0);
             try {
                 SET_FOLDER.call(dialog, folder);

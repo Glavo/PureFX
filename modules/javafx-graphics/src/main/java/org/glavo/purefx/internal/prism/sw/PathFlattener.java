@@ -27,12 +27,16 @@ import com.sun.javafx.geom.transform.BaseTransform;
 final class PathFlattener {
     /// Device mapping.
     private double a, b, c, d, e, f;
+
     /// Current point and contour start.
     private double x, y, sx, sy;
+
     /// Maximum deviation in destination units.
     private static final double TOLERANCE = 0.003;
+
     /// Closure policy and contour state.
     private boolean open, drawn;
+
     /// Borrowed destination during traversal.
     private LineBuffer sink;
     private final float[] coords = new float[6];
@@ -53,7 +57,8 @@ final class PathFlattener {
                 case PathIterator.SEG_MOVETO -> moveTo(coords[0], coords[1]);
                 case PathIterator.SEG_LINETO -> lineTo(coords[0], coords[1]);
                 case PathIterator.SEG_QUADTO -> quadTo(coords[0], coords[1], coords[2], coords[3]);
-                case PathIterator.SEG_CUBICTO -> cubicTo(coords[0], coords[1], coords[2], coords[3], coords[4], coords[5]);
+                case PathIterator.SEG_CUBICTO ->
+                    cubicTo(coords[0], coords[1], coords[2], coords[3], coords[4], coords[5]);
                 case PathIterator.SEG_CLOSE -> end();
                 default -> throw new IllegalArgumentException("Unknown path segment");
             }
@@ -99,7 +104,8 @@ final class PathFlattener {
 
     /// Emits a straight edge.
     private void lineTo(float px, float py) {
-        if (!open) start();
+        if (!open)
+            start();
         emit(a * px + b * py + c, d * px + e * py + f);
     }
 
@@ -117,7 +123,8 @@ final class PathFlattener {
 
     /// Samples a quadratic and forwards the exact endpoint.
     private void quadTo(float cx, float cy, float px, float py) {
-        if (!open) start();
+        if (!open)
+            start();
         double x0 = x, y0 = y, x1 = a * cx + b * cy + c, y1 = d * cx + e * cy + f;
         double x2 = a * px + b * py + c, y2 = d * px + e * py + f;
         double qx = x0 - 2 * x1 + x2, qy = y0 - 2 * y1 + y2;
@@ -144,7 +151,8 @@ final class PathFlattener {
 
     /// Samples a cubic using the larger transformed second difference.
     private void cubicTo(float ax, float ay, float bx, float by, float px, float py) {
-        if (!open) start();
+        if (!open)
+            start();
         double x0 = x, y0 = y, x1 = a * ax + b * ay + c, y1 = d * ax + e * ay + f;
         double x2 = a * bx + b * by + c, y2 = d * bx + e * by + f;
         double x3 = a * px + b * py + c, y3 = d * px + e * py + f;
@@ -158,8 +166,8 @@ final class PathFlattener {
             for (int base = 0; base < n; base += 64) {
                 double t = (double) base / n, s = 1 - t;
                 if (base != 0) {
-                    emit(s*s*s*x0 + 3*s*s*t*x1 + 3*s*t*t*x2 + t*t*t*x3,
-                            s*s*s*y0 + 3*s*s*t*y1 + 3*s*t*t*y2 + t*t*t*y3);
+                    emit(s * s * s * x0 + 3 * s * s * t * x1 + 3 * s * t * t * x2 + t * t * t * x3,
+                            s * s * s * y0 + 3 * s * s * t * y1 + 3 * s * t * t * y2 + t * t * t * y3);
                 }
                 double a = 3 * (2 * t + h), b = 3 * t * (t + h) + h * h;
                 double dx = h * (3 * (x1 - x0) + a * qx + b * ux);

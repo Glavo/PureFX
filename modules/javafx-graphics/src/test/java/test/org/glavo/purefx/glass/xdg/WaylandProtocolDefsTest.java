@@ -38,7 +38,8 @@ import static org.junit.jupiter.api.Assertions.*;
 @NotNullByDefault
 final class WaylandProtocolDefsTest {
     /// A pointer frame combines axes and can carry a lift without any distance.
-    @Test void scrollFrames() {
+    @Test
+    void scrollFrames() {
         var frame = new WaylandScrollFrame();
         frame.axis(0, 3);
         frame.source(1);
@@ -72,7 +73,8 @@ final class WaylandProtocolDefsTest {
     }
 
     /// Checks all interfaces and cross-references in LP64 layout.
-    @Test void tables() {
+    @Test
+    void tables() {
         org.junit.jupiter.api.Assumptions.assumeTrue(ADDRESS.byteSize() == 8);
         try (var arena = Arena.ofConfined()) {
             var defs = new WaylandProtocolDefs(arena);
@@ -86,17 +88,19 @@ final class WaylandProtocolDefsTest {
             assertEquals(6, input.get(JAVA_INT, 24));
             assertEquals(2, defs.address("zwp_text_input_manager_v3").get(JAVA_INT, 12));
             var addresses = new HashSet<Long>();
-            for (var name : defs.names()) assertTrue(addresses.add(defs.address(name).address()));
+            for (var name : defs.names())
+                assertTrue(addresses.add(defs.address(name).address()));
             for (var name : defs.names()) {
                 var iface = defs.address(name);
                 assertEquals(40, iface.byteSize());
                 assertEquals(name, string(iface, 0));
                 assertTrue(iface.get(JAVA_INT, 8) > 0);
-                for (int offset : new int[]{16, 32}) {
+                for (int offset : new int[] { 16, 32 }) {
                     int count = iface.get(JAVA_INT, offset == 16 ? 12 : 24);
                     var ptr = iface.get(ADDRESS, offset);
                     assertEquals(count == 0, ptr.address() == 0);
-                    if (count == 0) continue;
+                    if (count == 0)
+                        continue;
                     var table = ptr.reinterpret(count * 24L);
                     for (int i = 0; i < count; i++) {
                         var message = table.asSlice(i * 24L, 24);
@@ -140,7 +144,8 @@ final class WaylandProtocolDefsTest {
     }
 
     /// Constraint flags use the wire bit assignments.
-    @Test void adjustments() {
+    @Test
+    void adjustments() {
         assertEquals(3, XDGPopupPositioner.constraints(PopupFlipRule.NONE));
         assertEquals(7, XDGPopupPositioner.constraints(PopupFlipRule.FLIP_HORIZONTAL));
         assertEquals(11, XDGPopupPositioner.constraints(PopupFlipRule.FLIP_VERTICAL));

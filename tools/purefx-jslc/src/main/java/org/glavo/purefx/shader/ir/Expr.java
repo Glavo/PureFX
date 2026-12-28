@@ -35,7 +35,8 @@ public sealed interface Expr {
     @NotNullByDefault
     record BoolLit(boolean value) implements Expr {
         /// Result shape.
-        @Override public ShaderType type() {
+        @Override
+        public ShaderType type() {
             return ShaderType.BOOL;
         }
     }
@@ -44,7 +45,8 @@ public sealed interface Expr {
     @NotNullByDefault
     record IntLit(int value) implements Expr {
         /// Result shape.
-        @Override public ShaderType type() {
+        @Override
+        public ShaderType type() {
             return ShaderType.INT;
         }
     }
@@ -53,7 +55,8 @@ public sealed interface Expr {
     @NotNullByDefault
     record UintLit(int value) implements Expr {
         /// Result shape.
-        @Override public ShaderType type() {
+        @Override
+        public ShaderType type() {
             return ShaderType.UINT;
         }
     }
@@ -62,7 +65,8 @@ public sealed interface Expr {
     @NotNullByDefault
     record FloatLit(float value) implements Expr {
         /// Result shape.
-        @Override public ShaderType type() {
+        @Override
+        public ShaderType type() {
             return ShaderType.FLOAT;
         }
     }
@@ -75,7 +79,8 @@ public sealed interface Expr {
     @NotNullByDefault
     record StageInputRef(StageInput input) implements Expr {
         /// Result shape.
-        @Override public ShaderType type() {
+        @Override
+        public ShaderType type() {
             return input.type();
         }
     }
@@ -84,14 +89,18 @@ public sealed interface Expr {
     @NotNullByDefault
     record UniformFieldRef(UniformBlock block, UniformField field) implements Expr {
         /// Result shape.
-        @Override public ShaderType type() {
+        @Override
+        public ShaderType type() {
             return field.type();
         }
     }
 
     /// Indexed access to a std140 float4 array.
     record ArrayElement(UniformFieldRef array, Expr index) implements Expr {
-        @Override public ShaderType type() { return array.type(); }
+        @Override
+        public ShaderType type() {
+            return array.type();
+        }
     }
 
     /// Assembles lanes in order.
@@ -107,7 +116,8 @@ public sealed interface Expr {
     @NotNullByDefault
     record Swizzle(Expr value, String mask) implements Expr {
         /// Result shape.
-        @Override public ShaderType type() {
+        @Override
+        public ShaderType type() {
             return ShaderType.vector(value.type().componentType(), mask.length());
         }
     }
@@ -124,7 +134,8 @@ public sealed interface Expr {
     @NotNullByDefault
     record Unary(UnaryOp op, Expr value) implements Expr {
         /// Result shape.
-        @Override public ShaderType type() {
+        @Override
+        public ShaderType type() {
             return value.type();
         }
     }
@@ -133,7 +144,8 @@ public sealed interface Expr {
     @NotNullByDefault
     record Binary(BinaryOp op, Expr left, Expr right) implements Expr {
         /// Result shape.
-        @Override public ShaderType type() {
+        @Override
+        public ShaderType type() {
             return switch (op) {
                 case EQ, NE, LT, LE, GT, GE -> ShaderType.vector(ShaderType.BOOL,
                         Math.max(left.type().componentCount(), right.type().componentCount()));
@@ -146,7 +158,8 @@ public sealed interface Expr {
     @NotNullByDefault
     record Select(Expr condition, Expr whenTrue, Expr whenFalse) implements Expr {
         /// Result shape.
-        @Override public ShaderType type() {
+        @Override
+        public ShaderType type() {
             return whenTrue.type();
         }
     }
@@ -158,8 +171,10 @@ public sealed interface Expr {
         public IntrinsicCall {
             args = List.copyOf(args);
         }
+
         /// Result shape.
-        @Override public ShaderType type() {
+        @Override
+        public ShaderType type() {
             return switch (op) {
                 case DOT, LENGTH -> ShaderType.FLOAT;
                 case ALL, ANY -> ShaderType.BOOL;
@@ -173,7 +188,8 @@ public sealed interface Expr {
     @NotNullByDefault
     record TexLoad(TextureBinding texture, Expr coord) implements Expr {
         /// Result shape.
-        @Override public ShaderType type() {
+        @Override
+        public ShaderType type() {
             return ShaderType.vector(texture.componentType(), 4);
         }
     }
@@ -182,7 +198,8 @@ public sealed interface Expr {
     @NotNullByDefault
     record TexDimensions(TextureBinding texture) implements Expr {
         /// Result shape.
-        @Override public ShaderType type() {
+        @Override
+        public ShaderType type() {
             return ShaderType.UVEC2;
         }
     }
@@ -191,7 +208,8 @@ public sealed interface Expr {
     @NotNullByDefault
     record TexSampleLOD(TextureBinding texture, SamplerBinding sampler, Expr uv, Expr lod) implements Expr {
         /// Result shape.
-        @Override public ShaderType type() {
+        @Override
+        public ShaderType type() {
             return ShaderType.vector(texture.componentType(), 4);
         }
     }

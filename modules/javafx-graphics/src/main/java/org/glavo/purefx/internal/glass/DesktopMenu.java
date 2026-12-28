@@ -50,24 +50,33 @@ final class DesktopMenu implements MenuBarDelegate, MenuDelegate, MenuItemDelega
     private MenuItem.Callback callback;
     private TrayIconImage icon;
 
-    DesktopMenu() { this(null); }
-    DesktopMenu(Menu menu) { this.menu = menu; }
+    DesktopMenu() {
+        this(null);
+    }
 
-    @Override public boolean createMenuBar() {
+    DesktopMenu(Menu menu) {
+        this.menu = menu;
+    }
+
+    @Override
+    public boolean createMenuBar() {
         var host = DesktopApplication.current().host();
-        if (host != null) service = host.queryCapability(AppMenuCapability.class);
+        if (host != null)
+            service = host.queryCapability(AppMenuCapability.class);
         enabled = true;
         return true;
     }
 
-    @Override public boolean createMenu(String title, boolean enabled) {
+    @Override
+    public boolean createMenu(String title, boolean enabled) {
         this.title = title == null ? "" : title;
         this.enabled = enabled;
         return true;
     }
 
-    @Override public boolean createMenuItem(String title, MenuItem.Callback callback, int key, int modifiers,
-                                            Pixels pixels, boolean enabled, boolean checked) {
+    @Override
+    public boolean createMenuItem(String title, MenuItem.Callback callback, int key, int modifiers,
+            Pixels pixels, boolean enabled, boolean checked) {
         createMenu(title, enabled);
         this.callback = callback;
         this.checked = checked;
@@ -75,34 +84,42 @@ final class DesktopMenu implements MenuBarDelegate, MenuDelegate, MenuItemDelega
         return setPixels(pixels);
     }
 
-    @Override public boolean setTitle(String value) {
+    @Override
+    public boolean setTitle(String value) {
         title = value == null ? "" : value;
         return changed();
     }
 
-    @Override public boolean setEnabled(boolean value) {
-        if (enabled == value) return true;
+    @Override
+    public boolean setEnabled(boolean value) {
+        if (enabled == value)
+            return true;
         enabled = value;
         return changed();
     }
 
-    @Override public boolean setChecked(boolean value) {
+    @Override
+    public boolean setChecked(boolean value) {
         checked = value;
         return changed();
     }
 
-    @Override public boolean setCallback(MenuItem.Callback value) {
+    @Override
+    public boolean setCallback(MenuItem.Callback value) {
         callback = value;
         return true;
     }
 
-    @Override public boolean setPixels(Pixels pixels) {
-        icon = pixels == null ? null : new TrayIconImage(pixels.getWidth(), pixels.getHeight(),
-                DesktopClipboard.straightPixels(pixels, true));
+    @Override
+    public boolean setPixels(Pixels pixels) {
+        icon = pixels == null ? null
+                : new TrayIconImage(pixels.getWidth(), pixels.getHeight(),
+                        DesktopClipboard.straightPixels(pixels, true));
         return changed();
     }
 
-    @Override public boolean setShortcut(int key, int modifiers) {
+    @Override
+    public boolean setShortcut(int key, int modifiers) {
         String name = switch (key) {
             case VK_ENTER -> "Enter";
             case VK_ESCAPE -> "Escape";
@@ -117,8 +134,10 @@ final class DesktopMenu implements MenuBarDelegate, MenuDelegate, MenuItemDelega
             case VK_PLUS -> "Plus";
             default -> {
                 if ((modifiers & MODIFIER_FUNCTION) != 0) {
-                    if (key >= VK_F1 && key <= VK_F12) yield "F" + (key - VK_F1 + 1);
-                    if (key >= VK_F13 && key <= VK_F24) yield "F" + (key - VK_F13 + 13);
+                    if (key >= VK_F1 && key <= VK_F12)
+                        yield "F" + (key - VK_F1 + 1);
+                    if (key >= VK_F13 && key <= VK_F24)
+                        yield "F" + (key - VK_F13 + 13);
                 }
                 yield key > 0 && Character.isValidCodePoint(key) ? Character.toString(key) : "";
             }
@@ -130,31 +149,57 @@ final class DesktopMenu implements MenuBarDelegate, MenuDelegate, MenuItemDelega
         return changed();
     }
 
-    @Override public boolean insert(MenuDelegate child, int pos) { return add((DesktopMenu) child, pos); }
-    @Override public boolean insert(MenuItemDelegate child, int pos) { return add((DesktopMenu) child, pos); }
-    @Override public boolean remove(MenuDelegate child, int pos) { return detach((DesktopMenu) child, pos); }
-    @Override public boolean remove(MenuItemDelegate child, int pos) { return detach((DesktopMenu) child, pos); }
-    @Override public long getNativeMenu() { return 0; }
+    @Override
+    public boolean insert(MenuDelegate child, int pos) {
+        return add((DesktopMenu) child, pos);
+    }
+
+    @Override
+    public boolean insert(MenuItemDelegate child, int pos) {
+        return add((DesktopMenu) child, pos);
+    }
+
+    @Override
+    public boolean remove(MenuDelegate child, int pos) {
+        return detach((DesktopMenu) child, pos);
+    }
+
+    @Override
+    public boolean remove(MenuItemDelegate child, int pos) {
+        return detach((DesktopMenu) child, pos);
+    }
+
+    @Override
+    public long getNativeMenu() {
+        return 0;
+    }
 
     private boolean add(DesktopMenu child, int pos) {
         if (child != null) {
-            if (child.parent != null) return false;
-            for (DesktopMenu p = this; p != null; p = p.parent) if (p == child) return false;
+            if (child.parent != null)
+                return false;
+            for (DesktopMenu p = this; p != null; p = p.parent)
+                if (p == child)
+                    return false;
         }
         children.add(pos, child);
-        if (child != null) child.parent = this;
+        if (child != null)
+            child.parent = this;
         return changed();
     }
 
     private boolean detach(DesktopMenu child, int pos) {
-        if (children.get(pos) != child) return false;
+        if (children.get(pos) != child)
+            return false;
         children.remove(pos);
-        if (child != null) child.parent = null;
+        if (child != null)
+            child.parent = null;
         return changed();
     }
 
     private boolean changed() {
-        if (parent != null) return parent.changed();
+        if (parent != null)
+            return parent.changed();
         if (service != null && !queued) {
             queued = true;
             DesktopApplication.current().host().eventLoop().post(this::update);
@@ -165,15 +210,17 @@ final class DesktopMenu implements MenuBarDelegate, MenuDelegate, MenuItemDelega
     private void update() {
         queued = false;
         // Glass preserves the host's application menu at index zero.
-        if (children.size() < 2) service.clearApplicationMenu();
-        else service.setApplicationMenu(children.stream().skip(1).map(DesktopMenu::snapshot).toList());
+        if (children.size() < 2)
+            service.clearApplicationMenu();
+        else
+            service.setApplicationMenu(children.stream().skip(1).map(DesktopMenu::snapshot).toList());
     }
 
     private AppMenu snapshot() {
         var entries = new ArrayList<AppMenuItem>();
         for (var child : children) {
-            entries.add(child == null ? AppMenuItem.SEPARATOR :
-                    new AppMenuItem(child.title, child.shortcut, child.enabled, child.checked, false,
+            entries.add(child == null ? AppMenuItem.SEPARATOR
+                    : new AppMenuItem(child.title, child.shortcut, child.enabled, child.checked, false,
                             child.menu == null ? null : child.snapshot(), child.icon, child::trigger));
         }
         return new AppMenu(title, enabled, entries, this::opening, this::closed);
@@ -181,18 +228,23 @@ final class DesktopMenu implements MenuBarDelegate, MenuDelegate, MenuItemDelega
 
     private void trigger() {
         DesktopMenu node = this;
-        while (node.enabled && node.parent != null) node = node.parent;
-        if (node.service != null && callback != null) callback.action();
+        while (node.enabled && node.parent != null)
+            node = node.parent;
+        if (node.service != null && callback != null)
+            callback.action();
     }
 
     private void opening() {
         for (var item : new ArrayList<>(children)) {
-            if (item != null && item.callback != null) item.callback.validate();
+            if (item != null && item.callback != null)
+                item.callback.validate();
         }
-        if (menu.getEventHandler() != null) menu.getEventHandler().handleMenuOpening(menu, System.nanoTime());
+        if (menu.getEventHandler() != null)
+            menu.getEventHandler().handleMenuOpening(menu, System.nanoTime());
     }
 
     private void closed() {
-        if (menu.getEventHandler() != null) menu.getEventHandler().handleMenuClosed(menu, System.nanoTime());
+        if (menu.getEventHandler() != null)
+            menu.getEventHandler().handleMenuClosed(menu, System.nanoTime());
     }
 }

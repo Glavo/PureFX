@@ -26,8 +26,7 @@ import org.jetbrains.annotations.NotNullByDefault;
 @NotNullByDefault
 final class UCDData {
     /// Gzip-compressed, big-endian property blocks and script tags.
-    static final String PACKED =
-            "H4sIAAAAAAAA/+2dCWAcVf3H32u4AjQcCraCEIJYs2gFbwWUyFEjEqyINlzptglJyLE1B1AUpRQo4S43gqLihSjeijeKVxRRvCse"
+    static final String PACKED = "H4sIAAAAAAAA/+2dCWAcVf3H32u4AjQcCraCEIJYs2gFbwWUyFEjEqyINlzptglJyLE1B1AUpRQo4S43gqLihSjeijeKVxRRvCse"
             + "bROUqtT7/Cv8Z2e+Mzv7Zt7Om5k3x+7+Zgifvjfv+F3vvZnZmd1TjjmWsw8de/yrXzdanBofnBgYWb12YrQ4MTY+NLBqojhRXDW5"
             + "dmL11FCx2D9wTnHVwPjg4PTE9OD02ROlibXFqeLY6NTA6PTIeL/xr7Vjk8PjQ0bZ4dFiqX1qeNXU2Nqx5w4OlCaGiuODA1NDw6uH"
             + "BiZWF8cnS4PFsYnp8YmRobGJsdL44EhxvLiqtKZklBteO9zePjxVHB0sTQ31T05MTQ2ODhr5pVXTQ/1TxcFVo8Njq4zDA6PD46um"

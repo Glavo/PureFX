@@ -79,8 +79,10 @@ public final class PureAudioEqualizer implements AudioEqualizer {
         }
         for (int i = 0; i < frameCount * channels; i++) {
             float v = interleaved[i];
-            if (v > 1.0f) interleaved[i] = 1.0f;
-            else if (v < -1.0f) interleaved[i] = -1.0f;
+            if (v > 1.0f)
+                interleaved[i] = 1.0f;
+            else if (v < -1.0f)
+                interleaved[i] = -1.0f;
         }
     }
 

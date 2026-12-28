@@ -47,7 +47,7 @@ final class State {
     final int[] blockLength = new int[3];
     final int[] numBlockTypes = new int[3];
     final int[] blockTypeRb = new int[6];
-    final int[] distRb = {16, 15, 11, 4};
+    final int[] distRb = { 16, 15, 11, 4 };
     int distRbIdx;
     byte[] contextModes = new byte[0];
     byte[] contextMap = new byte[0];
@@ -65,7 +65,8 @@ final class State {
     State(byte[] input) {
         br = new BitReader(input);
         int bits = decodeWindowBits(br);
-        if (bits == 9) throw new BrotliRuntimeException("Reserved window size");
+        if (bits == 9)
+            throw new BrotliRuntimeException("Reserved window size");
         maxBackwardDistance = (1 << bits) - 16;
     }
 

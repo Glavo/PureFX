@@ -28,6 +28,7 @@ import org.jetbrains.annotations.NotNullByDefault;
 public record IMECompositionClause(int startUTF16, int endUTF16, boolean targetClause) {
     /// Rejects reversed ranges.
     public IMECompositionClause {
-        if (startUTF16 < 0 || endUTF16 < startUTF16) throw new IllegalArgumentException("Clause range");
+        if (startUTF16 < 0 || endUTF16 < startUTF16)
+            throw new IllegalArgumentException("Clause range");
     }
 }

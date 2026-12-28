@@ -53,8 +53,8 @@ import static com.sun.javafx.scene.text.TextLayout.*;
 public final class PureGlyphLayout extends GlyphLayout {
     private static final int DEFAULT_SCRIPT = TableTag.of("DFLT").value();
     private static final String[] FEATURES = {
-            "kern", "clig", "dlig", "hlig", "liga", "rlig", "smcp", "frac", "afrc", "zero", "swsh",
-            "cswh", "salt", "nalt", "ruby", "ss01", "ss02", "ss03", "ss04", "ss05", "ss06", "ss07"
+        "kern", "clig", "dlig", "hlig", "liga", "rlig", "smcp", "frac", "afrc", "zero", "swsh",
+        "cswh", "salt", "nalt", "ruby", "ss01", "ss02", "ss03", "ss04", "ss05", "ss06", "ss07"
     };
 
     private final RunShaper shaper = new RunShaper();
@@ -75,13 +75,16 @@ public final class PureGlyphLayout extends GlyphLayout {
             case Bidi.DIRECTION_LEFT_TO_RIGHT -> TextDirection.LTR;
             case Bidi.DIRECTION_RIGHT_TO_LEFT -> TextDirection.RTL;
             case Bidi.DIRECTION_DEFAULT_RIGHT_TO_LEFT ->
-                    new Bidi(text, Bidi.DIRECTION_DEFAULT_RIGHT_TO_LEFT).baseIsLeftToRight()
-                            ? TextDirection.LTR : TextDirection.RTL;
+                new Bidi(text, Bidi.DIRECTION_DEFAULT_RIGHT_TO_LEFT).baseIsLeftToRight()
+                        ? TextDirection.LTR
+                        : TextDirection.RTL;
             default -> TextDirection.AUTO;
         };
         var bidi = BidiResolver.resolve(text, direction);
-        if (!bidi.isPureLTR()) flags |= FLAGS_HAS_BIDI;
-        if (bidi.resolvedBaseDirection() == TextDirection.RTL) flags |= FLAGS_RTL_BASE;
+        if (!bidi.isPureLTR())
+            flags |= FLAGS_HAS_BIDI;
+        if (bidi.resolvedBaseDirection() == TextDirection.RTL)
+            flags |= FLAGS_RTL_BASE;
 
         TextSpan[] spans = layout.getTextSpans();
         TextSpan span = null;
@@ -90,7 +93,8 @@ public final class PureGlyphLayout extends GlyphLayout {
             int start = end;
             span = spans == null ? null : spans[i];
             end += span == null ? text.length() : span.getText().length();
-            if (end == start) continue;
+            if (end == start)
+                continue;
             PGFont font = span == null ? layout.getFont() : (PGFont) span.getFont();
             if (font == null) {
                 flags |= FLAGS_HAS_EMBEDDED;
@@ -109,10 +113,12 @@ public final class PureGlyphLayout extends GlyphLayout {
                 int next = Math.min(end, GraphemeBreaker.nextBoundary(text, p));
                 byte currentLevel = bidi.levelAt(p);
                 boolean delimiter = cp == '\r' || cp == '\n' || cp == '\t';
-                if (Character.isIdeographic(cp)) flags |= FLAGS_HAS_CJK;
+                if (Character.isIdeographic(cp))
+                    flags |= FLAGS_HAS_CJK;
                 int tag = UnicodeProperties.openTypeScriptTag(cp).value();
                 // Prism chooses a color renderer based on the first glyph in the run.
-                boolean emoji = UnicodeProperties.isEmojiPresentation(cp) || UnicodeProperties.isExtendedPictographic(cp)
+                boolean emoji = UnicodeProperties.isEmojiPresentation(cp)
+                        || UnicodeProperties.isExtendedPictographic(cp)
                         || (next > p + 1 && text.charAt(next - 1) == 0x20e3);
                 boolean shape = !delimiter && (shapeFont || emoji || (currentLevel & 1) != 0
                         || ScriptMapper.isComplexCharCode(cp) || next - p > Character.charCount(cp));
@@ -127,7 +133,8 @@ public final class PureGlyphLayout extends GlyphLayout {
                 }
                 slot = currentSlot;
                 level = currentLevel;
-                if (tag != DEFAULT_SCRIPT) script = tag;
+                if (tag != DEFAULT_SCRIPT)
+                    script = tag;
                 if (shape) {
                     complex = true;
                     flags |= FLAGS_HAS_COMPLEX;
@@ -171,7 +178,8 @@ public final class PureGlyphLayout extends GlyphLayout {
         }
 
         int slot(String text, int start, int end, boolean rtl) {
-            if (!(resource instanceof CompositeFontResource composite)) return 0;
+            if (!(resource instanceof CompositeFontResource composite))
+                return 0;
             int cp = text.codePointAt(start);
             if (start + Character.charCount(cp) == end && !UnicodeProperties.isEmojiPresentation(cp)) {
                 return resource.getGlyphMapper().charToGlyph(rtl ? UnicodeProperties.bidiMirror(cp) : cp) >>> 24;

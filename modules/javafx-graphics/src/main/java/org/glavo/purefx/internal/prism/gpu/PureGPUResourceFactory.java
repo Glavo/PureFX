@@ -42,53 +42,78 @@ public final class PureGPUResourceFactory extends BaseShaderFactory {
         context = new PureGPUContext(screen, this, device);
     }
 
-    @Override public TextureResourcePool<?> getTextureResourcePool() { return pool; }
-    @Override public int getRTTWidth(int width, WrapMode wrap) { return width; }
-    @Override public int getRTTHeight(int height, WrapMode wrap) { return height; }
-    @Override public boolean isCompatibleTexture(Texture texture) {
+    @Override
+    public TextureResourcePool<?> getTextureResourcePool() {
+        return pool;
+    }
+
+    @Override
+    public int getRTTWidth(int width, WrapMode wrap) {
+        return width;
+    }
+
+    @Override
+    public int getRTTHeight(int height, WrapMode wrap) {
+        return height;
+    }
+
+    @Override
+    public boolean isCompatibleTexture(Texture texture) {
         return texture instanceof GPUTexture t && t.context == context;
     }
-    @Override public int getMaximumTextureSize() {
+
+    @Override
+    public int getMaximumTextureSize() {
         // Report usable content dimensions even for padded CLAMP_TO_ZERO render targets.
         return Math.min(device.info().maxTextureSize() - 2, PrismSettings.maxTextureSize);
     }
-    @Override public boolean isFormatSupported(PixelFormat format) {
+
+    @Override
+    public boolean isFormatSupported(PixelFormat format) {
         return format != PixelFormat.MULTI_YCbCr_420 && format != PixelFormat.BYTE_APPLE_422;
     }
 
-    @Override public Texture createTexture(PixelFormat format, Usage usage, WrapMode wrap, int w, int h) {
+    @Override
+    public Texture createTexture(PixelFormat format, Usage usage, WrapMode wrap, int w, int h) {
         return createTexture(format, usage, wrap, w, h, false);
     }
 
-    @Override public Texture createTexture(PixelFormat format, Usage usage, WrapMode wrap, int w, int h, boolean mipmap) {
+    @Override
+    public Texture createTexture(PixelFormat format, Usage usage, WrapMode wrap, int w, int h, boolean mipmap) {
         return allocate(format, wrap, w, h, mipmap, false, 1);
     }
 
-    @Override public Texture createTexture(MediaFrame frame) {
+    @Override
+    public Texture createTexture(MediaFrame frame) {
         PixelFormat format = frame.getPixelFormat() == PixelFormat.BYTE_BGRA_PRE
-                ? PixelFormat.BYTE_BGRA_PRE : PixelFormat.INT_ARGB_PRE;
+                ? PixelFormat.BYTE_BGRA_PRE
+                : PixelFormat.INT_ARGB_PRE;
         return createTexture(format, Usage.DYNAMIC, WrapMode.CLAMP_TO_EDGE,
                 frame.getWidth(), frame.getHeight());
     }
 
-    @Override public RTTexture createRTTexture(int width, int height, WrapMode wrap) {
+    @Override
+    public RTTexture createRTTexture(int width, int height, WrapMode wrap) {
         return createRTTexture(width, height, wrap, false);
     }
 
-    @Override public RTTexture createRTTexture(int width, int height, WrapMode wrap, boolean msaa) {
+    @Override
+    public RTTexture createRTTexture(int width, int height, WrapMode wrap, boolean msaa) {
         int samples = msaa ? Math.clamp(device.info().maxSamples(), 1, 4) : 1;
         return (RTTexture) allocate(PixelFormat.BYTE_BGRA_PRE, wrap, width, height, false, true, samples);
     }
 
     private GPUTexture allocate(PixelFormat format, WrapMode wrap, int w, int h, boolean mipmap,
-                                boolean target, int samples) {
+            boolean target, int samples) {
         int border = wrap == WrapMode.CLAMP_TO_ZERO ? 1 : 0;
         int limit = getMaximumTextureSize();
-        if (checkDisposed() || !isFormatSupported(format) || w <= 0 || h <= 0 || w > limit || h > limit) return null;
+        if (checkDisposed() || !isFormatSupported(format) || w <= 0 || h <= 0 || w > limit || h > limit)
+            return null;
         int pw = w + border * 2, ph = h + border * 2;
         long bytes = target ? pool.estimateRTTextureSize(pw, ph, true) * samples
                 + (samples > 1 ? 4L * pw * ph : 0) : pool.estimateTextureSize(pw, ph, format);
-        if (!pool.prepareForAllocation(bytes)) return null;
+        if (!pool.prepareForAllocation(bytes))
+            return null;
         var type = switch (format) {
             case FLOAT_XYZW -> PureGPUTexture.Format.RGBA32F;
             case BYTE_ALPHA -> PureGPUTexture.Format.R8;
@@ -110,25 +135,42 @@ public final class PureGPUResourceFactory extends BaseShaderFactory {
         device.encoder().sync();
     }
 
-    @Override public Presentable createPresentable(PresentableState state) {
-        if (checkDisposed() || state.getNativeSurface() == null) return null;
+    @Override
+    public Presentable createPresentable(PresentableState state) {
+        if (checkDisposed() || state.getNativeSurface() == null)
+            return null;
         return new GPUPresentable(this, context, state);
     }
 
-    @Override public Shader createStockShader(String name) {
+    @Override
+    public Shader createStockShader(String name) {
         if (name.startsWith("LinearConvolve")) {
             int separator = name.lastIndexOf('_');
-            if (separator > 0) name = name.substring(0, separator);
+            if (separator > 0)
+                name = name.substring(0, separator);
         }
         return new GPUShader(context, PureShaderCatalog.get(name));
     }
 
-    @Override public PhongMaterial createPhongMaterial() { return new GPUPhongMaterial(this); }
-    @Override public MeshView createMeshView(Mesh mesh) { return new GPUMeshView(context, (GPUMesh) mesh); }
-    @Override public Mesh createMesh() { return new GPUMesh(device); }
+    @Override
+    public PhongMaterial createPhongMaterial() {
+        return new GPUPhongMaterial(this);
+    }
 
-    @Override public void dispose() {
-        if (isDisposed()) return;
+    @Override
+    public MeshView createMeshView(Mesh mesh) {
+        return new GPUMeshView(context, (GPUMesh) mesh);
+    }
+
+    @Override
+    public Mesh createMesh() {
+        return new GPUMesh(device);
+    }
+
+    @Override
+    public void dispose() {
+        if (isDisposed())
+            return;
         context.dispose();
         super.dispose();
     }

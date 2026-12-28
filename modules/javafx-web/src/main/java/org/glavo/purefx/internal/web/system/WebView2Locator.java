@@ -33,15 +33,18 @@ import static org.glavo.purefx.internal.web.system.WebViewSystemMetadata.*;
 public final class WebView2Locator {
     /// Edge Update registration for the shared browser runtime.
     private static final String KEY = "Microsoft\\EdgeUpdate\\Clients\\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}";
+
     /// No instances.
     private WebView2Locator() {}
 
     /// Supports both versioned and direct application roots.
     public static Path resolve(Path root, String version, String arch) {
-        if (!List.of("x64", "arm64").contains(arch) || !version.matches("[0-9]+(\\.[0-9]+)*")) return null;
+        if (!List.of("x64", "arm64").contains(arch) || !version.matches("[0-9]+(\\.[0-9]+)*"))
+            return null;
         for (var dir : List.of(root.resolve(version), root)) {
             var dll = dir.resolve("EBWebView").resolve(arch).resolve("EmbeddedBrowserWebView.dll");
-            if (Files.isRegularFile(dll)) return dll.toAbsolutePath();
+            if (Files.isRegularFile(dll))
+                return dll.toAbsolutePath();
         }
         return null;
     }
@@ -54,12 +57,14 @@ public final class WebView2Locator {
         int result = (int) call("ipppppp", query, key, arena.allocateFrom(name, UTF_16LE), NULL, type, out, size);
         int length = size.get(JAVA_INT, 0);
         return result == 0 && type.get(JAVA_INT, 0) == 1 && length > 0 && length <= 65_536 && length % 2 == 0
-                ? out.getString(0, UTF_16LE) : "";
+                ? out.getString(0, UTF_16LE)
+                : "";
     }
 
     /// Check the Edge Update registry and standard Evergreen installation roots.
     public static Path locateRuntime() {
-        if (!System.getProperty("os.name").startsWith("Windows") || ADDRESS.byteSize() != 8) return null;
+        if (!System.getProperty("os.name").startsWith("Windows") || ADDRESS.byteSize() != 8)
+            return null;
         String arch = System.getProperty("os.arch").equals("aarch64") ? "arm64" : "x64";
         String root = System.getenv("SystemRoot");
         var system = Path.of(root == null || root.isBlank() ? "C:\\Windows" : root, "System32");
@@ -71,16 +76,19 @@ public final class WebView2Locator {
             var query = symbol(registry, "RegQueryValueExW");
             var close = symbol(registry, "RegCloseKey");
             var out = arena.allocate(ADDRESS);
-            for (int hive : new int[]{0x80000002, 0x80000001}) {
+            for (int hive : new int[] { 0x80000002, 0x80000001 }) {
                 String name = (hive == 0x80000002 ? "SOFTWARE\\WOW6432Node\\" : "Software\\") + KEY;
                 if ((int) call("ippiip", open, MemorySegment.ofAddress(hive), arena.allocateFrom(name, UTF_16LE),
-                        0, 1, out) != 0) continue;
+                        0, 1, out) != 0)
+                    continue;
                 var key = out.get(ADDRESS, 0);
                 try {
                     String location = read(query, key, "location", arena);
-                    if (location.isBlank()) continue;
+                    if (location.isBlank())
+                        continue;
                     var dll = resolve(Path.of(location), read(query, key, "pv", arena), arch);
-                    if (dll != null) return dll;
+                    if (dll != null)
+                        return dll;
                 } finally {
                     call("ip", close, key);
                 }
@@ -90,18 +98,23 @@ public final class WebView2Locator {
         }
         for (String variable : List.of("ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA")) {
             String folder = System.getenv(variable);
-            if (folder == null || folder.isBlank()) continue;
+            if (folder == null || folder.isBlank())
+                continue;
             var dir = Path.of(folder, "Microsoft", "EdgeWebView", "Application");
-            if (!Files.isDirectory(dir)) continue;
+            if (!Files.isDirectory(dir))
+                continue;
             try (var entries = Files.list(dir)) {
                 var runtime = entries.filter(Files::isDirectory)
                         .filter(path -> path.getFileName().toString().matches("[0-9]+(\\.[0-9]+)*"))
-                        .sorted(java.util.Comparator.comparing((Path path) ->
-                                Runtime.Version.parse(path.getFileName().toString())).reversed())
+                        .sorted(java.util.Comparator
+                                .comparing((Path path) -> Runtime.Version.parse(path.getFileName().toString()))
+                                .reversed())
                         .map(path -> resolve(dir, path.getFileName().toString(), arch))
                         .filter(java.util.Objects::nonNull).findFirst();
-                if (runtime.isPresent()) return runtime.get();
-            } catch (java.io.IOException | IllegalArgumentException ignored) {}
+                if (runtime.isPresent())
+                    return runtime.get();
+            } catch (java.io.IOException | IllegalArgumentException ignored) {
+            }
         }
         return null;
     }

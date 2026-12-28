@@ -45,7 +45,8 @@ public final class JSLToIRLowerer {
             0, "SV_Target", 0, false, false);
 
     private JSLToIRLowerer() {
-        for (var input : VARYINGS) globals.put(input.name(), new StageInputRef(input));
+        for (var input : VARYINGS)
+            globals.put(input.name(), new StageInputRef(input));
         globals.put("pixcoord", new Swizzle(new StageInputRef(PIXEL), "xy"));
     }
 
@@ -61,7 +62,8 @@ public final class JSLToIRLowerer {
         var builder = ShaderModule.builder(name);
         var fields = new ArrayList<UniformField>();
         for (var decl : program.getDecls()) {
-            if (!(decl instanceof VarDecl d)) continue;
+            if (!(decl instanceof VarDecl d))
+                continue;
             Variable v = d.getVariable();
             if (v.getQualifier() == Qualifier.CONST) {
                 globals.put(v.getName(), expr(d.getInit()));
@@ -79,10 +81,12 @@ public final class JSLToIRLowerer {
         if (!fields.isEmpty()) {
             var block = new UniformBlock("FragmentParams", 0, 1, 1, fields);
             builder.uniform(block);
-            for (var field : fields) globals.put(field.name(), new UniformFieldRef(block, field));
+            for (var field : fields)
+                globals.put(field.name(), new UniformFieldRef(block, field));
         }
         for (var decl : program.getDecls()) {
-            if (decl instanceof FuncDef def) builder.function(function(def));
+            if (decl instanceof FuncDef def)
+                builder.function(function(def));
         }
         return builder.build();
     }
@@ -117,7 +121,8 @@ public final class JSLToIRLowerer {
 
     private List<Stmt> branch(com.sun.scenario.effect.compiler.tree.Stmt stmt) {
         var body = new ArrayList<Stmt>();
-        if (stmt != null) append(stmt, body);
+        if (stmt != null)
+            append(stmt, body);
         return body;
     }
 
@@ -132,7 +137,8 @@ public final class JSLToIRLowerer {
                 }
             }
             case ExprStmt e -> out.add(assign((BinaryExpr) e.getExpr()));
-            case SelectStmt s -> out.add(new Stmt.If(expr(s.getIfExpr()), branch(s.getThenStmt()), branch(s.getElseStmt())));
+            case SelectStmt s ->
+                out.add(new Stmt.If(expr(s.getIfExpr()), branch(s.getThenStmt()), branch(s.getElseStmt())));
             case ForStmt loop -> {
                 // JSL annotates bounded convolution loops with the maximum number of taps.
                 var init = (BinaryExpr) ((ExprStmt) loop.getInit()).getExpr();
@@ -194,8 +200,10 @@ public final class JSLToIRLowerer {
                 case Float f -> new FloatLit(f);
                 default -> throw new IllegalArgumentException("Unsupported JSL literal: " + literal.getValue());
             };
-            case VectorCtorExpr ctor -> new Construct(type(ctor.getType()), ctor.getParams().stream().map(this::expr).toList());
-            case ArrayAccessExpr item -> new ArrayElement((UniformFieldRef) expr(item.getExpr()), expr(item.getIndex()));
+            case VectorCtorExpr ctor ->
+                new Construct(type(ctor.getType()), ctor.getParams().stream().map(this::expr).toList());
+            case ArrayAccessExpr item ->
+                new ArrayElement((UniformFieldRef) expr(item.getExpr()), expr(item.getIndex()));
             case FieldSelectExpr select -> new Swizzle(expr(select.getExpr()), select.getFields());
             case ParenExpr p -> expr(p.getExpr());
             case BinaryExpr binary -> new Binary(op(binary.getOp()), expr(binary.getLeft()), expr(binary.getRight()));
@@ -220,7 +228,7 @@ public final class JSLToIRLowerer {
         var args = call.getParams().stream().map(this::expr).toList();
         return switch (name) {
             case "abs", "max", "min", "pow", "clamp", "floor", "ceil", "fract", "mix", "dot", "sqrt" ->
-                    new IntrinsicCall(Intrinsic.valueOf(name.toUpperCase(Locale.ROOT)), args);
+                new IntrinsicCall(Intrinsic.valueOf(name.toUpperCase(Locale.ROOT)), args);
             case "normalize" -> new Binary(BinaryOp.DIV, args.getFirst(),
                     new IntrinsicCall(Intrinsic.MAX, List.of(new IntrinsicCall(Intrinsic.LENGTH, args),
                             new FloatLit(1.0e-20f))));

@@ -38,24 +38,35 @@ import org.jetbrains.annotations.Unmodifiable;
 public final class TextStyle {
     /// Priority order for missing glyphs.
     private final FontFallbackChain fonts;
+
     /// Size in logical units.
     private final float fontSize;
+
     /// Line box height relative to the font size.
     private final float lineHeightMultiplier;
+
     /// Extra space after a shaped cluster.
     private final float letterSpacing;
+
     /// Optional OpenType language system.
     private final @Nullable TableTag language;
+
     /// Overrides in declaration order.
     private final @Unmodifiable List<FontFeature> features;
+
     /// Opaque application style identifier.
     private final int styleTag;
     private final boolean combineUpright;
     private final TextOrientation orientation;
     private final int digits;
 
-    public TextOrientation textOrientation() { return orientation; }
-    public int combineDigits() { return digits; }
+    public TextOrientation textOrientation() {
+        return orientation;
+    }
+
+    public int combineDigits() {
+        return digits;
+    }
 
     /// Maps East Asian locales to OpenType language systems for localized glyphs.
     public static @Nullable TableTag openTypeLanguage(Locale locale) {
@@ -71,9 +82,11 @@ public final class TextStyle {
         };
     }
 
-
     /// Whether vertical layout should fit this span horizontally in one em.
-    public boolean combineUpright() { return combineUpright; }
+    public boolean combineUpright() {
+        return combineUpright;
+    }
+
     /// Foreground color.
     private final Color color;
 
@@ -81,10 +94,14 @@ public final class TextStyle {
     private final TextDecoration decoration;
 
     /// Line decorations of this span.
-    public TextDecoration decoration() { return decoration; }
+    public TextDecoration decoration() {
+        return decoration;
+    }
 
     /// Preserves all shaping attributes when replacing decorations.
-    public TextStyle withDecoration(TextDecoration value) { return copy().decoration(value).build(); }
+    public TextStyle withDecoration(TextDecoration value) {
+        return copy().decoration(value).build();
+    }
 
     /// Starts a builder with the current style.
     private Builder copy() {
@@ -102,7 +119,9 @@ public final class TextStyle {
     private final @Unmodifiable List<VariationSetting> variations;
 
     /// Returns immutable user-space overrides.
-    public @Unmodifiable List<VariationSetting> variations() { return variations; }
+    public @Unmodifiable List<VariationSetting> variations() {
+        return variations;
+    }
 
     /// Replaces design settings, preserving shaping and painting attributes.
     public TextStyle withVariations(List<VariationSetting> values) {
@@ -110,7 +129,9 @@ public final class TextStyle {
     }
 
     /// Replaces all axis settings.
-    public TextStyle withVariations(VariationSetting... values) { return withVariations(List.of(values)); }
+    public TextStyle withVariations(VariationSetting... values) {
+        return withVariations(List.of(values));
+    }
 
     /// Preserves width, optical size and other independent axes.
     public TextStyle withWeight(float weight) {
@@ -122,9 +143,11 @@ public final class TextStyle {
 
     /// Resolves once per item before measurement, shaping and line placement.
     FontEntry resolve(FontEntry entry) {
-        if (variations.isEmpty()) return entry;
+        if (variations.isEmpty())
+            return entry;
         var face = entry.face().withVariations(variations);
-        return face == entry.face() ? entry : new FontEntry(entry.id(), face, entry.syntheticBold(), entry.syntheticObliqueSkew());
+        return face == entry.face() ? entry
+                : new FontEntry(entry.id(), face, entry.syntheticBold(), entry.syntheticObliqueSkew());
     }
 
     /// Freezes all feature overrides.
@@ -198,16 +221,22 @@ public final class TextStyle {
     public static final class Builder {
         /// Priority order for missing glyphs.
         private final FontFallbackChain fonts;
+
         /// Size in logical units.
         private final float fontSize;
+
         /// Line box height relative to the font size.
         private float lineHeightMultiplier = 1.2f;
+
         /// Extra space after a shaped cluster.
         private float letterSpacing = 0;
+
         /// Optional OpenType language system.
         private @Nullable TableTag language = null;
+
         /// Overrides in declaration order.
         private final List<FontFeature> features = new ArrayList<>();
+
         /// Opaque application style identifier.
         private int styleTag = 0;
         private boolean combineUpright;
@@ -221,14 +250,18 @@ public final class TextStyle {
 
         /// Combines isolated digit runs up to the supplied length. Zero disables grouping.
         public Builder combineDigits(int value) {
-            if (value != 0 && (value < 2 || value > 4)) throw new IllegalArgumentException("Expected 0 or 2..4");
+            if (value != 0 && (value < 2 || value > 4))
+                throw new IllegalArgumentException("Expected 0 or 2..4");
             digits = value;
             return this;
         }
 
-
         /// Enables horizontal composition inside vertical text.
-        public Builder combineUpright(boolean value) { combineUpright = value; return this; }
+        public Builder combineUpright(boolean value) {
+            combineUpright = value;
+            return this;
+        }
+
         /// Foreground color.
         private Color color = Color.BLACK;
 

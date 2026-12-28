@@ -48,16 +48,19 @@ final class GLSurface extends GLResource implements PureGPUSurface {
         }
     }
 
-    @Override public void resize(int width, int height) {
+    @Override
+    public void resize(int width, int height) {
         require(device);
-        if (width <= 0 || height <= 0) throw new IllegalArgumentException("Invalid surface size");
+        if (width <= 0 || height <= 0)
+            throw new IllegalArgumentException("Invalid surface size");
         surface.resize(width, height);
         this.width = width;
         this.height = height;
     }
 
     private void updateCaption() {
-        if (caption != null && caption.width() == width) return;
+        if (caption != null && caption.width() == width)
+            return;
         if (caption != null) {
             caption.close();
             caption = null;
@@ -74,18 +77,21 @@ final class GLSurface extends GLResource implements PureGPUSurface {
         }
     }
 
-    @Override public void present(PureGPUTexture source, boolean vsync, int x, int y, int w, int h) {
+    @Override
+    public void present(PureGPUTexture source, boolean vsync, int x, int y, int w, int h) {
         require(device);
         var image = (GLTexture) source;
         image.require(device);
-        if (top > 0) updateCaption();
+        if (top > 0)
+            updateCaption();
         try {
             surface.makeCurrent();
             // A swap may discard the entire default buffer, even for partial scene repaints.
             gl.disable(GL_SCISSOR_TEST);
             gl.bindFramebuffer(GL_READ_FRAMEBUFFER, image.readFramebuffer());
             gl.bindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
-            gl.blitFramebuffer(0, image.height(), image.width(), 0, 0, 0, width, height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+            gl.blitFramebuffer(0, image.height(), image.width(), 0, 0, 0, width, height, GL_COLOR_BUFFER_BIT,
+                    GL_NEAREST);
             if (caption != null) {
                 gl.bindFramebuffer(GL_READ_FRAMEBUFFER, caption.readFramebuffer());
                 gl.blitFramebuffer(0, top, width, 0, 0, height, width, height + top, GL_COLOR_BUFFER_BIT, GL_NEAREST);
@@ -98,9 +104,11 @@ final class GLSurface extends GLResource implements PureGPUSurface {
         }
     }
 
-    @Override void destroy() {
+    @Override
+    void destroy() {
         try {
-            if (caption != null) caption.close();
+            if (caption != null)
+                caption.close();
         } finally {
             surface.close();
             device.platform.makeDeviceContextCurrent();

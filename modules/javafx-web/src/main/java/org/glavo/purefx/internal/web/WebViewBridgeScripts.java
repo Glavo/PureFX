@@ -33,6 +33,7 @@ public final class WebViewBridgeScripts {
             """;
     /// Cocoa transport.
     public static final String WKWEBVIEW_SHIM = shim("window.webkit.messageHandlers.purefx");
+
     /// ES5 bridge for WebKit releases predating arrow functions and shorthand properties.
     public static final String LEGACY_WKWEBVIEW_SHIM = """
             (function () {
@@ -78,10 +79,12 @@ public final class WebViewBridgeScripts {
         var out = new StringBuilder("\"");
         for (int i = 0; i < text.length(); i++) {
             char c = text.charAt(i);
-            if (c == '"' || c == '\\') out.append('\\').append(c);
+            if (c == '"' || c == '\\')
+                out.append('\\').append(c);
             else if (c < 32 || c == '<' || c == 0x2028 || c == 0x2029 || Character.isSurrogate(c))
                 out.append("\\u").append(HexFormat.of().toHexDigits(c));
-            else out.append(c);
+            else
+                out.append(c);
         }
         return out.append('"').toString();
     }
@@ -103,9 +106,10 @@ public final class WebViewBridgeScripts {
     public static Message decodeMessage(String json) {
         var parser = new Parser(json);
         parser.expect('{');
-        var fields = new HashMap<String,String>();
+        var fields = new HashMap<String, String>();
         for (int i = 0; i < 2; i++) {
-            if (i != 0) parser.expect(',');
+            if (i != 0)
+                parser.expect(',');
             String name = parser.string();
             parser.expect(':');
             fields.put(name, parser.string());
@@ -124,36 +128,50 @@ public final class WebViewBridgeScripts {
     private static final class Parser {
         /// Source text.
         private final String text;
+
         /// Next character.
         private int index;
+
         /// Starts at the opening brace.
-        Parser(String text) { this.text = text; }
+        Parser(String text) {
+            this.text = text;
+        }
+
         /// Rejects truncated escapes.
         char next() {
-            if (index >= text.length()) throw new IllegalArgumentException("Truncated message");
+            if (index >= text.length())
+                throw new IllegalArgumentException("Truncated message");
             return text.charAt(index++);
         }
+
         /// Consumes a structural character.
         void expect(char c) {
             char value;
-            do { value = next(); } while (" \n\r\t".indexOf(value) >= 0);
-            if (value != c) throw new IllegalArgumentException("Invalid message");
+            do {
+                value = next();
+            } while (" \n\r\t".indexOf(value) >= 0);
+            if (value != c)
+                throw new IllegalArgumentException("Invalid message");
         }
+
         /// Reads one quoted string.
         String string() {
             expect('"');
             var out = new StringBuilder();
             for (char c = next(); c != '"'; c = next()) {
-                if (c < 32) throw new IllegalArgumentException("Control character");
+                if (c < 32)
+                    throw new IllegalArgumentException("Control character");
                 if (c == '\\') {
                     char escape = next();
                     if (escape == 'u') {
                         int code = 0;
-                        for (int i = 0; i < 4; i++) code = code * 16 + HexFormat.fromHexDigit(next());
+                        for (int i = 0; i < 4; i++)
+                            code = code * 16 + HexFormat.fromHexDigit(next());
                         c = (char) code;
                     } else {
                         int pos = "\"\\/bfnrt".indexOf(escape);
-                        if (pos < 0) throw new IllegalArgumentException("Invalid escape");
+                        if (pos < 0)
+                            throw new IllegalArgumentException("Invalid escape");
                         c = "\"\\/\b\f\n\r\t".charAt(pos);
                     }
                 }

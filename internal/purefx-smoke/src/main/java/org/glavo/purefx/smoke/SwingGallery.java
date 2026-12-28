@@ -55,7 +55,10 @@ public final class SwingGallery {
             frame.setLocationByPlatform(true);
             frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
             frame.addWindowListener(new java.awt.event.WindowAdapter() {
-                @Override public void windowClosed(java.awt.event.WindowEvent e) { done.complete(null); }
+                @Override
+                public void windowClosed(java.awt.event.WindowEvent e) {
+                    done.complete(null);
+                }
             });
             frame.setVisible(true);
             Platform.runLater(() -> {
@@ -88,12 +91,15 @@ public final class SwingGallery {
             });
         });
         try {
-            if (verify) done.get(30, TimeUnit.SECONDS);
-            else done.get();
+            if (verify)
+                done.get(30, TimeUnit.SECONDS);
+            else
+                done.get();
         } finally {
             Platform.exit();
             SwingUtilities.invokeLater(() -> {
-                for (var window : JFrame.getWindows()) window.dispose();
+                for (var window : JFrame.getWindows())
+                    window.dispose();
             });
         }
     }

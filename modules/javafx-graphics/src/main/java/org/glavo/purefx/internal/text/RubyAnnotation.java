@@ -31,5 +31,7 @@ public record RubyAnnotation(String text, float scale, RubyPosition position) {
             throw new IllegalArgumentException("Invalid ruby annotation");
     }
 
-    public RubyAnnotation(String text) { this(text, .5f, RubyPosition.OVER); }
+    public RubyAnnotation(String text) {
+        this(text, .5f, RubyPosition.OVER);
+    }
 }

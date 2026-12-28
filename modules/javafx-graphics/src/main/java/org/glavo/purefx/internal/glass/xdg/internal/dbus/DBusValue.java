@@ -42,50 +42,107 @@ public sealed interface DBusValue {
             items = List.copyOf(items);
             if (signature.startsWith("a")) {
                 String element = signature.substring(1);
-                for (var item : items) if (!element.equals(item.signature())) throw new IllegalArgumentException(element);
+                for (var item : items)
+                    if (!element.equals(item.signature()))
+                        throw new IllegalArgumentException(element);
             }
         }
     }
 
     /// Extracts the basic value.
-    private Object atom() { return ((Atom) this).value(); }
+    private Object atom() {
+        return ((Atom) this).value();
+    }
+
     /// String, path or signature text.
-    default String text() { return (String) atom(); }
+    default String text() {
+        return (String) atom();
+    }
+
     /// Numeric bits in their wire-width carrier.
-    default Number number() { return (Number) atom(); }
+    default Number number() {
+        return (Number) atom();
+    }
+
     /// Boolean value.
-    default boolean bool() { return (Boolean) atom(); }
+    default boolean bool() {
+        return (Boolean) atom();
+    }
+
     /// Elements or fields.
-    default @Unmodifiable List<DBusValue> items() { return ((Group) this).items(); }
+    default @Unmodifiable List<DBusValue> items() {
+        return ((Group) this).items();
+    }
+
     /// Removes one variant wrapper if present.
-    default DBusValue unwrap() { return signature().equals("v") ? (DBusValue) atom() : this; }
+    default DBusValue unwrap() {
+        return signature().equals("v") ? (DBusValue) atom() : this;
+    }
 
     /// Wraps a D-Bus `y` value.
-    static DBusValue y(int value) { return new Atom("y", value & 255); }
+    static DBusValue y(int value) {
+        return new Atom("y", value & 255);
+    }
+
     /// Wraps a D-Bus `b` value.
-    static DBusValue b(boolean value) { return new Atom("b", value); }
+    static DBusValue b(boolean value) {
+        return new Atom("b", value);
+    }
+
     /// Wraps a D-Bus `n` (signed 16-bit) value.
-    static DBusValue n(short value) { return new Atom("n", value); }
+    static DBusValue n(short value) {
+        return new Atom("n", value);
+    }
+
     /// Wraps a D-Bus `q` (unsigned 16-bit) value.
-    static DBusValue q(int value) { return new Atom("q", value & 0xFFFF); }
+    static DBusValue q(int value) {
+        return new Atom("q", value & 0xFFFF);
+    }
+
     /// Wraps a D-Bus `i` value.
-    static DBusValue i(int value) { return new Atom("i", value); }
+    static DBusValue i(int value) {
+        return new Atom("i", value);
+    }
+
     /// Wraps a D-Bus `u` value.
-    static DBusValue u(int value) { return new Atom("u", value); }
+    static DBusValue u(int value) {
+        return new Atom("u", value);
+    }
+
     /// Wraps a D-Bus `x` value.
-    static DBusValue x(long value) { return new Atom("x", value); }
+    static DBusValue x(long value) {
+        return new Atom("x", value);
+    }
+
     /// Wraps a D-Bus `t` value.
-    static DBusValue t(long value) { return new Atom("t", value); }
+    static DBusValue t(long value) {
+        return new Atom("t", value);
+    }
+
     /// Wraps a D-Bus `d` value.
-    static DBusValue d(double value) { return new Atom("d", value); }
+    static DBusValue d(double value) {
+        return new Atom("d", value);
+    }
+
     /// Wraps a D-Bus `s` value.
-    static DBusValue s(String value) { return new Atom("s", value); }
+    static DBusValue s(String value) {
+        return new Atom("s", value);
+    }
+
     /// Wraps a D-Bus `o` value.
-    static DBusValue o(String value) { return new Atom("o", value); }
+    static DBusValue o(String value) {
+        return new Atom("o", value);
+    }
+
     /// Wraps a D-Bus `g` value.
-    static DBusValue g(String value) { return new Atom("g", value); }
+    static DBusValue g(String value) {
+        return new Atom("g", value);
+    }
+
     /// Wraps a D-Bus `v` value.
-    static DBusValue v(DBusValue value) { return new Atom("v", value); }
+    static DBusValue v(DBusValue value) {
+        return new Atom("v", value);
+    }
 
     /// Typed array, including empty arrays.
     static DBusValue array(String elementSignature, List<DBusValue> values) {
@@ -95,7 +152,8 @@ public sealed interface DBusValue {
     /// Ordered structure.
     static DBusValue struct(DBusValue... fields) {
         StringBuilder signature = new StringBuilder("(");
-        for (var field : fields) signature.append(field.signature());
+        for (var field : fields)
+            signature.append(field.signature());
         return new Group(signature.append(')').toString(), List.of(fields));
     }
 

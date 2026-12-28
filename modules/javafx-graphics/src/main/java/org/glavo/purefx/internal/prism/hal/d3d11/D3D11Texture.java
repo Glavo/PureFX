@@ -83,7 +83,8 @@ final class D3D11Texture extends D3D11Resource implements PureGPUTexture {
             image = allocate(arena, dxgi, 1, 8 | (target && samples == 1 ? 32 : 0));
             srv = create(CreateShaderResourceView, device.ptr(), image.ptr(), NULL);
             if (target) {
-                if (samples > 1) multisample = allocate(arena, dxgi, samples, 32);
+                if (samples > 1)
+                    multisample = allocate(arena, dxgi, samples, 32);
                 rtv = create(CreateRenderTargetView, device.ptr(), drawImage(), NULL);
                 ClearRenderTargetView.run(device.context(), rtv.ptr(), arena.allocate(16, 4));
                 dirty = true;
@@ -102,7 +103,8 @@ final class D3D11Texture extends D3D11Resource implements PureGPUTexture {
     MemorySegment depthView() {
         if (dsv == null) {
             try (var arena = Arena.ofConfined()) {
-                if (depth == null) depth = allocate(arena, 45, samples, 64);
+                if (depth == null)
+                    depth = allocate(arena, 45, samples, 64);
                 dsv = create(CreateDepthStencilView, device.ptr(), depth.ptr(), NULL);
                 ClearDepthStencilView.run(device.context(), dsv.ptr(), 3, 1.0f, (byte) 0);
             }
@@ -110,13 +112,29 @@ final class D3D11Texture extends D3D11Resource implements PureGPUTexture {
         return dsv.ptr();
     }
 
-    @Override public Format format() { return format; }
-    @Override public int width() { return width; }
-    @Override public int height() { return height; }
-    @Override public int samples() { return samples; }
+    @Override
+    public Format format() {
+        return format;
+    }
+
+    @Override
+    public int width() {
+        return width;
+    }
+
+    @Override
+    public int height() {
+        return height;
+    }
+
+    @Override
+    public int samples() {
+        return samples;
+    }
 
     MemorySegment renderView() {
-        if (rtv == null) throw new IllegalStateException("Expected a color target");
+        if (rtv == null)
+            throw new IllegalStateException("Expected a color target");
         return rtv.ptr();
     }
 
@@ -125,7 +143,8 @@ final class D3D11Texture extends D3D11Resource implements PureGPUTexture {
     }
 
     MemorySegment readImage() {
-        if (image == null) throw new IllegalStateException("Expected a color image");
+        if (image == null)
+            throw new IllegalStateException("Expected a color image");
         if (multisample != null && dirty) {
             ResolveSubresource.run(device.context(), image.ptr(), 0, multisample.ptr(), 0, dxgi);
             dirty = false;
@@ -143,21 +162,26 @@ final class D3D11Texture extends D3D11Resource implements PureGPUTexture {
         Objects.checkFromIndexSize(y, h, height);
     }
 
-    @Override public void upload(int x, int y, int w, int h, ByteBuffer data, int stride) {
+    @Override
+    public void upload(int x, int y, int w, int h, ByteBuffer data, int stride) {
         require(device);
         checkRect(x, y, w, h);
-        if (w == 0 || h == 0) return;
-        if (samples != 1 || image == null) throw new IllegalStateException("Expected a single-sample color image");
+        if (w == 0 || h == 0)
+            return;
+        if (samples != 1 || image == null)
+            throw new IllegalStateException("Expected a single-sample color image");
         int bytes = w * switch (format) {
             case R8 -> 1;
             case RGBA32F -> 16;
             default -> 4;
         };
         long length = (long) (h - 1) * stride + bytes;
-        if (stride < bytes || data.remaining() < length) throw new IllegalArgumentException("Invalid texture upload");
+        if (stride < bytes || data.remaining() < length)
+            throw new IllegalArgumentException("Invalid texture upload");
         try (var arena = Arena.ofConfined()) {
             var src = MemorySegment.ofBuffer(data).asSlice(0, length);
-            if (!src.isNative()) src = arena.allocate(length).copyFrom(src);
+            if (!src.isNative())
+                src = arena.allocate(length).copyFrom(src);
             var box = ints(arena, x, y, 0, x + w, y + h, 1);
             UpdateSubresource.run(device.context(), image.ptr(), 0, box, src, stride, 0);
         }
@@ -165,15 +189,17 @@ final class D3D11Texture extends D3D11Resource implements PureGPUTexture {
 
     void read(int x, int y, int w, int h, ByteBuffer data, int stride) {
         checkRect(x, y, w, h);
-        if (w == 0 || h == 0) return;
-        if (format != Format.BGRA8 && format != Format.RGBA8) throw new IllegalArgumentException("Expected 8-bit color");
+        if (w == 0 || h == 0)
+            return;
+        if (format != Format.BGRA8 && format != Format.RGBA8)
+            throw new IllegalArgumentException("Expected 8-bit color");
         if (data.isReadOnly() || stride < w * 4 || data.remaining() < (long) stride * (h - 1) + w * 4) {
             throw new IllegalArgumentException("Invalid readback destination");
         }
         var dest = MemorySegment.ofBuffer(data);
         try (var arena = Arena.ofConfined();
-             var staging = create(CreateTexture2D, device.ptr(),
-                     ints(arena, w, h, 1, 1, dxgi, 1, 0, 3, 0, 0x20000, 0), NULL)) {
+                var staging = create(CreateTexture2D, device.ptr(),
+                        ints(arena, w, h, 1, 1, dxgi, 1, 0, 3, 0, 0x20000, 0), NULL)) {
             var context = device.context();
             CopySubresourceRegion.run(context, staging.ptr(), 0, 0, 0, 0, readImage(), 0,
                     ints(arena, x, y, 0, x + w, y + h, 1));
@@ -199,13 +225,21 @@ final class D3D11Texture extends D3D11Resource implements PureGPUTexture {
         }
     }
 
-    @Override void destroy() {
-        if (device.commands != null) device.commands.forget(this);
-        if (dsv != null) dsv.close();
-        if (depth != null) depth.close();
-        if (rtv != null) rtv.close();
-        if (srv != null) srv.close();
-        if (multisample != null) multisample.close();
-        if (image != null) image.close();
+    @Override
+    void destroy() {
+        if (device.commands != null)
+            device.commands.forget(this);
+        if (dsv != null)
+            dsv.close();
+        if (depth != null)
+            depth.close();
+        if (rtv != null)
+            rtv.close();
+        if (srv != null)
+            srv.close();
+        if (multisample != null)
+            multisample.close();
+        if (image != null)
+            image.close();
     }
 }

@@ -49,6 +49,7 @@ enum DialogMethod {
 
     /// Vtable index including IUnknown.
     private final int slot;
+
     /// Foreign signature used by native-image and the linker.
     final FunctionDescriptor signature;
 
@@ -71,34 +72,39 @@ enum DialogMethod {
     /// Invokes a prelinked vtable entry with an exact ABI.
     int call(MemorySegment self) throws Throwable {
         int result = (int) Native.METHODS[ordinal()].invokeExact(entry(self, slot), self);
-        if (this != RELEASE && !(this == SHOW && result == 0x800704C7)) check(result);
+        if (this != RELEASE && !(this == SHOW && result == 0x800704C7))
+            check(result);
         return result;
     }
 
     /// Invokes a prelinked vtable entry with an exact ABI.
     int call(MemorySegment self, int a0) throws Throwable {
         int result = (int) Native.METHODS[ordinal()].invokeExact(entry(self, slot), self, a0);
-        if (this != RELEASE && !(this == SHOW && result == 0x800704C7)) check(result);
+        if (this != RELEASE && !(this == SHOW && result == 0x800704C7))
+            check(result);
         return result;
     }
 
     /// Invokes a prelinked vtable entry with an exact ABI.
     int call(MemorySegment self, MemorySegment a0) throws Throwable {
         int result = (int) Native.METHODS[ordinal()].invokeExact(entry(self, slot), self, a0);
-        if (this != RELEASE && !(this == SHOW && result == 0x800704C7)) check(result);
+        if (this != RELEASE && !(this == SHOW && result == 0x800704C7))
+            check(result);
         return result;
     }
 
     /// Invokes a prelinked vtable entry with an exact ABI.
     int call(MemorySegment self, int a0, MemorySegment a1) throws Throwable {
         int result = (int) Native.METHODS[ordinal()].invokeExact(entry(self, slot), self, a0, a1);
-        if (this != RELEASE && !(this == SHOW && result == 0x800704C7)) check(result);
+        if (this != RELEASE && !(this == SHOW && result == 0x800704C7))
+            check(result);
         return result;
     }
 
     /// Rejects failed COM operations before consuming any out parameters.
     static void check(int hr) {
-        if (hr < 0) throw new IllegalStateException("Shell HRESULT 0x" + Integer.toHexString(hr));
+        if (hr < 0)
+            throw new IllegalStateException("Shell HRESULT 0x" + Integer.toHexString(hr));
     }
 
     /// Delays linkage until the first COM call.

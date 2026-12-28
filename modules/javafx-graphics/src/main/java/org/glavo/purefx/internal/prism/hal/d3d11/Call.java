@@ -31,11 +31,13 @@ import static java.lang.foreign.ValueLayout.*;
 
 /// COM slot signatures include the interface pointer. Class loading never opens a DLL.
 public enum Call {
-    D3D11CreateDevice("d3d11.dll", JAVA_INT, ADDRESS, JAVA_INT, ADDRESS, JAVA_INT, ADDRESS, JAVA_INT, JAVA_INT, ADDRESS, ADDRESS, ADDRESS),
+    D3D11CreateDevice("d3d11.dll", JAVA_INT, ADDRESS, JAVA_INT, ADDRESS, JAVA_INT, ADDRESS, JAVA_INT, JAVA_INT, ADDRESS,
+            ADDRESS, ADDRESS),
     CreateDXGIFactory1("dxgi.dll", JAVA_INT, ADDRESS, ADDRESS),
     EnumAdapters1(12, JAVA_INT, ADDRESS, JAVA_INT, ADDRESS),
     GetDesc1(10, JAVA_INT, ADDRESS, ADDRESS),
-    D3DCompile("d3dcompiler_47.dll", JAVA_INT, ADDRESS, Size.LAYOUT, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, JAVA_INT, JAVA_INT, ADDRESS, ADDRESS),
+    D3DCompile("d3dcompiler_47.dll", JAVA_INT, ADDRESS, Size.LAYOUT, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS,
+            JAVA_INT, JAVA_INT, ADDRESS, ADDRESS),
     Release(2, JAVA_INT, ADDRESS),
     GetBufferPointer(3, ADDRESS, ADDRESS),
     GetBufferSize(4, Size.LAYOUT, ADDRESS),
@@ -74,7 +76,8 @@ public enum Call {
     RSSetState(43, null, ADDRESS, ADDRESS),
     RSSetViewports(44, null, ADDRESS, JAVA_INT, ADDRESS),
     RSSetScissorRects(45, null, ADDRESS, JAVA_INT, ADDRESS),
-    CopySubresourceRegion(46, null, ADDRESS, ADDRESS, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS, JAVA_INT, ADDRESS),
+    CopySubresourceRegion(46, null, ADDRESS, ADDRESS, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS, JAVA_INT,
+            ADDRESS),
     CopyResource(47, null, ADDRESS, ADDRESS, ADDRESS),
     UpdateSubresource(48, null, ADDRESS, ADDRESS, JAVA_INT, ADDRESS, ADDRESS, JAVA_INT, JAVA_INT),
     ClearRenderTargetView(50, null, ADDRESS, ADDRESS, ADDRESS),
@@ -102,9 +105,13 @@ public enum Call {
         descriptor = result == null ? FunctionDescriptor.ofVoid(arguments) : FunctionDescriptor.of(result, arguments);
     }
 
-    public FunctionDescriptor signature() { return descriptor; }
+    public FunctionDescriptor signature() {
+        return descriptor;
+    }
 
-    static boolean compilerAvailable() { return Native.handles[D3DCompile.ordinal()] != null; }
+    static boolean compilerAvailable() {
+        return Native.handles[D3DCompile.ordinal()] != null;
+    }
 
     private static final class Native {
         static final MethodHandle[] handles = load();
@@ -122,10 +129,12 @@ public enum Call {
                 MethodHandle handle;
                 if (call == D3DCompile) {
                     handle = null;
-                    for (String dll : new String[]{"d3dcompiler_47.dll", "d3dcompiler_43.dll"}) {
+                    for (String dll : new String[] { "d3dcompiler_47.dll", "d3dcompiler_43.dll" }) {
                         try {
-                            var symbol = SymbolLookup.libraryLookup(dir.resolve(dll), Arena.global()).find("D3DCompile");
-                            if (symbol.isEmpty()) continue;
+                            var symbol = SymbolLookup.libraryLookup(dir.resolve(dll), Arena.global())
+                                    .find("D3DCompile");
+                            if (symbol.isEmpty())
+                                continue;
                             handle = linker.downcallHandle(symbol.get(), call.descriptor, WindowsABI.options());
                             compiler = dll;
                             break;
@@ -133,10 +142,12 @@ public enum Call {
                             // Older Windows releases may only provide the legacy compiler.
                         }
                     }
-                    if (handle == null) continue;
+                    if (handle == null)
+                        continue;
                 } else if (call.binding instanceof String) {
                     var dll = call == D3D11CreateDevice ? d3d : dxgi;
-                    handle = linker.downcallHandle(dll.find(call.name()).orElseThrow(), call.descriptor, WindowsABI.options());
+                    handle = linker.downcallHandle(dll.find(call.name()).orElseThrow(), call.descriptor,
+                            WindowsABI.options());
                 } else {
                     handle = linker.downcallHandle(call.descriptor, WindowsABI.options());
                 }
@@ -144,10 +155,12 @@ public enum Call {
                 if (ADDRESS.byteSize() == 4) {
                     var type = handle.type();
                     handle = switch (call) {
-                        case D3DCompile -> MethodHandles.explicitCastArguments(handle, type.changeParameterType(1, long.class));
-                        case CreateInputLayout -> MethodHandles.explicitCastArguments(handle, type.changeParameterType(5, long.class));
+                        case D3DCompile ->
+                            MethodHandles.explicitCastArguments(handle, type.changeParameterType(1, long.class));
+                        case CreateInputLayout ->
+                            MethodHandles.explicitCastArguments(handle, type.changeParameterType(5, long.class));
                         case CreateVertexShader, CreatePixelShader ->
-                                MethodHandles.explicitCastArguments(handle, type.changeParameterType(3, long.class));
+                            MethodHandles.explicitCastArguments(handle, type.changeParameterType(3, long.class));
                         case GetBufferSize -> handle.asType(type.changeReturnType(long.class));
                         default -> handle;
                     };
@@ -158,7 +171,9 @@ public enum Call {
         }
     }
 
-    static String compilerName() { return Native.compiler; }
+    static String compilerName() {
+        return Native.compiler;
+    }
 
     private static final class Slot {
         MemorySegment owner, entry;
@@ -168,7 +183,8 @@ public enum Call {
 
     @SuppressWarnings("restricted")
     private MemorySegment fn(MemorySegment self) {
-        if (self.address() == 0) throw new IllegalStateException("Null interface in " + name());
+        if (self.address() == 0)
+            throw new IllegalStateException("Null interface in " + name());
         var slot = last.get();
         if (slot.owner != self) {
             int index = (int) binding;
@@ -181,7 +197,8 @@ public enum Call {
     }
 
     int checked(int hr) {
-        if (hr < 0) throw new IllegalStateException(name() + " failed: 0x" + Integer.toHexString(hr));
+        if (hr < 0)
+            throw new IllegalStateException(name() + " failed: 0x" + Integer.toHexString(hr));
         return hr;
     }
 
@@ -190,7 +207,8 @@ public enum Call {
         return GetBufferPointer.pointer(pointer).reinterpret(GetBufferSize.size(pointer));
     }
 
-    int result(MemorySegment a0, int a1, MemorySegment a2, int a3, MemorySegment a4, int a5, int a6, MemorySegment a7, MemorySegment a8, MemorySegment a9) {
+    int result(MemorySegment a0, int a1, MemorySegment a2, int a3, MemorySegment a4, int a5, int a6, MemorySegment a7,
+            MemorySegment a8, MemorySegment a9) {
         try {
             return (int) Native.handles[ordinal()].invokeExact(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9);
         } catch (Throwable failure) {
@@ -200,14 +218,17 @@ public enum Call {
 
     int result(MemorySegment a0, MemorySegment a1) {
         try {
-            if (binding instanceof String) return (int) Native.handles[ordinal()].invokeExact(a0, a1);
+            if (binding instanceof String)
+                return (int) Native.handles[ordinal()].invokeExact(a0, a1);
             return (int) Native.handles[ordinal()].invokeExact(fn(a0), a0, a1);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
     }
 
-    void check(MemorySegment a0, MemorySegment a1) { checked(result(a0, a1)); }
+    void check(MemorySegment a0, MemorySegment a1) {
+        checked(result(a0, a1));
+    }
 
     int result(MemorySegment a0, int a1, MemorySegment a2) {
         try {
@@ -217,7 +238,8 @@ public enum Call {
         }
     }
 
-    int result(MemorySegment a0, long a1, MemorySegment a2, MemorySegment a3, MemorySegment a4, MemorySegment a5, MemorySegment a6, int a7, int a8, MemorySegment a9, MemorySegment a10) {
+    int result(MemorySegment a0, long a1, MemorySegment a2, MemorySegment a3, MemorySegment a4, MemorySegment a5,
+            MemorySegment a6, int a7, int a8, MemorySegment a9, MemorySegment a10) {
         try {
             return (int) Native.handles[ordinal()].invokeExact(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10);
         } catch (Throwable failure) {
@@ -257,7 +279,9 @@ public enum Call {
         }
     }
 
-    void check(MemorySegment a0, MemorySegment a1, MemorySegment a2, MemorySegment a3) { checked(result(a0, a1, a2, a3)); }
+    void check(MemorySegment a0, MemorySegment a1, MemorySegment a2, MemorySegment a3) {
+        checked(result(a0, a1, a2, a3));
+    }
 
     int result(MemorySegment a0, MemorySegment a1, int a2, MemorySegment a3, long a4, MemorySegment a5) {
         try {
@@ -267,7 +291,9 @@ public enum Call {
         }
     }
 
-    void check(MemorySegment a0, MemorySegment a1, int a2, MemorySegment a3, long a4, MemorySegment a5) { checked(result(a0, a1, a2, a3, a4, a5)); }
+    void check(MemorySegment a0, MemorySegment a1, int a2, MemorySegment a3, long a4, MemorySegment a5) {
+        checked(result(a0, a1, a2, a3, a4, a5));
+    }
 
     int result(MemorySegment a0, MemorySegment a1, long a2, MemorySegment a3, MemorySegment a4) {
         try {
@@ -277,7 +303,9 @@ public enum Call {
         }
     }
 
-    void check(MemorySegment a0, MemorySegment a1, long a2, MemorySegment a3, MemorySegment a4) { checked(result(a0, a1, a2, a3, a4)); }
+    void check(MemorySegment a0, MemorySegment a1, long a2, MemorySegment a3, MemorySegment a4) {
+        checked(result(a0, a1, a2, a3, a4));
+    }
 
     int result(MemorySegment a0, MemorySegment a1, MemorySegment a2) {
         try {
@@ -287,7 +315,9 @@ public enum Call {
         }
     }
 
-    void check(MemorySegment a0, MemorySegment a1, MemorySegment a2) { checked(result(a0, a1, a2)); }
+    void check(MemorySegment a0, MemorySegment a1, MemorySegment a2) {
+        checked(result(a0, a1, a2));
+    }
 
     void run(MemorySegment a0, int a1, int a2, MemorySegment a3) {
         try {
@@ -321,7 +351,9 @@ public enum Call {
         }
     }
 
-    void check(MemorySegment a0, MemorySegment a1, int a2, int a3, int a4, MemorySegment a5) { checked(result(a0, a1, a2, a3, a4, a5)); }
+    void check(MemorySegment a0, MemorySegment a1, int a2, int a3, int a4, MemorySegment a5) {
+        checked(result(a0, a1, a2, a3, a4, a5));
+    }
 
     void run(MemorySegment a0, MemorySegment a1, int a2) {
         try {
@@ -387,7 +419,8 @@ public enum Call {
         }
     }
 
-    void run(MemorySegment a0, MemorySegment a1, int a2, int a3, int a4, int a5, MemorySegment a6, int a7, MemorySegment a8) {
+    void run(MemorySegment a0, MemorySegment a1, int a2, int a3, int a4, int a5, MemorySegment a6, int a7,
+            MemorySegment a8) {
         try {
             Native.handles[ordinal()].invokeExact(fn(a0), a0, a1, a2, a3, a4, a5, a6, a7, a8);
         } catch (Throwable failure) {
@@ -435,9 +468,12 @@ public enum Call {
         }
     }
 
-    void check(MemorySegment a0, int a1, int a2) { checked(result(a0, a1, a2)); }
+    void check(MemorySegment a0, int a1, int a2) {
+        checked(result(a0, a1, a2));
+    }
 
-    int result(MemorySegment a0, MemorySegment a1, MemorySegment a2, MemorySegment a3, MemorySegment a4, MemorySegment a5, MemorySegment a6) {
+    int result(MemorySegment a0, MemorySegment a1, MemorySegment a2, MemorySegment a3, MemorySegment a4,
+            MemorySegment a5, MemorySegment a6) {
         try {
             return (int) Native.handles[ordinal()].invokeExact(fn(a0), a0, a1, a2, a3, a4, a5, a6);
         } catch (Throwable failure) {
@@ -453,7 +489,9 @@ public enum Call {
         }
     }
 
-    void check(MemorySegment a0, int a1, MemorySegment a2, MemorySegment a3) { checked(result(a0, a1, a2, a3)); }
+    void check(MemorySegment a0, int a1, MemorySegment a2, MemorySegment a3) {
+        checked(result(a0, a1, a2, a3));
+    }
 
     int result(MemorySegment a0, int a1, int a2, int a3, int a4, int a5) {
         try {
@@ -463,7 +501,9 @@ public enum Call {
         }
     }
 
-    void check(MemorySegment a0, int a1, int a2, int a3, int a4, int a5) { checked(result(a0, a1, a2, a3, a4, a5)); }
+    void check(MemorySegment a0, int a1, int a2, int a3, int a4, int a5) {
+        checked(result(a0, a1, a2, a3, a4, a5));
+    }
 
     int result(MemorySegment a0, int a1, int a2, MemorySegment a3) {
         try {

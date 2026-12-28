@@ -27,14 +27,19 @@ public final class DesktopScale {
     private DesktopScale() {}
 
     public static float override(String property) {
-        if (!PrismSettings.allowHiDPIScaling) return 1;
+        if (!PrismSettings.allowHiDPIScaling)
+            return 1;
         String value = System.getProperty(property, "").strip().toLowerCase(java.util.Locale.ROOT);
-        if (value.isEmpty()) return 0;
+        if (value.isEmpty())
+            return 0;
         try {
             float scale;
-            if (value.endsWith("%")) scale = Float.parseFloat(value.substring(0, value.length() - 1)) / 100;
-            else if (value.endsWith("dpi")) scale = Float.parseFloat(value.substring(0, value.length() - 3)) / 96;
-            else scale = Float.parseFloat(value);
+            if (value.endsWith("%"))
+                scale = Float.parseFloat(value.substring(0, value.length() - 1)) / 100;
+            else if (value.endsWith("dpi"))
+                scale = Float.parseFloat(value.substring(0, value.length() - 3)) / 96;
+            else
+                scale = Float.parseFloat(value);
             return scale > 0 && Float.isFinite(scale) ? scale : 0;
         } catch (NumberFormatException ignored) {
             return 0;

@@ -41,7 +41,7 @@ class FontFaceMetadataAndCMAPTest {
     /// Selects TTC faces and verifies the borrowed, read-only table identity.
     @Test
     void containers() {
-        for (boolean v2 : new boolean[]{false, true}) {
+        for (boolean v2 : new boolean[] { false, true }) {
             var a = new TestFontBuilder();
             var b = new TestFontBuilder();
             b.version = 0x74727565;
@@ -92,7 +92,8 @@ class FontFaceMetadataAndCMAPTest {
                     }
                 }));
             }
-            for (var task : tasks) task.get();
+            for (var task : tasks)
+                task.get();
         }
     }
 
@@ -125,7 +126,8 @@ class FontFaceMetadataAndCMAPTest {
         assertEquals("Legacy", face.name(1));
         assertNull(face.name(99));
         var names = ByteBuffer.wrap(b.table(NAME));
-        for (int i : new int[]{0, 1, 2, 7}) names.putShort(12 + i * 12, (short) 99);
+        for (int i : new int[] { 0, 1, 2, 7 })
+            names.putShort(12 + i * 12, (short) 99);
         var fallback = FontFace.parse(b.build());
         assertEquals("Legacy", fallback.familyName());
         assertEquals("Regular", fallback.subfamilyName());
@@ -181,7 +183,8 @@ class FontFaceMetadataAndCMAPTest {
         assertEquals(5, face.glyphID('A', 0xfe0f));
         assertEquals(2, face.glyphID('B', 0xfe0f));
         assertEquals(1, face.glyphID('A', 0x180b));
-        for (int cp : new int[]{-1, 0x110000, 0xd800, 0x1ffff}) assertEquals(0, face.glyphID(cp));
+        for (int cp : new int[] { -1, 0x110000, 0xd800, 0x1ffff })
+            assertEquals(0, face.glyphID(cp));
         var legacy = new byte[256];
         legacy[90] = 5;
         var map = cat(words(0, 2, 0, 0), ints(20), words(0, 0), ints(282),
@@ -232,7 +235,7 @@ class FontFaceMetadataAndCMAPTest {
         var glyphs = new byte[164][];
         Arrays.fill(glyphs, new byte[0]);
         var font = new TestFontBuilder().glyphs(false, glyphs);
-        for (int pairs : new int[]{10921, 26706}) {
+        for (int pairs : new int[] { 10921, 26706 }) {
             int length = 14 + pairs * 6;
             int power = Integer.highestOneBit(pairs);
             var data = ByteBuffer.allocate(4 + length);
@@ -241,7 +244,7 @@ class FontFaceMetadataAndCMAPTest {
             for (int i = 0; i < pairs; i++) {
                 data.putShort((short) (i / glyphs.length)).putShort((short) (i % glyphs.length)).putShort((short) -i);
             }
-            for (int declared : new int[]{length & 0xffff, 0xffff}) {
+            for (int declared : new int[] { length & 0xffff, 0xffff }) {
                 data.putShort(6, (short) declared);
                 var face = FontFace.parse(font.put(KERN, data.array()).build());
                 int last = pairs - 1;
@@ -259,7 +262,7 @@ class FontFaceMetadataAndCMAPTest {
     @Test
     void corrupt() {
         var data = new TestFontBuilder().build();
-        for (int n : new int[]{0, 1, 11, 15, 120, (int)data.byteSize() - 5}) {
+        for (int n : new int[] { 0, 1, 11, 15, 120, (int) data.byteSize() - 5 }) {
             assertThrows(CorruptFontException.class, () -> FontFace.parse(data.asSlice(0, n)));
         }
         data.asByteBuffer().putInt(20, -1);
@@ -280,9 +283,11 @@ class FontFaceMetadataAndCMAPTest {
         // MarkBasePos with NULL mark anchor offset returns false instead of throwing.
         var nullMarkAnchor = LayoutFixtures.lookup(4, 0, words(1, 12, 18, 1, 24, 30,
                 1, 1, 2, 1, 1, 1, 1, 0, 0, 1, 6, 1, 0, 0));
-        var gposFace = FontFace.parse(new TestFontBuilder().put(GPOS, LayoutFixtures.layout("mark", nullMarkAnchor)).build());
+        var gposFace = FontFace
+                .parse(new TestFontBuilder().put(GPOS, LayoutFixtures.layout("mark", nullMarkAnchor)).build());
         var gpos = Objects.requireNonNull(gposFace.gpos());
-        assertFalse(gpos.lookupMarkBasePos(gpos.subtableOffset(0, 0), 1, 2, (bx, by, mx, my) -> fail("Unexpected match")));
+        assertFalse(
+                gpos.lookupMarkBasePos(gpos.subtableOffset(0, 0), 1, 2, (bx, by, mx, my) -> fail("Unexpected match")));
     }
 
     /// Explicit, default, outline-derived, and truncated VORG vertical origins.

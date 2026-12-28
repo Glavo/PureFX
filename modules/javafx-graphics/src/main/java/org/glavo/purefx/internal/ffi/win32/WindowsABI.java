@@ -42,15 +42,18 @@ public final class WindowsABI {
 
     /// Resolves the optional Encore extension once, without a build-time dependency.
     private static Linker.Option @Nullable @Unmodifiable [] resolve() {
-        if (!X86) return new Linker.Option[0];
+        if (!X86)
+            return new Linker.Option[0];
         try {
             var lookup = MethodHandles.lookup();
             var type = lookup.findClass("jdk.encore.foreign.ExtendedLinkerOptions");
             var factory = lookup.findStatic(type, "stdcall", MethodType.methodType(Linker.Option.class));
-            @Nullable var option = (Linker.Option) factory.invokeExact();
-            return option == null ? null : new Linker.Option[]{option};
+            @Nullable
+            var option = (Linker.Option) factory.invokeExact();
+            return option == null ? null : new Linker.Option[] { option };
         } catch (Throwable unavailable) {
-            if (unavailable instanceof VirtualMachineError fatal) throw fatal;
+            if (unavailable instanceof VirtualMachineError fatal)
+                throw fatal;
             return null;
         }
     }
@@ -62,7 +65,8 @@ public final class WindowsABI {
 
     /// Rejects incompatible runtimes before creating native resources.
     public static void requireSupported() {
-        if (OPTIONS == null) throw new UnsupportedOperationException("32-bit Windows requires stdcall linker support");
+        if (OPTIONS == null)
+            throw new UnsupportedOperationException("32-bit Windows requires stdcall linker support");
     }
 
     /// Supplies linker options for a Windows API call or callback.

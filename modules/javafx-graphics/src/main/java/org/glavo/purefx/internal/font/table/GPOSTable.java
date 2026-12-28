@@ -37,7 +37,8 @@ public final class GPOSTable {
     /// Reads the variation contribution of a device offset.
     private int device(int parent, long field) {
         int d = u16(data, field);
-        if (d == 0 || face == null) return 0;
+        if (d == 0 || face == null)
+            return 0;
         int p = offset(data, parent, d);
         return u16(data, p + 4L) == 0x8000 ? face.gdefVariationDelta(u16(data, p), u16(data, p + 2L)) : 0;
     }
@@ -45,7 +46,8 @@ public final class GPOSTable {
     /// Reads an anchor including any variable placement.
     private long position(int p) {
         long a = anchor(data, p);
-        if (u16(data, p) != 3) return a;
+        if (u16(data, p) != 3)
+            return a;
         return (long) ((int) (a >> 32) + device(p, p + 6L)) << 32
                 | Integer.toUnsignedLong((int) a + device(p, p + 8L));
     }
@@ -55,11 +57,13 @@ public final class GPOSTable {
         require(u16(data, p) == 1);
         int coverage = ref(data, p, p + 2L);
         int a = coverageIndex(data, coverage, first), b = coverageIndex(data, coverage, second);
-        if (a < 0 || b < 0) return false;
+        if (a < 0 || b < 0)
+            return false;
         int count = u16(data, p + 4L);
         int exit = u16(data, p + 8L + 4L * index(a, count));
         int entry = u16(data, p + 6L + 4L * index(b, count));
-        if (exit == 0 || entry == 0) return false;
+        if (exit == 0 || entry == 0)
+            return false;
         long x = position(offset(data, p, exit)), y = position(offset(data, p, entry));
         sink.accept((int) (x >> 32), (int) x, (int) (y >> 32), (int) y);
         return true;
@@ -67,6 +71,7 @@ public final class GPOSTable {
 
     /// Table-relative address space.
     private final MemorySegment data;
+
     /// Shared layout directories.
     private final OpenTypeLayout layout;
 
@@ -137,7 +142,8 @@ public final class GPOSTable {
         range(data, p, length);
         for (int i = 2 * Integer.bitCount(format & 15); i < length; i += 2) {
             int delta = u16(data, p + i);
-            if (delta != 0) range(data, offset(data, parent, delta), 6);
+            if (delta != 0)
+                range(data, offset(data, parent, delta), 6);
         }
     }
 
@@ -156,11 +162,24 @@ public final class GPOSTable {
             dx = s16(data, p);
             p += 2;
         }
-        if ((format & 8) != 0) { dy = s16(data, p); p += 2; }
-        if ((format & 16) != 0) { x += device(parent, p); p += 2; }
-        if ((format & 32) != 0) { y += device(parent, p); p += 2; }
-        if ((format & 64) != 0) { dx += device(parent, p); p += 2; }
-        if ((format & 128) != 0) dy += device(parent, p);
+        if ((format & 8) != 0) {
+            dy = s16(data, p);
+            p += 2;
+        }
+        if ((format & 16) != 0) {
+            x += device(parent, p);
+            p += 2;
+        }
+        if ((format & 32) != 0) {
+            y += device(parent, p);
+            p += 2;
+        }
+        if ((format & 64) != 0) {
+            dx += device(parent, p);
+            p += 2;
+        }
+        if ((format & 128) != 0)
+            dy += device(parent, p);
         out.add(x, y, dx, dy);
     }
 
@@ -169,7 +188,8 @@ public final class GPOSTable {
         int p = subtableOffset, format = u16(data, p);
         require(format == 1 || format == 2);
         int i = coverageIndex(data, ref(data, p, p + 2L), glyphID);
-        if (i < 0) return false;
+        if (i < 0)
+            return false;
         int fields = u16(data, p + 4L);
         long addr = p + 6L;
         if (format == 2) {
@@ -191,9 +211,12 @@ public final class GPOSTable {
             int mid = (lo + hi) >>> 1;
             long entry = pairs + 2L + mid * (stride + 2);
             int glyph = u16(data, entry);
-            if (glyph < second) lo = mid + 1;
-            else if (glyph > second) hi = mid;
-            else return entry + 2;
+            if (glyph < second)
+                lo = mid + 1;
+            else if (glyph > second)
+                hi = mid;
+            else
+                return entry + 2;
         }
         return -1;
     }
@@ -209,11 +232,12 @@ public final class GPOSTable {
 
     /// Adds both PairPos records, supporting explicit pairs and class matrices.
     public boolean lookupPairPos(int subtableOffset, int firstGlyph, int secondGlyph,
-                                 GlyphPositionAdjustment first, GlyphPositionAdjustment second) {
+            GlyphPositionAdjustment first, GlyphPositionAdjustment second) {
         int p = subtableOffset, format = u16(data, p);
         require(format == 1 || format == 2);
         int i = coverageIndex(data, ref(data, p, p + 2L), firstGlyph);
-        if (i < 0) return false;
+        if (i < 0)
+            return false;
         int a = u16(data, p + 4L), b = u16(data, p + 6L);
         int stride = width(a) + width(b);
         int parent = p;
@@ -222,7 +246,8 @@ public final class GPOSTable {
             index(i, u16(data, p + 8L));
             parent = ref(data, p, p + 10L + 2L * i);
             addr = pair(parent, secondGlyph, stride);
-            if (addr < 0) return false;
+            if (addr < 0)
+                return false;
         } else {
             addr = matrix(p, firstGlyph, secondGlyph, stride);
         }
@@ -249,7 +274,8 @@ public final class GPOSTable {
         require(u16(data, p) == 1);
         int mark = coverageIndex(data, ref(data, p, p + 2L), markGlyph);
         int base = coverageIndex(data, ref(data, p, p + 4L), baseGlyph);
-        if (mark < 0 || base < 0) return false;
+        if (mark < 0 || base < 0)
+            return false;
         int classes = u16(data, p + 6L);
         int marks = ref(data, p, p + 8L), bases = ref(data, p, p + 10L);
         index(mark, u16(data, marks));
@@ -258,19 +284,22 @@ public final class GPOSTable {
         if (component >= 0) {
             bases = ref(data, bases, bases + 2L + 2L * base);
             count = u16(data, bases);
-            if (count == 0) return false;
+            if (count == 0)
+                return false;
             base = Math.min(component, count - 1);
         }
         range(data, bases + 2L, 2L * count * classes);
         long record = marks + 2L + mark * 4;
         int cls = index(u16(data, record), classes);
         int delta = u16(data, bases + 2L + 2L * ((long) base * classes + cls));
-        if (delta == 0) return false;
+        if (delta == 0)
+            return false;
         int markDelta = u16(data, record + 2);
-        if (markDelta == 0) return false;
+        if (markDelta == 0)
+            return false;
         long a = position(offset(data, bases, delta));
         long b = position(offset(data, marks, markDelta));
-        sink.accept((int)(a >> 32), (int)a, (int)(b >> 32), (int)b);
+        sink.accept((int) (a >> 32), (int) a, (int) (b >> 32), (int) b);
         return true;
     }
 }

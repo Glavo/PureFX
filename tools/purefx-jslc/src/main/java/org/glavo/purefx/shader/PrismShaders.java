@@ -59,7 +59,8 @@ final class PrismShaders {
         var outputs = new ArrayList<StageOutput>();
         var body = new ArrayList<Stmt>();
         var fields = new ArrayList<UniformField>();
-        for (int row = 0; row < (phong ? 12 : 4); row++) fields.add(new UniformField("row" + row, VEC4));
+        for (int row = 0; row < (phong ? 12 : 4); row++)
+            fields.add(new UniformField("row" + row, VEC4));
         var block = new UniformBlock("VertexParams", 0, 0, 0, fields);
         inputs.add(input("position", VEC3, 0));
         outputs.add(POSITION);
@@ -108,18 +109,53 @@ final class PrismShaders {
     private static final StageInput BITANGENT = input("bitangent", VEC3, 4);
     private static final List<StageInput> PHONG_INPUTS = List.of(UV, WORLD, NORMAL, TANGENT, BITANGENT);
 
-    private static Expr add(Expr a, Expr b) { return new Binary(BinaryOp.ADD, a, b); }
-    private static Expr sub(Expr a, Expr b) { return new Binary(BinaryOp.SUB, a, b); }
-    private static Expr mul(Expr a, Expr b) { return new Binary(BinaryOp.MUL, a, b); }
-    private static Expr div(Expr a, Expr b) { return new Binary(BinaryOp.DIV, a, b); }
-    private static Expr neg(Expr a) { return new Unary(UnaryOp.NEG, a); }
-    private static Expr sw(Expr a, String mask) { return new Swizzle(a, mask); }
-    private static Expr rgb(Expr a) { return sw(a, "xyz"); }
-    private static Expr length(Expr a) { return new IntrinsicCall(Intrinsic.LENGTH, List.of(a)); }
-    private static Expr positive(Expr a) { return new IntrinsicCall(Intrinsic.MAX, List.of(a, EPSILON)); }
-    private static Expr unit(Expr a) { return div(a, positive(length(a))); }
-    private static Expr clamp(Expr a) { return new IntrinsicCall(Intrinsic.SATURATE, List.of(a)); }
-    private static Expr pow(Expr a, Expr b) { return new IntrinsicCall(Intrinsic.POW, List.of(a, positive(b))); }
+    private static Expr add(Expr a, Expr b) {
+        return new Binary(BinaryOp.ADD, a, b);
+    }
+
+    private static Expr sub(Expr a, Expr b) {
+        return new Binary(BinaryOp.SUB, a, b);
+    }
+
+    private static Expr mul(Expr a, Expr b) {
+        return new Binary(BinaryOp.MUL, a, b);
+    }
+
+    private static Expr div(Expr a, Expr b) {
+        return new Binary(BinaryOp.DIV, a, b);
+    }
+
+    private static Expr neg(Expr a) {
+        return new Unary(UnaryOp.NEG, a);
+    }
+
+    private static Expr sw(Expr a, String mask) {
+        return new Swizzle(a, mask);
+    }
+
+    private static Expr rgb(Expr a) {
+        return sw(a, "xyz");
+    }
+
+    private static Expr length(Expr a) {
+        return new IntrinsicCall(Intrinsic.LENGTH, List.of(a));
+    }
+
+    private static Expr positive(Expr a) {
+        return new IntrinsicCall(Intrinsic.MAX, List.of(a, EPSILON));
+    }
+
+    private static Expr unit(Expr a) {
+        return div(a, positive(length(a)));
+    }
+
+    private static Expr clamp(Expr a) {
+        return new IntrinsicCall(Intrinsic.SATURATE, List.of(a));
+    }
+
+    private static Expr pow(Expr a, Expr b) {
+        return new IntrinsicCall(Intrinsic.POW, List.of(a, positive(b)));
+    }
 
     private static Expr local(List<Stmt> body, String name, Expr value) {
         body.add(new VarDecl(name, value.type(), value));
@@ -141,7 +177,8 @@ final class PrismShaders {
     }
 
     static ShaderModule phong(int lights, int maps) {
-        if (lights < 0 || lights > 3 || maps < 0 || maps > 15) throw new IllegalArgumentException();
+        if (lights < 0 || lights > 3 || maps < 0 || maps > 15)
+            throw new IllegalArgumentException();
         var builder = ShaderModule.builder("Phong" + lights + "_" + maps);
         var fields = new ArrayList<UniformField>();
         for (String name : List.of("diffuseColor", "specularColor", "ambient", "eye")) {
@@ -156,7 +193,8 @@ final class PrismShaders {
         builder.uniform(params);
         var body = new ArrayList<Stmt>();
         Expr diffuse = field(params, 0);
-        if ((maps & 1) != 0) diffuse = mul(diffuse, map(builder, 0, "diffuseMap"));
+        if ((maps & 1) != 0)
+            diffuse = mul(diffuse, map(builder, 0, "diffuseMap"));
         diffuse = local(body, "diffuse", diffuse);
         body.add(new If(new Binary(BinaryOp.EQ, sw(diffuse, "w"), ZERO), List.of(new Discard()), List.of()));
 
@@ -206,7 +244,8 @@ final class PrismShaders {
             }
         }
         Expr result = add(mul(lighting, rgb(diffuse)), mul(highlights, specular));
-        if ((maps & 8) != 0) result = add(result, rgb(map(builder, 3, "selfIllumMap")));
+        if ((maps & 8) != 0)
+            result = add(result, rgb(map(builder, 3, "selfIllumMap")));
         body.add(new StageOutputWrite(COLOR, vec(VEC4, clamp(result), sw(diffuse, "w"))));
         var entry = new ShaderFunction("fragmentMain", ShaderStage.FRAGMENT, List.of(), null,
                 PHONG_INPUTS, List.of(COLOR), body);

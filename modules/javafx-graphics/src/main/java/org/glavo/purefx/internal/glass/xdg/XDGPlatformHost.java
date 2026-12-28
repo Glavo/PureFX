@@ -44,29 +44,38 @@ import org.jetbrains.annotations.Nullable;
 public final class XDGPlatformHost implements PlatformHost {
     /// Shared queue and file descriptor monitor.
     private final XDGEventLoop loop;
+
     /// Selected native transport.
     private final XDGDisplay display;
+
     /// Screen snapshots for the selected transport.
     private final org.glavo.purefx.internal.glass.spi.capture.ScreenCaptureCapability capture;
+
     /// Optional desktop session shared by the portal clients.
     private final @Nullable DBusConnection bus;
+
     /// User preference subscription.
     private final PortalAppearance appearance;
+
     /// Desktop shell actions.
     private final PortalDesktopLaunch desktop;
+
     /// Asynchronous file chooser.
     private final PortalFileDialog dialogs;
+
     /// Guards repeated closure.
     private boolean closed;
 
     public static @Nullable XDGPlatformHost tryCreate() {
-        if (!available()) return null;
+        if (!available())
+            return null;
         var backend = XDGDisplayBackend.valueOf(
                 System.getProperty("purefx.xdg.backend", "auto").toUpperCase(java.util.Locale.ROOT));
         try {
             return new XDGPlatformHost(backend);
         } catch (RuntimeException | LinkageError ex) {
-            if (Boolean.getBoolean("glass.verbose")) ex.printStackTrace();
+            if (Boolean.getBoolean("glass.verbose"))
+                ex.printStackTrace();
             return null;
         }
     }
@@ -76,11 +85,13 @@ public final class XDGPlatformHost implements PlatformHost {
         return java.lang.foreign.ValueLayout.ADDRESS.byteSize() == 8
                 && ("Linux".equalsIgnoreCase(os) || "FreeBSD".equalsIgnoreCase(os))
                 && (!System.getenv().getOrDefault("WAYLAND_DISPLAY", "").isBlank()
-                || !System.getenv().getOrDefault("DISPLAY", "").isBlank());
+                        || !System.getenv().getOrDefault("DISPLAY", "").isBlank());
     }
 
     /// Prefers Wayland, then X11.
-    public XDGPlatformHost() { this(XDGDisplayBackend.AUTO); }
+    public XDGPlatformHost() {
+        this(XDGDisplayBackend.AUTO);
+    }
 
     /// Explicit protocols never fall back to a different window system.
     public XDGPlatformHost(XDGDisplayBackend backend) {
@@ -89,27 +100,39 @@ public final class XDGPlatformHost implements PlatformHost {
             throw new UnsupportedOperationException("Requires 64-bit XDG and WAYLAND_DISPLAY or DISPLAY");
         }
         loop = new XDGEventLoop();
-        @Nullable XDGDisplay connected = null;
-        @Nullable DBusConnection sessionBus = null;
+        @Nullable
+        XDGDisplay connected = null;
+        @Nullable
+        DBusConnection sessionBus = null;
         try {
             connected = connect(backend);
             loop.attach(connected);
             sessionBus = session();
             display = connected;
-            if (connected instanceof XCBHost xcb) xcb.attachSession(sessionBus);
+            if (connected instanceof XCBHost xcb)
+                xcb.attachSession(sessionBus);
             bus = sessionBus;
             desktop = new PortalDesktopLaunch(sessionBus);
             appearance = new PortalAppearance(sessionBus, loop::post);
             dialogs = new PortalFileDialog(sessionBus);
-            capture = connected instanceof WaylandHost ?
-                    new org.glavo.purefx.internal.glass.xdg.internal.portal.PortalScreenshot(sessionBus, connected.topology()) :
-                    new org.glavo.purefx.internal.glass.xdg.internal.xcb.XCBScreenCapture(connected.topology());
+            capture = connected instanceof WaylandHost
+                    ? new org.glavo.purefx.internal.glass.xdg.internal.portal.PortalScreenshot(sessionBus,
+                            connected.topology())
+                    : new org.glavo.purefx.internal.glass.xdg.internal.xcb.XCBScreenCapture(connected.topology());
         } catch (RuntimeException | Error failure) {
             if (connected != null) {
-                try { connected.close(); } catch (RuntimeException | Error cleanup) { failure.addSuppressed(cleanup); }
+                try {
+                    connected.close();
+                } catch (RuntimeException | Error cleanup) {
+                    failure.addSuppressed(cleanup);
+                }
             }
             if (sessionBus != null) {
-                try { sessionBus.close(); } catch (RuntimeException | Error cleanup) { failure.addSuppressed(cleanup); }
+                try {
+                    sessionBus.close();
+                } catch (RuntimeException | Error cleanup) {
+                    failure.addSuppressed(cleanup);
+                }
             }
             loop.close();
             throw failure;
@@ -118,8 +141,10 @@ public final class XDGPlatformHost implements PlatformHost {
 
     /// Minimal desktops need neither a session bus nor a portal service.
     private static @Nullable DBusConnection session() {
-        @Nullable String address = System.getenv("DBUS_SESSION_BUS_ADDRESS");
-        if (address == null || address.isBlank()) return null;
+        @Nullable
+        String address = System.getenv("DBUS_SESSION_BUS_ADDRESS");
+        if (address == null || address.isBlank())
+            return null;
         try {
             return DBusConnection.connect(address);
         } catch (IOException | RuntimeException | LinkageError unavailable) {
@@ -129,13 +154,17 @@ public final class XDGPlatformHost implements PlatformHost {
 
     /// Preserves both startup failures when a dual session is unavailable.
     private XDGDisplay connect(XDGDisplayBackend backend) {
-        if (backend == XDGDisplayBackend.X11) return new XCBHost(loop);
-        if (backend == XDGDisplayBackend.WAYLAND) return new WaylandHost(loop);
-        if (System.getenv().getOrDefault("WAYLAND_DISPLAY", "").isBlank()) return new XCBHost(loop);
+        if (backend == XDGDisplayBackend.X11)
+            return new XCBHost(loop);
+        if (backend == XDGDisplayBackend.WAYLAND)
+            return new WaylandHost(loop);
+        if (System.getenv().getOrDefault("WAYLAND_DISPLAY", "").isBlank())
+            return new XCBHost(loop);
         try {
             return new WaylandHost(loop);
         } catch (RuntimeException | LinkageError wayland) {
-            if (System.getenv().getOrDefault("DISPLAY", "").isBlank()) throw wayland;
+            if (System.getenv().getOrDefault("DISPLAY", "").isBlank())
+                throw wayland;
             try {
                 return new XCBHost(loop);
             } catch (RuntimeException | LinkageError x11) {
@@ -148,7 +177,8 @@ public final class XDGPlatformHost implements PlatformHost {
     /// Returns the performed action after native drag completion or cancellation.
     public int startDrag(DataTransfer data, int actions) {
         loop.check();
-        if (closed || data.mimeTypes().isEmpty() || (actions & 7) == 0) return 0;
+        if (closed || data.mimeTypes().isEmpty() || (actions & 7) == 0)
+            return 0;
         return display.startDrag(data, actions);
     }
 
@@ -158,18 +188,34 @@ public final class XDGPlatformHost implements PlatformHost {
     }
 
     /// Includes the selected window system.
-    @Override public String name() { return display instanceof WaylandHost ? "xdg-wayland" : "xdg-x11"; }
+    @Override
+    public String name() {
+        return display instanceof WaylandHost ? "xdg-wayland" : "xdg-x11";
+    }
+
     /// Monotonic clock.
-    @Override public long nanoTime() { return System.nanoTime(); }
+    @Override
+    public long nanoTime() {
+        return System.nanoTime();
+    }
+
     /// Platform loop.
-    @Override public HostEventLoop eventLoop() { return loop; }
+    @Override
+    public HostEventLoop eventLoop() {
+        return loop;
+    }
 
     /// Dispatches pending display events and timers on the embedding UI thread.
-    public void dispatchPending() { loop.dispatchPending(); }
+    public void dispatchPending() {
+        loop.dispatchPending();
+    }
+
     /// Creates a hidden window on the platform thread.
-    @Override public WindowSurface createWindow(WindowDescriptor descriptor) {
+    @Override
+    public WindowSurface createWindow(WindowDescriptor descriptor) {
         loop.check();
-        if (closed) throw new IllegalStateException("Display closed");
+        if (closed)
+            throw new IllegalStateException("Display closed");
         return display.createWindow(descriptor);
     }
 
@@ -180,26 +226,38 @@ public final class XDGPlatformHost implements PlatformHost {
     }
 
     /// Exposes protocol clipboard services and shared desktop portals.
-    @Override public <C> @Nullable C queryCapability(Class<C> type) {
-        if (closed) return null;
+    @Override
+    public <C> @Nullable C queryCapability(Class<C> type) {
+        if (closed)
+            return null;
         if (type == org.glavo.purefx.internal.glass.DesktopRobotInput.class && display instanceof XCBHost xcb)
             return type.cast(xcb.robotInput());
-        if (type == org.glavo.purefx.internal.glass.spi.host.DisplayTopologyCapability.class) return type.cast(display.topology());
-        if (type == org.glavo.purefx.internal.glass.spi.capture.ScreenCaptureCapability.class) return type.cast(capture);
-        if (type == org.glavo.purefx.internal.glass.spi.host.DesktopLaunchCapability.class) return type.cast(desktop);
-        if (type == FileDialogCapability.class) return type.cast(dialogs);
-        if (type == SystemAppearanceCapability.class) return type.cast(appearance);
+        if (type == org.glavo.purefx.internal.glass.spi.host.DisplayTopologyCapability.class)
+            return type.cast(display.topology());
+        if (type == org.glavo.purefx.internal.glass.spi.capture.ScreenCaptureCapability.class)
+            return type.cast(capture);
+        if (type == org.glavo.purefx.internal.glass.spi.host.DesktopLaunchCapability.class)
+            return type.cast(desktop);
+        if (type == FileDialogCapability.class)
+            return type.cast(dialogs);
+        if (type == SystemAppearanceCapability.class)
+            return type.cast(appearance);
         return type == ClipboardCapability.class ? type.cast(display) : null;
     }
 
     /// Disconnects the display and releases the poll descriptor.
-    @Override public void close() {
+    @Override
+    public void close() {
         loop.check();
-        if (closed) return;
+        if (closed)
+            return;
         closed = true;
         display.topology().setListener(null);
-        try { display.close(); } finally {
-            if (bus != null) bus.close();
+        try {
+            display.close();
+        } finally {
+            if (bus != null)
+                bus.close();
             loop.close();
         }
     }

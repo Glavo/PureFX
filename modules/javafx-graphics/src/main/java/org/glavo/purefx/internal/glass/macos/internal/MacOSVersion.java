@@ -42,16 +42,20 @@ public record MacOSVersion(int major, int minor, int patch) {
 
     /// Compares each component in descending order of significance.
     public boolean isAtLeast(int reqMajor, int reqMinor, int reqPatch) {
-        if (major != reqMajor) return major > reqMajor;
-        if (minor != reqMinor) return minor > reqMinor;
+        if (major != reqMajor)
+            return major > reqMajor;
+        if (minor != reqMinor)
+            return minor > reqMinor;
         return patch >= reqPatch;
     }
 
     /// Parses one to three decimal components, defaulting omitted components to zero.
     public static MacOSVersion parse(@Nullable String osVersionProperty) {
-        if (osVersionProperty == null) return UNKNOWN;
+        if (osVersionProperty == null)
+            return UNKNOWN;
         var value = osVersionProperty.strip();
-        if (!value.matches("[0-9]+(\\.[0-9]+){0,2}")) return UNKNOWN;
+        if (!value.matches("[0-9]+(\\.[0-9]+){0,2}"))
+            return UNKNOWN;
         var parts = value.split("\\.");
         try {
             return new MacOSVersion(Integer.parseInt(parts[0]), parts.length > 1 ? Integer.parseInt(parts[1]) : 0,
@@ -62,7 +66,9 @@ public record MacOSVersion(int major, int minor, int patch) {
     }
 
     /// Returns the process release without linking AppKit on non-Mac hosts.
-    public static MacOSVersion current() { return Current.VERSION; }
+    public static MacOSVersion current() {
+        return Current.VERSION;
+    }
 
     /// Defers native probing until a release-dependent feature is requested.
     @NotNullByDefault

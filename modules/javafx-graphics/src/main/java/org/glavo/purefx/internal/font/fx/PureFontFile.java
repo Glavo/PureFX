@@ -54,7 +54,8 @@ public final class PureFontFile extends PrismFontFile {
         String family = name(face.familyName(), "Unknown");
         boolean bold = face.style().weightClass() >= 700;
         boolean italic = face.style().italic() || face.style().oblique();
-        String style = name(face.subfamilyName(), bold ? (italic ? "Bold Italic" : "Bold") : italic ? "Italic" : "Regular");
+        String style = name(face.subfamilyName(),
+                bold ? (italic ? "Bold Italic" : "Bold") : italic ? "Italic" : "Regular");
         String full = name(face.fullName(), family + " " + style);
         FontMetrics m = face.metrics();
         super(file == null ? "memory:" + NEXT_ID.incrementAndGet() : file, face.faceIndex(), count, embedded,
@@ -71,7 +72,8 @@ public final class PureFontFile extends PrismFontFile {
         int glyph = face.glyphID(letter);
         if (glyph != 0) {
             float height = PureGlyph.bounds(face, glyph, face.unitsPerEm()).getHeight();
-            if (height > 0) return height / face.unitsPerEm();
+            if (height > 0)
+                return height / face.unitsPerEm();
         }
         return fallback;
     }
@@ -83,15 +85,15 @@ public final class PureFontFile extends PrismFontFile {
         boolean typo = os2 != null && os2.byteSize() >= 74 && s16(os2, 68) > 0;
         // PrismMetrics uses a downward y axis and stores style measurements in ems.
         return new float[] {
-                m.xHeight() > 0 ? m.xHeight() / em : letterHeight(face, 'x', 0.5f),
-                m.capHeight() > 0 ? m.capHeight() / em : letterHeight(face, 'H', 0.7f),
-                -(typo ? s16(os2, 68) : m.ascent()) / em,
-                -(typo ? s16(os2, 70) : m.descent()) / em,
-                (typo ? s16(os2, 72) : m.lineGap()) / em,
-                m.strikeoutSize() > 0 ? m.strikeoutSize() / em : 0.05f,
-                -m.strikeoutPosition() / em,
-                m.underlineThickness() > 0 ? m.underlineThickness() / em : 0.05f,
-                -m.underlinePosition() / em
+            m.xHeight() > 0 ? m.xHeight() / em : letterHeight(face, 'x', 0.5f),
+            m.capHeight() > 0 ? m.capHeight() / em : letterHeight(face, 'H', 0.7f),
+            -(typo ? s16(os2, 68) : m.ascent()) / em,
+            -(typo ? s16(os2, 70) : m.descent()) / em,
+            (typo ? s16(os2, 72) : m.lineGap()) / em,
+            m.strikeoutSize() > 0 ? m.strikeoutSize() / em : 0.05f,
+            -m.strikeoutPosition() / em,
+            m.underlineThickness() > 0 ? m.underlineThickness() / em : 0.05f,
+            -m.underlinePosition() / em
         };
     }
 
@@ -117,7 +119,8 @@ public final class PureFontFile extends PrismFontFile {
     @Override
     public float getAdvance(int code, float size) {
         return code >= 0 && code < face.glyphCount() && size > 0 && Float.isFinite(size)
-                ? face.scaledHorizontalAdvance(code, size) : 0;
+                ? face.scaledHorizontalAdvance(code, size)
+                : 0;
     }
 
     @Override
@@ -128,8 +131,8 @@ public final class PureFontFile extends PrismFontFile {
     @Override
     protected int[] createGlyphBoundingBox(int code) {
         var b = PureGlyph.bounds(face, code, face.unitsPerEm());
-        return new int[]{(int) Math.floor(b.getMinX()), (int) Math.floor(-b.getMaxY()),
-                (int) Math.ceil(b.getMaxX()), (int) Math.ceil(-b.getMinY())};
+        return new int[] { (int) Math.floor(b.getMinX()), (int) Math.floor(-b.getMaxY()),
+            (int) Math.ceil(b.getMaxX()), (int) Math.ceil(-b.getMinY()) };
     }
 
     @Override

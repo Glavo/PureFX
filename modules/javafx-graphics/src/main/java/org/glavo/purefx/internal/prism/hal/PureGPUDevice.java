@@ -29,10 +29,16 @@ import java.util.List;
 /// Render-thread device. Closing it releases all remaining resources.
 public interface PureGPUDevice extends AutoCloseable {
     GPUAdapterInfo info();
-    PureGPUTexture createTexture(PureGPUTexture.Format format, int width, int height, boolean renderTarget, int samples);
+
+    PureGPUTexture createTexture(PureGPUTexture.Format format, int width, int height, boolean renderTarget,
+            int samples);
+
     PureGPUSurface createSurface(NativeHandleCapability handle, int width, int height);
+
     PureGPUBuffer createBuffer(PureGPUBuffer.Kind kind, int capacity);
-    default PureGPUPipelineState createPipeline(String vertexName, String fragmentName, PureGPUPipelineState.Layout layout) {
+
+    default PureGPUPipelineState createPipeline(String vertexName, String fragmentName,
+            PureGPUPipelineState.Layout layout) {
         var vertex = PureShaderCatalog.get(vertexName);
         var fragment = PureShaderCatalog.get(fragmentName);
         var profile = info().gles() ? "essl300" : "glsl330";
@@ -40,7 +46,7 @@ public interface PureGPUDevice extends AutoCloseable {
     }
 
     default PureGPUPipelineState createPipeline(String vertexSource, String fragmentSource,
-                                                PureGPUPipelineState.Layout layout, List<String> samplers) {
+            PureGPUPipelineState.Layout layout, List<String> samplers) {
         throw new UnsupportedOperationException("This device requires catalog shaders");
     }
 
@@ -50,5 +56,7 @@ public interface PureGPUDevice extends AutoCloseable {
     default PureGPUTexture importDXGI(long handle, int width, int height) {
         throw new UnsupportedOperationException("DXGI sharing unavailable");
     }
-    @Override void close();
+
+    @Override
+    void close();
 }

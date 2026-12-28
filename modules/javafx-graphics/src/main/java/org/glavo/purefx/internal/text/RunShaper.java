@@ -65,7 +65,8 @@ public final class RunShaper {
         var state = new GraphemeBreaker.State();
         for (int p = 0; p < text.length();) {
             int cp = text.codePointAt(p);
-            if (state.accept(cp)) stops[p] = 0;
+            if (state.accept(cp))
+                stops[p] = 0;
             p += Character.charCount(cp);
         }
         // A ligature can cover multiple graphemes. Marks never create extra stops.
@@ -79,16 +80,19 @@ public final class RunShaper {
             }
             int count = 0;
             for (int p = start; p < end; p++) {
-                if (!Float.isNaN(stops[p])) count++;
+                if (!Float.isNaN(stops[p]))
+                    count++;
             }
             for (int p = start; p < end; p++) {
-                if (!Float.isNaN(stops[p])) stops[p] = advance / count;
+                if (!Float.isNaN(stops[p]))
+                    stops[p] = advance / count;
             }
         }
         float distance = 0;
         for (int p = 0; p < text.length(); p++) {
             float step = stops[p];
-            if (Float.isNaN(step)) continue;
+            if (Float.isNaN(step))
+                continue;
             stops[p] = distance;
             distance += step;
         }

@@ -35,53 +35,77 @@ import org.jetbrains.annotations.Unmodifiable;
 public final class SPIRVVerifier {
     /// Original words, including the five-word module header.
     private final int @Unmodifiable [] words;
+
     /// Result IDs defined anywhere in the module.
     private final Set<Integer> definitions = new HashSet<>();
+
     /// Deferred references allow forward branches and annotations.
     private final Set<Integer> uses = new HashSet<>();
+
     /// Declared stage variables.
     private final Set<Integer> ports = new HashSet<>();
+
     /// IDs in OpEntryPoint after the literal name.
     private final Set<Integer> interfaces = new HashSet<>();
+
     /// Labels and branch destinations cannot cross function boundaries.
     private final Set<Integer> labels = new HashSet<>();
+
     /// Forward targets of branches, selections and loops.
     private final Set<Integer> targets = new HashSet<>();
+
     /// Start of the current instruction.
     private int at = 5;
+
     /// Operand count of the current instruction.
     private int count;
+
     /// Nondecreasing logical layout section.
     private int section;
+
     /// Entry function ID.
     private int entry;
+
     /// Whether a corresponding function was found.
     private boolean definedEntry;
+
     /// Decoded entry identifier for comparison against offline reflection.
     private String entryName = "";
+
     /// Imported math instruction set.
     private int math;
+
     /// Execution model.
     private boolean fragment;
+
     /// Whether the required fragment origin was declared.
     private boolean upperLeft;
+
     /// Required core shader capability.
     private boolean shader;
+
     /// Required for size queries.
     private boolean imageQuery;
+
     /// Exactly one logical memory model.
     private boolean memoryModel;
+
     /// Whether a function is open.
     private boolean function;
+
     /// Whether a label has opened a block without a terminator.
     private boolean block;
+
     /// Only the beginning of the first block can hold locals.
     private boolean locals;
+
     /// Whether the previous instruction requires a conditional branch.
     private boolean merge;
 
     /// Creates isolated validation state.
-    private SPIRVVerifier(int @Unmodifiable [] words) { this.words = words; }
+    private SPIRVVerifier(int @Unmodifiable [] words) {
+        this.words = words;
+    }
 
     /// Rejects malformed little-endian modules with an IllegalArgumentException.
     public static void verify(byte @Unmodifiable [] bytes) {
@@ -96,7 +120,8 @@ public final class SPIRVVerifier {
 
     /// Converts the stream once, retaining its verified entry metadata.
     private static SPIRVVerifier parse(byte @Unmodifiable [] bytes) {
-        if (bytes.length % 4 != 0) throw new IllegalArgumentException("Partial SPIR-V word");
+        if (bytes.length % 4 != 0)
+            throw new IllegalArgumentException("Partial SPIR-V word");
         int[] data = new int[bytes.length / 4];
         ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asIntBuffer().get(data);
         var verifier = new SPIRVVerifier(data);
@@ -105,15 +130,20 @@ public final class SPIRVVerifier {
     }
 
     /// Verifies host-order words.
-    public static void verify(int @Unmodifiable [] words) { new SPIRVVerifier(words).run(); }
+    public static void verify(int @Unmodifiable [] words) {
+        new SPIRVVerifier(words).run();
+    }
 
     /// Includes the word offset in malformed stream diagnostics.
     private void require(boolean condition) {
-        if (!condition) throw new IllegalArgumentException("Invalid SPIR-V at word " + at);
+        if (!condition)
+            throw new IllegalArgumentException("Invalid SPIR-V at word " + at);
     }
 
     /// Checks fixed instruction arity.
-    private void arity(int n) { require(count == n); }
+    private void arity(int n) {
+        require(count == n);
+    }
 
     /// One-based operand index.
     private int operand(int i) {
@@ -131,21 +161,28 @@ public final class SPIRVVerifier {
     /// Marks an ID as used.
     private int use(int i) {
         int value = id(i);
-        if (section == 8) require(definitions.contains(value));
+        if (section == 8)
+            require(definitions.contains(value));
         uses.add(value);
         return value;
     }
 
     /// Registers all remaining operands as references.
     private void rest(int first) {
-        for (int i = first; i <= count; i++) use(i);
+        for (int i = first; i <= count; i++)
+            use(i);
     }
 
     /// Every result is single-assignment.
-    private void define(int i) { require(definitions.add(id(i))); }
+    private void define(int i) {
+        require(definitions.add(id(i)));
+    }
 
     /// Typed instructions begin with result type and result ID.
-    private void typed() { use(1); define(2); }
+    private void typed() {
+        use(1);
+        define(2);
+    }
 
     /// Returns the first operand following a null-terminated string.
     private int afterString(int start) {
@@ -166,7 +203,8 @@ public final class SPIRVVerifier {
         for (int i = start; i < end; i++) {
             for (int shift = 0; shift < 32; shift += 8) {
                 int c = (operand(i) >>> shift) & 255;
-                if (c == 0) return text.toString();
+                if (c == 0)
+                    return text.toString();
                 require(c <= 127);
                 text.append((char) c);
             }
@@ -196,8 +234,10 @@ public final class SPIRVVerifier {
             };
             require(next >= section);
             section = next;
-            if (section == 9) instruction(op);
-            else global(op);
+            if (section == 9)
+                instruction(op);
+            else
+                global(op);
             at += count + 1;
         }
         require(!function && shader && memoryModel && definedEntry && upperLeft == fragment);
@@ -230,32 +270,80 @@ public final class SPIRVVerifier {
                 int start = afterString(3);
                 entryName = literal(3, start);
                 require(!entryName.isEmpty());
-                for (int i = start; i <= count; i++) require(interfaces.add(use(i)));
+                for (int i = start; i <= count; i++)
+                    require(interfaces.add(use(i)));
             }
             case 16 -> {
                 arity(2);
                 require(use(1) == entry && operand(2) == 7 && !upperLeft);
                 upperLeft = true;
             }
-            case 5 -> { use(1); require(afterString(2) == count + 1); }
-            case 71 -> { use(1); arity(operand(2) == 2 || operand(2) == 14 ? 2 : 3); }
-            case 72 -> { use(1); arity(operand(3) == 5 ? 3 : 4); }
-            case 19, 20, 26 -> { arity(1); define(1); }
-            case 21 -> { arity(3); define(1); }
-            case 22 -> { arity(2); define(1); }
-            case 23, 24 -> { arity(3); define(1); use(2); }
-            case 25 -> { arity(8); define(1); use(2); }
-            case 27 -> { arity(2); define(1); use(2); }
-            case 28 -> { arity(3); define(1); use(2); use(3); }
-            case 30, 33 -> { require(count >= 2); define(1); rest(2); }
-            case 32 -> { arity(3); define(1); use(3); }
-            case 41, 42, 43, 46 -> { arity(op == 43 ? 3 : 2); typed(); }
+            case 5 -> {
+                use(1);
+                require(afterString(2) == count + 1);
+            }
+            case 71 -> {
+                use(1);
+                arity(operand(2) == 2 || operand(2) == 14 ? 2 : 3);
+            }
+            case 72 -> {
+                use(1);
+                arity(operand(3) == 5 ? 3 : 4);
+            }
+            case 19, 20, 26 -> {
+                arity(1);
+                define(1);
+            }
+            case 21 -> {
+                arity(3);
+                define(1);
+            }
+            case 22 -> {
+                arity(2);
+                define(1);
+            }
+            case 23, 24 -> {
+                arity(3);
+                define(1);
+                use(2);
+            }
+            case 25 -> {
+                arity(8);
+                define(1);
+                use(2);
+            }
+            case 27 -> {
+                arity(2);
+                define(1);
+                use(2);
+            }
+            case 28 -> {
+                arity(3);
+                define(1);
+                use(2);
+                use(3);
+            }
+            case 30, 33 -> {
+                require(count >= 2);
+                define(1);
+                rest(2);
+            }
+            case 32 -> {
+                arity(3);
+                define(1);
+                use(3);
+            }
+            case 41, 42, 43, 46 -> {
+                arity(op == 43 ? 3 : 2);
+                typed();
+            }
             case 59 -> {
                 arity(3);
                 typed();
                 int storage = operand(3);
                 require(storage >= 0 && storage <= 3);
-                if (storage == 1 || storage == 3) ports.add(id(2));
+                if (storage == 1 || storage == 3)
+                    ports.add(id(2));
             }
             default -> require(false);
         }
@@ -316,7 +404,11 @@ public final class SPIRVVerifier {
                 }
                 merge = true;
             }
-            case 249 -> { arity(1); targets.add(use(1)); block = false; }
+            case 249 -> {
+                arity(1);
+                targets.add(use(1));
+                block = false;
+            }
             case 250 -> {
                 arity(3);
                 use(1);
@@ -324,21 +416,66 @@ public final class SPIRVVerifier {
                 targets.add(use(3));
                 block = false;
             }
-            case 252, 253, 255 -> { arity(0); require(op != 252 || fragment); block = false; }
-            case 254 -> { arity(1); use(1); block = false; }
-            case 62 -> { arity(2); rest(1); }
-            case 12 -> { require(count >= 5); typed(); require(use(3) == math); rest(5); }
-            case 57, 65, 80 -> { require(count >= 3); typed(); rest(3); }
-            case 79, 82 -> { require(count >= 5); typed(); use(3); use(4); }
-            case 81 -> { arity(4); typed(); use(3); }
-            case 88, 95 -> { arity(6); typed(); use(3); use(4); require(operand(5) == 2); use(6); }
-            case 103 -> { require(imageQuery); arity(4); typed(); rest(3); }
+            case 252, 253, 255 -> {
+                arity(0);
+                require(op != 252 || fragment);
+                block = false;
+            }
+            case 254 -> {
+                arity(1);
+                use(1);
+                block = false;
+            }
+            case 62 -> {
+                arity(2);
+                rest(1);
+            }
+            case 12 -> {
+                require(count >= 5);
+                typed();
+                require(use(3) == math);
+                rest(5);
+            }
+            case 57, 65, 80 -> {
+                require(count >= 3);
+                typed();
+                rest(3);
+            }
+            case 79, 82 -> {
+                require(count >= 5);
+                typed();
+                use(3);
+                use(4);
+            }
+            case 81 -> {
+                arity(4);
+                typed();
+                use(3);
+            }
+            case 88, 95 -> {
+                arity(6);
+                typed();
+                use(3);
+                use(4);
+                require(operand(5) == 2);
+                use(6);
+            }
+            case 103 -> {
+                require(imageQuery);
+                arity(4);
+                typed();
+                rest(3);
+            }
             case 61, 109, 110, 111, 112, 124, 126, 127, 154, 155, 168, 200 -> {
                 arity(3);
                 typed();
                 use(3);
             }
-            case 169 -> { arity(5); typed(); rest(3); }
+            case 169 -> {
+                arity(5);
+                typed();
+                rest(3);
+            }
             default -> {
                 require(op == 86 || op >= 128 && op <= 141 || op == 148 || op >= 164 && op <= 167
                         || op >= 170 && op <= 191 || op >= 194 && op <= 199);

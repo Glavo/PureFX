@@ -38,32 +38,40 @@ interface COLRPaint {
 
     static COLRPaint gradient(COLRColorLine stops, COLRExtend extend, DoubleBinaryOperator position) {
         int n = stops.stopCount();
-        if (n == 0) return (x, y) -> 0;
+        if (n == 0)
+            return (x, y) -> 0;
         float[] offsets = new float[n];
         int[] colors = new int[n];
         for (int i = 0; i < n; i++) {
             offsets[i] = stops.stopOffset(i);
             colors[i] = pack(stops.stopColor(i));
-            if (i > 0 && offsets[i] < offsets[i - 1]) offsets[i] = offsets[i - 1];
+            if (i > 0 && offsets[i] < offsets[i - 1])
+                offsets[i] = offsets[i - 1];
         }
         double first = offsets[0], last = offsets[n - 1], range = last - first;
         return (x, y) -> {
             double t = position.applyAsDouble(x, y);
-            if (!Double.isFinite(t)) return 0;
+            if (!Double.isFinite(t))
+                return 0;
             if (range > 0 && extend != COLRExtend.PAD) {
                 double u = (t - first) / range;
                 double period = Math.floor(u);
                 u -= period;
-                if (extend == COLRExtend.REFLECT && ((long) period & 1) != 0) u = 1 - u;
+                if (extend == COLRExtend.REFLECT && ((long) period & 1) != 0)
+                    u = 1 - u;
                 t = first + range * u;
             }
-            if (t < first) return colors[0];
-            if (t >= last) return colors[n - 1];
+            if (t < first)
+                return colors[0];
+            if (t >= last)
+                return colors[n - 1];
             int lo = 0, hi = n - 1;
             while (lo + 1 < hi) {
                 int mid = (lo + hi) >>> 1;
-                if (offsets[mid] <= t) lo = mid;
-                else hi = mid;
+                if (offsets[mid] <= t)
+                    lo = mid;
+                else
+                    hi = mid;
             }
             int weight = (int) Math.round(255 * (t - offsets[lo]) / (offsets[hi] - offsets[lo]));
             return scale(colors[lo], 255 - weight) + scale(colors[hi], weight);
@@ -71,8 +79,10 @@ interface COLRPaint {
     }
 
     static int scale(int argb, int weight) {
-        if (weight == 255) return argb;
-        if (weight == 0) return 0;
+        if (weight == 255)
+            return argb;
+        if (weight == 0)
+            return 0;
         int rb = (argb & 0x00ff00ff) * weight + 0x00800080;
         int ag = (argb >>> 8 & 0x00ff00ff) * weight + 0x00800080;
         rb += rb >>> 8 & 0x00ff00ff;
@@ -101,7 +111,8 @@ interface COLRPaint {
             case XOR -> scale(src, 255 - b) + scale(dst, 255 - a);
             case PLUS -> {
                 int out = 0;
-                for (int i = 0; i < 32; i += 8) out |= Math.min(255, (src >>> i & 255) + (dst >>> i & 255)) << i;
+                for (int i = 0; i < 32; i += 8)
+                    out |= Math.min(255, (src >>> i & 255) + (dst >>> i & 255)) << i;
                 yield out;
             }
             default -> mix(mode, src, dst, a, b);
@@ -109,8 +120,10 @@ interface COLRPaint {
     }
 
     private static int mix(COLRCompositeMode mode, int src, int dst, int a, int b) {
-        if (a == 0) return dst;
-        if (b == 0) return src;
+        if (a == 0)
+            return dst;
+        if (b == 0)
+            return src;
         int alpha = a + b - (a * b + 127) / 255;
         int result = alpha << 24;
         int hsl = switch (mode) {
@@ -163,8 +176,10 @@ interface COLRPaint {
         double origin = lum(hue) * (hue >>> 24);
         int min = Math.min(hue & 255, Math.min(hue >>> 8 & 255, hue >>> 16 & 255));
         // Clip all channels by the same factor to preserve hue and luminance.
-        if (min < origin) scale = Math.min(scale, luminance / (origin - min));
-        if (min + spread > origin) scale = Math.min(scale, (1 - luminance) / (min + spread - origin));
+        if (min < origin)
+            scale = Math.min(scale, luminance / (origin - min));
+        if (min + spread > origin)
+            scale = Math.min(scale, (1 - luminance) / (min + spread - origin));
         int result = 0;
         for (int i = 0; i < 24; i += 8) {
             double c = luminance + scale * ((hue >>> i & 255) - origin);

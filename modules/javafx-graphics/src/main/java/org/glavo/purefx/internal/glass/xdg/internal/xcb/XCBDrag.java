@@ -41,7 +41,8 @@ final class XCBDrag {
     private final int actions;
     private final int[] types;
     private final int selection;
-    private Runnable cancelDropTimeout = () -> {};
+    private Runnable cancelDropTimeout = () -> {
+    };
     private int target, version, accepted, result;
     private int position, timestamp, proposed;
     private boolean waiting, pending, released, dropped, done, lostOwnership;
@@ -67,18 +68,22 @@ final class XCBDrag {
 
     private int action(int atom) {
         for (int bit = 1; bit <= 4; bit <<= 1) {
-            if ((actions & bit) != 0 && atom(bit) == atom) return bit;
+            if ((actions & bit) != 0 && atom(bit) == atom)
+                return bit;
         }
         return 0;
     }
 
     int run(MemorySegment initial) {
-        if (types.length == 0) return 0;
+        if (types.length == 0)
+            return 0;
         int[] offers = IntStream.of(1, 2, 4).filter(bit -> (bit & actions) != 0).map(this::atom).toArray();
         api.words(source.id, "XdndActionList", 4, offers);
-        if (types.length > 3) api.words(source.id, "XdndTypeList", 4, types);
+        if (types.length > 3)
+            api.words(source.id, "XdndTypeList", 4, types);
         api.request("set_selection_owner", source.id, selection, 0);
-        Runnable cancel = () -> {};
+        Runnable cancel = () -> {
+        };
         try {
             position(initial);
             cancel = host.loop.scheduleAt(System.nanoTime() + 120_000_000_000L, () -> done = true);
@@ -91,7 +96,8 @@ final class XCBDrag {
             if (!lostOwnership && !source.isClosed()) {
                 var owner = api.reply("get_selection_owner", api.request("get_selection_owner", selection));
                 try {
-                    if (owner.get(JAVA_INT, 8) == source.id) api.request("set_selection_owner", 0, selection, 0);
+                    if (owner.get(JAVA_INT, 8) == source.id)
+                        api.request("set_selection_owner", 0, selection, 0);
                 } finally {
                     api.free(owner);
                 }
@@ -100,20 +106,27 @@ final class XCBDrag {
         }
     }
 
-    private int type(int index) { return index < types.length ? types[index] : 0; }
+    private int type(int index) {
+        return index < types.length ? types[index] : 0;
+    }
 
     private int findTarget() {
         int parent = api.root;
         for (int depth = 0; depth < 32; depth++) {
             var pointer = api.reply("query_pointer", api.request("query_pointer", parent));
             int child;
-            try { child = pointer.get(JAVA_INT, 12); }
-            finally { api.free(pointer); }
-            if (child == 0) break;
+            try {
+                child = pointer.get(JAVA_INT, 12);
+            } finally {
+                api.free(pointer);
+            }
+            if (child == 0)
+                break;
             var aware = api.property(child, api.atom("XdndAware"), 4, false);
             if (aware.length >= 4) {
                 version = Math.min(5, ByteBuffer.wrap(aware).order(ByteOrder.nativeOrder()).getInt());
-                if (version >= 3) return child;
+                if (version >= 3)
+                    return child;
             }
             parent = child;
         }
@@ -121,7 +134,8 @@ final class XCBDrag {
     }
 
     private void leave() {
-        if (target != 0 && !dropped) api.message(target, target, "XdndLeave", source.id);
+        if (target != 0 && !dropped)
+            api.message(target, target, "XdndLeave", source.id);
         target = accepted = 0;
         waiting = pending = false;
     }
@@ -131,16 +145,20 @@ final class XCBDrag {
         if (target != destination) {
             leave();
             target = destination;
-            if (target != 0) api.message(target, target, "XdndEnter", source.id,
-                    (version << 24) | (types.length > 3 ? 1 : 0), type(0), type(1), type(2));
+            if (target != 0)
+                api.message(target, target, "XdndEnter", source.id,
+                        (version << 24) | (types.length > 3 ? 1 : 0), type(0), type(1), type(2));
         }
-        if (target == 0) return;
+        if (target == 0)
+            return;
         int state = XCBAPI.u16(event, 28);
         proposed = atom(XDGDropFormats.preferredAction(actions, XDGKeymap.modifiers(state)));
         position = (event.get(JAVA_SHORT, 20) << 16) | XCBAPI.u16(event, 22);
         timestamp = event.get(JAVA_INT, 4);
-        if (waiting) pending = true;
-        else sendPosition();
+        if (waiting)
+            pending = true;
+        else
+            sendPosition();
     }
 
     private void sendPosition() {
@@ -150,8 +168,10 @@ final class XCBDrag {
     }
 
     private void drop() {
-        if (waiting) return;
-        if (target == 0 || accepted == 0) done = true;
+        if (waiting)
+            return;
+        if (target == 0 || accepted == 0)
+            done = true;
         else {
             dropped = true;
             api.message(target, target, "XdndDrop", source.id, 0, timestamp);
@@ -159,7 +179,8 @@ final class XCBDrag {
     }
 
     boolean event(int type, MemorySegment event) {
-        if (done) return false;
+        if (done)
+            return false;
         if (type == 29 && event.get(JAVA_INT, 12) == selection) {
             lostOwnership = done = true;
             return true;
@@ -183,13 +204,16 @@ final class XCBDrag {
             return true;
         }
         if (type != 33 || target == 0 || event.get(JAVA_INT, 4) != source.id
-                || event.get(JAVA_INT, 12) != target) return false;
+                || event.get(JAVA_INT, 12) != target)
+            return false;
         int name = event.get(JAVA_INT, 8);
         if (name == api.atom("XdndStatus") && waiting) {
             waiting = false;
             accepted = (event.get(JAVA_INT, 16) & 1) == 0 ? 0 : action(event.get(JAVA_INT, 28));
-            if (pending) sendPosition();
-            else if (released) drop();
+            if (pending)
+                sendPosition();
+            else if (released)
+                drop();
             return true;
         }
         if (name == api.atom("XdndFinished") && dropped) {

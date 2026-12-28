@@ -26,8 +26,9 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class WaylandScaleTest {
-    @Test void explicitScaleOnlyRequiresViewporter() {
-        for (boolean manager : new boolean[]{false, true}) {
+    @Test
+    void explicitScaleOnlyRequiresViewporter() {
+        for (boolean manager : new boolean[] { false, true }) {
             var scale = new WaylandScale(true, manager, true, 1.75f);
             assertTrue(scale.useViewport());
             assertFalse(scale.subscribe());
@@ -36,7 +37,8 @@ class WaylandScaleTest {
         }
     }
 
-    @Test void tracksCompositorPreferencesWithoutAnOverride() {
+    @Test
+    void tracksCompositorPreferencesWithoutAnOverride() {
         var scale = new WaylandScale(true, true, true, 0);
         assertTrue(scale.useViewport());
         assertTrue(scale.subscribe());
@@ -44,7 +46,8 @@ class WaylandScaleTest {
         assertEquals(2, scale.resolve(2));
     }
 
-    @Test void fallsBackToIntegerBufferScaleWithoutViewporter() {
+    @Test
+    void fallsBackToIntegerBufferScaleWithoutViewporter() {
         var scale = new WaylandScale(false, true, true, 1.75f);
         assertFalse(scale.useViewport());
         assertFalse(scale.subscribe());

@@ -32,9 +32,12 @@ final class HangulShaper {
     private HangulShaper() {}
 
     static int form(int cp) {
-        if (cp >= 0x1100 && cp <= 0x115f || cp >= 0xa960 && cp <= 0xa97c) return L;
-        if (cp >= 0x1160 && cp <= 0x11a7 || cp >= 0xd7b0 && cp <= 0xd7c6) return V;
-        if (cp >= 0x11a8 && cp <= 0x11ff || cp >= 0xd7cb && cp <= 0xd7fb) return T;
+        if (cp >= 0x1100 && cp <= 0x115f || cp >= 0xa960 && cp <= 0xa97c)
+            return L;
+        if (cp >= 0x1160 && cp <= 0x11a7 || cp >= 0xd7b0 && cp <= 0xd7c6)
+            return V;
+        if (cp >= 0x11a8 && cp <= 0x11ff || cp >= 0xd7cb && cp <= 0xd7fb)
+            return T;
         return 0;
     }
 
@@ -43,10 +46,12 @@ final class HangulShaper {
         int base = text.charAt(start), i = start + 1;
         if (base >= 0x1100 && base <= 0x1112 && i < end) {
             int vowel = text.charAt(i++) - 0x1161;
-            if (vowel < 0 || vowel >= 21) return 0;
+            if (vowel < 0 || vowel >= 21)
+                return 0;
             base = 0xac00 + ((base - 0x1100) * 21 + vowel) * 28;
         }
-        if (base < 0xac00 || base > 0xd7a3) return 0;
+        if (base < 0xac00 || base > 0xd7a3)
+            return 0;
         if (i < end && (base - 0xac00) % 28 == 0) {
             int trailing = text.charAt(i) - 0x11a7;
             if (trailing > 0 && trailing < 28) {
@@ -59,9 +64,12 @@ final class HangulShaper {
 
     static void map(ShapingBuffer b, FontFace face, String s, int start, int end, int mask, GlyphOrientation o) {
         int last = end;
-        while (last > start && (s.charAt(last - 1) == 0x302e || s.charAt(last - 1) == 0x302f)) last--;
-        for (int i = last; i < end; i++) b.add(face.glyphID(s.charAt(i)), start, end, 1, mask, o);
-        if (last == start) return;
+        while (last > start && (s.charAt(last - 1) == 0x302e || s.charAt(last - 1) == 0x302f))
+            last--;
+        for (int i = last; i < end; i++)
+            b.add(face.glyphID(s.charAt(i)), start, end, 1, mask, o);
+        if (last == start)
+            return;
         int syllable = compose(s, start, last);
         if (syllable != 0 && face.glyphID(syllable) != 0) {
             b.add(face.glyphID(syllable), start, end, 1, mask, o);
@@ -74,7 +82,8 @@ final class HangulShaper {
                 int n = cp - 0xac00;
                 b.add(face.glyphID(0x1100 + n / 588), start, end, 1, mask | L, o);
                 b.add(face.glyphID(0x1161 + n / 28 % 21), start, end, 1, mask | V, o);
-                if (n % 28 != 0) b.add(face.glyphID(0x11a7 + n % 28), start, end, 1, mask | T, o);
+                if (n % 28 != 0)
+                    b.add(face.glyphID(0x11a7 + n % 28), start, end, 1, mask | T, o);
             } else if (!org.glavo.purefx.internal.text.unicode.UnicodeProperties.isDefaultIgnorable(cp))
                 b.add(face.glyphID(cp), start, end, 1, mask | form(cp), o);
         }

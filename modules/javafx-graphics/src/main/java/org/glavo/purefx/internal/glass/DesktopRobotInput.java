@@ -26,9 +26,14 @@ import javafx.scene.input.MouseButton;
 /// Synthetic input in logical desktop coordinates, where supported by the window system.
 public interface DesktopRobotInput {
     void key(KeyCode code, boolean down);
+
     void button(MouseButton button, boolean down);
+
     void move(double x, double y);
+
     void wheel(int steps);
+
     double x();
+
     double y();
 }

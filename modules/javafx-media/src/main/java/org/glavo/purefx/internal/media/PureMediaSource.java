@@ -94,7 +94,8 @@ public final class PureMediaSource {
                         .timeout(Duration.ofSeconds(30))
                         .GET()
                         .build();
-                HttpResponse<InputStream> response = HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofInputStream());
+                HttpResponse<InputStream> response = HTTP_CLIENT.send(request,
+                        HttpResponse.BodyHandlers.ofInputStream());
                 if (response.statusCode() >= 400) {
                     response.body().close();
                     throw new IOException("HTTP " + response.statusCode() + " for " + uri);

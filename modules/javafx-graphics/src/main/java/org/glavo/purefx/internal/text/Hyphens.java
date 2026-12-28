@@ -25,4 +25,6 @@ import org.jetbrains.annotations.*;
 /// Controls discretionary line endings.
 @SuppressWarnings("exports")
 @NotNullByDefault
-public enum Hyphens { NONE, MANUAL, AUTO }
+public enum Hyphens {
+    NONE, MANUAL, AUTO
+}

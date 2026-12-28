@@ -55,14 +55,30 @@ final class VulkanTexture implements PureGPUTexture {
         color = new VkImage(d, width, height, type, samples, usage);
     }
 
-    @Override public int width() { return color.width; }
-    @Override public int height() { return color.height; }
-    @Override public Format format() { return format; }
-    @Override public int samples() { return samples; }
+    @Override
+    public int width() {
+        return color.width;
+    }
+
+    @Override
+    public int height() {
+        return color.height;
+    }
+
+    @Override
+    public Format format() {
+        return format;
+    }
+
+    @Override
+    public int samples() {
+        return samples;
+    }
 
     void require(VulkanDevice device) {
         d.resources.checkOpen();
-        if (closed || d != device) throw new IllegalStateException("Invalid Vulkan texture");
+        if (closed || d != device)
+            throw new IllegalStateException("Invalid Vulkan texture");
     }
 
     void bounds(int x, int y, int w, int h) {
@@ -70,13 +86,17 @@ final class VulkanTexture implements PureGPUTexture {
         Objects.checkFromIndexSize(y, h, height());
     }
 
-    @Override public void upload(int x, int y, int w, int h, ByteBuffer data, int stride) {
+    @Override
+    public void upload(int x, int y, int w, int h, ByteBuffer data, int stride) {
         require(d);
         bounds(x, y, w, h);
-        if (w == 0 || h == 0) return;
-        if (color.aspect != 1 || samples > 1) throw new IllegalStateException("Invalid texture for upload");
+        if (w == 0 || h == 0)
+            return;
+        if (color.aspect != 1 || samples > 1)
+            throw new IllegalStateException("Invalid texture for upload");
         int row = w * (format == Format.RGBA32F ? 16 : format == Format.R8 ? 1 : 4);
-        if (stride < row || (long) stride * (h - 1) + row > data.remaining()) throw new IllegalArgumentException("Invalid row pitch");
+        if (stride < row || (long) stride * (h - 1) + row > data.remaining())
+            throw new IllegalArgumentException("Invalid row pitch");
         long cmd = d.command();
         color.prepareUpload(x, y, w, h);
         var ring = d.frame.instances;
@@ -92,8 +112,10 @@ final class VulkanTexture implements PureGPUTexture {
 
     VkImage readable() {
         require(d);
-        if (samples == 1) return color;
-        if (resolved == null) resolved = new VkImage(d, width(), height(), color.format, 1, 7);
+        if (samples == 1)
+            return color;
+        if (resolved == null)
+            resolved = new VkImage(d, width(), height(), color.format, 1, 7);
         if (dirty) {
             color.transition(6);
             resolved.transition(7);
@@ -108,10 +130,13 @@ final class VulkanTexture implements PureGPUTexture {
 
     void begin(boolean depthTest, Arena a) {
         require(d);
-        if (!target || color.aspect != 1) throw new IllegalStateException("Missing Vulkan color attachment");
-        if (depthTest && depth == null) depth = new VkImage(d, width(), height(), d.depthFormat, samples, 0x22);
+        if (!target || color.aspect != 1)
+            throw new IllegalStateException("Missing Vulkan color attachment");
+        if (depthTest && depth == null)
+            depth = new VkImage(d, width(), height(), d.depthFormat, samples, 0x22);
         color.transition(2);
-        if (depthTest) depth.transition(3);
+        if (depthTest)
+            depth.transition(3);
         var key = new VulkanPipelines.Pass(color.format, samples, depthTest);
         long pass = d.pipelines.pass(key);
         int index = depthTest ? 1 : 0;
@@ -136,14 +161,20 @@ final class VulkanTexture implements PureGPUTexture {
         dirty = true;
     }
 
-    @Override public void close() {
-        if (closed) return;
+    @Override
+    public void close() {
+        if (closed)
+            return;
         d.resources.release(this);
         closed = true;
         d.dispose(() -> {
-            for (long fb : framebuffer) if (fb != 0) d.vk.call(DESTROY_FRAMEBUFFER, d.handle, fb, 0L);
-            if (depth != null) depth.close();
-            if (resolved != null) resolved.close();
+            for (long fb : framebuffer)
+                if (fb != 0)
+                    d.vk.call(DESTROY_FRAMEBUFFER, d.handle, fb, 0L);
+            if (depth != null)
+                depth.close();
+            if (resolved != null)
+                resolved.close();
             color.close();
         });
     }

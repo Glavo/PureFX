@@ -35,6 +35,7 @@ import static org.glavo.purefx.internal.glass.xdg.internal.dbus.DBusValue.*;
 public final class PortalDesktopLaunch implements DesktopLaunchCapability {
     /// Session bus, absent on minimal window managers.
     private final @Nullable DBusConnection bus;
+
     /// Shared portal response correlator.
     private final PortalRequests requests;
 
@@ -45,22 +46,27 @@ public final class PortalDesktopLaunch implements DesktopLaunchCapability {
     }
 
     /// Requests a safe external URI.
-    @Override public CompletableFuture<Boolean> openURI(URI uri) {
+    @Override
+    public CompletableFuture<Boolean> openURI(URI uri) {
         return open(DesktopLaunchCapability.validateExternalURI(uri).toASCIIString());
     }
 
     /// Converts a validated path to an escaped file URI and invokes xdg-open directly because OpenURI rejects file:.
-    @Override public CompletableFuture<Boolean> openPath(Path path) {
+    @Override
+    public CompletableFuture<Boolean> openPath(Path path) {
         var item = DesktopLaunchCapability.validateLocalPath(path);
         return Files.exists(item) ? fallback(item.toUri().toASCIIString()) : CompletableFuture.completedFuture(false);
     }
 
     /// Requests selection, falling back to opening the containing directory.
-    @Override public CompletableFuture<Boolean> revealInFileManager(Path path) {
+    @Override
+    public CompletableFuture<Boolean> revealInFileManager(Path path) {
         var item = DesktopLaunchCapability.validateLocalPath(path);
-        if (!Files.exists(item)) return CompletableFuture.completedFuture(false);
+        if (!Files.exists(item))
+            return CompletableFuture.completedFuture(false);
         var folder = item.getParent() == null ? item : item.getParent();
-        if (bus == null) return openPath(folder);
+        if (bus == null)
+            return openPath(folder);
         return bus.call("org.freedesktop.FileManager1", "/org/freedesktop/FileManager1", "org.freedesktop.FileManager1",
                 "ShowItems", array("s", List.of(s(item.toUri().toASCIIString()))), s(""))
                 .handle((reply, error) -> error == null && reply.type() == 2)
@@ -69,10 +75,12 @@ public final class PortalDesktopLaunch implements DesktopLaunchCapability {
 
     /// Never override a portal cancellation with a second launch.
     private CompletableFuture<Boolean> open(String uri) {
-        if (bus == null || bus.disconnected().isDone()) return fallback(uri);
-        return requests.invoke("org.freedesktop.portal.OpenURI", "OpenURI", token -> new DBusValue[]{
-                s(""), s(uri), array("{sv}", List.of(entry(s("handle_token"), v(s(token)))))}, true)
-                .thenApply(reply -> reply != null && !reply.body().isEmpty() && reply.body().getFirst().number().intValue() == 0)
+        if (bus == null || bus.disconnected().isDone())
+            return fallback(uri);
+        return requests.invoke("org.freedesktop.portal.OpenURI", "OpenURI", token -> new DBusValue[] {
+            s(""), s(uri), array("{sv}", List.of(entry(s("handle_token"), v(s(token))))) }, true)
+                .thenApply(reply -> reply != null && !reply.body().isEmpty()
+                        && reply.body().getFirst().number().intValue() == 0)
                 .exceptionallyCompose(_ -> fallback(uri));
     }
 

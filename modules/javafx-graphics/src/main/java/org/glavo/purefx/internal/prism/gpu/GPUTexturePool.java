@@ -34,9 +34,13 @@ final class GPUTexturePool extends BaseResourcePool<GPUTexturePool.Allocation>
         super(PrismSettings.targetVram, PrismSettings.maxVram);
     }
 
-    @Override public long size(Allocation data) { return data.bytes; }
+    @Override
+    public long size(Allocation data) {
+        return data.bytes;
+    }
 
-    @Override public long estimateTextureSize(int w, int h, PixelFormat format) {
+    @Override
+    public long estimateTextureSize(int w, int h, PixelFormat format) {
         return (long) w * h * switch (format) {
             case BYTE_ALPHA -> 1;
             case FLOAT_XYZW -> 16;
@@ -44,7 +48,8 @@ final class GPUTexturePool extends BaseResourcePool<GPUTexturePool.Allocation>
         };
     }
 
-    @Override public long estimateRTTextureSize(int w, int h, boolean depth) {
+    @Override
+    public long estimateRTTextureSize(int w, int h, boolean depth) {
         return (long) w * h * (depth ? 8 : 4);
     }
 }

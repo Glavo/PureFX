@@ -43,13 +43,15 @@ final class PureSWContext {
     }
 
     void flush() {
-        if (active != null) active.flush();
+        if (active != null)
+            active.flush();
         active = null;
     }
 
     int[] snapshot(int[] source) {
         flush();
-        if (snapshot == null || snapshot.length < source.length) snapshot = new int[source.length];
+        if (snapshot == null || snapshot.length < source.length)
+            snapshot = new int[source.length];
         System.arraycopy(source, 0, snapshot, 0, source.length);
         return snapshot;
     }
@@ -69,7 +71,8 @@ final class PureSWContext {
     }
 
     void releaseReadback(PureSWRTTexture output) {
-        if (readback != null) readback.dispose();
+        if (readback != null)
+            readback.dispose();
         output.unlock();
         readback = output;
     }

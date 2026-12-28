@@ -28,13 +28,17 @@ public final class XDGDropFormats {
 
     public static DataTransfer preview(boolean plain, boolean uris) {
         var contents = DataTransfer.builder();
-        if (plain) contents.putText("");
-        if (uris) contents.putBytes(DataTransfer.TEXT_URI_LIST, new byte[0]);
+        if (plain)
+            contents.putText("");
+        if (uris)
+            contents.putBytes(DataTransfer.TEXT_URI_LIST, new byte[0]);
         return contents.build();
     }
 
     /// Wayland offers COPY and MOVE. The protocol bit 4 means ASK, not LINK.
-    public static int waylandActions(int actions) { return actions & 3; }
+    public static int waylandActions(int actions) {
+        return actions & 3;
+    }
 
     public static int preferredAction(int actions, int modifiers) {
         int preferred = (modifiers & 3) == 3 ? 4 : (modifiers & 1) != 0 ? 2 : 1;

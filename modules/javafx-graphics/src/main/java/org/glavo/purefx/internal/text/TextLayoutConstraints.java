@@ -31,13 +31,13 @@ import org.jetbrains.annotations.NotNullByDefault;
 @SuppressWarnings("exports")
 @NotNullByDefault
 public record TextLayoutConstraints(float maxInlineExtent, WritingMode writingMode, TextDirection baseDirection,
-                                    TextAlign alignment, long revision, int maxLineChunks,
-                                    int maxLines, TextOverflow overflow, Hyphens hyphens,
-                                    @Nullable HyphenationProvider hyphenator, Locale locale) {
+        TextAlign alignment, long revision, int maxLineChunks,
+        int maxLines, TextOverflow overflow, Hyphens hyphens,
+        @Nullable HyphenationProvider hyphenator, Locale locale) {
     /// Uses English as the default language for discretionary hyphenation.
     public TextLayoutConstraints(float maxInlineExtent, WritingMode writingMode, TextDirection baseDirection,
-                                 TextAlign alignment, long revision, int maxLineChunks, int maxLines,
-                                 TextOverflow overflow, Hyphens hyphens, @Nullable HyphenationProvider hyphenator) {
+            TextAlign alignment, long revision, int maxLineChunks, int maxLines,
+            TextOverflow overflow, Hyphens hyphens, @Nullable HyphenationProvider hyphenator) {
         this(maxInlineExtent, writingMode, baseDirection, alignment, revision, maxLineChunks, maxLines,
                 overflow, hyphens, hyphenator, Locale.ENGLISH);
     }
@@ -45,7 +45,7 @@ public record TextLayoutConstraints(float maxInlineExtent, WritingMode writingMo
     /// Uses manual soft hyphens and no automatic patterns.
     /// Preserves the original manual-hyphenation default.
     public TextLayoutConstraints(float maxInlineExtent, WritingMode writingMode, TextDirection baseDirection,
-                                 TextAlign alignment, long revision, int maxLineChunks, int maxLines, TextOverflow overflow) {
+            TextAlign alignment, long revision, int maxLineChunks, int maxLines, TextOverflow overflow) {
         this(maxInlineExtent, writingMode, baseDirection, alignment, revision, maxLineChunks, maxLines,
                 overflow, Hyphens.MANUAL, null);
     }
@@ -64,7 +64,7 @@ public record TextLayoutConstraints(float maxInlineExtent, WritingMode writingMo
 
     /// Preserves unlimited line layout for existing callers.
     public TextLayoutConstraints(float maxInlineExtent, WritingMode writingMode, TextDirection baseDirection,
-                                 TextAlign alignment, long revision, int maxLineChunks) {
+            TextAlign alignment, long revision, int maxLineChunks) {
         this(maxInlineExtent, writingMode, baseDirection, alignment, revision, maxLineChunks,
                 Integer.MAX_VALUE, TextOverflow.CLIP);
     }

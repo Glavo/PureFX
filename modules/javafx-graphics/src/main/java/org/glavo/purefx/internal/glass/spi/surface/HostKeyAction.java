@@ -28,8 +28,10 @@ import org.jetbrains.annotations.NotNullByDefault;
 public enum HostKeyAction {
     /// Initial press or committed text.
     DOWN,
+
     /// Key release.
     UP,
+
     /// Repeated press.
     REPEAT
 }

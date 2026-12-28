@@ -37,7 +37,8 @@ import java.util.zip.DeflaterOutputStream;
 public record GlassPNG(int width, int height, byte[] bgra) {
     public static GlassPNG decode(byte[] png) {
         Image image = new Image(new ByteArrayInputStream(png));
-        if (image.isError()) throw new IllegalArgumentException("Invalid clipboard image", image.getException());
+        if (image.isError())
+            throw new IllegalArgumentException("Invalid clipboard image", image.getException());
         int width = (int) image.getWidth();
         int height = (int) image.getHeight();
         byte[] data = new byte[Math.multiplyExact(Math.multiplyExact(width, height), 4)];

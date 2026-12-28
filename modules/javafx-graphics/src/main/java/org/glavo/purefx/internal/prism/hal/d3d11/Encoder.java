@@ -64,31 +64,39 @@ final class Encoder implements PureGPUCommandEncoder {
     }
 
     void forget(D3D11Texture texture) {
-        if (target == texture) target = null;
-        for (int i = 0; i < images.length; i++) if (images[i] == texture) images[i] = null;
+        if (target == texture)
+            target = null;
+        for (int i = 0; i < images.length; i++)
+            if (images[i] == texture)
+                images[i] = null;
     }
 
     private void requireTarget() {
         device.resources.checkOpen();
-        if (target == null) throw new IllegalStateException("Missing render pass");
+        if (target == null)
+            throw new IllegalStateException("Missing render pass");
     }
 
-    @Override public void beginRenderPass(PureGPUTexture next, boolean depth) {
+    @Override
+    public void beginRenderPass(PureGPUTexture next, boolean depth) {
         var image = texture(next);
         image.renderView();
-        if (depth) image.depthView();
+        if (depth)
+            image.depthView();
         target = image;
         viewport(0, 0, target.width(), target.height());
         disableScissor();
     }
 
-    @Override public void endRenderPass() {
+    @Override
+    public void endRenderPass() {
         device.resources.checkOpen();
         target = null;
         OMSetRenderTargets.run(context, 0, NULL, NULL);
     }
 
-    @Override public void viewport(int x, int y, int width, int height) {
+    @Override
+    public void viewport(int x, int y, int width, int height) {
         requireTarget();
         vx = x;
         vy = y;
@@ -96,7 +104,8 @@ final class Encoder implements PureGPUCommandEncoder {
         vh = height;
     }
 
-    @Override public void scissor(int x, int y, int width, int height) {
+    @Override
+    public void scissor(int x, int y, int width, int height) {
         requireTarget();
         left = Math.clamp(x, 0, target.width());
         top = Math.clamp(y, 0, target.height());
@@ -104,23 +113,27 @@ final class Encoder implements PureGPUCommandEncoder {
         bottom = Math.clamp((long) y + height, top, target.height());
     }
 
-    @Override public void disableScissor() {
+    @Override
+    public void disableScissor() {
         requireTarget();
         left = top = 0;
         right = target.width();
         bottom = target.height();
     }
 
-    @Override public void clear(float red, float green, float blue, float alpha, boolean clearDepth) {
+    @Override
+    public void clear(float red, float green, float blue, float alpha, boolean clearDepth) {
         requireTarget();
-        if (left == right || top == bottom) return;
+        if (left == right || top == bottom)
+            return;
         if (left == 0 && top == 0 && right == target.width() && bottom == target.height()) {
             args.set(JAVA_FLOAT, 0, red);
             args.set(JAVA_FLOAT, 4, green);
             args.set(JAVA_FLOAT, 8, blue);
             args.set(JAVA_FLOAT, 12, alpha);
             ClearRenderTargetView.run(context, target.renderView(), args);
-            if (clearDepth) ClearDepthStencilView.run(context, target.depthView(), 3, 1.0f, (byte) 0);
+            if (clearDepth)
+                ClearDepthStencilView.run(context, target.depthView(), 3, 1.0f, (byte) 0);
         } else {
             // ClearRenderTargetView ignores scissor. Use a solid quad for partial damage and padded targets.
             int color = Math.round(red * 255) | Math.round(green * 255) << 8
@@ -130,8 +143,9 @@ final class Encoder implements PureGPUCommandEncoder {
         target.dirty = true;
     }
 
-    @Override public void bindPipeline(PureGPUPipelineState state, Blend blend, boolean depthTest,
-                                       Cull cull, boolean wireframe) {
+    @Override
+    public void bindPipeline(PureGPUPipelineState state, Blend blend, boolean depthTest,
+            Cull cull, boolean wireframe) {
         var shader = (D3D11Program) state;
         shader.require(device);
         this.pipeline = shader;
@@ -140,21 +154,23 @@ final class Encoder implements PureGPUCommandEncoder {
         raster = cull.ordinal() + (wireframe ? 3 : 0);
     }
 
-    @Override public void bindTexture(int unit, PureGPUTexture image, boolean linear, boolean repeat) {
+    @Override
+    public void bindTexture(int unit, PureGPUTexture image, boolean linear, boolean repeat) {
         device.resources.checkOpen();
         images[unit] = image == null ? null : texture(image);
         samplers[unit] = (linear ? 1 : 0) | (repeat ? 2 : 0);
     }
 
-    @Override public void bindUniform(int slot, PureGPUBuffer buffer) {
+    @Override
+    public void bindUniform(int slot, PureGPUBuffer buffer) {
         var data = (D3D11Buffer) buffer;
         data.ptr(device, PureGPUBuffer.Kind.UNIFORM);
         constants[slot] = data;
     }
 
     private void bind(MemorySegment output, MemorySegment zBuffer, D3D11Program program,
-                      Blend mode, int depth, int raster, int x, int y, int w, int h,
-                      int left, int top, int right, int bottom) {
+            Blend mode, int depth, int raster, int x, int y, int w, int h,
+            int left, int top, int right, int bottom) {
         args.set(ADDRESS, 0, output);
         OMSetRenderTargets.run(context, 1, args, zBuffer);
         args.set(JAVA_FLOAT, 0, x);
@@ -189,18 +205,22 @@ final class Encoder implements PureGPUCommandEncoder {
         OMSetRenderTargets.run(context, 0, NULL, NULL);
     }
 
-    @Override public void drawIndexed(PureGPUBuffer vertices, PureGPUBuffer indices, int offset,
-                                      int count, boolean wide) {
+    @Override
+    public void drawIndexed(PureGPUBuffer vertices, PureGPUBuffer indices, int offset,
+            int count, boolean wide) {
         requireTarget();
-        if (pipeline == null) throw new IllegalStateException("Missing shader program");
+        if (pipeline == null)
+            throw new IllegalStateException("Missing shader program");
         pipeline.require(device);
         int bytes = wide ? 4 : 2;
         Objects.checkFromIndexSize(offset, Math.multiplyExact(count, bytes), ((D3D11Buffer) indices).size);
-        if (offset % bytes != 0) throw new IllegalArgumentException("Misaligned index offset");
+        if (offset % bytes != 0)
+            throw new IllegalArgumentException("Misaligned index offset");
         bind(target.renderView(), depth == 0 ? NULL : target.depthView(), pipeline,
                 blend, depth, raster, vx, vy, vw, vh, left, top, right, bottom);
         for (int i = 0; i < constants.length; i++) {
-            if (constants[i] == null) continue;
+            if (constants[i] == null)
+                continue;
             args.set(ADDRESS, 0, constants[i].uniform(device, i));
             (i == 0 ? VSSetConstantBuffers : PSSetConstantBuffers).run(context, i, 1, args);
         }
@@ -215,11 +235,13 @@ final class Encoder implements PureGPUCommandEncoder {
         target.dirty = true;
     }
 
-    @Override public void blit(PureGPUTexture source, PureGPUTexture destination,
-                               int sx0, int sy0, int sx1, int sy1, int dx0, int dy0, int dx1, int dy1) {
+    @Override
+    public void blit(PureGPUTexture source, PureGPUTexture destination,
+            int sx0, int sy0, int sx1, int sy1, int dx0, int dy0, int dx1, int dy1) {
         var src = texture(source);
         var dst = texture(destination);
-        if (src == dst) throw new IllegalArgumentException("Overlapping D3D blit");
+        if (src == dst)
+            throw new IllegalArgumentException("Overlapping D3D blit");
         transfer().draw(dst, src, -1, false, sx0, sy0, sx1, sy1, dx0, dy0, dx1, dy1);
         dst.dirty = true;
     }
@@ -234,26 +256,30 @@ final class Encoder implements PureGPUCommandEncoder {
         }
     }
 
-    @Override public void readback(PureGPUTexture source, int x, int y, int w, int h, ByteBuffer data, int stride) {
+    @Override
+    public void readback(PureGPUTexture source, int x, int y, int w, int h, ByteBuffer data, int stride) {
         texture(source).read(x, y, w, h, data, stride);
     }
 
-    @Override public void sync() {
+    @Override
+    public void sync() {
         device.resources.checkOpen();
         try (var arena = Arena.ofConfined();
-             var query = create(CreateQuery, device.ptr(), ints(arena, 0, 0))) {
+                var query = create(CreateQuery, device.ptr(), ints(arena, 0, 0))) {
             End.run(context, query.ptr());
             Flush.run(context);
             long deadline = System.nanoTime() + 10_000_000_000L;
             while (GetData.checked(GetData.result(context, query.ptr(), NULL, 0, 0)) == 1) {
-                if (System.nanoTime() > deadline) throw new IllegalStateException("D3D11 query timeout");
+                if (System.nanoTime() > deadline)
+                    throw new IllegalStateException("D3D11 query timeout");
                 LockSupport.parkNanos(100_000);
             }
         }
     }
 
     private Transfer transfer() {
-        if (transfer == null) transfer = new Transfer();
+        if (transfer == null)
+            transfer = new Transfer();
         return transfer;
     }
 
@@ -266,9 +292,10 @@ final class Encoder implements PureGPUCommandEncoder {
         private final ByteBuffer data = ByteBuffer.allocateDirect(128).order(ByteOrder.nativeOrder());
 
         Transfer() {
-            for (int i = 0; i < 4; i++) data.putFloat(i * 20, 1);
+            for (int i = 0; i < 4; i++)
+                data.putFloat(i * 20, 1);
             matrix.upload(data.limit(64));
-            data.clear().asShortBuffer().put(new short[]{0, 1, 2, 2, 1, 3});
+            data.clear().asShortBuffer().put(new short[] { 0, 1, 2, 2, 1, 3 });
             indices.upload(data.limit(12));
         }
 
@@ -277,14 +304,14 @@ final class Encoder implements PureGPUCommandEncoder {
         }
 
         void draw(D3D11Texture dst, D3D11Texture src, int color, boolean clearDepth,
-                  int sx0, int sy0, int sx1, int sy1, int dx0, int dy0, int dx1, int dy1) {
+                int sx0, int sy0, int sx1, int sy1, int dx0, int dy0, int dx1, int dy1) {
             draw(dst.renderView(), clearDepth ? dst.depthView() : NULL, dst.width(), dst.height(),
                     src, color, clearDepth, sx0, sy0, sx1, sy1, dx0, dy0, dx1, dy1);
         }
 
         void draw(MemorySegment view, MemorySegment zView, int width, int height,
-                  D3D11Texture src, int color, boolean clearDepth,
-                  int sx0, int sy0, int sx1, int sy1, int dx0, int dy0, int dx1, int dy1) {
+                D3D11Texture src, int color, boolean clearDepth,
+                int sx0, int sy0, int sx1, int sy1, int dx0, int dy0, int dx1, int dy1) {
             data.clear();
             for (int i = 0; i < 4; i++) {
                 boolean first = (i & 1) == 0, top = (i & 2) == 0;

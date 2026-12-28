@@ -34,13 +34,19 @@ public interface XDGDisplay extends ClipboardCapability, AutoCloseable {
 
     /// Creates a hidden native window.
     WindowSurface createWindow(WindowDescriptor descriptor);
+
     int startDrag(DataTransfer data, int actions);
+
     /// Display descriptor watched by poll.
     int fd();
+
     /// Drains buffered events, prepares a read and reports whether output needs polling.
     boolean prepare();
+
     /// Completes or cancels the prepared read.
     void dispatch(boolean readable, boolean writable);
+
     /// Retires windows before disconnecting.
-    @Override void close();
+    @Override
+    void close();
 }

@@ -77,7 +77,8 @@ class PrismShadersTest {
                     assertEquals(output.type(), input.type());
                 }
                 int slots = 0;
-                for (var texture : fragment.textures()) slots |= 1 << texture.hlslRegister();
+                for (var texture : fragment.textures())
+                    slots |= 1 << texture.hlslRegister();
                 assertEquals(mask, slots);
                 SPIRVVerifier.verifyEntry(SPIRVEmitter.emit(fragment, entry.name()), entry.name(), entry.stage());
             }

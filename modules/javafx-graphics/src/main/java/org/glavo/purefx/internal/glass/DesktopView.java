@@ -39,16 +39,33 @@ final class DesktopView extends View {
     private int[] previous;
     private double totalScale = 1, totalAngle;
 
-    @Override protected long _create(Map capabilities) { return 1; }
-    @Override protected long _getNativeView(long ptr) {
-        if (owner == null || owner.isClosed()) return 0;
+    @Override
+    protected long _create(Map capabilities) {
+        return 1;
+    }
+
+    @Override
+    protected long _getNativeView(long ptr) {
+        if (owner == null || owner.isClosed())
+            return 0;
         var handles = owner.nativeSurface();
         return handles == null ? owner.getNativeHandle() : handles.nativeViewHandle();
     }
-    @Override protected int _getX(long ptr) { return owner == null ? 0 : owner.clientX(); }
-    @Override protected int _getY(long ptr) { return owner == null ? 0 : owner.clientY(); }
-    @Override protected void _setParent(long ptr, long parent) {
-        if (parent == 0) detach();
+
+    @Override
+    protected int _getX(long ptr) {
+        return owner == null ? 0 : owner.clientX();
+    }
+
+    @Override
+    protected int _getY(long ptr) {
+        return owner == null ? 0 : owner.clientY();
+    }
+
+    @Override
+    protected void _setParent(long ptr, long parent) {
+        if (parent == 0)
+            detach();
         else {
             owner = (PureGlassWindow) getWindow();
             ime = owner.surface.queryCapability(IMEInputCapability.class);
@@ -78,14 +95,31 @@ final class DesktopView extends View {
         previous = null;
     }
 
-    @Override protected boolean _close(long ptr) { detach(); return true; }
-    @Override protected void _scheduleRepaint(long ptr) { Application.invokeLater(this::repaint); }
-    @Override protected void _begin(long ptr) {}
-    @Override protected void _end(long ptr) {}
-    @Override protected long _getNativeFrameBuffer(long ptr) { return 0; }
+    @Override
+    protected boolean _close(long ptr) {
+        detach();
+        return true;
+    }
+
+    @Override
+    protected void _scheduleRepaint(long ptr) {
+        Application.invokeLater(this::repaint);
+    }
+
+    @Override
+    protected void _begin(long ptr) {}
+
+    @Override
+    protected void _end(long ptr) {}
+
+    @Override
+    protected long _getNativeFrameBuffer(long ptr) {
+        return 0;
+    }
 
     void resize(int width, int height) {
-        if (width > 0 && height > 0 && (width != getWidth() || height != getHeight())) notifyResize(width, height);
+        if (width > 0 && height > 0 && (width != getWidth() || height != getHeight()))
+            notifyResize(width, height);
     }
 
     void repaint() {
@@ -95,30 +129,40 @@ final class DesktopView extends View {
         }
     }
 
-    @Override protected void _uploadPixels(long ptr, Pixels pixels) {
-        if (owner == null || owner.isClosed()) return;
+    @Override
+    protected void _uploadPixels(long ptr, Pixels pixels) {
+        if (owner == null || owner.isClosed())
+            return;
         int width = pixels.getWidth(), height = pixels.getHeight();
         var display = owner.surface.queryCapability(SoftwarePresentCapability.class);
-        if (display == null) throw new IllegalStateException("No software presentation surface");
+        if (display == null)
+            throw new IllegalStateException("No software presentation surface");
         try (var frame = display.acquireFrame(width, height)) {
-            if (frame == null) return;
+            if (frame == null)
+                return;
             var src = MemorySegment.ofBuffer(pixels.getPixels());
             int stride = width * 4;
-            if (frame.width() != width || frame.height() != height) return;
+            if (frame.width() != width || frame.height() != height)
+                return;
             var destination = frame.pixels();
             // QueuedPixelSource can drop intermediate frames. Compare against the last submitted image.
             boolean full = previous == null || width != lastWidth || height != lastHeight;
-            if (full) previous = new int[Math.multiplyExact(width, height)];
+            if (full)
+                previous = new int[Math.multiplyExact(width, height)];
             var saved = MemorySegment.ofArray(previous);
             int top = height, bottom = 0, left = width, right = 0;
             for (int y = 0; y < height; y++) {
                 long start = (long) y * stride;
-                long mismatch = full ? 0 : MemorySegment.mismatch(src, start, start + stride, saved, start, start + stride);
+                long mismatch = full ? 0
+                        : MemorySegment.mismatch(src, start, start + stride, saved, start, start + stride);
                 if (mismatch >= 0) {
                     int end = width;
                     if (!full) {
-                        while (end > mismatch / 4 && saved.getAtIndex(java.lang.foreign.ValueLayout.JAVA_INT, y * width + end - 1)
-                                == src.getAtIndex(java.lang.foreign.ValueLayout.JAVA_INT_UNALIGNED, y * width + end - 1)) end--;
+                        while (end > mismatch / 4
+                                && saved.getAtIndex(java.lang.foreign.ValueLayout.JAVA_INT, y * width + end - 1) == src
+                                        .getAtIndex(java.lang.foreign.ValueLayout.JAVA_INT_UNALIGNED,
+                                                y * width + end - 1))
+                            end--;
                     }
                     left = Math.min(left, (int) (mismatch / 4));
                     right = Math.max(right, end);
@@ -126,17 +170,22 @@ final class DesktopView extends View {
                     bottom = y + 1;
                 }
             }
-            if (bottom == 0) return;
+            if (bottom == 0)
+                return;
             if (frame.bgraOrder()) {
-                if (frame.strideBytes() == stride) MemorySegment.copy(src, 0, destination, 0, saved.byteSize());
-                else for (int y = 0; y < height; y++)
-                    MemorySegment.copy(src, (long) y * stride, destination, (long) y * frame.strideBytes(), stride);
+                if (frame.strideBytes() == stride)
+                    MemorySegment.copy(src, 0, destination, 0, saved.byteSize());
+                else
+                    for (int y = 0; y < height; y++)
+                        MemorySegment.copy(src, (long) y * stride, destination, (long) y * frame.strideBytes(), stride);
             } else {
-                for (int y = 0; y < height; y++) for (int x = 0; x < width; x++) {
-                    int color = src.getAtIndex(java.lang.foreign.ValueLayout.JAVA_INT_UNALIGNED, y * width + x);
-                    destination.set(java.lang.foreign.ValueLayout.JAVA_INT_UNALIGNED, (long) y * frame.strideBytes() + x * 4,
-                            color & 0xff00ff00 | color >>> 16 & 255 | (color & 255) << 16);
-                }
+                for (int y = 0; y < height; y++)
+                    for (int x = 0; x < width; x++) {
+                        int color = src.getAtIndex(java.lang.foreign.ValueLayout.JAVA_INT_UNALIGNED, y * width + x);
+                        destination.set(java.lang.foreign.ValueLayout.JAVA_INT_UNALIGNED,
+                                (long) y * frame.strideBytes() + x * 4,
+                                color & 0xff00ff00 | color >>> 16 & 255 | (color & 255) << 16);
+                    }
             }
             frame.present(new IntRect(left, top, right - left, bottom - top));
             saved.copyFrom(src.asSlice(0, saved.byteSize()));
@@ -145,14 +194,19 @@ final class DesktopView extends View {
         }
     }
 
-    @Override protected boolean _enterFullscreen(long ptr, boolean animate, boolean keepRatio, boolean hideCursor) {
-        if (owner == null) return false;
+    @Override
+    protected boolean _enterFullscreen(long ptr, boolean animate, boolean keepRatio, boolean hideCursor) {
+        if (owner == null)
+            return false;
         owner.surface.setFullscreen(true);
         notifyView(ViewEvent.FULLSCREEN_ENTER);
         return true;
     }
-    @Override protected void _exitFullscreen(long ptr, boolean animate) {
-        if (owner != null) owner.surface.setFullscreen(false);
+
+    @Override
+    protected void _exitFullscreen(long ptr, boolean animate) {
+        if (owner != null)
+            owner.surface.setFullscreen(false);
         notifyView(ViewEvent.FULLSCREEN_EXIT);
     }
 
@@ -167,8 +221,10 @@ final class DesktopView extends View {
         if (event.virtualKeyCode() != 0) {
             notifyKey(up ? KeyEvent.RELEASE : KeyEvent.PRESS, event.virtualKeyCode(), text, mods);
         }
-        if (!up && text.length != 0) notifyKey(KeyEvent.TYPED, KeyEvent.VK_UNDEFINED, text, mods);
-        if (editing) anchor();
+        if (!up && text.length != 0)
+            notifyKey(KeyEvent.TYPED, KeyEvent.VK_UNDEFINED, text, mods);
+        if (editing)
+            anchor();
     }
 
     void pointer(HostPointerEvent event) {
@@ -201,7 +257,10 @@ final class DesktopView extends View {
                 case CANCELLED, ENDED -> GestureEvent.GESTURE_FINISHED;
                 default -> GestureEvent.GESTURE_PERFORMED;
             };
-            if (phase == GestureEvent.GESTURE_STARTED) { totalScale = 1; totalAngle = 0; }
+            if (phase == GestureEvent.GESTURE_STARTED) {
+                totalScale = 1;
+                totalAngle = 0;
+            }
             if (action == HostPointerAction.MAGNIFY) {
                 totalScale *= event.gestureScale();
                 notifyZoomGestureEvent(phase, mods, false, false, x, y, ax, ay, event.gestureScale(), 0, totalScale, 0);
@@ -238,22 +297,31 @@ final class DesktopView extends View {
         mouseX = x;
         mouseY = y;
         notifyMouse(type, button, x, y, ax, ay, mods, popup, false);
-        if (popup && owner != null) notifyMenu(x, y, ax, ay, false);
+        if (popup && owner != null)
+            notifyMenu(x, y, ax, ay, false);
     }
 
-    @Override protected void _enableInputMethodEvents(long ptr, boolean active) { input(active); }
+    @Override
+    protected void _enableInputMethodEvents(long ptr, boolean active) {
+        input(active);
+    }
+
     void input(boolean active) {
         editing = active;
-        if (ime == null) return;
+        if (ime == null)
+            return;
         ime.setActive(active, IMEInputMode.TEXT);
         // Editors can still be installing their input method requests during focus transfer.
-        if (active) Application.invokeLater(() -> {
-            if (editing) anchor();
-        });
+        if (active)
+            Application.invokeLater(() -> {
+                if (editing)
+                    anchor();
+            });
     }
 
     private void anchor() {
-        if (ime == null || owner == null || getEventHandler() == null) return;
+        if (ime == null || owner == null || getEventHandler() == null)
+            return;
         var pos = notifyInputMethodCandidatePosRequest(0);
         float scale = owner.getPlatformScaleX();
         var rect = new Rect((float) (pos[0] - owner.getX() - owner.clientX()) / scale,
@@ -262,7 +330,8 @@ final class DesktopView extends View {
     }
 
     private void composition(IMEEvent event) {
-        if (!editing || event.kind() == IMEEventKind.START_COMPOSITION) return;
+        if (!editing || event.kind() == IMEEventKind.START_COMPOSITION)
+            return;
         String text = event.kind() == IMEEventKind.CANCEL ? "" : event.text();
         int count = Math.max(1, event.clauses().size());
         int[] ranges = new int[count + 1];
@@ -288,10 +357,14 @@ final class DesktopView extends View {
         int result = switch (e.action()) {
             case ENTER -> notifyDragEnter(x, y, ax, ay, preferred);
             case OVER -> notifyDragOver(x, y, ax, ay, preferred);
-            case LEAVE -> { notifyDragLeave(); yield Clipboard.ACTION_NONE; }
+            case LEAVE -> {
+                notifyDragLeave();
+                yield Clipboard.ACTION_NONE;
+            }
             case DROP -> notifyDragDrop(x, y, ax, ay, preferred);
         };
-        if (e.action() == DropAction.DROP || e.action() == DropAction.LEAVE) app.dropData = null;
+        if (e.action() == DropAction.DROP || e.action() == DropAction.LEAVE)
+            app.dropData = null;
         return switch (result) {
             case Clipboard.ACTION_COPY -> DropEffect.COPY;
             case Clipboard.ACTION_MOVE -> DropEffect.MOVE;

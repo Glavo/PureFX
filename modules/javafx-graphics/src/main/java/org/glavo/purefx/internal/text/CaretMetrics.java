@@ -28,4 +28,4 @@ import org.jetbrains.annotations.Nullable;
 @SuppressWarnings("exports")
 @NotNullByDefault
 public record CaretMetrics(Point start, Point end, int lineIndex, TextDirection direction,
-                           @Nullable Point secondaryStart, @Nullable Point secondaryEnd) {}
+        @Nullable Point secondaryStart, @Nullable Point secondaryEnd) {}

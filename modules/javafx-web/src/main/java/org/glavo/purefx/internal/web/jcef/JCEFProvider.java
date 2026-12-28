@@ -25,10 +25,15 @@ import org.glavo.purefx.internal.web.*;
 
 /// Keep CEF and AWT out of class resolution until the optional runtime is present.
 public final class JCEFProvider implements PureWebEngineProvider {
-    @Override public String id() { return "jcef"; }
+    @Override
+    public String id() {
+        return "jcef";
+    }
 
-    @Override public boolean available() {
-        if (NativeViewHost.platform().equals("headless") || System.getProperty("org.graalvm.nativeimage.imagecode") != null) {
+    @Override
+    public boolean available() {
+        if (NativeViewHost.platform().equals("headless")
+                || System.getProperty("org.graalvm.nativeimage.imagecode") != null) {
             return false;
         }
         try {
@@ -42,7 +47,8 @@ public final class JCEFProvider implements PureWebEngineProvider {
         }
     }
 
-    @Override public WebViewEngine create(WebViewConfig config, WebViewHostCallbacks host) {
+    @Override
+    public WebViewEngine create(WebViewConfig config, WebViewHostCallbacks host) {
         return new JCEFEngine(config, host);
     }
 }

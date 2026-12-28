@@ -28,4 +28,4 @@ import org.jetbrains.annotations.Nullable;
 @SuppressWarnings("exports")
 @NotNullByDefault
 public record DecorationSegment(TextDecorationLine line, TextDecorationStyle style, float x, float y,
-                                float width, float thickness, @Nullable Color color) {}
+        float width, float thickness, @Nullable Color color) {}

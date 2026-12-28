@@ -25,4 +25,6 @@ import org.jetbrains.annotations.NotNullByDefault;
 /// Gradient behavior outside the stop interval.
 @SuppressWarnings("exports")
 @NotNullByDefault
-public enum COLRExtend { PAD, REPEAT, REFLECT }
+public enum COLRExtend {
+    PAD, REPEAT, REFLECT
+}

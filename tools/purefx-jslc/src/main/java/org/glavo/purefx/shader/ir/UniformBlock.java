@@ -44,17 +44,21 @@ public record UniformBlock(String name,
     }
 
     /// Byte size including the trailing alignment gap.
-    public int sizeBytes() { return layout(fields.size()); }
+    public int sizeBytes() {
+        return layout(fields.size());
+    }
 
     /// Aligns each member independently and the whole block to sixteen bytes.
     private int layout(int index) {
         int cursor = 0;
         for (int i = 0; i <= index; i++) {
-            if (i == fields.size()) return (cursor + 15) & -16;
+            if (i == fields.size())
+                return (cursor + 15) & -16;
             ShaderType type = fields.get(i).type();
             int alignment = type.std140Alignment();
             cursor = (cursor + alignment - 1) & -alignment;
-            if (i == index) return cursor;
+            if (i == index)
+                return cursor;
             cursor = Math.addExact(cursor, fields.get(i).sizeBytes());
         }
         throw new AssertionError();

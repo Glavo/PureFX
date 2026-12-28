@@ -40,14 +40,18 @@ final class PureSWPresentable extends PureSWRTTexture implements Presentable {
         makePermanent();
     }
 
-    @Override public boolean lockResources(PresentableState next) {
+    @Override
+    public boolean lockResources(PresentableState next) {
         return next.getRenderWidth() != getPhysicalWidth() || next.getRenderHeight() != getPhysicalHeight();
     }
 
-    @Override public boolean prepare(Rectangle dirty) {
-        if (state.isViewClosed()) return false;
+    @Override
+    public boolean prepare(Rectangle dirty) {
+        if (state.isViewClosed())
+            return false;
         int[] data = getPixels();
-        if (dirty != null) damage.add(dirty.x, dirty.y, dirty.x + dirty.width, dirty.y + dirty.height);
+        if (dirty != null)
+            damage.add(dirty.x, dirty.y, dirty.x + dirty.width, dirty.y + dirty.height);
         damage.copyTo(upload);
         damage.clear();
         int width = getPhysicalWidth(), height = getPhysicalHeight();
@@ -61,14 +65,23 @@ final class PureSWPresentable extends PureSWRTTexture implements Presentable {
         out.setBounds(upload);
     }
 
-    @Override public boolean present() {
-        if (frame == null) return false;
+    @Override
+    public boolean present() {
+        if (frame == null)
+            return false;
         source.enqueuePixels(frame);
         frame = null;
         state.uploadPixels(source);
         return true;
     }
 
-    @Override public float getPixelScaleFactorX() { return state.getRenderScaleX(); }
-    @Override public float getPixelScaleFactorY() { return state.getRenderScaleY(); }
+    @Override
+    public float getPixelScaleFactorX() {
+        return state.getRenderScaleX();
+    }
+
+    @Override
+    public float getPixelScaleFactorY() {
+        return state.getRenderScaleY();
+    }
 }

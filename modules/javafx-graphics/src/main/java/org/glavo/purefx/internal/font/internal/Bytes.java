@@ -31,16 +31,17 @@ import org.jetbrains.annotations.NotNullByDefault;
 public final class Bytes {
     /// Network-order short.
     private static final ValueLayout.OfShort SHORT = ValueLayout.JAVA_SHORT_UNALIGNED.withOrder(ByteOrder.BIG_ENDIAN);
+
     /// Network-order integer.
     private static final ValueLayout.OfInt INT = ValueLayout.JAVA_INT_UNALIGNED.withOrder(ByteOrder.BIG_ENDIAN);
 
     /// No instances.
-    private Bytes() {
-    }
+    private Bytes() {}
 
     /// Rejects invalid format invariants.
     public static void require(boolean valid) {
-        if (!valid) throw new CorruptFontException("Invalid OpenType record");
+        if (!valid)
+            throw new CorruptFontException("Invalid OpenType record");
     }
 
     /// Checks an entire range before following a reference.

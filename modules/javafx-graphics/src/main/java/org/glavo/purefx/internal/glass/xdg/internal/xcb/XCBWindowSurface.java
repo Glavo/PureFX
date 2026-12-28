@@ -32,10 +32,12 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 
 /// ICCCM top level.
 @NotNullByDefault
-final class XCBWindowSurface extends XCBSurface implements WindowSurface, WindowBackdropCapability, WindowPlacementCapability, NativeViewHostCapability {
+final class XCBWindowSurface extends XCBSurface
+        implements WindowSurface, WindowBackdropCapability, WindowPlacementCapability, NativeViewHostCapability {
     /// Resolves the client origin after WM reparenting.
-    @Override public Rect screenBounds() {
-        int xy = api.translate(id,api.root,0,0);
+    @Override
+    public Rect screenBounds() {
+        int xy = api.translate(id, api.root, 0, 0);
         float scale = metrics().scaleFactor();
         var size = metrics().logicalSize();
         return new Rect((xy >> 16) / scale, (short) xy / scale, size.width(), size.height());
@@ -48,12 +50,14 @@ final class XCBWindowSurface extends XCBSurface implements WindowSurface, Window
 
     private boolean focusable = true;
 
-    @Override public void setFocusable(boolean value) {
+    @Override
+    public void setFocusable(boolean value) {
         focusable = value;
         updateInputHint();
     }
 
-    @Override public void setEnabled(boolean value) {
+    @Override
+    public void setEnabled(boolean value) {
         super.setEnabled(value);
         updateInputHint();
     }
@@ -63,34 +67,50 @@ final class XCBWindowSurface extends XCBSurface implements WindowSurface, Window
         api.words(id, "WM_HINTS", 35, 1, focusable && isEnabled() ? 1 : 0, 0, 0, 0, 0, 0, 0, 0);
     }
 
-    @Override public void setOwner(long handle) {
-        if (handle != 0) api.words(id, "WM_TRANSIENT_FOR", 33, (int) handle);
+    @Override
+    public void setOwner(long handle) {
+        if (handle != 0)
+            api.words(id, "WM_TRANSIENT_FOR", 33, (int) handle);
     }
 
-    @Override public void setAlpha(float opacity) {
+    @Override
+    public void setAlpha(float opacity) {
         api.words(id, "_NET_WM_WINDOW_OPACITY", 6, (int) Math.round(0xffffffffL * (double) opacity));
     }
 
-    @Override public void setFullscreen(boolean value) {
+    @Override
+    public void setFullscreen(boolean value) {
         api.message(api.root, id, "_NET_WM_STATE", value ? 1 : 0, api.atom("_NET_WM_STATE_FULLSCREEN"), 0, 1);
     }
 
-    @Override public void setMaximized(boolean value) {
+    @Override
+    public void setMaximized(boolean value) {
         api.message(api.root, id, "_NET_WM_STATE", value ? 1 : 0,
                 api.atom("_NET_WM_STATE_MAXIMIZED_VERT"), api.atom("_NET_WM_STATE_MAXIMIZED_HORZ"), 1);
     }
 
-    @Override public void setMinimized(boolean value) {
-        if (value) api.message(api.root, id, "WM_CHANGE_STATE", 3);
-        else setVisible(true);
+    @Override
+    public void setMinimized(boolean value) {
+        if (value)
+            api.message(api.root, id, "WM_CHANGE_STATE", 3);
+        else
+            setVisible(true);
     }
 
-    @Override public void requestFocus() {
+    @Override
+    public void requestFocus() {
         api.message(api.root, id, "_NET_ACTIVE_WINDOW", 1, 0, 0);
     }
 
-    @Override public void toFront() { stack(0); }
-    @Override public void toBack() { stack(1); }
+    @Override
+    public void toFront() {
+        stack(0);
+    }
+
+    @Override
+    public void toBack() {
+        stack(1);
+    }
 
     private void stack(int mode) {
         try (var a = Arena.ofConfined()) {
@@ -98,7 +118,8 @@ final class XCBWindowSurface extends XCBSurface implements WindowSurface, Window
         }
     }
 
-    @Override public void setSizeLimits(int minW, int minH, int maxW, int maxH) {
+    @Override
+    public void setSizeLimits(int minW, int minH, int maxW, int maxH) {
         this.minW = minW;
         this.minH = minH;
         this.maxW = maxW;
@@ -106,7 +127,8 @@ final class XCBWindowSurface extends XCBSurface implements WindowSurface, Window
         setResizable(resizable);
     }
 
-    @Override public void setResizable(boolean value) {
+    @Override
+    public void setResizable(boolean value) {
         resizable = value;
         var size = metrics().physicalSize();
         constrain(size.width(), size.height());
@@ -121,16 +143,18 @@ final class XCBWindowSurface extends XCBSurface implements WindowSurface, Window
                 0, 0, 0, 0, 0, 0, 0, 0, 0);
     }
 
-    @Override public void setScreenBounds(Rect bounds) {
+    @Override
+    public void setScreenBounds(Rect bounds) {
         float s = metrics().scaleFactor();
-        if (!mappedOnce) positionHint = 1; // USPosition
+        if (!mappedOnce)
+            positionHint = 1; // USPosition
         if (!mappedOnce || !resizable) {
             constrain(Math.max(1, Math.round(bounds.width() * s)), Math.max(1, Math.round(bounds.height() * s)));
         }
         try (var a = java.lang.foreign.Arena.ofConfined()) {
-            api.request("configure_window",id,15,a.allocateFrom(java.lang.foreign.ValueLayout.JAVA_INT,
-                    Math.round(bounds.x()*s),Math.round(bounds.y()*s),Math.max(1,Math.round(bounds.width()*s)),
-                    Math.max(1,Math.round(bounds.height()*s))));
+            api.request("configure_window", id, 15, a.allocateFrom(java.lang.foreign.ValueLayout.JAVA_INT,
+                    Math.round(bounds.x() * s), Math.round(bounds.y() * s), Math.max(1, Math.round(bounds.width() * s)),
+                    Math.max(1, Math.round(bounds.height() * s))));
             api.request("flush");
         }
         updateMetrics(new Size(Math.max(1, Math.round(bounds.width() * s)) / s,
@@ -138,22 +162,30 @@ final class XCBWindowSurface extends XCBSurface implements WindowSurface, Window
     }
 
     /// Current accepted material.
-    @Override public WindowBackdrop backdrop() { return WindowBackdrop.NONE; }
+    @Override
+    public WindowBackdrop backdrop() {
+        return WindowBackdrop.NONE;
+    }
 
     /// Compositor availability.
-    @Override public boolean isBackdropSupported(WindowBackdrop value) {
+    @Override
+    public boolean isBackdropSupported(WindowBackdrop value) {
         return value == WindowBackdrop.NONE;
     }
 
     /// No portable X11 blur protocol.
-    @Override public boolean setBackdrop(WindowBackdrop value) { return isBackdropSupported(value); }
+    @Override
+    public boolean setBackdrop(WindowBackdrop value) {
+        return isBackdropSupported(value);
+    }
 
     /// Sets properties and applies initial placement hints before the first map.
     XCBWindowSurface(XCBHost host, WindowDescriptor descriptor) {
         // Apply pre-map sizes synchronously, before the WM can redirect ConfigureWindow.
         super(host, descriptor.initialLogicalSize());
         api.words(id, "WM_PROTOCOLS", 4, api.atom("WM_DELETE_WINDOW"));
-        if (!descriptor.decorated()) setTitlebarMode(TitlebarMode.MERGED);
+        if (!descriptor.decorated())
+            setTitlebarMode(TitlebarMode.MERGED);
         resizable = descriptor.resizable();
         applyInitialPlacement(descriptor);
         setTitle(descriptor.title());
@@ -167,7 +199,8 @@ final class XCBWindowSurface extends XCBSurface implements WindowSurface, Window
         int y = 0;
         boolean place = false;
         switch (descriptor.initialPlacement()) {
-            case WindowInitialPlacement.Standard s when s.kind() == WindowInitialPlacement.Kind.SYSTEM_DEFAULT -> {}
+            case WindowInitialPlacement.Standard s when s.kind() == WindowInitialPlacement.Kind.SYSTEM_DEFAULT -> {
+            }
             case WindowInitialPlacement.Standard _ -> {
                 var displays = host.topology().displays();
                 if (!displays.isEmpty()) {
@@ -207,7 +240,8 @@ final class XCBWindowSurface extends XCBSurface implements WindowSurface, Window
     }
 
     /// Publishes one EWMH icon in top-down, unpremultiplied ARGB order.
-    @Override public void setWindowIcon(TrayIconImage image) {
+    @Override
+    public void setWindowIcon(TrayIconImage image) {
         var rgba = image.rgba8Pixels();
         var words = new int[2 + rgba.length / 4];
         words[0] = image.width();
@@ -221,14 +255,16 @@ final class XCBWindowSurface extends XCBSurface implements WindowSurface, Window
     }
 
     /// Publishes the UTF-8 title.
-    @Override public void setTitle(String title) {
+    @Override
+    public void setTitle(String title) {
         api.bytes(id, api.atom("_NET_WM_NAME"), api.atom("UTF8_STRING"), title.getBytes(UTF_8));
         api.bytes(id, api.atom("WM_NAME"), 31, title.getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
         api.request("flush");
     }
 
     /// Requests mapping or unmapping.
-    @Override public void setVisible(boolean visible) {
+    @Override
+    public void setVisible(boolean visible) {
         if (visible && !mappedOnce) {
             try (var a = Arena.ofConfined()) {
                 api.request("change_window_attributes", id, 1 << 9, a.allocateFrom(ValueLayout.JAVA_INT, 0));
@@ -241,15 +277,19 @@ final class XCBWindowSurface extends XCBSurface implements WindowSurface, Window
     }
 
     /// Creates an override-redirect child overlay.
-    @Override public PopupSurface createPopup(PopupAnchor anchor, Size size) {
+    @Override
+    public PopupSurface createPopup(PopupAnchor anchor, Size size) {
         return new XCBPopupSurface(this, anchor, size);
     }
 
     /// Retires dependent popups first.
-    @Override protected void destroy() {
-        for (var slot : java.util.List.copyOf(slots)) slot.close();
+    @Override
+    protected void destroy() {
+        for (var slot : java.util.List.copyOf(slots))
+            slot.close();
         for (var w : java.util.List.copyOf(host.windows.values())) {
-            if (w instanceof XCBPopupSurface popup && popup.owner == this) popup.close();
+            if (w instanceof XCBPopupSurface popup && popup.owner == this)
+                popup.close();
         }
         super.destroy();
     }
@@ -258,11 +298,20 @@ final class XCBWindowSurface extends XCBSurface implements WindowSurface, Window
     private final java.util.Set<NativeChildSlot> slots = new java.util.HashSet<>();
 
     /// Platform container type.
-    @Override public NativeViewContainerKind containerKind() { return NativeViewContainerKind.X11_WINDOW; }
+    @Override
+    public NativeViewContainerKind containerKind() {
+        return NativeViewContainerKind.X11_WINDOW;
+    }
+
     /// Borrowed parent identifier.
-    @Override public long parentNativeHandle() { return Integer.toUnsignedLong(id); }
+    @Override
+    public long parentNativeHandle() {
+        return Integer.toUnsignedLong(id);
+    }
+
     /// Creates a hidden child.
-    @Override public NativeViewHandle createNativeViewSlot(NativeViewSlotConfig config) {
+    @Override
+    public NativeViewHandle createNativeViewSlot(NativeViewSlotConfig config) {
         var slot = new XCBNativeViewSlot(config);
         slots.add(slot);
         return slot;
@@ -272,9 +321,14 @@ final class XCBWindowSurface extends XCBSurface implements WindowSurface, Window
     @NotNullByDefault
     private final class XCBNativeViewSlot extends NativeChildSlot {
         /// Handle family.
-        @Override public NativeSurfaceKind nativeSurfaceKind() { return NativeSurfaceKind.XCB_WINDOW; }
+        @Override
+        public NativeSurfaceKind nativeSurfaceKind() {
+            return NativeSurfaceKind.XCB_WINDOW;
+        }
+
         /// Clipping parent and child XIDs.
         private final int clip = api.id(), child = api.id();
+
         /// Inherits the parent visual and depth.
         XCBNativeViewSlot(NativeViewSlotConfig config) {
             super(slots::remove);
@@ -282,28 +336,50 @@ final class XCBWindowSurface extends XCBSurface implements WindowSurface, Window
             api.request("create_window", 0, child, clip, 0, 0, 1, 1, 0, 1, 0, 0, MemorySegment.NULL);
             api.request("flush");
         }
+
         /// Unsigned XID.
-        @Override public long nativeHandle() { return Integer.toUnsignedLong(child); }
+        @Override
+        public long nativeHandle() {
+            return Integer.toUnsignedLong(child);
+        }
+
         /// Borrowed XCB connection.
-        @Override public long nativeDisplayHandle() { return api.connection.address(); }
+        @Override
+        public long nativeDisplayHandle() {
+            return api.connection.address();
+        }
+
         /// Preserves the viewport during partial clipping.
-        @Override protected void place(NativeViewPlacement p) {
+        @Override
+        protected void place(NativeViewPlacement p) {
             var b = p.physicalBounds();
             var c = b.intersect(p.physicalClip());
-            if (!p.visible() || p.occludedByModal() || c.isEmpty()) api.request("unmap_window", clip);
-            else try (var a = Arena.ofConfined()) {
-                api.request("configure_window", clip, 15, a.allocateFrom(ValueLayout.JAVA_INT,
-                        c.x(), c.y(), c.width(), c.height()));
-                api.request("configure_window", child, 15, a.allocateFrom(ValueLayout.JAVA_INT,
-                        b.x()-c.x(), b.y()-c.y(), b.width(), b.height()));
-                api.request("map_window", child);
-                api.request("map_window", clip);
-            }
+            if (!p.visible() || p.occludedByModal() || c.isEmpty())
+                api.request("unmap_window", clip);
+            else
+                try (var a = Arena.ofConfined()) {
+                    api.request("configure_window", clip, 15, a.allocateFrom(ValueLayout.JAVA_INT,
+                            c.x(), c.y(), c.width(), c.height()));
+                    api.request("configure_window", child, 15, a.allocateFrom(ValueLayout.JAVA_INT,
+                            b.x() - c.x(), b.y() - c.y(), b.width(), b.height()));
+                    api.request("map_window", child);
+                    api.request("map_window", clip);
+                }
             api.request("flush");
         }
+
         /// Requests keyboard focus.
-        @Override protected void focus() { api.request("set_input_focus", 2, child, 0); api.request("flush"); }
+        @Override
+        protected void focus() {
+            api.request("set_input_focus", 2, child, 0);
+            api.request("flush");
+        }
+
         /// X11 recursively destroys descendants.
-        @Override protected void destroySlot() { api.request("destroy_window", clip); api.request("flush"); }
+        @Override
+        protected void destroySlot() {
+            api.request("destroy_window", clip);
+            api.request("flush");
+        }
     }
 }

@@ -34,8 +34,10 @@ import static java.lang.foreign.ValueLayout.*;
 final class WaylandPopupSurface extends WaylandSurface implements PopupSurface {
     /// Shell parent.
     final WaylandWindowSurface owner;
+
     /// Current placement request.
     private PopupAnchor anchor;
+
     /// Reposition request identity.
     private int token;
 
@@ -56,7 +58,8 @@ final class WaylandPopupSurface extends WaylandSurface implements PopupSurface {
 
     // Closing animations can finish out of order. Unmap immediately but only
     // destroy the topmost xdg_popup, as required by xdg-shell.
-    @Override void destroyShell() {
+    @Override
+    void destroyShell() {
         if (owner.popups.getLast() != this) {
             host.request(surface, 1, MemorySegment.NULL, 0, 0);
             host.request(surface, 6);
@@ -72,10 +75,14 @@ final class WaylandPopupSurface extends WaylandSurface implements PopupSurface {
     }
 
     /// Last requested placement.
-    @Override public PopupAnchor anchor() { return anchor; }
+    @Override
+    public PopupAnchor anchor() {
+        return anchor;
+    }
 
     /// Uses bottom-left anchor and bottom-right gravity.
-    @Override public void reposition(PopupAnchor next, Size size) {
+    @Override
+    public void reposition(PopupAnchor next, Size size) {
         anchor = next;
         var p = host.create(host.global("xdg_wm_base"), 1, "xdg_positioner");
         var r = next.anchorRectLogical();
@@ -90,16 +97,21 @@ final class WaylandPopupSurface extends WaylandSurface implements PopupSurface {
         host.request(p, 3, 6);
         host.request(p, 4, 8);
         host.request(p, 5, XDGPopupPositioner.constraints(next.flipRule()));
-        host.request(p, 6, Math.round(next.offsetLogical().x()) + x - ax, Math.round(next.offsetLogical().y()) + y - ay);
+        host.request(p, 6, Math.round(next.offsetLogical().x()) + x - ax,
+                Math.round(next.offsetLogical().y()) + y - ay);
         if (role.address() == 0) {
             role = host.create(shell, 2, "xdg_popup", owner.shell, p);
             host.listen(role, (op, a) -> {
-                if (op == 0) pending = new Size(WaylandHost.number(a, 2), WaylandHost.number(a, 3));
-                if (op == 1) host.loop.post(() -> events().onCloseRequested());
+                if (op == 0)
+                    pending = new Size(WaylandHost.number(a, 2), WaylandHost.number(a, 3));
+                if (op == 1)
+                    host.loop.post(() -> events().onCloseRequested());
             });
             configure();
-        } else if (host.version(role) >= 3) host.request(role, 2, p, ++token);
-        else apply(size, metrics().scaleFactor());
+        } else if (host.version(role) >= 3)
+            host.request(role, 2, p, ++token);
+        else
+            apply(size, metrics().scaleFactor());
         host.destroy(p, 0);
     }
 }

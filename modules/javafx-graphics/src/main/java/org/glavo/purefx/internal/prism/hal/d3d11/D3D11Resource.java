@@ -30,15 +30,19 @@ abstract class D3D11Resource implements AutoCloseable {
     }
 
     final void require(D3D11Device owner) {
-        if (device != owner) throw new IllegalArgumentException("Foreign D3D11 resource");
+        if (device != owner)
+            throw new IllegalArgumentException("Foreign D3D11 resource");
         device.resources.checkOpen();
-        if (closed) throw new IllegalStateException("Closed D3D11 resource");
+        if (closed)
+            throw new IllegalStateException("Closed D3D11 resource");
     }
 
     abstract void destroy();
 
-    @Override public final void close() {
-        if (closed) return;
+    @Override
+    public final void close() {
+        if (closed)
+            return;
         device.resources.release(this);
         closed = true;
         destroy();

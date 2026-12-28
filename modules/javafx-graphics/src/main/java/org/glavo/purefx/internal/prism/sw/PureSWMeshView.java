@@ -35,36 +35,68 @@ final class PureSWMeshView implements MeshView {
     private int cull = CULL_BACK;
     private boolean wireframe, disposed;
 
-    PureSWMeshView(PureSWMesh mesh) { this.mesh = mesh; }
-
-    @Override public void setCullingMode(int mode) { cull = mode; }
-    @Override public void setWireframe(boolean value) { wireframe = value; }
-    @Override public void setMaterial(Material value) { material = (PureSWPhongMaterial) value; }
-    @Override public void setAmbientLight(float r, float g, float b) { ambient = new Vec(r, g, b); }
-
-    @Override public void setLight(int index, float x, float y, float z, float r, float g, float b, float w,
-                                   float ca, float la, float qa, float attenuated, float range,
-                                   float dirX, float dirY, float dirZ, float inner, float outer, float falloff) {
-        if (index < 0 || index >= lights.length) return;
-        lights[index] = w == 0 ? null : new Light(new Vec(x, y, z), new Vec(r, g, b), ca, la, qa,
-                attenuated > .5f, range, new Vec(-dirX, -dirY, -dirZ).unit(), Math.cos(Math.toRadians(inner)),
-                Math.cos(Math.toRadians(outer)), falloff);
+    PureSWMeshView(PureSWMesh mesh) {
+        this.mesh = mesh;
     }
 
-    @Override public void render(Graphics g) {
-        if (!isValid() || mesh.vertices == null || material == null || !material.isValid()) return;
+    @Override
+    public void setCullingMode(int mode) {
+        cull = mode;
+    }
+
+    @Override
+    public void setWireframe(boolean value) {
+        wireframe = value;
+    }
+
+    @Override
+    public void setMaterial(Material value) {
+        material = (PureSWPhongMaterial) value;
+    }
+
+    @Override
+    public void setAmbientLight(float r, float g, float b) {
+        ambient = new Vec(r, g, b);
+    }
+
+    @Override
+    public void setLight(int index, float x, float y, float z, float r, float g, float b, float w,
+            float ca, float la, float qa, float attenuated, float range,
+            float dirX, float dirY, float dirZ, float inner, float outer, float falloff) {
+        if (index < 0 || index >= lights.length)
+            return;
+        lights[index] = w == 0 ? null
+                : new Light(new Vec(x, y, z), new Vec(r, g, b), ca, la, qa,
+                        attenuated > .5f, range, new Vec(-dirX, -dirY, -dirZ).unit(), Math.cos(Math.toRadians(inner)),
+                        Math.cos(Math.toRadians(outer)), falloff);
+    }
+
+    @Override
+    public void render(Graphics g) {
+        if (!isValid() || mesh.vertices == null || material == null || !material.isValid())
+            return;
         var target = (PureSWRTTexture) g.getRenderTarget();
         int w = target.getContentWidth(), h = target.getContentHeight();
         var camera = g.getCameraNoClone();
-        if (camera == null) return;
-        if (camera instanceof NGDefaultCamera parallel) parallel.validate(w, h);
+        if (camera == null)
+            return;
+        if (camera instanceof NGDefaultCamera parallel)
+            parallel.validate(w, h);
         var projection = camera.getProjViewTx(null);
-        if (!(camera instanceof NGDefaultCamera)) projection.scale(camera.getViewWidth() / w, camera.getViewHeight() / h, 1);
+        if (!(camera instanceof NGDefaultCamera))
+            projection.scale(camera.getViewWidth() / w, camera.getViewHeight() / h, 1);
         var eye = camera.getPositionInWorld(null);
         var shader = material.shader(ambient, lights, new Vec(eye.x, eye.y, eye.z), g.getExtraAlpha());
         target.scene().draw(g, projection, mesh, shader, cull, wireframe);
     }
 
-    @Override public boolean isValid() { return !disposed && mesh.isValid(); }
-    @Override public void dispose() { disposed = true; }
+    @Override
+    public boolean isValid() {
+        return !disposed && mesh.isValid();
+    }
+
+    @Override
+    public void dispose() {
+        disposed = true;
+    }
 }

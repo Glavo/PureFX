@@ -37,16 +37,22 @@ import org.jetbrains.annotations.Nullable;
 public final class GLSLEmitter {
     /// Output source buffer for one entry point.
     private final StringBuilder source = new StringBuilder();
+
     /// Target GLSL dialect.
     private final GLSLProfile profile;
+
     /// Active shader stage being emitted.
     private @Nullable ShaderStage stage;
+
     /// Current indentation depth.
     private int depth;
+
     /// Whether the current function must return a value after a discard.
     private boolean returnsValue;
+
     /// Declared return type of the current helper function, or null for void/entry points.
     private @Nullable ShaderType currentReturnType;
+
     /// Whether the current entry point writes a dual-source secondary color output.
     private final boolean dualSource;
 
@@ -58,7 +64,8 @@ public final class GLSLEmitter {
     }
 
     /// Emits header, uniform block, combined samplers, stage interface, helpers, and `main()`.
-    private GLSLEmitter(ShaderModule module, List<ShaderFunction> functions, ShaderFunction entry, GLSLProfile profile) {
+    private GLSLEmitter(ShaderModule module, List<ShaderFunction> functions, ShaderFunction entry,
+            GLSLProfile profile) {
         this.profile = profile;
         this.dualSource = entry.stage() == ShaderStage.FRAGMENT
                 && entry.outputs().stream().anyMatch(output -> output.blendIndex() != 0);
@@ -141,7 +148,8 @@ public final class GLSLEmitter {
 
     /// Appends one indented line terminated with LF.
     private void line(String text) {
-        if (!text.isEmpty()) source.append("    ".repeat(depth)).append(text);
+        if (!text.isEmpty())
+            source.append("    ".repeat(depth)).append(text);
         source.append('\n');
     }
 
@@ -162,7 +170,8 @@ public final class GLSLEmitter {
 
     /// Native GLSL scalar, vector, or square matrix type spelling.
     private static String type(@Nullable ShaderType t) {
-        if (t == null) return "void";
+        if (t == null)
+            return "void";
         if (t.isMatrix()) {
             int n = t.std140Size() / 16;
             return "mat" + n;
@@ -210,9 +219,12 @@ public final class GLSLEmitter {
 
     /// Zero initializer matching GLSL 330 / ESSL 300 constructor rules.
     private static String zeroValue(ShaderType t) {
-        if (t.isBool()) return t.isScalar() ? "false" : type(t) + "(false)";
-        if (t.isUnsignedInt()) return t.isScalar() ? "0u" : type(t) + "(0u)";
-        if (t.isSignedInt()) return t.isScalar() ? "0" : type(t) + "(0)";
+        if (t.isBool())
+            return t.isScalar() ? "false" : type(t) + "(false)";
+        if (t.isUnsignedInt())
+            return t.isScalar() ? "0u" : type(t) + "(0u)";
+        if (t.isSignedInt())
+            return t.isScalar() ? "0" : type(t) + "(0)";
         return t.isScalar() ? "0.0" : type(t) + "(0.0)";
     }
 
@@ -239,7 +251,8 @@ public final class GLSLEmitter {
                         depth--;
                     }
                     line("}");
-                    if (left && right) done = true;
+                    if (left && right)
+                        done = true;
                 }
                 case ForRange loop -> {
                     String name = "v_" + loop.loopVar();
@@ -285,7 +298,8 @@ public final class GLSLEmitter {
     /// Broadcasts a scalar expression to the requested vector width when needed.
     private String broadcast(Expr e, int width) {
         String value = expr(e);
-        if (!e.type().isScalar() || width == 1) return value;
+        if (!e.type().isScalar() || width == 1)
+            return value;
         return type(ShaderType.vector(e.type(), width)) + "(" + value + ")";
     }
 
@@ -309,11 +323,16 @@ public final class GLSLEmitter {
         var src = c.value().type().componentType();
         var dst = c.type().componentType();
         String v = expr(c.value());
-        if (src == dst) return v;
-        if (src == ShaderType.FLOAT && dst == ShaderType.UINT) return "floatBitsToUint(" + v + ")";
-        if (src == ShaderType.FLOAT && dst == ShaderType.INT) return "floatBitsToInt(" + v + ")";
-        if (src == ShaderType.UINT && dst == ShaderType.FLOAT) return "uintBitsToFloat(" + v + ")";
-        if (src == ShaderType.INT && dst == ShaderType.FLOAT) return "intBitsToFloat(" + v + ")";
+        if (src == dst)
+            return v;
+        if (src == ShaderType.FLOAT && dst == ShaderType.UINT)
+            return "floatBitsToUint(" + v + ")";
+        if (src == ShaderType.FLOAT && dst == ShaderType.INT)
+            return "floatBitsToInt(" + v + ")";
+        if (src == ShaderType.UINT && dst == ShaderType.FLOAT)
+            return "uintBitsToFloat(" + v + ")";
+        if (src == ShaderType.INT && dst == ShaderType.FLOAT)
+            return "intBitsToFloat(" + v + ")";
         return type(c.type()) + "(" + v + ")";
     }
 
@@ -388,8 +407,10 @@ public final class GLSLEmitter {
 
     /// Translates a stage input reference to its GLSL built-in, attribute, or varying symbol.
     private String stageInput(StageInput input) {
-        if (input.builtIn() == ShaderBuiltIn.VERTEX_INDEX) return "uint(gl_VertexID)";
-        if (input.builtIn() == ShaderBuiltIn.FRAG_COORD) return "gl_FragCoord";
+        if (input.builtIn() == ShaderBuiltIn.VERTEX_INDEX)
+            return "uint(gl_VertexID)";
+        if (input.builtIn() == ShaderBuiltIn.FRAG_COORD)
+            return "gl_FragCoord";
         return stage == ShaderStage.VERTEX ? "a_" + input.name() : "v_loc" + input.location();
     }
 
@@ -418,7 +439,8 @@ public final class GLSLEmitter {
             case IntrinsicCall i -> intrinsic(i);
             case TexLoad t -> "texelFetch(" + t.texture().name() + ", " + expr(t.coord()) + ", 0)";
             case TexDimensions t -> "uvec2(textureSize(" + t.texture().name() + ", 0))";
-            case TexSampleLOD t -> "textureLod(" + t.texture().name() + ", " + expr(t.uv()) + ", " + expr(t.lod()) + ")";
+            case TexSampleLOD t ->
+                "textureLod(" + t.texture().name() + ", " + expr(t.uv()) + ", " + expr(t.lod()) + ")";
             case Call c -> c.functionName() + "(" + args(c.args(), 1) + ")";
         };
     }

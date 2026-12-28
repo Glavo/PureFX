@@ -28,7 +28,7 @@ import org.jetbrains.annotations.NotNullByDefault;
 @SuppressWarnings("exports")
 @NotNullByDefault
 public record WindowDescriptor(String title, Size initialLogicalSize, boolean resizable, boolean decorated,
-                               WindowInitialPlacement initialPlacement) {
+        WindowInitialPlacement initialPlacement) {
     /// Requires non-null descriptor components.
     public WindowDescriptor {
         Objects.requireNonNull(title);

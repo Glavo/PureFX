@@ -28,7 +28,7 @@ import java.util.Objects;
 @NotNullByDefault
 @SuppressWarnings("exports")
 public record DisplayInfo(long displayID, String name, boolean primary, Rect logicalBounds, Rect logicalWorkArea,
-                          IntRect physicalBounds, float scaleFactor) {
+        IntRect physicalBounds, float scaleFactor) {
     /// Requires positive dimensions and scale.
     public DisplayInfo {
         Objects.requireNonNull(name);
@@ -39,17 +39,17 @@ public record DisplayInfo(long displayID, String name, boolean primary, Rect log
 
     /// Converts logical edges relative to this monitor's origin.
     public IntRect physical(Rect area) {
-        int x = Math.round((area.x()-logicalBounds.x())*scaleFactor);
-        int y = Math.round((area.y()-logicalBounds.y())*scaleFactor);
+        int x = Math.round((area.x() - logicalBounds.x()) * scaleFactor);
+        int y = Math.round((area.y() - logicalBounds.y()) * scaleFactor);
         return new IntRect(Math.addExact(physicalBounds.x(), x), Math.addExact(physicalBounds.y(), y),
-                Math.round((area.maxX()-logicalBounds.x())*scaleFactor)-x,
-                Math.round((area.maxY()-logicalBounds.y())*scaleFactor)-y);
+                Math.round((area.maxX() - logicalBounds.x()) * scaleFactor) - x,
+                Math.round((area.maxY() - logicalBounds.y()) * scaleFactor) - y);
     }
 
     /// Converts physical extents to logical units.
     public Rect logical(IntRect area) {
-        return new Rect(logicalBounds.x()+(area.x()-physicalBounds.x())/scaleFactor,
-                logicalBounds.y()+(area.y()-physicalBounds.y())/scaleFactor,
-                area.width()/scaleFactor, area.height()/scaleFactor);
+        return new Rect(logicalBounds.x() + (area.x() - physicalBounds.x()) / scaleFactor,
+                logicalBounds.y() + (area.y() - physicalBounds.y()) / scaleFactor,
+                area.width() / scaleFactor, area.height() / scaleFactor);
     }
 }

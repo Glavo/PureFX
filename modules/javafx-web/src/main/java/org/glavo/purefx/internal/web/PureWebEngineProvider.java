@@ -27,9 +27,17 @@ import java.util.stream.Stream;
 /// Optional engines are discovered without initializing their native libraries.
 public interface PureWebEngineProvider {
     String id();
+
     boolean available();
-    default boolean nativeChild() { return false; }
-    default boolean needsWindow() { return false; }
+
+    default boolean nativeChild() {
+        return false;
+    }
+
+    default boolean needsWindow() {
+        return false;
+    }
+
     WebViewEngine create(WebViewConfig config, WebViewHostCallbacks host);
 
     static PureWebEngineProvider select() {

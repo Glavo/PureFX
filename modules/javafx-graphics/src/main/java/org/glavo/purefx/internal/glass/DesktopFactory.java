@@ -27,13 +27,32 @@ import com.sun.glass.ui.headless.HeadlessPlatformFactory;
 final class DesktopFactory extends PlatformFactory {
     private final String platform;
 
-    DesktopFactory(String platform) { this.platform = platform; }
+    DesktopFactory(String platform) {
+        this.platform = platform;
+    }
 
-    @Override public Application createApplication() { return new DesktopApplication(platform); }
-    @Override public MenuBarDelegate createMenuBarDelegate(MenuBar bar) { return new DesktopMenu(); }
-    @Override public MenuDelegate createMenuDelegate(Menu menu) { return new DesktopMenu(menu); }
-    @Override public MenuItemDelegate createMenuItemDelegate(MenuItem item) { return new DesktopMenu(); }
-    @Override public ClipboardDelegate createClipboardDelegate() {
+    @Override
+    public Application createApplication() {
+        return new DesktopApplication(platform);
+    }
+
+    @Override
+    public MenuBarDelegate createMenuBarDelegate(MenuBar bar) {
+        return new DesktopMenu();
+    }
+
+    @Override
+    public MenuDelegate createMenuDelegate(Menu menu) {
+        return new DesktopMenu(menu);
+    }
+
+    @Override
+    public MenuItemDelegate createMenuItemDelegate(MenuItem item) {
+        return new DesktopMenu();
+    }
+
+    @Override
+    public ClipboardDelegate createClipboardDelegate() {
         return name -> DesktopApplication.current().host() == null
                 ? new HeadlessPlatformFactory().createClipboardDelegate().createClipboard(name)
                 : new DesktopClipboard(name);

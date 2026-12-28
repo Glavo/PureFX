@@ -25,19 +25,29 @@ import org.glavo.purefx.internal.prism.hal.PureGPUDevice;
 import org.glavo.purefx.internal.prism.hal.PureGPUHALProvider;
 
 public final class VulkanGPUHALProvider implements PureGPUHALProvider {
-    @Override public boolean supports(String name) { return "vk".equals(name); }
+    @Override
+    public boolean supports(String name) {
+        return "vk".equals(name);
+    }
 
-    @Override public PureGPUDevice createDevice(String name, NativeHandleCapability target) {
-        if (!supports(name)) throw new UnsupportedOperationException(name);
+    @Override
+    public PureGPUDevice createDevice(String name, NativeHandleCapability target) {
+        if (!supports(name))
+            throw new UnsupportedOperationException(name);
         var loader = new VkLoader();
         try {
             var adapter = loader.adapters().stream()
                     .filter(a -> loader.extensions(a.physical()).contains("VK_KHR_swapchain"))
                     .max(java.util.Comparator.comparingInt(VkLoader.Adapter::rank))
-                    .orElseThrow(() -> new UnsupportedOperationException("No Vulkan 1.1 graphics adapter with swapchain support"));
+                    .orElseThrow(() -> new UnsupportedOperationException(
+                            "No Vulkan 1.1 graphics adapter with swapchain support"));
             return new VulkanDevice(loader, adapter);
         } catch (RuntimeException | Error failure) {
-            try { loader.close(); } catch (RuntimeException ex) { failure.addSuppressed(ex); }
+            try {
+                loader.close();
+            } catch (RuntimeException ex) {
+                failure.addSuppressed(ex);
+            }
             throw failure;
         }
     }

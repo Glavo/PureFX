@@ -35,8 +35,7 @@ import java.util.List;
 import java.util.Locale;
 
 public final class PurePipelineRegistry {
-    private PurePipelineRegistry() {
-    }
+    private PurePipelineRegistry() {}
 
     public static List<String> order(String override) {
         String platform = System.getProperty("glass.platform", PurePlatformRegistry.defaultPlatform());
@@ -61,7 +60,8 @@ public final class PurePipelineRegistry {
         var names = new LinkedHashSet<String>();
         for (String token : override.split(",")) {
             String name = token.strip().toLowerCase(Locale.ROOT);
-            if (name.isEmpty()) continue;
+            if (name.isEmpty())
+                continue;
             List<String> targets = switch (name) {
                 case "d3d11", "vk", "mtl", "gl", "gles", "sw" -> List.of(name);
                 case "d3d" -> List.of("d3d11");
@@ -70,11 +70,13 @@ public final class PurePipelineRegistry {
                 case "opengl" -> List.of("gl");
                 case "es2" -> embedded ? List.of("gles") : List.of("gl", "gles");
                 case "j2d" -> {
-                    System.err.println("WARNING: Ignoring the obsolete prism-j2d pipeline. Use -Dprism.order=sw instead.");
+                    System.err.println(
+                            "WARNING: Ignoring the obsolete prism-j2d pipeline. Use -Dprism.order=sw instead.");
                     yield List.of();
                 }
                 default -> {
-                    if (verbose) System.out.println("Ignoring unknown Prism pipeline: " + name);
+                    if (verbose)
+                        System.out.println("Ignoring unknown Prism pipeline: " + name);
                     yield List.of();
                 }
             };

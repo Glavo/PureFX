@@ -30,14 +30,19 @@ import static java.lang.foreign.ValueLayout.*;
 final class MappedBuffer implements AutoCloseable {
     /// Owning logical device.
     private final VulkanDevice d;
+
     /// Revokes access to mapped memory on release.
     private final Arena lifetime = Arena.ofShared();
+
     /// Native buffer.
     long handle;
+
     /// Dedicated host-visible memory.
     private long memory;
+
     /// Whether unmapping is required.
     private boolean mapped;
+
     /// Accessible bytes, excluding allocation padding.
     final MemorySegment pixels;
 
@@ -70,11 +75,16 @@ final class MappedBuffer implements AutoCloseable {
     }
 
     /// Releases the allocation after its last dependent submission.
-    @Override public void close() {
-        if (!lifetime.scope().isAlive()) return;
+    @Override
+    public void close() {
+        if (!lifetime.scope().isAlive())
+            return;
         lifetime.close();
-        if (mapped) d.vk.unmapMemory(d.handle, memory);
-        if (handle != 0) d.vk.call(DESTROY_BUFFER, d.handle, handle, 0L);
-        if (memory != 0) d.vk.call(FREE_MEMORY, d.handle, memory, 0L);
+        if (mapped)
+            d.vk.unmapMemory(d.handle, memory);
+        if (handle != 0)
+            d.vk.call(DESTROY_BUFFER, d.handle, handle, 0L);
+        if (memory != 0)
+            d.vk.call(FREE_MEMORY, d.handle, memory, 0L);
     }
 }

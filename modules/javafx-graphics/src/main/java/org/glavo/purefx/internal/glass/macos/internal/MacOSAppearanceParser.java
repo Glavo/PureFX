@@ -28,6 +28,7 @@ import org.glavo.purefx.internal.glass.spi.host.*;
 public final class MacOSAppearanceParser {
     /// Static mapping only.
     private MacOSAppearanceParser() {}
+
     /// Includes the vibrant and high-contrast Aqua variants.
     public static SystemAppearance parse(String name, boolean contrast, boolean reduced, @Nullable Integer accent) {
         return new SystemAppearance(name.contains("Dark") ? ColorScheme.DARK : ColorScheme.LIGHT,

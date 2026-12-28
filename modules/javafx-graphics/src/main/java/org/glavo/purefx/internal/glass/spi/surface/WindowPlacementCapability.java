@@ -29,6 +29,7 @@ import org.glavo.purefx.internal.glass.base.geometry.Rect;
 public interface WindowPlacementCapability {
     /// Current bounds.
     Rect screenBounds();
+
     /// Requests new placement in virtual desktop coordinates.
     void setScreenBounds(Rect logicalBounds);
 }

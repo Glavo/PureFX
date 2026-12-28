@@ -37,6 +37,7 @@ import static org.glavo.purefx.internal.glass.xdg.internal.dbus.DBusValue.*;
 public final class PortalScreenshot implements ScreenCaptureCapability {
     /// Shared request lifecycle.
     private final PortalRequests requests;
+
     /// Platform-thread topology.
     private final DisplayTopologyCapability topology;
 
@@ -47,42 +48,55 @@ public final class PortalScreenshot implements ScreenCaptureCapability {
     }
 
     /// Captures only the requested output.
-    @Override public CompletableFuture<@Nullable CapturedFrame> captureDisplay(long id) {
-        for (var d : topology.displays()) if (d.displayID() == id) return captureRegion(d.logicalBounds());
+    @Override
+    public CompletableFuture<@Nullable CapturedFrame> captureDisplay(long id) {
+        for (var d : topology.displays())
+            if (d.displayID() == id)
+                return captureRegion(d.logicalBounds());
         return CompletableFuture.completedFuture(null);
     }
 
     /// Decodes outside both the D-Bus reader and the UI thread.
-    @Override public CompletableFuture<@Nullable CapturedFrame> captureRegion(Rect bounds) {
+    @Override
+    public CompletableFuture<@Nullable CapturedFrame> captureRegion(Rect bounds) {
         var desktop = topology.virtualDesktopLogicalBounds();
         var region = bounds.intersect(desktop);
-        if (region.isEmpty()) return CompletableFuture.completedFuture(null);
-        return requests.invoke("org.freedesktop.portal.Screenshot","Screenshot", token -> new DBusValue[]{
-                s(""), array("{sv}", List.of(entry(s("handle_token"),v(s(token))),
-                        entry(s("interactive"),v(b(false))),entry(s("modal"),v(b(false)))))})
-                .thenApplyAsync(signal -> decode(signal,desktop,region));
+        if (region.isEmpty())
+            return CompletableFuture.completedFuture(null);
+        return requests.invoke("org.freedesktop.portal.Screenshot", "Screenshot", token -> new DBusValue[] {
+            s(""), array("{sv}", List.of(entry(s("handle_token"), v(s(token))),
+                    entry(s("interactive"), v(b(false))), entry(s("modal"), v(b(false))))) })
+                .thenApplyAsync(signal -> decode(signal, desktop, region));
     }
 
     /// Only local PNG files are accepted.
     private static @Nullable CapturedFrame decode(@Nullable DBusMessage signal, Rect desktop, Rect region) {
-        if (signal == null) return null;
+        if (signal == null)
+            return null;
         try {
-            if (signal.body().size() != 2 || signal.body().getFirst().number().intValue() != 0) return null;
+            if (signal.body().size() != 2 || signal.body().getFirst().number().intValue() != 0)
+                return null;
             for (var option : signal.body().getLast().items()) {
-                if (!option.items().getFirst().text().equals("uri")) continue;
+                if (!option.items().getFirst().text().equals("uri"))
+                    continue;
                 var uri = java.net.URI.create(option.items().getLast().unwrap().text());
-                if (!"file".equalsIgnoreCase(uri.getScheme()) || uri.getAuthority() != null) return null;
+                if (!"file".equalsIgnoreCase(uri.getScheme()) || uri.getAuthority() != null)
+                    return null;
                 var path = Path.of(uri);
-                if (!Files.isRegularFile(path) || Files.size(path) > (256L << 20)) return null;
+                if (!Files.isRegularFile(path) || Files.size(path) > (256L << 20))
+                    return null;
                 try (var input = Files.newInputStream(path)) {
                     var pixels = new Image(input);
-                    if (pixels.isError() || pixels.getPixelReader() == null) return null;
+                    if (pixels.isError() || pixels.getPixelReader() == null)
+                        return null;
                     int width = (int) pixels.getWidth(), height = (int) pixels.getHeight();
-                    float sx = width/desktop.width(), sy = height/desktop.height();
-                    int x = Math.round((region.x()-desktop.x())*sx), y = Math.round((region.y()-desktop.y())*sy);
-                    int w = Math.min(width,Math.round((region.maxX()-desktop.x())*sx))-x;
-                    int h = Math.min(height,Math.round((region.maxY()-desktop.y())*sy))-y;
-                    if (w <= 0 || h <= 0) return null;
+                    float sx = width / desktop.width(), sy = height / desktop.height();
+                    int x = Math.round((region.x() - desktop.x()) * sx),
+                            y = Math.round((region.y() - desktop.y()) * sy);
+                    int w = Math.min(width, Math.round((region.maxX() - desktop.x()) * sx)) - x;
+                    int h = Math.min(height, Math.round((region.maxY() - desktop.y()) * sy)) - y;
+                    if (w <= 0 || h <= 0)
+                        return null;
                     var frame = CapturedFrame.allocate(w, h, true, sx);
                     try {
                         pixels.getPixelReader().getPixels(x, y, w, h, PixelFormat.getByteBgraInstance(),

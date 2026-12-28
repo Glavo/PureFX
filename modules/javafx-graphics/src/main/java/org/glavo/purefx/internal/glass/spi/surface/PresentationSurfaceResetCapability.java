@@ -21,6 +21,7 @@
 package org.glavo.purefx.internal.glass.spi.surface;
 
 import org.jetbrains.annotations.*;
+
 /// Detaches a retired graphics API without replacing the top-level window.
 @SuppressWarnings("exports")
 @NotNullByDefault

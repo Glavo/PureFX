@@ -61,8 +61,9 @@ public final class PureMediaUtils {
         }
         if (tag0 == 0x52494646 && tag8 == 0x57415645) { // RIFF....WAVE
             if (size >= MAX_FILE_SIGNATURE_LENGTH && buf.length >= MAX_FILE_SIGNATURE_LENGTH) {
-                int tag12 = ((buf[12] & 0xff) << 24) | ((buf[13] & 0xff) << 16) | ((buf[14] & 0xff) << 8) | (buf[15] & 0xff);
-                if (tag12 == 0x666d7420) { // fmt 
+                int tag12 = ((buf[12] & 0xff) << 24) | ((buf[13] & 0xff) << 16) | ((buf[14] & 0xff) << 8)
+                        | (buf[15] & 0xff);
+                if (tag12 == 0x666d7420) { // fmt
                     int format = (buf[20] & 0xff) | ((buf[21] & 0xff) << 8);
                     if (format == 0x0001 || format == 0x0003 || format == 0xFFFE) {
                         return CONTENT_TYPE_WAV;
@@ -83,8 +84,10 @@ public final class PureMediaUtils {
         }
         int tag4 = ((buf[4] & 0xff) << 24) | ((buf[5] & 0xff) << 16) | ((buf[6] & 0xff) << 8) | (buf[7] & 0xff);
         if (tag4 == 0x66747970) { // ftyp
-            if (tag8 == 0x4d344120) return CONTENT_TYPE_M4A; // 'M4A '
-            if (tag8 == 0x4d345620) return CONTENT_TYPE_M4V; // 'M4V '
+            if (tag8 == 0x4d344120)
+                return CONTENT_TYPE_M4A; // 'M4A '
+            if (tag8 == 0x4d345620)
+                return CONTENT_TYPE_M4V; // 'M4V '
             if (tag8 == 0x6d703432 || tag8 == 0x69736f6d || tag8 == 0x4d503420
                     || tag8 == 0x6d703431 || tag8 == 0x61766331 || tag8 == 0x69736f32
                     || tag8 == 0x71742020) {

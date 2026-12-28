@@ -33,13 +33,15 @@ final class PureGPUGraphics extends BaseShaderGraphics {
         this.context = context;
     }
 
-    @Override public void clear(Color color) {
+    @Override
+    public void clear(Color color) {
         context.validateClearOp(this);
         context.clear(color, isDepthBuffer());
         getRenderTarget().setOpaque(color.isOpaque());
     }
 
-    @Override public void fillRect(float x, float y, float width, float height) {
+    @Override
+    public void fillRect(float x, float y, float width, float height) {
         if (getCompositeMode() != CompositeMode.CLEAR) {
             super.fillRect(x, y, width, height);
             return;
@@ -59,7 +61,8 @@ final class PureGPUGraphics extends BaseShaderGraphics {
         }
     }
 
-    @Override public void sync() {
+    @Override
+    public void sync() {
         context.flushVertexBuffer();
         context.encoder.sync();
     }

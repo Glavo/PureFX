@@ -28,13 +28,16 @@ import org.jetbrains.annotations.NotNullByDefault;
 /// Platforms that disallow client-chosen top-level coordinates (such as Wayland) treat placement as best-effort.
 @SuppressWarnings("exports")
 @NotNullByDefault
-public sealed interface WindowInitialPlacement permits WindowInitialPlacement.Standard, WindowInitialPlacement.Explicit {
+public sealed interface WindowInitialPlacement
+        permits WindowInitialPlacement.Standard, WindowInitialPlacement.Explicit {
     /// Standard named placement strategies.
     enum Kind {
         /// Delegate placement to the host window manager (e.g., OS cascade).
         SYSTEM_DEFAULT,
+
         /// Center within the primary display's work area.
         CENTER_PRIMARY,
+
         /// Center within the display containing the pointer, falling back to the primary display.
         CENTER_CURSOR_DISPLAY
     }
@@ -42,7 +45,9 @@ public sealed interface WindowInitialPlacement permits WindowInitialPlacement.St
     /// Named placement value.
     record Standard(Kind kind) implements WindowInitialPlacement {
         /// Requires a non-null placement kind.
-        public Standard { Objects.requireNonNull(kind); }
+        public Standard {
+            Objects.requireNonNull(kind);
+        }
     }
 
     /// Explicit logical top-left screen coordinates.
@@ -55,8 +60,10 @@ public sealed interface WindowInitialPlacement permits WindowInitialPlacement.St
 
     /// Delegate initial position to the operating system or window manager.
     WindowInitialPlacement SYSTEM_DEFAULT = new Standard(Kind.SYSTEM_DEFAULT);
+
     /// Center within the primary display's work area.
     WindowInitialPlacement CENTER_PRIMARY = new Standard(Kind.CENTER_PRIMARY);
+
     /// Center within the active cursor display's work area, falling back to primary.
     WindowInitialPlacement CENTER_CURSOR_DISPLAY = new Standard(Kind.CENTER_CURSOR_DISPLAY);
 

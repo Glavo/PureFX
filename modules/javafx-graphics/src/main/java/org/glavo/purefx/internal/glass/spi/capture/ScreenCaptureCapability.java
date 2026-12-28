@@ -30,6 +30,7 @@ import java.util.concurrent.CompletableFuture;
 public interface ScreenCaptureCapability {
     /// Captures a monitor by its current topology identifier.
     CompletableFuture<@Nullable CapturedFrame> captureDisplay(long displayID);
+
     /// Captures a nonempty area in logical desktop coordinates.
     CompletableFuture<@Nullable CapturedFrame> captureRegion(Rect logicalScreenBounds);
 }

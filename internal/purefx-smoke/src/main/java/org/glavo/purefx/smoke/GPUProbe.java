@@ -69,7 +69,8 @@ public final class GPUProbe {
                 capture(directory, reference, "effects", effects());
                 if (pipeline.is3DSupported()) {
                     check3D(directory, SceneAntialiasing.DISABLED);
-                    if (pipeline.isMSAASupported()) check3D(directory, SceneAntialiasing.BALANCED);
+                    if (pipeline.isMSAASupported())
+                        check3D(directory, SceneAntialiasing.BALANCED);
                 }
                 done.complete(null);
             } catch (Throwable failure) {
@@ -90,9 +91,11 @@ public final class GPUProbe {
         byte[] pixels = new byte[w * h * 4];
         image.getPixelReader().getPixels(0, 0, w, h, PixelFormat.getByteBgraPreInstance(), pixels, 0, w * 4);
         Files.write(directory.resolve(name + ".bgra"), pixels);
-        if (reference == null) return;
+        if (reference == null)
+            return;
         byte[] expected = Files.readAllBytes(reference.resolve(name + ".bgra"));
-        if (expected.length != pixels.length) throw new AssertionError("Different snapshot dimensions");
+        if (expected.length != pixels.length)
+            throw new AssertionError("Different snapshot dimensions");
         long total = 0, different = 0;
         for (int i = 0; i < pixels.length; i += 4) {
             int max = 0;
@@ -101,11 +104,13 @@ public final class GPUProbe {
                 max = Math.max(max, error);
                 total += error;
             }
-            if (max > 16) different++;
+            if (max > 16)
+                different++;
         }
         double mean = (double) total / pixels.length;
         double fraction = (double) different / (w * h);
-        System.out.printf(Locale.ROOT, "%s mean channel error %.4f, pixels over 16: %.4f%%%n", name, mean, fraction * 100);
+        System.out.printf(Locale.ROOT, "%s mean channel error %.4f, pixels over 16: %.4f%%%n", name, mean,
+                fraction * 100);
         if (name.equals("tiles") ? total != 0 : mean > 1 || fraction > 0.015) {
             throw new AssertionError("Unexpected rendering difference for " + name);
         }
@@ -127,12 +132,12 @@ public final class GPUProbe {
         var map = new FloatMap(4, 4);
         map.setSamples(1, 1, 0.13f, -0.21f);
         for (Effect effect : new Effect[] {
-                new Bloom(0.25), new BoxBlur(4, 6, 2), new ColorAdjust(0.28, 0.45, 0.22, 0.1),
-                new DisplacementMap(map), new Glow(0.35), new InnerShadow(6, Color.BLUE),
-                new Lighting(new Light.Point(30, 30, 20, Color.WHITE)),
-                new Lighting(new Light.Spot(30, 30, 20, 1, Color.WHITE)), new MotionBlur(40, 8),
-                new PerspectiveTransform(0, 0, 32, 3, 28, 30, 0, 32), new Reflection(0, 0.3, 0.6, 0),
-                new SepiaTone(0.86), new Shadow(5, Color.DARKORANGE)
+            new Bloom(0.25), new BoxBlur(4, 6, 2), new ColorAdjust(0.28, 0.45, 0.22, 0.1),
+            new DisplacementMap(map), new Glow(0.35), new InnerShadow(6, Color.BLUE),
+            new Lighting(new Light.Point(30, 30, 20, Color.WHITE)),
+            new Lighting(new Light.Spot(30, 30, 20, 1, Color.WHITE)), new MotionBlur(40, 8),
+            new PerspectiveTransform(0, 0, 32, 3, 28, 30, 0, 32), new Reflection(0, 0.3, 0.6, 0),
+            new SepiaTone(0.86), new Shadow(5, Color.DARKORANGE)
         }) {
             var source = new Rectangle(32, 32, Color.SALMON);
             source.setEffect(effect);
@@ -169,12 +174,14 @@ public final class GPUProbe {
 
     private static Image solid(Color color) {
         var texture = new WritableImage(2, 2);
-        for (int i = 0; i < 4; i++) texture.getPixelWriter().setColor(i & 1, i >> 1, color);
+        for (int i = 0; i < 4; i++)
+            texture.getPixelWriter().setColor(i & 1, i >> 1, color);
         return texture;
     }
 
     static void check3D(Path directory, SceneAntialiasing aa) throws IOException {
-        if (!Platform.isSupported(ConditionalFeature.SCENE3D)) throw new AssertionError("Missing 3D support");
+        if (!Platform.isSupported(ConditionalFeature.SCENE3D))
+            throw new AssertionError("Missing 3D support");
         var mesh = new TriangleMesh();
         mesh.getPoints().setAll(-40, 36, 0, 40, 36, 0, 0, -36, 0);
         mesh.getTexCoords().setAll(0, 0, 1, 0, .5f, 1);
@@ -189,7 +196,7 @@ public final class GPUProbe {
         var cylinder = new Cylinder(33, 60);
         cylinder.setRotationAxis(Rotate.X_AXIS);
         cylinder.setRotate(24);
-        var shapes = new Shape3D[]{box, new Sphere(36), cylinder, triangle};
+        var shapes = new Shape3D[] { box, new Sphere(36), cylinder, triangle };
         var root = new Group();
         for (int n = 0; n < shapes.length; n++) {
             var shape = shapes[n];
@@ -217,12 +224,14 @@ public final class GPUProbe {
         for (int x = 55; x < 440; x += 110) {
             var color = image.getPixelReader().getColor(x, 60);
             if (color.getGreen() < 0.12 || color.getGreen() <= color.getRed()) {
-                throw new AssertionError("Missing or occluded shape at " + x + " with " + aa + " (pixel " + color + ")");
+                throw new AssertionError(
+                        "Missing or occluded shape at " + x + " with " + aa + " (pixel " + color + ")");
             }
         }
         triangle.setCullFace(CullFace.FRONT);
         var background = scene.snapshot(null).getPixelReader().getArgb(385, 60);
-        if (background != 0xff000000) throw new AssertionError("Front face was not culled");
+        if (background != 0xff000000)
+            throw new AssertionError("Front face was not culled");
         System.out.println("Verified Phong shading, texture maps, depth and culling with " + aa);
     }
 }

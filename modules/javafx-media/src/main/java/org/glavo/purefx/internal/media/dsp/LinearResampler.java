@@ -27,7 +27,7 @@ public final class LinearResampler {
     /// Resamples interleaved PCM from {@code srcRate}/{@code srcChannels} to stereo {@code dstRate},
     /// applying {@code rate}, {@code volume}, {@code balance}, and {@code mute}.
     public static float[] processStereo(float[] src, int srcFrames, int srcChannels, int srcRate,
-                                        int dstRate, double rate, float volume, float balance, boolean mute) {
+            int dstRate, double rate, float volume, float balance, boolean mute) {
         if (srcFrames <= 0 || srcChannels <= 0 || srcRate <= 0 || dstRate <= 0) {
             return new float[0];
         }

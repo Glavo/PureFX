@@ -42,31 +42,45 @@ import static java.lang.foreign.ValueLayout.*;
 abstract class WaylandSurface extends XDGSurface {
     /// Display owner.
     final WaylandHost host;
+
     /// Optional seat text input bound to this surface.
     private final @Nullable WaylandTextInput ime;
+
     /// Compositor target.
     final MemorySegment surface;
+
     /// Shell parent.
     final MemorySegment shell;
+
     /// Surface role.
     MemorySegment role = NULL;
+
     /// Fractional scaling subscription.
     private MemorySegment fractional = NULL;
+
     /// Logical destination.
     private MemorySegment viewport = NULL;
     private final WaylandScale scaling;
+
     /// Outputs currently intersecting the window.
     private final Set<Long> outputs = new HashSet<>();
+
     /// Preferred logical scale.
     private float preferred;
+
     /// Last buffer scale committed to wl_surface without wp_viewport.
     private int bufferScale = 1;
+
     /// Buffer currently in use and its alternate.
     private final List<WaylandSHMBuffer> buffers = new ArrayList<>();
+
     /// Surface changes not yet committed because both slots were busy.
     private IntDamageRegion waiting = IntDamageRegion.EMPTY;
+
     /// Size committed on xdg_surface.configure.
-    @Nullable Size pending;
+    @Nullable
+    Size pending;
+
     /// Whether the shell has acknowledged its first size.
     boolean configured;
 
@@ -82,8 +96,10 @@ abstract class WaylandSurface extends XDGSurface {
             this.worker = worker;
         }
 
-        @Override public synchronized void execute(Runnable task) {
-            if (closed) throw new RejectedExecutionException("Closed Wayland surface");
+        @Override
+        public synchronized void execute(Runnable task) {
+            if (closed)
+                throw new RejectedExecutionException("Closed Wayland surface");
             await();
             pending = CompletableFuture.runAsync(task, worker);
         }
@@ -101,9 +117,14 @@ abstract class WaylandSurface extends XDGSurface {
         }
     }
 
-    @Override public Executor presentationExecutor() { return presenter; }
+    @Override
+    public Executor presentationExecutor() {
+        return presenter;
+    }
 
-    final void awaitPresentation() { presenter.await(); }
+    final void awaitPresentation() {
+        presenter.await();
+    }
 
     final void commit() {
         awaitPresentation();
@@ -119,9 +140,12 @@ abstract class WaylandSurface extends XDGSurface {
         ime = WaylandTextInput.create(host, surface);
         host.surfaces.put(surface.address(), this);
         host.listen(surface, (op, args) -> {
-            if (op == 0) outputs.add(object(args, 0).address());
-            if (op == 1) outputs.remove(object(args, 0).address());
-            if (op == 2 && fractional.address() == 0) preferred = number(args, 0);
+            if (op == 0)
+                outputs.add(object(args, 0).address());
+            if (op == 1)
+                outputs.remove(object(args, 0).address());
+            if (op == 2 && fractional.address() == 0)
+                preferred = number(args, 0);
             rescale();
         });
         var manager = host.global("wp_fractional_scale_manager_v1");
@@ -142,7 +166,8 @@ abstract class WaylandSurface extends XDGSurface {
         host.listen(shell, (op, args) -> {
             awaitPresentation();
             host.request(shell, 4, number(args, 0));
-            if (isClosed()) return;
+            if (isClosed())
+                return;
             configured = true;
             Size next = pending == null ? metrics().logicalSize() : pending;
             pending = null;
@@ -160,9 +185,11 @@ abstract class WaylandSurface extends XDGSurface {
         float factor = preferred;
         if (factor <= 0) {
             factor = 1;
-            for (long output : outputs) factor = Math.max(factor, host.outputs.getOrDefault(output, 1));
+            for (long output : outputs)
+                factor = Math.max(factor, host.outputs.getOrDefault(output, 1));
         }
-        if (scaling.resolve(factor) != metrics().scaleFactor()) apply(metrics().logicalSize(), factor);
+        if (scaling.resolve(factor) != metrics().scaleFactor())
+            apply(metrics().logicalSize(), factor);
     }
 
     private int opacity = 255;
@@ -175,60 +202,89 @@ abstract class WaylandSurface extends XDGSurface {
         }
     }
 
-    int decorationHeight() { return 0; }
+    int decorationHeight() {
+        return 0;
+    }
 
     /// Keeps shell and physical extents synchronized.
     void apply(Size size, float factor) {
         awaitPresentation();
         if (viewport.address() != 0) {
-            host.request(viewport, 2, Math.max(1, Math.round(size.width())), Math.max(1, Math.round(size.height()) + decorationHeight()));
+            host.request(viewport, 2, Math.max(1, Math.round(size.width())),
+                    Math.max(1, Math.round(size.height()) + decorationHeight()));
         }
         updateMetrics(size, scaling.resolve(factor));
     }
 
     /// Only compositors advertising text-input-v3 provide native composition.
-    @Override public <C> @Nullable C queryCapability(Class<C> type) {
-        if (type == org.glavo.purefx.internal.glass.spi.ime.IMEInputCapability.class) return type.cast(ime);
+    @Override
+    public <C> @Nullable C queryCapability(Class<C> type) {
+        if (type == org.glavo.purefx.internal.glass.spi.ime.IMEInputCapability.class)
+            return type.cast(ime);
         return super.queryCapability(type);
     }
 
     /// Wayland WSI family.
-    @Override public NativeSurfaceKind nativeSurfaceKind() { return NativeSurfaceKind.WAYLAND_SURFACE; }
-    /// Native wl_display.
-    @Override public long nativeDisplayHandle() { return host.display.address(); }
-    /// Native wl_surface.
-    @Override public long nativeHandle() { return surface.address(); }
+    @Override
+    public NativeSurfaceKind nativeSurfaceKind() {
+        return NativeSurfaceKind.WAYLAND_SURFACE;
+    }
 
-    @Override public int nativeTopInset() { return Math.round(decorationHeight() * metrics().scaleFactor()); }
+    /// Native wl_display.
+    @Override
+    public long nativeDisplayHandle() {
+        return host.display.address();
+    }
+
+    /// Native wl_surface.
+    @Override
+    public long nativeHandle() {
+        return surface.address();
+    }
+
+    @Override
+    public int nativeTopInset() {
+        return Math.round(decorationHeight() * metrics().scaleFactor());
+    }
 
     /// Uses a compositor-owned copy only after wl_buffer.release.
-    @Override protected long presentPixels(MemorySegment pixels, int width, int height, IntDamageRegion damage) {
-        if (!configured) return 0;
+    @Override
+    protected long presentPixels(MemorySegment pixels, int width, int height, IntDamageRegion damage) {
+        if (!configured)
+            return 0;
         // A render worker may have queued this frame before the latest xdg_surface.configure.
         // Committing the old extent after acknowledging a maximize can disconnect the client.
         var extent = metrics().physicalSize();
-        if (width != extent.width() || height != extent.height()) return 0;
+        if (width != extent.width() || height != extent.height())
+            return 0;
         boolean integerScale = viewport.address() == 0 && host.version(surface) >= 3;
         int scale = integerScale ? Math.max(1, Math.round(metrics().scaleFactor())) : 1;
-        if (integerScale && (width % scale != 0 || height % scale != 0)) return 0;
+        if (integerScale && (width % scale != 0 || height % scale != 0))
+            return 0;
         int top = nativeTopInset();
         height += top;
         if (!buffers.isEmpty() && (buffers.getFirst().width != width || buffers.getFirst().height != height
-                || buffers.getFirst().captionHeight != top)) trim();
-        @Nullable WaylandSHMBuffer free = null;
+                || buffers.getFirst().captionHeight != top))
+            trim();
+        @Nullable
+        WaylandSHMBuffer free = null;
         for (var b : buffers) {
             b.pending = b.pending.unionBounded(damage);
-            if (free == null && !b.busy) free = b;
+            if (free == null && !b.busy)
+                free = b;
         }
         waiting = waiting.unionBounded(damage);
-        if (waiting.isEmpty()) return 0;
+        if (waiting.isEmpty())
+            return 0;
         if (free == null && buffers.size() < 2) {
             free = new WaylandSHMBuffer(host, width, height, () -> {
-                if (!waiting.isEmpty() && !isClosed()) flushWaiting();
+                if (!waiting.isEmpty() && !isClosed())
+                    flushWaiting();
             });
             buffers.add(free);
         }
-        if (free == null) return 0;
+        if (free == null)
+            return 0;
         awaitPresentation();
         long bytes = free.attach(surface, pixels, top, opacity);
         if (integerScale && bufferScale != scale) {
@@ -236,24 +292,32 @@ abstract class WaylandSurface extends XDGSurface {
             bufferScale = scale;
         }
         if (host.version(surface) >= 4) {
-            if (top > 0) host.request(surface, 9, 0, 0, width, top);
-            for (var r : waiting.rects()) host.request(surface, 9, r.x(), r.y() + top, r.width(), r.height());
-        } else host.request(surface, 2, 0, 0, width, height);
+            if (top > 0)
+                host.request(surface, 9, 0, 0, width, top);
+            for (var r : waiting.rects())
+                host.request(surface, 9, r.x(), r.y() + top, r.width(), r.height());
+        } else
+            host.request(surface, 2, 0, 0, width, height);
         host.request(surface, 6);
         waiting = IntDamageRegion.EMPTY;
         return bytes;
     }
 
     /// Changes the pointer shape for the currently entered surface.
-    @Override protected void cursorChanged(CursorShape shape) { host.seat.cursor(this, shape); }
+    @Override
+    protected void cursorChanged(CursorShape shape) {
+        host.seat.cursor(this, shape);
+    }
 
     /// An empty input region allows click-through.
-    @Override protected void inputChanged(@Nullable @Unmodifiable List<Rect> regions) {
+    @Override
+    protected void inputChanged(@Nullable @Unmodifiable List<Rect> regions) {
         MemorySegment region = NULL;
         if (regions != null) {
             region = host.create(host.global("wl_compositor"), 1, "wl_region");
-            for (var r : regions) host.request(region, 1, Math.round(r.x()), Math.round(r.y()),
-                    Math.round(r.width()), Math.round(r.height()));
+            for (var r : regions)
+                host.request(region, 1, Math.round(r.x()), Math.round(r.y()),
+                        Math.round(r.width()), Math.round(r.height()));
         }
         host.request(surface, 5, region);
         host.destroy(region, 0);
@@ -261,17 +325,21 @@ abstract class WaylandSurface extends XDGSurface {
     }
 
     /// Releases all client mappings.
-    @Override protected void trim() {
+    @Override
+    protected void trim() {
         waiting = IntDamageRegion.EMPTY;
-        for (var buffer : buffers) buffer.close();
+        for (var buffer : buffers)
+            buffer.close();
         buffers.clear();
     }
 
     /// Releases the role before its parent.
-    @Override protected void destroy() {
+    @Override
+    protected void destroy() {
         presenter.close();
         trim();
-        if (ime != null) ime.close();
+        if (ime != null)
+            ime.close();
         host.surfaces.remove(surface.address());
         host.destroy(fractional, 0);
         host.destroy(viewport, 0);

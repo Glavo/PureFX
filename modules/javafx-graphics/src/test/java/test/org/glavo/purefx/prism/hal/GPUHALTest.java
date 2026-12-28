@@ -57,7 +57,9 @@ class GPUHALTest {
         tracker.track(() -> order.add(1));
         var released = tracker.track(() -> order.add(2));
         tracker.release(released);
-        tracker.track(() -> { throw new IllegalStateException("test"); });
+        tracker.track(() -> {
+            throw new IllegalStateException("test");
+        });
         tracker.track(() -> order.add(3));
         assertThrows(IllegalStateException.class, tracker::close);
         tracker.close();
@@ -72,7 +74,7 @@ class GPUHALTest {
         assertNotEquals(key, new ProgramBinaryCache("gles", "example", "3.3", directory)
                 .programKey("QUAD", "vertex", "fragment"));
         assertNotEquals(key, cache.programKey("QUAD", "vertex", "other"));
-        byte[] data = {1, 2, 3, 4};
+        byte[] data = { 1, 2, 3, 4 };
         cache.save(key, 123, data);
         var binary = assertDoesNotThrow(() -> cache.load(key));
         assertNotNull(binary);
@@ -90,7 +92,8 @@ class GPUHALTest {
             String quad = PureShaderCatalog.get("PrismVertex").source(profile);
             String mesh = PureShaderCatalog.get("PhongVertex").source(profile);
             for (String name : PureShaderCatalog.names()) {
-                if (name.endsWith("Vertex")) continue;
+                if (name.endsWith("Vertex"))
+                    continue;
                 var fragment = PureShaderCatalog.get(name);
                 boolean phong = name.matches("Phong[0-3]_[0-9]+");
                 var layout = phong ? Layout.MESH : Layout.QUAD;
@@ -109,7 +112,8 @@ class GPUHALTest {
     void texturedIndexedDrawAndMultisampleResolve() {
         try (var device = PureGPUHALProvider.open(System.getenv("PUREFX_TEST_GL"), null)) {
             render(device, 1);
-            if (device.info().maxSamples() >= 4) render(device, 4);
+            if (device.info().maxSamples() >= 4)
+                render(device, 4);
         }
     }
 
@@ -125,7 +129,7 @@ class GPUHALTest {
         var transform = device.createBuffer(PureGPUBuffer.Kind.UNIFORM, 16);
         var tint = device.createBuffer(PureGPUBuffer.Kind.UNIFORM, 16);
         var texture = device.createTexture(PureGPUTexture.Format.BGRA8, 1, 2, false, 1);
-        texture.upload(0, 0, 1, 2, ByteBuffer.wrap(new byte[]{0, 0, -1, -1, 0, 0, 0, 0, 0, 0, -1, -1}), 8);
+        texture.upload(0, 0, 1, 2, ByteBuffer.wrap(new byte[] { 0, 0, -1, -1, 0, 0, 0, 0, 0, 0, -1, -1 }), 8);
 
         var data = ByteBuffer.allocate(128).order(ByteOrder.nativeOrder());
         for (int i = 0; i < 4; i++) {
@@ -134,7 +138,8 @@ class GPUHALTest {
         }
         vertices.upload(data.flip());
         var indexData = ByteBuffer.allocateDirect(12).order(ByteOrder.nativeOrder());
-        for (int index : new int[]{0, 1, 2, 1, 3, 2}) indexData.putShort((short) index);
+        for (int index : new int[] { 0, 1, 2, 1, 3, 2 })
+            indexData.putShort((short) index);
         indices.upload(indexData.flip());
         var uniform = ByteBuffer.allocate(16).order(ByteOrder.nativeOrder());
         uniform.putFloat(1).putFloat(1).putFloat(1).putFloat(1).flip();

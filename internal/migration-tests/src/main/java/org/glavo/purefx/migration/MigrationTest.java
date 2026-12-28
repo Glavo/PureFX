@@ -73,7 +73,8 @@ public final class MigrationTest {
                 }
             }
         }
-        if (!expected.equals(found)) throw new AssertionError("Unexpected JavaFX modules " + found);
+        if (!expected.equals(found))
+            throw new AssertionError("Unexpected JavaFX modules " + found);
         if (!Platform.class.getModule().getPackages().contains("org.glavo.purefx.internal.prism.hal")) {
             throw new AssertionError("Expected PureFX graphics");
         }

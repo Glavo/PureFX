@@ -39,7 +39,8 @@ final class MacOSRobot implements DesktopRobotInput {
 
     private static MemorySegment position(Arena arena) {
         var event = (MemorySegment) call("CGEventCreate", NULL);
-        if (event.address() == 0) throw new IllegalStateException("Cannot read cursor position");
+        if (event.address() == 0)
+            throw new IllegalStateException("Cannot read cursor position");
         try {
             return (MemorySegment) call("CGEventGetLocation", arena, event);
         } finally {
@@ -47,20 +48,23 @@ final class MacOSRobot implements DesktopRobotInput {
         }
     }
 
-    @Override public double x() {
+    @Override
+    public double x() {
         try (var arena = Arena.ofConfined()) {
             return MacOSStructs.at(position(arena), 0);
         }
     }
 
-    @Override public double y() {
+    @Override
+    public double y() {
         try (var arena = Arena.ofConfined()) {
             return MacOSStructs.at(position(arena), 1);
         }
     }
 
     private static void post(MemorySegment event, long flags) {
-        if (event.address() == 0) throw new IllegalStateException("Cannot create CoreGraphics event");
+        if (event.address() == 0)
+            throw new IllegalStateException("Cannot create CoreGraphics event");
         try {
             if (available("CGPreflightPostEventAccess") && (byte) call("CGPreflightPostEventAccess") == 0)
                 throw new SecurityException("Posting input requires macOS Accessibility permission");
@@ -71,14 +75,16 @@ final class MacOSRobot implements DesktopRobotInput {
         }
     }
 
-    @Override public void key(KeyCode code, boolean down) {
+    @Override
+    public void key(KeyCode code, boolean down) {
         int key = switch (code) {
             case META, WINDOWS -> KeyCode.COMMAND.getCode();
             case ALT_GRAPH -> KeyCode.ALT.getCode();
             default -> code.getCode();
         };
         int scan = MacOSKeymap.scanCode(key);
-        if (scan < 0) throw new IllegalArgumentException("Unmapped macOS key " + code);
+        if (scan < 0)
+            throw new IllegalArgumentException("Unmapped macOS key " + code);
         long bit = switch (code) {
             case SHIFT -> 1L << 17;
             case CONTROL -> 1L << 18;
@@ -91,7 +97,8 @@ final class MacOSRobot implements DesktopRobotInput {
         modifiers = flags;
     }
 
-    @Override public void button(MouseButton button, boolean down) {
+    @Override
+    public void button(MouseButton button, boolean down) {
         int index = switch (button) {
             case PRIMARY -> 0;
             case SECONDARY -> 1;
@@ -107,15 +114,18 @@ final class MacOSRobot implements DesktopRobotInput {
         buttons = down ? buttons | 1 << index : buttons & ~(1 << index);
     }
 
-    @Override public void move(double x, double y) {
+    @Override
+    public void move(double x, double y) {
         int index = buttons == 0 ? 0 : Integer.numberOfTrailingZeros(buttons);
         int type = buttons == 0 ? 5 : index == 0 ? 6 : index == 1 ? 7 : 27;
         try (var arena = Arena.ofConfined()) {
-            post((MemorySegment) call("CGEventCreateMouseEvent", NULL, type, MacOSStructs.box(arena, x, y), index), modifiers);
+            post((MemorySegment) call("CGEventCreateMouseEvent", NULL, type, MacOSStructs.box(arena, x, y), index),
+                    modifiers);
         }
     }
 
-    @Override public void wheel(int steps) {
+    @Override
+    public void wheel(int steps) {
         post((MemorySegment) call("CGEventCreateScrollWheelEvent", NULL, 1, 1, -steps), modifiers);
     }
 }

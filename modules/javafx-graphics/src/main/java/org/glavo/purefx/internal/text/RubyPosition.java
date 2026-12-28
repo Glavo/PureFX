@@ -24,4 +24,6 @@ import org.jetbrains.annotations.*;
 
 /// Side of the base text occupied by its reading.
 @NotNullByDefault
-public enum RubyPosition { OVER, UNDER }
+public enum RubyPosition {
+    OVER, UNDER
+}

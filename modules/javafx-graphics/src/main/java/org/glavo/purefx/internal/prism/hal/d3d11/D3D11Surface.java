@@ -71,15 +71,17 @@ final class D3D11Surface extends D3D11Resource implements PureGPUSurface {
 
     private static Flip createFlip(Arena arena, MemorySegment device, long hwnd, int width, int height) {
         var out = arena.allocate(ADDRESS);
-        if (CreateDXGIFactory1.result(FLIP_DISCARD.factoryID(arena), out) < 0) return null;
+        if (CreateDXGIFactory1.result(FLIP_DISCARD.factoryID(arena), out) < 0)
+            return null;
         try (var factory = new COM(out.get(ADDRESS, 0))) {
             var window = MemorySegment.ofAddress(hwnd);
-            for (var mode : new D3D11SwapchainDesc[]{FLIP_DISCARD, FLIP_SEQUENTIAL}) {
+            for (var mode : new D3D11SwapchainDesc[] { FLIP_DISCARD, FLIP_SEQUENTIAL }) {
                 for (int attempt = 0; attempt < 2; attempt++) {
                     var desc = mode.build(arena, width, height, hwnd, attempt != 0);
                     out.set(ADDRESS, 0, NULL);
                     int hr = CreateSwapChainForHwnd.result(factory.ptr(), device, window, desc, NULL, NULL, out);
-                    if (hr >= 0) return new Flip(new COM(out.get(ADDRESS, 0)), mode);
+                    if (hr >= 0)
+                        return new Flip(new COM(out.get(ADDRESS, 0)), mode);
                 }
             }
         }
@@ -88,7 +90,8 @@ final class D3D11Surface extends D3D11Resource implements PureGPUSurface {
 
     private void validate(int w, int h) {
         int max = device.info().maxTextureSize();
-        if (w < 1 || h < 1 || w > max || h > max) throw new IllegalArgumentException("Invalid backbuffer size");
+        if (w < 1 || h < 1 || w > max || h > max)
+            throw new IllegalArgumentException("Invalid backbuffer size");
     }
 
     private void attach(int w, int h) {
@@ -101,16 +104,19 @@ final class D3D11Surface extends D3D11Resource implements PureGPUSurface {
         }
     }
 
-    @Override public void resize(int w, int h) {
+    @Override
+    public void resize(int w, int h) {
         require(device);
         validate(w, h);
-        if (view != null && width == w && height == h) return;
+        if (view != null && width == w && height == h)
+            return;
         detach();
         ResizeBuffers.check(chain.ptr(), mode.bufferCount, w, h, 87, 0);
         attach(w, h);
     }
 
-    @Override public void present(PureGPUTexture source, boolean vsync, int x, int y, int width, int height) {
+    @Override
+    public void present(PureGPUTexture source, boolean vsync, int x, int y, int width, int height) {
         require(device);
         // Flip buffers rotate after Present. Copy the complete retained Prism image on each frame.
         device.commands.present((D3D11Texture) source, output.ptr(), view.ptr(), this.width, this.height);
@@ -118,13 +124,16 @@ final class D3D11Surface extends D3D11Resource implements PureGPUSurface {
     }
 
     private void detach() {
-        if (view != null) view.close();
-        if (output != null) output.close();
+        if (view != null)
+            view.close();
+        if (output != null)
+            output.close();
         output = view = null;
         Flush.run(device.context());
     }
 
-    @Override void destroy() {
+    @Override
+    void destroy() {
         detach();
         chain.close();
         Flush.run(device.context());

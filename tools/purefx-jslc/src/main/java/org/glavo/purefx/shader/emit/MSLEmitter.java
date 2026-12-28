@@ -35,28 +35,40 @@ import org.jetbrains.annotations.Unmodifiable;
 public final class MSLEmitter {
     /// Declarations and complete function definitions.
     private final StringBuilder source = new StringBuilder("#include <metal_stdlib>\nusing namespace metal;\n");
+
     /// Temporary body, rendered before its signature to discover transitive resources.
     private final StringBuilder body = new StringBuilder();
+
     /// Shared stage layouts by field list.
     private final Map<String, String> layouts = new HashMap<>();
+
     /// Entry-point parameter names that resources must not collide with.
     private static final Set<String> RESERVED = Set.of("v", "a", "id", "iid", "instances", "stageOut");
+
     /// Resource declaration order defines helper argument order.
     private final Map<String, Resource> resources = new LinkedHashMap<>();
+
     /// Disambiguated parameter names for uniform blocks.
     private final Map<UniformBlock, String> uniformNames = new IdentityHashMap<>();
+
     /// Disambiguated parameter names for texture bindings.
     private final Map<TextureBinding, String> textureNames = new IdentityHashMap<>();
+
     /// Disambiguated parameter names for sampler bindings.
     private final Map<SamplerBinding, String> samplerNames = new IdentityHashMap<>();
+
     /// Transitive dependencies of each previously emitted helper.
     private final Map<String, @Unmodifiable List<String>> dependencies = new HashMap<>();
+
     /// Dependencies found while rendering the current function.
     private final Set<String> used = new HashSet<>();
+
     /// Current statement nesting depth.
     private int depth;
+
     /// Current vertex input namespace.
     private boolean vertex;
+
     /// Whether a helper must still return a value after a discard.
     private boolean returnsValue;
 
@@ -82,8 +94,10 @@ public final class MSLEmitter {
                 var t = field.type();
                 var storage = t.isBool() ? ShaderType.vector(ShaderType.UINT, t.componentCount()) : t;
                 String spelling = t == ShaderType.MAT2 ? "float2x4" : type(storage);
-                if (t.isVector() && t.componentCount() == 3) spelling = "alignas(16) packed_" + spelling;
-                source.append("    ").append(spelling).append(' ').append(field.name()).append(field.suffix()).append(";\n");
+                if (t.isVector() && t.componentCount() == 3)
+                    spelling = "alignas(16) packed_" + spelling;
+                source.append("    ").append(spelling).append(' ').append(field.name()).append(field.suffix())
+                        .append(";\n");
             }
             source.append("};\n");
             int index = block.hlslRegister();
@@ -102,12 +116,14 @@ public final class MSLEmitter {
             samplerNames.put(s, mapped);
             resource(mapped, "sampler", "sampler", s.hlslRegister());
         }
-        for (var f : functions) function(f);
+        for (var f : functions)
+            function(f);
     }
 
     /// Preserves non-colliding identifiers while disambiguating reserved or duplicate resource names.
     private String uniqueName(String preferred, String prefix) {
-        if (!RESERVED.contains(preferred) && !resources.containsKey(preferred)) return preferred;
+        if (!RESERVED.contains(preferred) && !resources.containsKey(preferred))
+            return preferred;
         String candidate = prefix + preferred;
         int suffix = 0;
         while (RESERVED.contains(candidate) || resources.containsKey(candidate)) {
@@ -133,13 +149,14 @@ public final class MSLEmitter {
             int n = t.std140Size() / 16;
             return "float" + n + "x" + n;
         }
-        if (t.isVector()) return type(t.componentType()) + t.componentCount();
+        if (t.isVector())
+            return type(t.componentType()) + t.componentCount();
         return t.name().toLowerCase(Locale.ROOT);
     }
 
     /// Matching vertex outputs and fragment inputs use user attributes; fragment outputs use color attachments.
     private static String port(@Nullable ShaderBuiltIn builtin, int location, boolean flat, String name, ShaderType t,
-                               boolean fragmentOutput, int blendIndex) {
+            boolean fragmentOutput, int blendIndex) {
         String attribute = switch (builtin) {
             case null -> fragmentOutput ? "[[color(" + location + ")]]"
                     : "[[user(loc" + location + ")]]" + (flat ? " [[flat]]" : "");
@@ -164,13 +181,16 @@ public final class MSLEmitter {
         returnsValue = f.returnType() != null;
         vertex = f.stage() == ShaderStage.VERTEX;
         boolean fragment = f.stage() == ShaderStage.FRAGMENT;
-        boolean color = fragment && f.outputs().size() == 1 && f.outputs().getFirst().builtIn() == ShaderBuiltIn.FRAG_COLOR;
+        boolean color = fragment && f.outputs().size() == 1
+                && f.outputs().getFirst().builtIn() == ShaderBuiltIn.FRAG_COLOR;
         boolean outputs = !f.outputs().isEmpty();
         String result = f.returnType() == null ? "void" : type(f.returnType());
         var params = new StringJoiner(", ");
-        for (var p : f.parameters()) params.add(type(p.type()) + " v_" + p.name());
+        for (var p : f.parameters())
+            params.add(type(p.type()) + " v_" + p.name());
         if (fragment && !f.inputs().isEmpty()) {
-            String fields = f.inputs().stream().map(p -> port(p.builtIn(), p.location(), p.flat(), p.name(), p.type(), false, 0))
+            String fields = f.inputs().stream()
+                    .map(p -> port(p.builtIn(), p.location(), p.flat(), p.name(), p.type(), false, 0))
                     .collect(Collectors.joining());
             params.add(layout(fields, "VertexOut") + " v [[stage_in]]");
         }
@@ -178,11 +198,14 @@ public final class MSLEmitter {
             String attributes = f.inputs().stream().filter(p -> p.builtIn() == null && !p.perInstance())
                     .map(p -> "    " + type(p.type()) + " " + p.name() + " [[attribute(" + p.location() + ")]];\n")
                     .collect(Collectors.joining());
-            if (!attributes.isEmpty()) params.add(layout(attributes, "VertexIn") + " v [[stage_in]]");
+            if (!attributes.isEmpty())
+                params.add(layout(attributes, "VertexIn") + " v [[stage_in]]");
         }
-        if (color) result = "float4";
+        if (color)
+            result = "float4";
         else if (outputs) {
-            String fields = f.outputs().stream().map(p -> port(p.builtIn(), p.location(), p.flat(), p.name(), p.type(), fragment, p.blendIndex()))
+            String fields = f.outputs().stream()
+                    .map(p -> port(p.builtIn(), p.location(), p.flat(), p.name(), p.type(), fragment, p.blendIndex()))
                     .collect(Collectors.joining());
             result = layout(fields, vertex ? "VertexOut" : "FragmentOut");
         }
@@ -190,17 +213,21 @@ public final class MSLEmitter {
         body.setLength(0);
         depth = 1;
         used.clear();
-        if (outputs) line(result + " stageOut = {};");
+        if (outputs)
+            line(result + " stageOut = {};");
         String fields = vertex ? f.inputs().stream().filter(p -> p.builtIn() == null && p.perInstance())
                 .map(p -> "    " + (p.type().isVector() ? "packed_" : "") + type(p.type()) + " " + p.name() + ";\n")
                 .collect(Collectors.joining()) : "";
-        if (!fields.isEmpty()) line("const " + layout(fields, "Instance") + " a = instances[iid];");
-        if (!statements(f.body(), outputs, color) && outputs) line("return stageOut;");
+        if (!fields.isEmpty())
+            line("const " + layout(fields, "Instance") + " a = instances[iid];");
+        if (!statements(f.body(), outputs, color) && outputs)
+            line("return stageOut;");
 
         if (f.stage() == null) {
             var names = resources.keySet().stream().filter(used::contains).toList();
             dependencies.put(f.name(), names);
-            for (String name : names) params.add(resources.get(name).declaration());
+            for (String name : names)
+                params.add(resources.get(name).declaration());
         } else {
             resources.forEach((name, r) -> {
                 if (fragment || used.contains(name) || r.uniform())
@@ -208,9 +235,11 @@ public final class MSLEmitter {
             });
         }
         if (vertex) {
-            if (!fields.isEmpty()) params.add("const device " + layout(fields, "Instance") + "* instances [[buffer(1)]]");
+            if (!fields.isEmpty())
+                params.add("const device " + layout(fields, "Instance") + "* instances [[buffer(1)]]");
             params.add("uint id [[vertex_id]]");
-            if (!fields.isEmpty()) params.add("uint iid [[instance_id]]");
+            if (!fields.isEmpty())
+                params.add("uint iid [[instance_id]]");
         }
         source.append(vertex ? "\nvertex " : fragment ? "\nfragment " : "\ninline ").append(result)
                 .append(' ').append(f.name()).append('(').append(params).append(") {\n").append(body).append("}\n");
@@ -244,7 +273,8 @@ public final class MSLEmitter {
                         depth--;
                     }
                     line("}");
-                    if (left && right) return true;
+                    if (left && right)
+                        return true;
                 }
                 case ForRange loop -> {
                     String name = "v_" + loop.loopVar();
@@ -278,8 +308,10 @@ public final class MSLEmitter {
     /// Passes the same resource objects through every intermediate helper.
     private String call(Call c) {
         var args = new StringJoiner(", ");
-        for (var arg : c.args()) args.add(expr(arg));
-        for (String name : dependencies.get(c.functionName())) args.add(use(name));
+        for (var arg : c.args())
+            args.add(expr(arg));
+        for (String name : dependencies.get(c.functionName()))
+            args.add(use(name));
         return c.functionName() + "(" + args + ")";
     }
 
@@ -287,8 +319,10 @@ public final class MSLEmitter {
     private String uniform(UniformFieldRef u) {
         String member = use(Objects.requireNonNull(uniformNames.get(u.block()))) + "." + u.field().name();
         var t = u.type();
-        if (t == ShaderType.MAT2) return "float2x2(" + member + "[0].xy, " + member + "[1].xy)";
-        if (t.isBool() || t.componentCount() == 3) return type(t) + "(" + member + ")";
+        if (t == ShaderType.MAT2)
+            return "float2x2(" + member + "[0].xy, " + member + "[1].xy)";
+        if (t.isBool() || t.componentCount() == 3)
+            return type(t) + "(" + member + ")";
         return member;
     }
 
@@ -307,12 +341,16 @@ public final class MSLEmitter {
 
     /// Matrix columns are constructed in IR order.
     private String construct(Construct c) {
-        if (!c.type().isMatrix()) return type(c.type()) + "(" + args(c.args(), 1) + ")";
+        if (!c.type().isMatrix())
+            return type(c.type()) + "(" + args(c.args(), 1) + ")";
         int dimension = c.type().std140Size() / 16;
         var values = new ArrayList<String>();
         for (var arg : c.args()) {
-            if (arg.type().isScalar()) values.add(expr(arg));
-            else for (int i = 0; i < arg.type().componentCount(); i++) values.add("(" + expr(arg) + ")[" + i + "]");
+            if (arg.type().isScalar())
+                values.add(expr(arg));
+            else
+                for (int i = 0; i < arg.type().componentCount(); i++)
+                    values.add("(" + expr(arg) + ")[" + i + "]");
         }
         var columns = new StringJoiner(", ");
         for (int i = 0; i < dimension; i++) {

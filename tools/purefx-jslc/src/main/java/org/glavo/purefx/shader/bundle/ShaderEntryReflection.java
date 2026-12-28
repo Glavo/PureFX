@@ -56,14 +56,17 @@ public record ShaderEntryReflection(String name,
             }
             size = Math.addExact(size, block.sizeBytes());
         }
-        for (var t : module.textures()) resources.add(new ResourceBindingReflection(t.name(),
-                ResourceKind.SAMPLED_IMAGE, t.set(), t.binding(), t.hlslRegister()));
-        for (var s : module.samplers()) resources.add(new ResourceBindingReflection(s.name(),
-                ResourceKind.SAMPLER, s.set(), s.binding(), s.hlslRegister()));
+        for (var t : module.textures())
+            resources.add(new ResourceBindingReflection(t.name(),
+                    ResourceKind.SAMPLED_IMAGE, t.set(), t.binding(), t.hlslRegister()));
+        for (var s : module.samplers())
+            resources.add(new ResourceBindingReflection(s.name(),
+                    ResourceKind.SAMPLER, s.set(), s.binding(), s.hlslRegister()));
         if (entry.stage() == ShaderStage.VERTEX) {
             int offset = 0;
             for (var input : entry.inputs()) {
-                if (input.builtIn() != null) continue;
+                if (input.builtIn() != null)
+                    continue;
                 attributes.add(new VertexAttributeReflection(input.semanticName(), input.semanticIndex(),
                         input.location(), input.type(), offset, input.perInstance()));
                 offset += input.type().componentCount() * 4;

@@ -28,8 +28,10 @@ import org.jetbrains.annotations.NotNullByDefault;
 public enum BreakOpportunity {
     /// No line break.
     NONE,
+
     /// Optional soft wrap.
     ALLOWED,
+
     /// End of line or text.
     MANDATORY
 }

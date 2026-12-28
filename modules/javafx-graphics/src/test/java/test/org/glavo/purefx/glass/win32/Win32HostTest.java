@@ -57,9 +57,12 @@ class Win32HostTest {
         assertEquals(56, Win32ABI.offset(x64.wndClass, "lpszMenuName"));
         assertEquals(ValueLayout.ADDRESS.byteSize(), Win32ABI.CURRENT.ptrSize);
         assertThrows(IllegalArgumentException.class, () -> Win32ABI.of(2));
-        if (ValueLayout.ADDRESS.byteSize() == 8) assertEquals(0, WindowsABI.options().length);
-        else if (WindowsABI.isSupported()) assertEquals(1, WindowsABI.options().length);
-        else assertThrows(UnsupportedOperationException.class, WindowsABI::options);
+        if (ValueLayout.ADDRESS.byteSize() == 8)
+            assertEquals(0, WindowsABI.options().length);
+        else if (WindowsABI.isSupported())
+            assertEquals(1, WindowsABI.options().length);
+        else
+            assertThrows(UnsupportedOperationException.class, WindowsABI::options);
     }
 
     @Test
@@ -108,7 +111,10 @@ class Win32HostTest {
             assertNotEquals(0, handles.nativeWindowHandle());
             var events = new ArrayList<HostKeyEvent>();
             window.setEventListener(new SurfaceEventListener() {
-                @Override public void onKeyEvent(HostKeyEvent event) { events.add(event); }
+                @Override
+                public void onKeyEvent(HostKeyEvent event) {
+                    events.add(event);
+                }
             });
             window.queryCapability(DropTargetCapability.class).setDropHandler(_ -> DropEffect.COPY);
             window.setSizeLimits(100, 100, 1200, 900);

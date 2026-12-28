@@ -53,9 +53,12 @@ final class SnapshotTest {
     }
 
     private static int reference(int x, int y) {
-        if (x >= 255 && x < 258 && y >= 7 && y < 310) return 0xff327f45;
-        if (x >= 18 && x < 497 && y >= 127 && y < 138) return 0xffb22846;
-        if (x >= 89 && x < 346 && y >= 61 && y < 254) return 0;
+        if (x >= 255 && x < 258 && y >= 7 && y < 310)
+            return 0xff327f45;
+        if (x >= 18 && x < 497 && y >= 127 && y < 138)
+            return 0xffb22846;
+        if (x >= 89 && x < 346 && y >= 61 && y < 254)
+            return 0;
         return ((x / 37) ^ (y / 29)) % 2 == 0 ? 0xff000080 : 0xffffd700;
     }
 

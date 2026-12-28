@@ -35,7 +35,8 @@ public final class IntDamageRegion {
     }
 
     public void add(int x0, int y0, int x1, int y1) {
-        if (x0 >= x1 || y0 >= y1) return;
+        if (x0 >= x1 || y0 >= y1)
+            return;
         if (isEmpty()) {
             left = x0;
             top = y0;

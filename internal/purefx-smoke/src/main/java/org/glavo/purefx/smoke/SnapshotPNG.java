@@ -47,7 +47,8 @@ final class SnapshotPNG {
             try (var deflater = new DeflaterOutputStream(data)) {
                 byte[] row = new byte[1 + width * 4];
                 for (int y = 0; y < height; y++) {
-                    image.getPixelReader().getPixels(0, y, width, 1, PixelFormat.getByteBgraInstance(), row, 1, width * 4);
+                    image.getPixelReader().getPixels(0, y, width, 1, PixelFormat.getByteBgraInstance(), row, 1,
+                            width * 4);
                     for (int i = 1; i < row.length; i += 4) {
                         byte blue = row[i];
                         row[i] = row[i + 2];

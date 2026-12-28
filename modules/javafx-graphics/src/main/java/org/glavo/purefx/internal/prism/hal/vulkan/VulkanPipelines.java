@@ -32,8 +32,9 @@ import static org.glavo.purefx.internal.prism.hal.PureGPUPipelineState.*;
 /// Pipelines share one descriptor ABI across all generated shader variants.
 final class VulkanPipelines implements AutoCloseable {
     record Pass(int format, int samples, boolean depth) {}
+
     private record Key(long vertex, long fragment, Layout vertexLayout, Blend blend, Cull cull, boolean depth,
-                       boolean wireframe, Pass pass) {}
+            boolean wireframe, Pass pass) {}
 
     private final VulkanDevice d;
     private final PipelineCacheFile file;
@@ -68,7 +69,8 @@ final class VulkanPipelines implements AutoCloseable {
                 var sampler = struct(a, 80, 31);
                 i(sampler, 20, index & 1);
                 i(sampler, 24, index & 1);
-                for (int offset = 32; offset <= 40; offset += 4) i(sampler, offset, (index & 2) == 0 ? 2 : 0);
+                for (int offset = 32; offset <= 40; offset += 4)
+                    i(sampler, offset, (index & 2) == 0 ? 2 : 0);
                 samplers[index] = create(a, CREATE_SAMPLER, sampler);
             }
         } catch (RuntimeException | Error failure) {
@@ -96,15 +98,17 @@ final class VulkanPipelines implements AutoCloseable {
     }
 
     /// Retries with no initial data if the driver rejects the serialized cache.
-    private long createCache(Arena a, byte [] bytes) {
+    private long createCache(Arena a, byte[] bytes) {
         var info = struct(a, 40, 17);
         if (bytes.length != 0) {
             put(info, 24, bytes.length);
             ptr(info, 32, a.allocate(bytes.length, 8).copyFrom(MemorySegment.ofArray(bytes)));
             var out = a.allocate(JAVA_LONG);
             long result = d.vk.call(CREATE_PIPELINE_CACHE, d.handle, info, 0L, out);
-            if (result == 0) return out.get(JAVA_LONG, 0);
-            if (result == -4) d.check(result);
+            if (result == 0)
+                return out.get(JAVA_LONG, 0);
+            if (result == -4)
+                d.check(result);
             put(info, 24, 0);
             put(info, 32, 0);
         }
@@ -113,20 +117,26 @@ final class VulkanPipelines implements AutoCloseable {
 
     /// Exports a complete cache when the device supports it.
     void saveCache() {
-        if (!file.enabled() || cache == 0 || d.isLost()) return;
+        if (!file.enabled() || cache == 0 || d.isLost())
+            return;
         try (var a = Arena.ofConfined()) {
             var size = a.allocate(JAVA_LONG);
             long result = d.vk.call(GET_PIPELINE_CACHE_DATA, d.handle, cache, size, 0L);
-            if (result == -4) d.check(result);
+            if (result == -4)
+                d.check(result);
             long length = size.get(JAVA_LONG, 0);
-            if (result != 0 || length < 32 || length > PipelineCacheFile.LIMIT - 4) return;
+            if (result != 0 || length < 32 || length > PipelineCacheFile.LIMIT - 4)
+                return;
             var bytes = a.allocate(length, 8);
             result = d.vk.call(GET_PIPELINE_CACHE_DATA, d.handle, cache, size, bytes);
-            if (result == -4) d.check(result);
-            if (result != 0) return;
+            if (result == -4)
+                d.check(result);
+            if (result != 0)
+                return;
             // The first query gives an upper bound. Some drivers return less than a complete header.
             long exportedCacheBytes = size.get(JAVA_LONG, 0);
-            if (exportedCacheBytes < 32 || exportedCacheBytes > length) return;
+            if (exportedCacheBytes < 32 || exportedCacheBytes > length)
+                return;
             file.save(bytes.asSlice(0, exportedCacheBytes));
         }
     }
@@ -140,7 +150,8 @@ final class VulkanPipelines implements AutoCloseable {
                 var subpass = a.allocate(72, 8);
                 i(subpass, 24, 1);
                 ptr(subpass, 32, a.allocateFrom(JAVA_INT, 0, 2));
-                if (key.depth()) ptr(subpass, 48, a.allocateFrom(JAVA_INT, 1, 3));
+                if (key.depth())
+                    ptr(subpass, 48, a.allocateFrom(JAVA_INT, 1, 3));
                 var info = struct(a, 64, 38);
                 i(info, 20, key.depth() ? 2 : 1);
                 ptr(info, 24, attachments);
@@ -168,7 +179,11 @@ final class VulkanPipelines implements AutoCloseable {
             i(viewport, 32, 1);
             var raster = struct(a, 64, 23);
             i(raster, 28, key.wireframe() && d.wireframe ? 1 : 0);
-            i(raster, 32, switch (key.cull()) { case NONE -> 0; case FRONT -> 1; case BACK -> 2; });
+            i(raster, 32, switch (key.cull()) {
+                case NONE -> 0;
+                case FRONT -> 1;
+                case BACK -> 2;
+            });
             f(raster, 56, 1f);
             var multisample = struct(a, 48, 24);
             i(multisample, 20, key.pass().samples());
@@ -223,12 +238,22 @@ final class VulkanPipelines implements AutoCloseable {
         int src = 1, dst = 7;
         switch (mode) {
             case SRC -> dst = 0;
-            case CLEAR -> { src = 0; dst = 0; }
-            case SRC_IN -> { src = 8; dst = 0; }
-            case DST_IN -> { src = 0; dst = 6; }
+            case CLEAR -> {
+                src = 0;
+                dst = 0;
+            }
+            case SRC_IN -> {
+                src = 8;
+                dst = 0;
+            }
+            case DST_IN -> {
+                src = 0;
+                dst = 6;
+            }
             case DST_OUT -> src = 0;
             case ADD -> dst = 1;
-            case SRC_OVER -> {}
+            case SRC_OVER -> {
+            }
         }
         var attachment = a.allocateFrom(JAVA_INT, 1, src, dst, 0, src, dst, 0, 15);
         var info = struct(a, 56, 26);
@@ -238,20 +263,27 @@ final class VulkanPipelines implements AutoCloseable {
     }
 
     private void release(VkCall call, long handle) {
-        if (handle != 0) d.vk.call(call, d.handle, handle, 0L);
+        if (handle != 0)
+            d.vk.call(call, d.handle, handle, 0L);
     }
 
     private void destroy() {
         pipelines.values().forEach(h -> release(DESTROY_PIPELINE, h));
         modules.values().forEach(h -> release(DESTROY_SHADER_MODULE, h));
         passes.values().forEach(h -> release(DESTROY_RENDER_PASS, h));
-        for (long sampler : samplers) release(DESTROY_SAMPLER, sampler);
+        for (long sampler : samplers)
+            release(DESTROY_SAMPLER, sampler);
         release(DESTROY_PIPELINE_LAYOUT, layout);
         release(DESTROY_DESCRIPTOR_SET_LAYOUT, descriptorLayout);
         release(DESTROY_PIPELINE_CACHE, cache);
     }
 
-    @Override public void close() {
-        try { saveCache(); } finally { destroy(); }
+    @Override
+    public void close() {
+        try {
+            saveCache();
+        } finally {
+            destroy();
+        }
     }
 }

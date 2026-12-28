@@ -49,7 +49,7 @@ class VulkanHALTest {
     @EnabledIfEnvironmentVariable(named = "PUREFX_TEST_VK", matches = "true")
     void ordersOverlappingAtlasUploadsAcrossSubmissions() {
         try (var device = PureGPUHALProvider.open("vk", null);
-             var texture = device.createTexture(BGRA8, 4, 2, false, 1)) {
+                var texture = device.createTexture(BGRA8, 4, 2, false, 1)) {
             var pixel = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN);
             var result = ByteBuffer.allocate(32).order(ByteOrder.LITTLE_ENDIAN);
             texture.upload(0, 0, 1, 1, pixel.putInt(0, 0xff0000ff), 4);
@@ -69,8 +69,8 @@ class VulkanHALTest {
     @EnabledIfEnvironmentVariable(named = "PUREFX_TEST_VK", matches = "true")
     void preservesScissoredClearsAcrossTransfersAndTargetChanges() {
         try (var device = PureGPUHALProvider.open("vk", null);
-             var first = device.createTexture(BGRA8, 8, 8, true, 1);
-             var second = device.createTexture(BGRA8, 8, 8, true, 1)) {
+                var first = device.createTexture(BGRA8, 8, 8, true, 1);
+                var second = device.createTexture(BGRA8, 8, 8, true, 1)) {
             var encoder = device.encoder();
             var pixels = ByteBuffer.allocate(8 * 32).order(ByteOrder.LITTLE_ENDIAN);
             for (int i = 0; i < 6; i++) {
@@ -99,7 +99,7 @@ class VulkanHALTest {
             var encoder = device.encoder();
             for (int samples : List.of(1, device.info().maxSamples())) {
                 try (var target = device.createTexture(BGRA8, 8, 8, true, samples);
-                     var copy = device.createTexture(BGRA8, 8, 8, true, 1)) {
+                        var copy = device.createTexture(BGRA8, 8, 8, true, 1)) {
                     encoder.beginRenderPass(target, true);
                     encoder.clear(0, 0, 1, 1, true);
                     encoder.scissor(0, 0, 8, 4);

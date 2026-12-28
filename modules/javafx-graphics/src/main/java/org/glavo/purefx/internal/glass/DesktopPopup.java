@@ -35,7 +35,8 @@ final class DesktopPopup implements WindowSurface, WindowPlacementCapability {
     private boolean closed;
 
     DesktopPopup(PureGlassWindow owner) {
-        while (owner.surface instanceof DesktopPopup parent) owner = parent.owner;
+        while (owner.surface instanceof DesktopPopup parent)
+            owner = parent.owner;
         this.owner = owner;
     }
 
@@ -46,14 +47,22 @@ final class DesktopPopup implements WindowSurface, WindowPlacementCapability {
         return new PopupAnchor(new Rect(x, y - 1, 1, 1), new Point(0, 0), PopupFlipRule.NONE);
     }
 
-    @Override public Rect screenBounds() { return bounds; }
-    @Override public void setScreenBounds(Rect value) {
-        if (bounds.equals(value)) return;
-        bounds = value;
-        if (popup != null) popup.reposition(anchor(), bounds.size());
+    @Override
+    public Rect screenBounds() {
+        return bounds;
     }
 
-    @Override public void setVisible(boolean visible) {
+    @Override
+    public void setScreenBounds(Rect value) {
+        if (bounds.equals(value))
+            return;
+        bounds = value;
+        if (popup != null)
+            popup.reposition(anchor(), bounds.size());
+    }
+
+    @Override
+    public void setVisible(boolean visible) {
         if (visible && popup == null && !closed) {
             popup = owner.surface.createPopup(anchor(), bounds.size());
             generation++;
@@ -67,35 +76,68 @@ final class DesktopPopup implements WindowSurface, WindowPlacementCapability {
         }
     }
 
-    @Override public <C> C queryCapability(Class<C> type) {
-        if (type == WindowPlacementCapability.class) return type.cast(this);
+    @Override
+    public <C> C queryCapability(Class<C> type) {
+        if (type == WindowPlacementCapability.class)
+            return type.cast(this);
         return popup == null ? null : popup.queryCapability(type);
     }
 
-    @Override public void setEventListener(SurfaceEventListener value) {
+    @Override
+    public void setEventListener(SurfaceEventListener value) {
         listener = value;
-        if (popup != null) popup.setEventListener(value);
+        if (popup != null)
+            popup.setEventListener(value);
     }
 
-    @Override public SurfaceMetrics metrics() {
-        if (popup != null) return popup.metrics();
+    @Override
+    public SurfaceMetrics metrics() {
+        if (popup != null)
+            return popup.metrics();
         float scale = owner.getPlatformScaleX();
         return new SurfaceMetrics(bounds.size(), new IntSize(Math.round(bounds.width() * scale),
                 Math.round(bounds.height() * scale)), scale, Rect.EMPTY);
     }
-    @Override public SurfaceLifecycleState lifecycleState() {
-        if (closed) return SurfaceLifecycleState.CLOSED;
+
+    @Override
+    public SurfaceLifecycleState lifecycleState() {
+        if (closed)
+            return SurfaceLifecycleState.CLOSED;
         return popup == null ? SurfaceLifecycleState.OCCLUDED : popup.lifecycleState();
     }
-    @Override public long surfaceID() { return id; }
-    @Override public long surfaceGeneration() { return generation; }
-    @Override public void setTitle(String title) {}
-    @Override public void requestWakeup() { if (popup != null) popup.requestWakeup(); }
-    @Override public void setFramePacing(FramePacingConfig value) { if (popup != null) popup.setFramePacing(value); }
-    @Override public PopupSurface createPopup(PopupAnchor anchor, Size size) {
+
+    @Override
+    public long surfaceID() {
+        return id;
+    }
+
+    @Override
+    public long surfaceGeneration() {
+        return generation;
+    }
+
+    @Override
+    public void setTitle(String title) {}
+
+    @Override
+    public void requestWakeup() {
+        if (popup != null)
+            popup.requestWakeup();
+    }
+
+    @Override
+    public void setFramePacing(FramePacingConfig value) {
+        if (popup != null)
+            popup.setFramePacing(value);
+    }
+
+    @Override
+    public PopupSurface createPopup(PopupAnchor anchor, Size size) {
         return owner.surface.createPopup(anchor, size);
     }
-    @Override public void close() {
+
+    @Override
+    public void close() {
         setVisible(false);
         closed = true;
     }

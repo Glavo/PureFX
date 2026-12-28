@@ -30,12 +30,15 @@ final class VerticalAutoHinter {
     private int count;
 
     static Path2D fit(Path2D path, FontMetrics metrics, float ppem) {
-        if (path.getNumCommands() == 0) return path;
+        if (path.getNumCommands() == 0)
+            return path;
         var hints = new VerticalAutoHinter();
         hints.add(0);
         float scale = ppem / metrics.unitsPerEm();
-        if (metrics.capHeight() > 0) hints.add(-metrics.capHeight() * scale);
-        if (metrics.xHeight() > 0) hints.add(-metrics.xHeight() * scale);
+        if (metrics.capHeight() > 0)
+            hints.add(-metrics.capHeight() * scale);
+        if (metrics.xHeight() > 0)
+            hints.add(-metrics.xHeight() * scale);
 
         var flat = new Path2D();
         flat.append(path.getPathIterator(null, 1f / 64), false);
@@ -51,29 +54,35 @@ final class VerticalAutoHinter {
                 if (points[next + 1] == points[end - 1] && Math.abs(points[next] - points[end - 2]) >= .65f) {
                     hints.add(points[next + 1]);
                 }
-                if (next == end) end += 2;
+                if (next == end)
+                    end += 2;
             }
         }
         var bounds = flat.getBounds();
         hints.add(bounds.getMinY());
         hints.add(bounds.getMaxY());
-        for (int i = 1; i < end; i += 2) points[i] = hints.map(points[i]);
+        for (int i = 1; i < end; i += 2)
+            points[i] = hints.map(points[i]);
         return flat;
     }
 
     private void add(float value) {
-        if (count == anchors.length || !Float.isFinite(value)) return;
+        if (count == anchors.length || !Float.isFinite(value))
+            return;
         int i = 0;
-        while (i < count && anchors[i] < value) i++;
+        while (i < count && anchors[i] < value)
+            i++;
         if (i > 0 && Math.round(anchors[i - 1]) == Math.round(value)
-                || i < count && Math.round(anchors[i]) == Math.round(value)) return;
+                || i < count && Math.round(anchors[i]) == Math.round(value))
+            return;
         System.arraycopy(anchors, i, anchors, i + 1, count++ - i);
         anchors[i] = value;
     }
 
     private float map(float y) {
         int i = 0;
-        while (i < count && anchors[i] < y) i++;
+        while (i < count && anchors[i] < y)
+            i++;
         if (i == 0 || i == count) {
             float a = anchors[i == 0 ? 0 : i - 1];
             return y + (Math.round(a) - a);

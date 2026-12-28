@@ -38,6 +38,7 @@ public record FontEntry(FontResourceID id, FontFace face, boolean syntheticBold,
     public FontEntry {
         Objects.requireNonNull(id);
         Objects.requireNonNull(face);
-        if (!Float.isFinite(syntheticObliqueSkew)) throw new IllegalArgumentException("Invalid font skew");
+        if (!Float.isFinite(syntheticObliqueSkew))
+            throw new IllegalArgumentException("Invalid font skew");
     }
 }

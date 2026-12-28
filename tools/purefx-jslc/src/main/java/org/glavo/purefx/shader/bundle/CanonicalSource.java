@@ -39,22 +39,28 @@ final class CanonicalSource {
         source.add("OSHD1", module.name(), module.uniforms().size());
         for (var block : module.uniforms()) {
             source.add(block.name(), block.set(), block.binding(), block.hlslRegister(), block.fields().size());
-            for (var field : block.fields()) source.add(field.name(), field.type(), field.arrayLength());
+            for (var field : block.fields())
+                source.add(field.name(), field.type(), field.arrayLength());
         }
         source.add(module.textures().size());
-        for (var t : module.textures()) source.add(t.name(), t.set(), t.binding(), t.hlslRegister(), t.componentType());
+        for (var t : module.textures())
+            source.add(t.name(), t.set(), t.binding(), t.hlslRegister(), t.componentType());
         source.add(module.samplers().size());
-        for (var s : module.samplers()) source.add(s.name(), s.set(), s.binding(), s.hlslRegister());
+        for (var s : module.samplers())
+            source.add(s.name(), s.set(), s.binding(), s.hlslRegister());
         source.add(module.functions().size());
         for (var f : module.functions()) {
             source.add(f.name(), f.stage(), f.returnType(), f.parameters().size());
-            for (var p : f.parameters()) source.add(p.name(), p.type());
+            for (var p : f.parameters())
+                source.add(p.name(), p.type());
             source.add(f.inputs().size());
-            for (var i : f.inputs()) source.add(i.name(), i.type(), i.builtIn(), i.location(),
-                    i.semanticName(), i.semanticIndex(), i.flat(), i.perInstance());
+            for (var i : f.inputs())
+                source.add(i.name(), i.type(), i.builtIn(), i.location(),
+                        i.semanticName(), i.semanticIndex(), i.flat(), i.perInstance());
             source.add(f.outputs().size());
-            for (var o : f.outputs()) source.add(o.name(), o.type(), o.builtIn(), o.location(),
-                    o.semanticName(), o.semanticIndex(), o.flat(), o.perInstance(), o.blendIndex());
+            for (var o : f.outputs())
+                source.add(o.name(), o.type(), o.builtIn(), o.location(),
+                        o.semanticName(), o.semanticIndex(), o.flat(), o.perInstance(), o.blendIndex());
             source.body(f.body());
         }
         return source.tokens.toString().getBytes(StandardCharsets.UTF_8);
@@ -62,8 +68,10 @@ final class CanonicalSource {
 
     /// Null has a separate tag from the empty string.
     private void add(@Nullable Object... values) {
-        for (@Nullable Object v : values) {
-            if (v == null) tokens.append("-1:");
+        for (@Nullable
+        Object v : values) {
+            if (v == null)
+                tokens.append("-1:");
             else {
                 String text = v.toString();
                 tokens.append(text.length()).append(':').append(text);
@@ -74,15 +82,36 @@ final class CanonicalSource {
     /// Sequence boundaries distinguish nested selections and loops.
     private void body(@Unmodifiable List<Stmt> body) {
         add(body.size());
-        for (var s : body) switch (s) {
-            case Stmt.VarDecl v -> { add("local", v.name(), v.type()); expr(v.init()); }
-            case Stmt.Assign a -> { add("assign", a.targetName(), a.swizzle()); expr(a.value()); }
-            case Stmt.StageOutputWrite o -> { add("write", o.output().name()); expr(o.value()); }
-            case Stmt.If i -> { add("if"); expr(i.condition()); body(i.thenBody()); body(i.elseBody()); }
-            case Stmt.ForRange r -> { add("for", r.loopVar(), r.startInclusive(), r.endExclusive()); body(r.body()); }
-            case Stmt.Discard _ -> add("discard");
-            case Stmt.Return r -> { add("return"); expr(r.value()); }
-        }
+        for (var s : body)
+            switch (s) {
+                case Stmt.VarDecl v -> {
+                    add("local", v.name(), v.type());
+                    expr(v.init());
+                }
+                case Stmt.Assign a -> {
+                    add("assign", a.targetName(), a.swizzle());
+                    expr(a.value());
+                }
+                case Stmt.StageOutputWrite o -> {
+                    add("write", o.output().name());
+                    expr(o.value());
+                }
+                case Stmt.If i -> {
+                    add("if");
+                    expr(i.condition());
+                    body(i.thenBody());
+                    body(i.elseBody());
+                }
+                case Stmt.ForRange r -> {
+                    add("for", r.loopVar(), r.startInclusive(), r.endExclusive());
+                    body(r.body());
+                }
+                case Stmt.Discard _ -> add("discard");
+                case Stmt.Return r -> {
+                    add("return");
+                    expr(r.value());
+                }
+            }
     }
 
     /// Encodes operands in evaluation order.
@@ -102,17 +131,54 @@ final class CanonicalSource {
             case Expr.VarRef v -> add("v", v.name(), v.type());
             case Expr.StageInputRef i -> add("input", i.input().name());
             case Expr.UniformFieldRef f -> add("uniform", f.block().name(), f.field().name());
-            case Expr.ArrayElement a -> { add("index"); expr(a.array()); expr(a.index()); }
-            case Expr.Construct c -> { add("new", c.type()); args(c.args()); }
-            case Expr.Swizzle s -> { add("lanes", s.mask()); expr(s.value()); }
-            case Expr.Cast c -> { add("cast", c.type()); expr(c.value()); }
-            case Expr.Bitcast c -> { add("bits", c.type()); expr(c.value()); }
-            case Expr.Unary u -> { add("unary", u.op()); expr(u.value()); }
-            case Expr.Binary b -> { add("binary", b.op()); expr(b.left()); expr(b.right()); }
-            case Expr.Select s -> { add("select"); expr(s.condition()); expr(s.whenTrue()); expr(s.whenFalse()); }
-            case Expr.IntrinsicCall i -> { add("intrinsic", i.op()); args(i.args()); }
-            case Expr.Call c -> { add("call", c.functionName(), c.type()); args(c.args()); }
-            case Expr.TexLoad t -> { add("load", t.texture().name()); expr(t.coord()); }
+            case Expr.ArrayElement a -> {
+                add("index");
+                expr(a.array());
+                expr(a.index());
+            }
+            case Expr.Construct c -> {
+                add("new", c.type());
+                args(c.args());
+            }
+            case Expr.Swizzle s -> {
+                add("lanes", s.mask());
+                expr(s.value());
+            }
+            case Expr.Cast c -> {
+                add("cast", c.type());
+                expr(c.value());
+            }
+            case Expr.Bitcast c -> {
+                add("bits", c.type());
+                expr(c.value());
+            }
+            case Expr.Unary u -> {
+                add("unary", u.op());
+                expr(u.value());
+            }
+            case Expr.Binary b -> {
+                add("binary", b.op());
+                expr(b.left());
+                expr(b.right());
+            }
+            case Expr.Select s -> {
+                add("select");
+                expr(s.condition());
+                expr(s.whenTrue());
+                expr(s.whenFalse());
+            }
+            case Expr.IntrinsicCall i -> {
+                add("intrinsic", i.op());
+                args(i.args());
+            }
+            case Expr.Call c -> {
+                add("call", c.functionName(), c.type());
+                args(c.args());
+            }
+            case Expr.TexLoad t -> {
+                add("load", t.texture().name());
+                expr(t.coord());
+            }
             case Expr.TexDimensions t -> add("size", t.texture().name());
             case Expr.TexSampleLOD t -> {
                 add("sample", t.texture().name(), t.sampler().name());

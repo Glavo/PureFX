@@ -79,7 +79,7 @@ final class BytecodeChecks {
             }
             if ((name.equals("javafx.base") || name.equals("javafx.graphics") || name.equals("javafx.web"))
                     && module.requires().stream().noneMatch(req -> req.requires().name().equalsString("java.desktop")
-                    && (req.requiresFlagsMask() & ClassFile.ACC_STATIC_PHASE) != 0)) {
+                            && (req.requiresFlagsMask() & ClassFile.ACC_STATIC_PHASE) != 0)) {
                 violations.add(name + " must require java.desktop statically");
             }
         });
@@ -109,8 +109,9 @@ final class BytecodeChecks {
                 case MethodTypeEntry type -> checkType(type.descriptor().stringValue());
                 case MemberRefEntry ref -> checkMember(ref);
                 case MethodHandleEntry handle when internal && serviceLoad(handle.reference()) ->
-                        violations.add("ServiceLoader.load method reference");
-                default -> {}
+                    violations.add("ServiceLoader.load method reference");
+                default -> {
+                }
             }
         }
     }
@@ -157,13 +158,15 @@ final class BytecodeChecks {
         } else {
             prefix = INTERNAL + "glass/";
         }
-        if (!name.startsWith(prefix)) return;
+        if (!name.startsWith(prefix))
+            return;
         String owner = name.substring(prefix.length());
         String callback = CALLBACKS.get(owner);
         boolean guarded = false;
         boolean registered = false;
         for (var method : model.methods()) {
-            if (method.code().isEmpty()) continue;
+            if (method.code().isEmpty())
+                continue;
             var code = method.code().get();
             String methodName = method.methodName().stringValue();
             boolean entry = methodName.equals(callback);
@@ -172,19 +175,25 @@ final class BytecodeChecks {
                 guarded = true;
             }
             for (var element : code) {
-                if (!(element instanceof InvokeInstruction call)) continue;
+                if (!(element instanceof InvokeInstruction call))
+                    continue;
                 var ref = call.method();
                 if (entry && ref.owner().name().equalsString("java/lang/invoke/MethodHandles")
-                        && ref.name().equalsString("catchException")) guarded = true;
-                if (!ref.owner().name().equalsString("java/lang/foreign/Linker")) continue;
-                if (ref.name().equalsString("upcallStub")) registered = true;
+                        && ref.name().equalsString("catchException"))
+                    guarded = true;
+                if (!ref.owner().name().equalsString("java/lang/foreign/Linker"))
+                    continue;
+                if (ref.name().equalsString("upcallStub"))
+                    registered = true;
                 if (ref.name().equalsString("downcallHandle")) {
                     String site = owner + "." + methodName.replaceFirst("\\$[0-9]+$", "");
-                    if (!LINK_SITES.contains(site)) violations.add("Unreviewed desktop downcall in " + methodName);
+                    if (!LINK_SITES.contains(site))
+                        violations.add("Unreviewed desktop downcall in " + methodName);
                 }
             }
         }
-        if (registered && !guarded) violations.add("Missing desktop upcall exception barrier");
+        if (registered && !guarded)
+            violations.add("Missing desktop upcall exception barrier");
     }
 
     private void checkSignature(AttributedElement element) {
@@ -223,8 +232,8 @@ final class BytecodeChecks {
     private void checkServiceCalls(String method, CodeModel code) {
         // A literal from just one branch cannot prove the class is constant at a merge.
         var targets = new HashSet<Label>();
-        code.findAttribute(Attributes.stackMapTable()).ifPresent(table ->
-                table.entries().forEach(frame -> targets.add(frame.target())));
+        code.findAttribute(Attributes.stackMapTable())
+                .ifPresent(table -> table.entries().forEach(frame -> targets.add(frame.target())));
         var instructions = new ArrayList<Instruction>();
         for (var element : code) {
             if (element instanceof LabelTarget target && targets.contains(target.label())) {

@@ -34,31 +34,43 @@ import static org.glavo.purefx.internal.text.unicode.BidiClass.*;
 public final class BidiResolver {
     /// Maximum explicit embedding level allowed by UAX #9.
     private static final int MAX_DEPTH = 125;
+
     /// Empty output storage for plain LTR text.
     private static final byte @Unmodifiable [] EMPTY = new byte[0];
 
     /// Original code units for the duration of resolution.
     private final CharSequence text;
+
     /// Output indexed by UTF-16 offset.
     private final byte[] levels;
+
     /// End-of-line reset metadata.
     private final byte[] reset;
+
     /// UTF-16 positions of the current paragraph after X9 exclusions.
     private final int[] offsets;
+
     /// Working bidi classes in X9 order.
     private final BidiClass[] types;
+
     /// Explicit levels before implicit adjustments.
     private final byte[] explicit;
+
     /// Matching isolate indices, reused for paired brackets.
     private final int[] matches;
+
     /// Logical indices of the current isolating run sequence.
     private final int[] sequence;
+
     /// Explicit embedding levels by stack depth.
     private final byte[] embeddings = new byte[MAX_DEPTH + 1];
+
     /// Overrides by stack depth, with ON denoting no override.
     private final BidiClass[] overrides = new BidiClass[MAX_DEPTH + 1];
+
     /// Isolate boundaries on the directional status stack.
     private final boolean[] isolates = new boolean[MAX_DEPTH + 1];
+
     /// Open brackets up to the BD16 limit.
     private final int[] brackets = new int[63];
 
@@ -75,11 +87,13 @@ public final class BidiResolver {
             i += step;
             current += step;
             if (UnicodeProperties.bidiClass(cp) == B) {
-                if (current > maxParagraph) maxParagraph = current;
+                if (current > maxParagraph)
+                    maxParagraph = current;
                 current = 0;
             }
         }
-        if (current > maxParagraph) maxParagraph = current;
+        if (current > maxParagraph)
+            maxParagraph = current;
         offsets = new int[maxParagraph];
         types = new BidiClass[maxParagraph];
         explicit = new byte[maxParagraph];
@@ -102,8 +116,11 @@ public final class BidiResolver {
             int cp = Character.codePointAt(text, i);
             if (cp >= 128) {
                 switch (UnicodeProperties.bidiClass(cp)) {
-                    case R, AL, AN, LRE, RLE, LRO, RLO, LRI, RLI, FSI -> { return false; }
-                    default -> { }
+                    case R, AL, AN, LRE, RLE, LRO, RLO, LRI, RLI, FSI -> {
+                        return false;
+                    }
+                    default -> {
+                    }
                 }
             }
             i += Character.charCount(cp);
@@ -125,7 +142,8 @@ public final class BidiResolver {
                     types[size++] = type;
                 }
                 end += Character.charCount(cp);
-                if (type == B) break;
+                if (type == B)
+                    break;
             }
             matchIsolates(size);
             byte base = switch (direction) {
@@ -133,7 +151,8 @@ public final class BidiResolver {
                 case RTL -> 1;
                 case AUTO -> firstStrong(0, size);
             };
-            if (start == 0) first = base == 0 ? TextDirection.LTR : TextDirection.RTL;
+            if (start == 0)
+                first = base == 0 ? TextDirection.LTR : TextDirection.RTL;
             explicitLevels(start, end, size, base);
             resolveSequences(size, base);
             finishParagraph(start, end, size, base);
@@ -147,7 +166,8 @@ public final class BidiResolver {
                     break;
                 }
             }
-            if (pure) return new BidiParagraph(first, text.length(), EMPTY, EMPTY);
+            if (pure)
+                return new BidiParagraph(first, text.length(), EMPTY, EMPTY);
         }
         return new BidiParagraph(first, text.length(), levels, reset);
     }
@@ -167,7 +187,8 @@ public final class BidiResolver {
         int depth = 0;
         Arrays.fill(matches, 0, size, -1);
         for (int i = 0; i < size; i++) {
-            if (initiator(types[i])) sequence[depth++] = i;
+            if (initiator(types[i]))
+                sequence[depth++] = i;
             if (types[i] == PDI && depth > 0) {
                 int open = sequence[--depth];
                 matches[open] = i;
@@ -180,10 +201,13 @@ public final class BidiResolver {
     private byte firstStrong(int start, int end) {
         for (int i = start; i < end; i++) {
             BidiClass type = types[i];
-            if (type == L) return 0;
-            if (type == R || type == AL) return 1;
+            if (type == L)
+                return 0;
+            if (type == R || type == AL)
+                return 1;
             if (initiator(type)) {
-                if (matches[i] < 0) break;
+                if (matches[i] < 0)
+                    break;
                 i = matches[i];
             }
         }
@@ -209,12 +233,14 @@ public final class BidiResolver {
                     boolean odd = type == RLE || type == RLO || type == RLI
                             || type == FSI && firstStrong(i + 1, matches[i] < 0 ? size : matches[i]) == 1;
                     int next = odd ? (embeddings[depth] + 1) | 1 : (embeddings[depth] + 2) & ~1;
-                    if (isolate) assign(i++, depth);
+                    if (isolate)
+                        assign(i++, depth);
                     if (next <= MAX_DEPTH && overflowIsolates == 0 && overflowEmbeddings == 0) {
                         embeddings[++depth] = (byte) next;
                         overrides[depth] = type == RLO ? R : type == LRO ? L : ON;
                         isolates[depth] = isolate;
-                        if (isolate) validIsolates++;
+                        if (isolate)
+                            validIsolates++;
                     } else if (isolate) {
                         overflowIsolates++;
                     } else if (overflowIsolates == 0) {
@@ -226,7 +252,8 @@ public final class BidiResolver {
                         overflowIsolates--;
                     } else if (validIsolates > 0) {
                         overflowEmbeddings = 0;
-                        while (!isolates[depth]) depth--;
+                        while (!isolates[depth])
+                            depth--;
                         depth--;
                         validIsolates--;
                     }
@@ -234,11 +261,14 @@ public final class BidiResolver {
                 }
                 case PDF -> {
                     if (overflowIsolates == 0) {
-                        if (overflowEmbeddings > 0) overflowEmbeddings--;
-                        else if (depth > 0 && !isolates[depth]) depth--;
+                        if (overflowEmbeddings > 0)
+                            overflowEmbeddings--;
+                        else if (depth > 0 && !isolates[depth])
+                            depth--;
                     }
                 }
-                case BN -> { }
+                case BN -> {
+                }
                 case B -> explicit[i++] = base;
                 default -> assign(i++, depth);
             }
@@ -248,7 +278,8 @@ public final class BidiResolver {
     /// Applies the current stack entry to a retained character.
     private void assign(int index, int depth) {
         explicit[index] = embeddings[depth];
-        if (overrides[depth] != ON) types[index] = overrides[depth];
+        if (overrides[depth] != ON)
+            types[index] = overrides[depth];
     }
 
     /// Returns the pre-override type for an X9 index.
@@ -265,8 +296,10 @@ public final class BidiResolver {
     private void resolveSequences(int size, byte base) {
         for (int start = 0; start < size; start++) {
             byte level = explicit[start];
-            if (start > 0 && explicit[start - 1] == level) continue;
-            if (original(start) == PDI && matches[start] >= 0) continue;
+            if (start > 0 && explicit[start - 1] == level)
+                continue;
+            if (original(start) == PDI && matches[start] >= 0)
+                continue;
             int count = 0;
             int last = start;
             while (true) {
@@ -302,16 +335,20 @@ public final class BidiResolver {
         for (int k = 0; k < count; k++) {
             int i = sequence[k];
             BidiClass type = types[i];
-            if (type == NSM) type = initiator(previous) || previous == PDI ? ON : previous;
+            if (type == NSM)
+                type = initiator(previous) || previous == PDI ? ON : previous;
             previous = type;
-            if (type == AL || type == L || type == R) strong = type;
-            if (type == EN && strong == AL) type = AN;
+            if (type == AL || type == L || type == R)
+                strong = type;
+            if (type == EN && strong == AL)
+                type = AN;
             types[i] = type == AL ? R : type;
         }
         for (int k = 1; k + 1 < count; k++) {
             int i = sequence[k];
             BidiClass left = types[sequence[k - 1]];
-            if (left != types[sequence[k + 1]]) continue;
+            if (left != types[sequence[k + 1]])
+                continue;
             if (types[i] == ES && left == EN || types[i] == CS && (left == EN || left == AN)) {
                 types[i] = left;
             }
@@ -322,9 +359,11 @@ public final class BidiResolver {
                 continue;
             }
             int start = k++;
-            while (k < count && types[sequence[k]] == ET) k++;
+            while (k < count && types[sequence[k]] == ET)
+                k++;
             if (start > 0 && types[sequence[start - 1]] == EN || k < count && types[sequence[k]] == EN) {
-                for (int j = start; j < k; j++) types[sequence[j]] = EN;
+                for (int j = start; j < k; j++)
+                    types[sequence[j]] = EN;
             }
         }
         strong = sos;
@@ -334,9 +373,11 @@ public final class BidiResolver {
                 case ES, ET, CS -> types[i] = ON;
                 case L, R -> strong = types[i];
                 case EN -> {
-                    if (strong == L) types[i] = L;
+                    if (strong == L)
+                        types[i] = L;
                 }
-                default -> { }
+                default -> {
+                }
             }
         }
     }
@@ -357,11 +398,14 @@ public final class BidiResolver {
         boolean paired = false;
         for (int k = 0; k < count; k++) {
             int i = sequence[k];
-            if (types[i] != ON) continue;
+            if (types[i] != ON)
+                continue;
             int cp = Character.codePointAt(text, offsets[i]);
-            if (UnicodeProperties.bidiPairedBracket(cp) == 0) continue;
+            if (UnicodeProperties.bidiPairedBracket(cp) == 0)
+                continue;
             if (UnicodeProperties.isOpeningBracket(cp)) {
-                if (depth == brackets.length) return;
+                if (depth == brackets.length)
+                    return;
                 brackets[depth++] = k;
             } else {
                 for (int j = depth - 1; j >= 0; j--) {
@@ -376,7 +420,8 @@ public final class BidiResolver {
                 }
             }
         }
-        if (!paired) return;
+        if (!paired)
+            return;
         BidiClass previous = sos;
         for (int k = 0; k < count; k++) {
             int i = sequence[k];
@@ -392,7 +437,8 @@ public final class BidiResolver {
                         direction = embedding;
                         break;
                     }
-                    if (inner != ON) direction = previous;
+                    if (inner != ON)
+                        direction = previous;
                 }
                 if (direction != ON) {
                     setBracket(k, count, direction);
@@ -421,10 +467,12 @@ public final class BidiResolver {
                 continue;
             }
             int start = k++;
-            while (k < count && context(types[sequence[k]]) == ON) k++;
+            while (k < count && context(types[sequence[k]]) == ON)
+                k++;
             BidiClass next = k < count ? context(types[sequence[k]]) : eos;
             BidiClass direction = next == previous ? previous : embedding;
-            for (int j = start; j < k; j++) types[sequence[j]] = direction;
+            for (int j = start; j < k; j++)
+                types[sequence[j]] = direction;
         }
     }
 
@@ -439,7 +487,8 @@ public final class BidiResolver {
                 trailing = true;
                 levels[p] = base;
             } else if (type == WS || initiator(type) || type == PDI) {
-                if (trailing) levels[p] = base;
+                if (trailing)
+                    levels[p] = base;
                 reset[p] |= 1;
             } else {
                 trailing = false;

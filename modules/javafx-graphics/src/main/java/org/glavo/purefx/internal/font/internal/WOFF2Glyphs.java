@@ -39,7 +39,8 @@ final class WOFF2Glyphs {
     /// Ensures the destination buffer can accept at least extra bytes while preserving position.
     private static ByteBuffer ensure(ByteBuffer buffer, int extra) {
         int needed = buffer.position() + extra;
-        if (needed <= buffer.capacity()) return buffer;
+        if (needed <= buffer.capacity())
+            return buffer;
         int capacity = Math.max(needed, buffer.capacity() * 2);
         var grown = ByteBuffer.allocate(capacity);
         buffer.flip();
@@ -71,7 +72,7 @@ final class WOFF2Glyphs {
             simple.clear();
             if (n == -1) {
                 require(bbox);
-                simple.putShort((short)-1).put(take(boxes, 8));
+                simple.putShort((short) -1).put(take(boxes, 8));
                 int from = components.position();
                 boolean hinted = GlyphData.components(components, child -> index(child, count), false);
                 var chunk = components.slice(from, components.position() - from);
@@ -79,16 +80,21 @@ final class WOFF2Glyphs {
                 out.write(simple.array(), 0, 10);
                 out.write(chunk.array(), chunk.arrayOffset(), chunk.remaining());
                 simple.clear();
-                if (hinted) hints();
-            } else if (n > 0) simple(n, bbox, options != 0 && bit(overlap, id));
-            else require(n == 0 && !bbox);
+                if (hinted)
+                    hints();
+            } else if (n > 0)
+                simple(n, bbox, options != 0 && bit(overlap, id));
+            else
+                require(n == 0 && !bbox);
             require(simple.position() <= budget - out.size());
             out.write(simple.array(), 0, simple.position());
             if (format == 0) {
-                if ((out.size() & 1) != 0) out.write(0);
+                if ((out.size() & 1) != 0)
+                    out.write(0);
                 require(out.size() <= 131070);
-                offsets.putShort((short)(out.size() / 2));
-            } else offsets.putInt(out.size());
+                offsets.putShort((short) (out.size() / 2));
+            } else
+                offsets.putInt(out.size());
         }
         require(!contours.hasRemaining() && !points.hasRemaining() && !flags.hasRemaining()
                 && !coords.hasRemaining() && !components.hasRemaining() && !boxes.hasRemaining()
@@ -108,7 +114,7 @@ final class WOFF2Glyphs {
     private void hints() {
         int size = uint255(coords);
         simple = ensure(simple, 2 + size);
-        simple.putShort((short)size).put(take(instructions, size));
+        simple.putShort((short) size).put(take(instructions, size));
     }
 
     private static int signed(int flag, int value) {
@@ -122,12 +128,12 @@ final class WOFF2Glyphs {
         }
         if (Math.abs(delta) <= 255) {
             axis = ensure(axis, 1);
-            axis.put((byte)Math.abs(delta));
+            axis.put((byte) Math.abs(delta));
             outFlag[0] = delta < 0 ? shortFlag : shortFlag * 9;
             return axis;
         }
         axis = ensure(axis, 2);
-        axis.putShort((short)delta);
+        axis.putShort((short) delta);
         outFlag[0] = 0;
         return axis;
     }
@@ -135,15 +141,16 @@ final class WOFF2Glyphs {
     /// Converts WOFF2 triplets to separate TrueType coordinate planes.
     private void simple(int n, boolean bbox, boolean overlap) {
         simple = ensure(simple, 10 + n * 2);
-        simple.putShort((short)n).position(10);
+        simple.putShort((short) n).position(10);
         int count = 0;
         for (int i = 0; i < n; i++) {
             int length = uint255(points);
             count += length;
             require(length > 0 && count <= 65536);
-            simple.putShort((short)(count - 1));
+            simple.putShort((short) (count - 1));
         }
-        if (codes.length < count) codes = new byte[Math.max(count, codes.length * 2)];
+        if (codes.length < count)
+            codes = new byte[Math.max(count, codes.length * 2)];
         int x = 0, y = 0, left = 32767, right = -32768, top = -32768, bottom = 32767;
         int[] xFlag = new int[1], yFlag = new int[1];
         xs.clear();
@@ -172,34 +179,37 @@ final class WOFF2Glyphs {
                 dx = signed(flag, ushort(coords));
                 dy = signed(flag >> 1, ushort(coords));
             }
-            require((short)dx == dx && (short)dy == dy);
+            require((short) dx == dx && (short) dy == dy);
             x += dx;
             y += dy;
-            require((short)x == x && (short)y == y);
+            require((short) x == x && (short) y == y);
             left = Math.min(left, x);
             right = Math.max(right, x);
             bottom = Math.min(bottom, y);
             top = Math.max(top, y);
             xs = encode(xs, dx, 2, xFlag);
             ys = encode(ys, dy, 4, yFlag);
-            codes[i] = (byte)((raw < 128 ? 1 : 0) | xFlag[0] | yFlag[0]
+            codes[i] = (byte) ((raw < 128 ? 1 : 0) | xFlag[0] | yFlag[0]
                     | (i == 0 && overlap ? 64 : 0));
         }
         int end = simple.position();
         simple.position(2);
-        if (bbox) simple.put(take(boxes, 8));
-        else simple.putShort((short)left).putShort((short)bottom).putShort((short)right).putShort((short)top);
+        if (bbox)
+            simple.put(take(boxes, 8));
+        else
+            simple.putShort((short) left).putShort((short) bottom).putShort((short) right).putShort((short) top);
         simple.position(end);
         hints();
         for (int i = 0; i < count;) {
             int j = i + 1;
-            while (j < count && j - i < 256 && codes[j] == codes[i]) j++;
+            while (j < count && j - i < 256 && codes[j] == codes[i])
+                j++;
             if (j == i + 1) {
                 simple = ensure(simple, 1);
                 simple.put(codes[i]);
             } else {
                 simple = ensure(simple, 2);
-                simple.put((byte)(codes[i] | 8)).put((byte)(j - i - 1));
+                simple.put((byte) (codes[i] | 8)).put((byte) (j - i - 1));
             }
             i = j;
         }

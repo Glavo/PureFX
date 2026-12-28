@@ -33,16 +33,22 @@ import org.jetbrains.annotations.Unmodifiable;
 public final class GlyphRun {
     /// Referenced font face.
     private final FontResourceID fontID;
+
     /// Font size in local units.
     private final float fontSize;
+
     /// Shared orientation.
     private final GlyphOrientation orientation;
+
     /// Font-local glyph indices.
     private final int @Unmodifiable [] glyphIDs;
+
     /// Horizontal positions.
     private final float @Unmodifiable [] xOffsets;
+
     /// Vertical positions.
     private final float @Unmodifiable [] yOffsets;
+
     /// Conservative local bounds.
     private final Rect bounds;
 
@@ -51,28 +57,38 @@ public final class GlyphRun {
     private final boolean verticalLayout;
 
     /// True for glyphs in a vertical column, including unrotated ideographs.
-    public boolean verticalLayout() { return verticalLayout; }
+    public boolean verticalLayout() {
+        return verticalLayout;
+    }
+
     /// Horizontal displacement per unit of ascent.
     private final float syntheticObliqueSkew;
 
     /// Whether the rasterizer must embolden outlines.
-    public boolean syntheticBold() { return syntheticBold; }
+    public boolean syntheticBold() {
+        return syntheticBold;
+    }
 
     /// Horizontal displacement per unit of ascent.
-    public float syntheticObliqueSkew() { return syntheticObliqueSkew; }
+    public float syntheticObliqueSkew() {
+        return syntheticObliqueSkew;
+    }
 
     /// Normalized design position.
     private final VariationCoordinates variations;
 
     /// Coordinates shared by every glyph in this run.
-    public VariationCoordinates variations() { return variations; }
+    public VariationCoordinates variations() {
+        return variations;
+    }
 
     /// Snapshots caller-owned arrays and validates all positions.
     private GlyphRun(FontResourceID fontID, float fontSize, GlyphOrientation orientation,
-                     int[] glyphIDs, float[] xOffsets, float[] yOffsets, Rect bounds, VariationCoordinates variations,
-                     boolean syntheticBold, float syntheticObliqueSkew, boolean verticalLayout) {
+            int[] glyphIDs, float[] xOffsets, float[] yOffsets, Rect bounds, VariationCoordinates variations,
+            boolean syntheticBold, float syntheticObliqueSkew, boolean verticalLayout) {
         this.verticalLayout = verticalLayout;
-        if (!Float.isFinite(syntheticObliqueSkew)) throw new IllegalArgumentException("Invalid synthetic skew");
+        if (!Float.isFinite(syntheticObliqueSkew))
+            throw new IllegalArgumentException("Invalid synthetic skew");
         this.syntheticBold = syntheticBold;
         this.syntheticObliqueSkew = syntheticObliqueSkew;
         this.variations = Objects.requireNonNull(variations);
@@ -98,37 +114,37 @@ public final class GlyphRun {
 
     /// Copies equally sized arrays, including empty runs.
     public static GlyphRun of(FontResourceID fontID, float fontSize, GlyphOrientation orientation,
-                              int[] glyphIDs, float[] xOffsets, float[] yOffsets, Rect bounds) {
+            int[] glyphIDs, float[] xOffsets, float[] yOffsets, Rect bounds) {
         return of(fontID, fontSize, orientation, glyphIDs, xOffsets, yOffsets, bounds, VariationCoordinates.DEFAULT);
     }
 
     /// Copies positioned glyphs from one design instance.
     public static GlyphRun of(FontResourceID fontID, float fontSize, GlyphOrientation orientation,
-                              int[] glyphIDs, float[] xOffsets, float[] yOffsets, Rect bounds,
-                              VariationCoordinates variations) {
+            int[] glyphIDs, float[] xOffsets, float[] yOffsets, Rect bounds,
+            VariationCoordinates variations) {
         return of(fontID, fontSize, orientation, glyphIDs, xOffsets, yOffsets, bounds, variations, false, 0);
     }
 
     /// Copies positioned glyphs with the requested synthetic styling.
     public static GlyphRun of(FontResourceID fontID, float fontSize, GlyphOrientation orientation,
-                              int[] glyphIDs, float[] xOffsets, float[] yOffsets, Rect bounds,
-                              VariationCoordinates variations, boolean syntheticBold, float syntheticObliqueSkew) {
+            int[] glyphIDs, float[] xOffsets, float[] yOffsets, Rect bounds,
+            VariationCoordinates variations, boolean syntheticBold, float syntheticObliqueSkew) {
         return of(fontID, fontSize, orientation, glyphIDs, xOffsets, yOffsets, bounds, variations,
                 syntheticBold, syntheticObliqueSkew, false);
     }
 
     /// Records writing direction independently of the rotation of individual glyphs.
     public static GlyphRun of(FontResourceID fontID, float fontSize, GlyphOrientation orientation,
-                              int[] glyphIDs, float[] xOffsets, float[] yOffsets, Rect bounds,
-                              VariationCoordinates variations, boolean syntheticBold, float syntheticObliqueSkew,
-                              boolean verticalLayout) {
+            int[] glyphIDs, float[] xOffsets, float[] yOffsets, Rect bounds,
+            VariationCoordinates variations, boolean syntheticBold, float syntheticObliqueSkew,
+            boolean verticalLayout) {
         return new GlyphRun(fontID, fontSize, orientation, glyphIDs, xOffsets, yOffsets, bounds, variations,
                 syntheticBold, syntheticObliqueSkew, verticalLayout);
     }
 
     /// Creates a horizontal run.
     public static GlyphRun of(FontResourceID fontID, float fontSize, int[] glyphIDs,
-                              float[] xOffsets, float[] yOffsets, Rect bounds) {
+            float[] xOffsets, float[] yOffsets, Rect bounds) {
         return of(fontID, fontSize, GlyphOrientation.HORIZONTAL_0, glyphIDs, xOffsets, yOffsets, bounds);
     }
 
@@ -181,8 +197,10 @@ public final class GlyphRun {
     @Override
     public boolean equals(@Nullable Object other) {
         return this == other || other instanceof GlyphRun run && fontID.equals(run.fontID)
-                && verticalLayout == run.verticalLayout && syntheticBold == run.syntheticBold && Float.compare(syntheticObliqueSkew, run.syntheticObliqueSkew) == 0
-                && variations.equals(run.variations) && fontSize == run.fontSize && orientation == run.orientation && bounds.equals(run.bounds)
+                && verticalLayout == run.verticalLayout && syntheticBold == run.syntheticBold
+                && Float.compare(syntheticObliqueSkew, run.syntheticObliqueSkew) == 0
+                && variations.equals(run.variations) && fontSize == run.fontSize && orientation == run.orientation
+                && bounds.equals(run.bounds)
                 && Arrays.equals(glyphIDs, run.glyphIDs) && Arrays.equals(xOffsets, run.xOffsets)
                 && Arrays.equals(yOffsets, run.yOffsets);
     }

@@ -32,14 +32,17 @@ import static java.lang.foreign.ValueLayout.*;
 public final class Win32ABI {
     /// Distinct name preserves pointer-sized integers when generating both sets of descriptors.
     static final ValueLayout PTR_INT = (ADDRESS.byteSize() == 8 ? JAVA_LONG : JAVA_INT).withName("INT_PTR");
+
     /// Two signed coordinates passed by value.
     public static final StructLayout POINT_LAYOUT = structLayout(JAVA_INT.withName("x"), JAVA_INT.withName("y"));
+
     /// LOGFONTW has the same layout on all Windows architectures.
     private static final StructLayout LOG_FONT = structLayout(
             JAVA_INT.withName("lfHeight"), JAVA_INT.withName("lfWidth"), JAVA_INT.withName("lfEscapement"),
             JAVA_INT.withName("lfOrientation"), JAVA_INT.withName("lfWeight"),
             JAVA_BYTE.withName("lfItalic"), JAVA_BYTE.withName("lfUnderline"), JAVA_BYTE.withName("lfStrikeOut"),
-            JAVA_BYTE.withName("lfCharSet"), JAVA_BYTE.withName("lfOutPrecision"), JAVA_BYTE.withName("lfClipPrecision"),
+            JAVA_BYTE.withName("lfCharSet"), JAVA_BYTE.withName("lfOutPrecision"),
+            JAVA_BYTE.withName("lfClipPrecision"),
             JAVA_BYTE.withName("lfQuality"), JAVA_BYTE.withName("lfPitchAndFamily"),
             sequenceLayout(32, JAVA_CHAR).withName("lfFaceName"));
     /// NONCLIENTMETRICSW includes the padded border width starting with Windows Vista.
@@ -47,36 +50,48 @@ public final class Win32ABI {
             JAVA_INT.withName("cbSize"), JAVA_INT.withName("iBorderWidth"),
             JAVA_INT.withName("iScrollWidth"), JAVA_INT.withName("iScrollHeight"),
             JAVA_INT.withName("iCaptionWidth"), JAVA_INT.withName("iCaptionHeight"), LOG_FONT.withName("lfCaptionFont"),
-            JAVA_INT.withName("iSmCaptionWidth"), JAVA_INT.withName("iSmCaptionHeight"), LOG_FONT.withName("lfSmCaptionFont"),
+            JAVA_INT.withName("iSmCaptionWidth"), JAVA_INT.withName("iSmCaptionHeight"),
+            LOG_FONT.withName("lfSmCaptionFont"),
             JAVA_INT.withName("iMenuWidth"), JAVA_INT.withName("iMenuHeight"), LOG_FONT.withName("lfMenuFont"),
-            LOG_FONT.withName("lfStatusFont"), LOG_FONT.withName("lfMessageFont"), JAVA_INT.withName("iPaddedBorderWidth"));
+            LOG_FONT.withName("lfStatusFont"), LOG_FONT.withName("lfMessageFont"),
+            JAVA_INT.withName("iPaddedBorderWidth"));
     /// Layouts used by the current process.
     public static final Win32ABI CURRENT = of((int) ADDRESS.byteSize());
 
     /// Pointer size and alignment in bytes.
     public final int ptrSize;
+
     /// Window class registration.
     public final StructLayout wndClass;
+
     /// Queued message.
     public final StructLayout msg;
+
     /// BeginPaint output.
     public final StructLayout paint;
+
     /// Mouse tracking request.
     public final StructLayout track;
+
     /// Icon creation parameters.
     public final StructLayout icon;
+
     /// Common Item Dialog filter pair.
     public final StructLayout filter;
+
     /// Explorer file dialog parameters.
     public final StructLayout openFile;
+
     /// Shell folder dialog parameters.
     public final StructLayout browse;
+
     /// High contrast preferences.
     public final StructLayout contrast;
 
     /// Selects the Windows x86 or 64-bit data model.
     public static Win32ABI of(int ptrSize) {
-        if (ptrSize != 4 && ptrSize != 8) throw new IllegalArgumentException("Invalid pointer width");
+        if (ptrSize != 4 && ptrSize != 8)
+            throw new IllegalArgumentException("Invalid pointer width");
         return new Win32ABI(ptrSize);
     }
 
@@ -93,7 +108,8 @@ public final class Win32ABI {
         msg = layout(p.withName("hwnd"), d.withName("message"), p.withName("wParam"), p.withName("lParam"),
                 d.withName("time"), POINT_LAYOUT.withName("pt"));
         paint = layout(p.withName("hdc"), d.withName("fErase"), sequenceLayout(4, d).withName("rcPaint"),
-                d.withName("fRestore"), d.withName("fIncUpdate"), sequenceLayout(32, JAVA_BYTE).withName("rgbReserved"));
+                d.withName("fRestore"), d.withName("fIncUpdate"),
+                sequenceLayout(32, JAVA_BYTE).withName("rgbReserved"));
         track = layout(d.withName("cbSize"), d.withName("dwFlags"), p.withName("hwndTrack"), d.withName("dwHoverTime"));
         icon = layout(d.withName("fIcon"), d.withName("xHotspot"), d.withName("yHotspot"),
                 p.withName("hbmMask"), p.withName("hbmColor"));
@@ -103,10 +119,12 @@ public final class Win32ABI {
                 d.withName("nFilterIndex"), p.withName("lpstrFile"), d.withName("nMaxFile"),
                 p.withName("lpstrFileTitle"), d.withName("nMaxFileTitle"), p.withName("lpstrInitialDir"),
                 p.withName("lpstrTitle"), d.withName("Flags"), w.withName("nFileOffset"), w.withName("nFileExtension"),
-                p.withName("lpstrDefExt"), p.withName("lCustData"), p.withName("lpfnHook"), p.withName("lpTemplateName"),
+                p.withName("lpstrDefExt"), p.withName("lCustData"), p.withName("lpfnHook"),
+                p.withName("lpTemplateName"),
                 p.withName("pvReserved"), d.withName("dwReserved"), d.withName("FlagsEx"));
         browse = layout(p.withName("hwndOwner"), p.withName("pidlRoot"), p.withName("pszDisplayName"),
-                p.withName("lpszTitle"), d.withName("ulFlags"), p.withName("lpfn"), p.withName("lParam"), d.withName("iImage"));
+                p.withName("lpszTitle"), d.withName("ulFlags"), p.withName("lpfn"), p.withName("lParam"),
+                d.withName("iImage"));
         contrast = layout(d.withName("cbSize"), d.withName("dwFlags"), p.withName("lpszDefaultScheme"));
     }
 
@@ -117,12 +135,14 @@ public final class Win32ABI {
         for (var field : fields) {
             alignment = Math.max(alignment, field.byteAlignment());
             long gap = -size & (field.byteAlignment() - 1);
-            if (gap != 0) members.add(paddingLayout(gap));
+            if (gap != 0)
+                members.add(paddingLayout(gap));
             members.add(field);
             size += gap + field.byteSize();
         }
         long tail = -size & (alignment - 1);
-        if (tail != 0) members.add(paddingLayout(tail));
+        if (tail != 0)
+            members.add(paddingLayout(tail));
         return structLayout(members.toArray(MemoryLayout[]::new));
     }
 

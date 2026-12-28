@@ -28,12 +28,12 @@ import org.jetbrains.annotations.NotNullByDefault;
 public final class GlyphPositionAdjustment {
     /// Horizontal and vertical placement deltas.
     private int xPlacement, yPlacement;
+
     /// Horizontal and vertical advance deltas.
     private int xAdvance, yAdvance;
 
     /// Starts with no adjustment.
-    public GlyphPositionAdjustment() {
-    }
+    public GlyphPositionAdjustment() {}
 
     /// Resets all four deltas.
     public void clear() {

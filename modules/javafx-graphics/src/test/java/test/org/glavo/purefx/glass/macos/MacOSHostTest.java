@@ -76,7 +76,9 @@ class MacOSHostTest {
             throw new AssertionError("Failure during reporting");
         });
         try (var arena = Arena.ofConfined()) {
-            MacOSObjC.Callback broken = _ -> { throw new AssertionError("Callback failure"); };
+            MacOSObjC.Callback broken = _ -> {
+                throw new AssertionError("Callback failure");
+            };
             var rect = MacOSObjC.callbackHandle("RppNp", broken);
             var result = (MemorySegment) rect.invokeExact(NULL, NULL, arena.allocate(MacOSStructs.RANGE), NULL);
             assertEquals(-1, result.mismatch(arena.allocate(MacOSStructs.RECT)));
@@ -123,7 +125,7 @@ class MacOSHostTest {
         ime.setActive(true, IMEInputMode.PASSWORD);
         ime.setMarkedText("b", 1, 0, -1, 0);
         assertEquals(List.of(IMEEventKind.START_COMPOSITION, IMEEventKind.UPDATE_PREEDIT, IMEEventKind.COMMIT,
-                        IMEEventKind.START_COMPOSITION, IMEEventKind.UPDATE_PREEDIT, IMEEventKind.CANCEL),
+                IMEEventKind.START_COMPOSITION, IMEEventKind.UPDATE_PREEDIT, IMEEventKind.CANCEL),
                 events.stream().map(IMEEvent::kind).toList());
         assertEquals(1, discards.size());
     }

@@ -52,7 +52,9 @@ final class MetalEncoder implements PureGPUCommandEncoder {
     private int sx, sy, sw, sh;
     private boolean clipped;
 
-    MetalEncoder(MetalDevice device) { this.device = device; }
+    MetalEncoder(MetalDevice device) {
+        this.device = device;
+    }
 
     private MemorySegment commands() {
         device.resources.checkOpen();
@@ -76,7 +78,7 @@ final class MetalEncoder implements PureGPUCommandEncoder {
     }
 
     private void beginPass(MemorySegment image, MemorySegment multisample, MemorySegment z,
-                           MemorySegment clear, boolean clearDepth) {
+            MemorySegment clear, boolean clearDepth) {
         endPass();
         var desc = ptr(cls("MTLRenderPassDescriptor"), "renderPassDescriptor");
         var color = at(ptr(desc, "colorAttachments"), 0);
@@ -89,14 +91,16 @@ final class MetalEncoder implements PureGPUCommandEncoder {
             property(color, "setStoreAction:", 1);
         }
         property(color, "setLoadAction:", clear.address() == 0 ? 1 : 2);
-        if (clear.address() != 0) command(COLOR, color, "setClearColor:", clear);
+        if (clear.address() != 0)
+            command(COLOR, color, "setClearColor:", clear);
         passDepth = z.address() != 0;
         if (passDepth) {
             var attachment = ptr(desc, "depthAttachment");
             send(attachment, "setTexture:", z);
             property(attachment, "setLoadAction:", clearDepth ? 2 : 1);
             property(attachment, "setStoreAction:", 1);
-            if (clearDepth) msg("vd", attachment, "setClearDepth:", 1.0);
+            if (clearDepth)
+                msg("vd", attachment, "setClearDepth:", 1.0);
         }
         pass = require(ptr(ptr(commands(), "renderCommandEncoderWithDescriptor:", desc), "retain"), "render encoder");
     }
@@ -108,7 +112,8 @@ final class MetalEncoder implements PureGPUCommandEncoder {
         }
     }
 
-    @Override public void beginRenderPass(PureGPUTexture next, boolean depth) {
+    @Override
+    public void beginRenderPass(PureGPUTexture next, boolean depth) {
         var image = (MetalTexture) next;
         image.check(device);
         if (!image.renderTarget || image.format() == PureGPUTexture.Format.DEPTH24_STENCIL8)
@@ -120,13 +125,15 @@ final class MetalEncoder implements PureGPUCommandEncoder {
         disableScissor();
     }
 
-    @Override public void endRenderPass() {
+    @Override
+    public void endRenderPass() {
         device.resources.checkOpen();
         endPass();
         target = null;
     }
 
-    @Override public void viewport(int x, int y, int width, int height) {
+    @Override
+    public void viewport(int x, int y, int width, int height) {
         target.check(device);
         target.checkRect(x, y, width, height);
         this.left = x;
@@ -135,7 +142,8 @@ final class MetalEncoder implements PureGPUCommandEncoder {
         this.height = height;
     }
 
-    @Override public void scissor(int x, int y, int width, int height) {
+    @Override
+    public void scissor(int x, int y, int width, int height) {
         target.check(device);
         int w = target.width(), h = target.height();
         sx = Math.clamp(x, 0, w);
@@ -145,7 +153,8 @@ final class MetalEncoder implements PureGPUCommandEncoder {
         clipped = sx != 0 || sy != 0 || sw != w || sh != h;
     }
 
-    @Override public void disableScissor() {
+    @Override
+    public void disableScissor() {
         device.resources.checkOpen();
         clipped = false;
     }
@@ -157,9 +166,11 @@ final class MetalEncoder implements PureGPUCommandEncoder {
                 : arena.allocateFrom(JAVA_LONG, x, y, w, h));
     }
 
-    @Override public void clear(float red, float green, float blue, float alpha, boolean clearDepth) {
+    @Override
+    public void clear(float red, float green, float blue, float alpha, boolean clearDepth) {
         target.check(device);
-        if (clipped && (sw == 0 || sh == 0)) return;
+        if (clipped && (sw == 0 || sh == 0))
+            return;
         try (var ignored = pool(); var arena = Arena.ofConfined()) {
             var z = clearDepth || depth ? target.depth() : NULL;
             if (!clipped) {
@@ -167,11 +178,13 @@ final class MetalEncoder implements PureGPUCommandEncoder {
                         arena.allocateFrom(JAVA_DOUBLE, red, green, blue, alpha), clearDepth);
                 return;
             }
-            if (fill == null) fill = device.resources.track(new MetalPipeline(device, "$vertex", "$transferClear", Layout.QUAD));
+            if (fill == null)
+                fill = device.resources.track(new MetalPipeline(device, "$vertex", "$transferClear", Layout.QUAD));
             var state = fill.state(target.pixelFormat, target.samples(), z.address() != 0, Blend.SRC);
             beginPass(target.image, target.multisample, z, NULL, false);
             send(pass, "setRenderPipelineState:", state);
-            if (clearDepth) send(pass, "setDepthStencilState:", device.depthWrite);
+            if (clearDepth)
+                send(pass, "setDepthStencilState:", device.depthWrite);
             region(arena, 0, 0, target.width(), target.height(), true);
             var value = arena.allocateFrom(JAVA_FLOAT, red, green, blue, alpha);
             command(BIND_BUFFER, pass, "setVertexBytes:length:atIndex:", value, 16L, 0L);
@@ -181,8 +194,9 @@ final class MetalEncoder implements PureGPUCommandEncoder {
         }
     }
 
-    @Override public void bindPipeline(PureGPUPipelineState pipeline, Blend blend, boolean depthTest,
-                                       Cull cull, boolean wireframe) {
+    @Override
+    public void bindPipeline(PureGPUPipelineState pipeline, Blend blend, boolean depthTest,
+            Cull cull, boolean wireframe) {
         var program = (MetalPipeline) pipeline;
         program.check(device);
         this.pipeline = program;
@@ -192,35 +206,45 @@ final class MetalEncoder implements PureGPUCommandEncoder {
         this.wireframe = wireframe;
     }
 
-    @Override public void bindTexture(int unit, PureGPUTexture texture, boolean linear, boolean repeat) {
+    @Override
+    public void bindTexture(int unit, PureGPUTexture texture, boolean linear, boolean repeat) {
         device.resources.checkOpen();
         images[unit] = (MetalTexture) texture;
         samplers[unit] = (linear ? 1 : 0) | (repeat ? 2 : 0);
     }
 
-    @Override public void bindUniform(int slot, PureGPUBuffer buffer) {
+    @Override
+    public void bindUniform(int slot, PureGPUBuffer buffer) {
         device.resources.checkOpen();
         uniforms[slot] = (MetalBuffer) buffer;
     }
 
-    @Override public void drawIndexed(PureGPUBuffer vertices, PureGPUBuffer indices, int offset,
-                                      int count, boolean index32) {
+    @Override
+    public void drawIndexed(PureGPUBuffer vertices, PureGPUBuffer indices, int offset,
+            int count, boolean index32) {
         target.check(device);
-        if (count == 0 || width == 0 || height == 0 || clipped && (sw == 0 || sh == 0)) return;
+        if (count == 0 || width == 0 || height == 0 || clipped && (sw == 0 || sh == 0))
+            return;
         var vbo = ((MetalBuffer) vertices).handle(device, VERTEX);
         var index = (MetalBuffer) indices;
         var ibo = index.handle(device, INDEX);
         Objects.checkFromIndexSize(offset, Math.multiplyExact(count, index32 ? 4 : 2), index.length);
-        if ((offset & (index32 ? 3 : 1)) != 0) throw new IllegalArgumentException("Misaligned index offset");
+        if ((offset & (index32 ? 3 : 1)) != 0)
+            throw new IllegalArgumentException("Misaligned index offset");
         try (var ignored = pool(); var arena = Arena.ofConfined()) {
             var state = pipeline.state(target.pixelFormat, target.samples(), depth, blend);
             if (pass.address() == 0 || depth != passDepth)
                 beginPass(target.image, target.multisample, depth ? target.depth() : NULL, NULL, false);
             send(pass, "setRenderPipelineState:", state);
             region(arena, left, top, width, height, clipped);
-            if (depth) send(pass, "setDepthStencilState:", device.depthTest);
+            if (depth)
+                send(pass, "setDepthStencilState:", device.depthTest);
             property(pass, "setFrontFacingWinding:", 1);
-            property(pass, "setCullMode:", switch (cull) { case NONE -> 0; case FRONT -> 1; case BACK -> 2; });
+            property(pass, "setCullMode:", switch (cull) {
+                case NONE -> 0;
+                case FRONT -> 1;
+                case BACK -> 2;
+            });
             property(pass, "setTriangleFillMode:", wireframe ? 1 : 0);
             command(BIND_BUFFER, pass, "setVertexBuffer:offset:atIndex:", uniforms[0].vertexUniforms(device), 0L, 0L);
             command(BIND_BUFFER, pass, "setVertexBuffer:offset:atIndex:", vbo, 0L, 1L);
@@ -229,9 +253,11 @@ final class MetalEncoder implements PureGPUCommandEncoder {
                         uniforms[1].handle(device, UNIFORM), 0L, 2L);
             }
             for (int unit = 0; unit < images.length; unit++) {
-                if ((pipeline.textureMask & (1 << unit)) == 0) continue;
+                if ((pipeline.textureMask & (1 << unit)) == 0)
+                    continue;
                 var image = images[unit];
-                if (image != null) image.check(device);
+                if (image != null)
+                    image.check(device);
                 msg("vpl", pass, "setFragmentTexture:atIndex:", image == null ? NULL : image.image, (long) unit);
                 msg("vpl", pass, "setFragmentSamplerState:atIndex:", device.samplers[samplers[unit]], (long) unit);
             }
@@ -240,31 +266,37 @@ final class MetalEncoder implements PureGPUCommandEncoder {
         }
     }
 
-    @Override public void readback(PureGPUTexture source, int x, int y, int width, int height,
-                                   ByteBuffer data, int stride) {
+    @Override
+    public void readback(PureGPUTexture source, int x, int y, int width, int height,
+            ByteBuffer data, int stride) {
         var src = (MetalTexture) source;
         src.check(device);
         src.read(x, y, width, height, data, stride);
     }
 
-    @Override public void blit(PureGPUTexture source, PureGPUTexture destination, int sx0, int sy0, int sx1, int sy1,
-                               int dx0, int dy0, int dx1, int dy1) {
+    @Override
+    public void blit(PureGPUTexture source, PureGPUTexture destination, int sx0, int sy0, int sx1, int sy1,
+            int dx0, int dy0, int dx1, int dy1) {
         var dst = (MetalTexture) destination;
         dst.check(device);
-        if (source == dst || !dst.renderTarget) throw new IllegalArgumentException("Invalid Metal blit target");
-        copy((MetalTexture) source, dst.image, dst.multisample, dst.pixelFormat, dst.samples(), dst.width(), dst.height(),
+        if (source == dst || !dst.renderTarget)
+            throw new IllegalArgumentException("Invalid Metal blit target");
+        copy((MetalTexture) source, dst.image, dst.multisample, dst.pixelFormat, dst.samples(), dst.width(),
+                dst.height(),
                 sx0, sy0, sx1, sy1, dx0, dy0, dx1, dy1);
     }
 
     private void copy(MetalTexture src, MemorySegment image, MemorySegment msaa, long format, int samples,
-                      int w, int h, int sx0, int sy0, int sx1, int sy1, int dx0, int dy0, int dx1, int dy1) {
+            int w, int h, int sx0, int sy0, int sx1, int sy1, int dx0, int dy0, int dx1, int dy1) {
         src.check(device);
         int x = Math.min(dx0, dx1), y = Math.min(dy0, dy1);
         int rw = Math.abs(Math.subtractExact(dx1, dx0)), rh = Math.abs(Math.subtractExact(dy1, dy0));
-        if (rw == 0 || rh == 0) return;
+        if (rw == 0 || rh == 0)
+            return;
         Objects.checkFromIndexSize(x, rw, w);
         Objects.checkFromIndexSize(y, rh, h);
-        if (copy == null) copy = device.resources.track(new MetalPipeline(device, "$vertex", "$transferCopy", Layout.QUAD));
+        if (copy == null)
+            copy = device.resources.track(new MetalPipeline(device, "$vertex", "$transferCopy", Layout.QUAD));
         try (var ignored = pool(); var arena = Arena.ofConfined()) {
             var state = copy.state(format, samples, false, Blend.SRC);
             beginPass(image, msaa, NULL, NULL, false);
@@ -306,10 +338,15 @@ final class MetalEncoder implements PureGPUCommandEncoder {
                     throw new IllegalStateException(text(ptr(ptr(pending, "error"), "localizedDescription")));
                 }
             }
-        } finally { release(pending); }
+        } finally {
+            release(pending);
+        }
     }
 
-    @Override public void sync() {
-        try (var ignored = pool()) { submit(true); }
+    @Override
+    public void sync() {
+        try (var ignored = pool()) {
+            submit(true);
+        }
     }
 }

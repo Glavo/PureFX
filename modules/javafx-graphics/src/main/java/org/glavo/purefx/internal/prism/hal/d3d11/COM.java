@@ -29,23 +29,28 @@ import static java.lang.foreign.ValueLayout.*;
 final class COM implements AutoCloseable {
     /// Borrowed until close.
     private final MemorySegment pointer;
+
     /// Prevents duplicate Release calls.
     private final AtomicBoolean closed = new AtomicBoolean();
 
     COM(MemorySegment pointer) {
-        if (pointer.address() == 0) throw new IllegalStateException("Missing COM object");
+        if (pointer.address() == 0)
+            throw new IllegalStateException("Missing COM object");
         this.pointer = pointer;
     }
 
     /// Checks lifetime before every native operation.
     MemorySegment ptr() {
-        if (closed.get()) throw new IllegalStateException("Closed COM object");
+        if (closed.get())
+            throw new IllegalStateException("Closed COM object");
         return pointer;
     }
 
     /// Releases this reference once.
-    @Override public void close() {
-        if (closed.compareAndSet(false, true)) Call.Release.result(pointer);
+    @Override
+    public void close() {
+        if (closed.compareAndSet(false, true))
+            Call.Release.result(pointer);
     }
 
     static COM create(Call call, MemorySegment a0) {

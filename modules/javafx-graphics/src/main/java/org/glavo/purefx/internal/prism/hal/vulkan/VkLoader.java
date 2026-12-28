@@ -33,33 +33,41 @@ import static org.glavo.purefx.internal.prism.hal.vulkan.VkUtil.*;
 final class VkLoader implements AutoCloseable {
     /// Whether the loader uses Win32 conventions.
     static final boolean WINDOWS = System.getProperty("os.name").startsWith("Windows");
+
     /// Dispatch and adapter records can move to the rendering thread.
     final Arena arena = Arena.ofShared();
+
     /// Resolved signatures scoped to this device.
     private final EnumMap<VkCall, MethodHandle> handles = new EnumMap<>(VkCall.class);
+
     /// Owning Vulkan instance.
     long instance;
+
     /// Selected device, if created.
     long device;
+
     /// Active instance extensions.
     final Set<String> extensions = new LinkedHashSet<>();
 
     /// Starts a 1.1 instance with available platform extensions.
     VkLoader() {
         try {
-            if (ADDRESS.byteSize() != 8) throw new UnsupportedOperationException("64-bit Vulkan required");
+            if (ADDRESS.byteSize() != 8)
+                throw new UnsupportedOperationException("64-bit Vulkan required");
             handles.put(INSTANCE_PROC, adapt(Linker.nativeLinker().downcallHandle(
                     library().find(INSTANCE_PROC.symbol).orElseThrow(), INSTANCE_PROC.signature)));
             var available = extensions(0);
             for (String name : List.of("VK_KHR_surface", "VK_KHR_win32_surface", "VK_KHR_wayland_surface",
                     "VK_KHR_xcb_surface", "VK_EXT_metal_surface", "VK_KHR_portability_enumeration")) {
-                if (available.contains(name)) extensions.add(name);
+                if (available.contains(name))
+                    extensions.add(name);
             }
             var app = struct(arena, 48, 0);
             ptr(app, 16, arena.allocateFrom("PureFX"));
             i(app, 44, 0x401000);
             var info = struct(arena, 64, 1);
-            if (extensions.contains("VK_KHR_portability_enumeration")) i(info, 16, 1);
+            if (extensions.contains("VK_KHR_portability_enumeration"))
+                i(info, 16, 1);
             ptr(info, 24, app);
             if (Boolean.getBoolean("purefx.vulkan.validation")
                     && names(LAYERS, 0).contains("VK_LAYER_KHRONOS_validation")) {
@@ -77,10 +85,12 @@ final class VkLoader implements AutoCloseable {
 
     /// Opens the system loader without extracting bundled libraries.
     private SymbolLookup library() {
-        if (WINDOWS) return windows("vulkan-1.dll");
+        if (WINDOWS)
+            return windows("vulkan-1.dll");
         for (String name : System.getProperty("os.name").startsWith("Mac")
-                ? List.of("libvulkan.1.dylib", "libMoltenVK.dylib") : List.of("libvulkan.so.1", "libvulkan.so",
-                "/usr/local/lib/libvulkan.so.1", "/usr/local/lib/libvulkan.so")) {
+                ? List.of("libvulkan.1.dylib", "libMoltenVK.dylib")
+                : List.of("libvulkan.so.1", "libvulkan.so",
+                        "/usr/local/lib/libvulkan.so.1", "/usr/local/lib/libvulkan.so")) {
             try {
                 return SymbolLookup.libraryLookup(name, arena);
             } catch (IllegalArgumentException missing) {
@@ -104,12 +114,14 @@ final class VkLoader implements AutoCloseable {
     /// Resolves each command through its owning dispatch scope.
     private MethodHandle resolve(VkCall fn) {
         MemorySegment address;
-        if (fn == GET_MODULE_HANDLE) address = windows("kernel32.dll").find(fn.symbol).orElseThrow();
+        if (fn == GET_MODULE_HANDLE)
+            address = windows("kernel32.dll").find(fn.symbol).orElseThrow();
         else {
             boolean global = fn == CREATE_INSTANCE || fn == INSTANCE_EXTENSIONS || fn == LAYERS;
             long pointer = call(fn.instanceLevel() ? INSTANCE_PROC : DEVICE_PROC,
                     global ? 0L : fn.instanceLevel() ? instance : device, arena.allocateFrom(fn.symbol));
-            if (pointer == 0) throw new UnsupportedOperationException(fn.symbol);
+            if (pointer == 0)
+                throw new UnsupportedOperationException(fn.symbol);
             address = MemorySegment.ofAddress(pointer);
         }
         return Linker.nativeLinker().downcallHandle(address, fn.signature);
@@ -123,13 +135,16 @@ final class VkLoader implements AutoCloseable {
             handles.put(fn, handle);
         }
         var types = fn.signature.argumentLayouts();
-        if (types.size() != args.length) throw new IllegalArgumentException(fn.symbol);
+        if (types.size() != args.length)
+            throw new IllegalArgumentException(fn.symbol);
         for (int k = 0; k < args.length; k++) {
-            if (types.get(k) == ADDRESS && args[k] instanceof Number n) args[k] = MemorySegment.ofAddress(n.longValue());
+            if (types.get(k) == ADDRESS && args[k] instanceof Number n)
+                args[k] = MemorySegment.ofAddress(n.longValue());
         }
         try {
             Object result = (Object) handle.invokeExact(args);
-            if (result instanceof MemorySegment pointer) return pointer.address();
+            if (result instanceof MemorySegment pointer)
+                return pointer.address();
             return result == null ? 0 : ((Number) result).longValue();
         } catch (Throwable failure) {
             throw new IllegalStateException(fn.symbol, failure);
@@ -153,18 +168,22 @@ final class VkLoader implements AutoCloseable {
                 case INSTANCE_EXTENSIONS -> call(fn, 0L, count, data);
                 default -> call(fn, adapter, 0L, count, data);
             });
-            if (pass == 0) data = arena.allocate((long) stride * count.get(JAVA_INT, 0), 4);
+            if (pass == 0)
+                data = arena.allocate((long) stride * count.get(JAVA_INT, 0), 4);
         }
-        for (int n = 0; n < count.get(JAVA_INT, 0); n++) result.add(data.getString((long) n * stride));
+        for (int n = 0; n < count.get(JAVA_INT, 0); n++)
+            result.add(data.getString((long) n * stride));
         return result;
     }
 
     /// Writes a count and an aligned pointer array.
     void strings(MemorySegment info, int offset, Collection<String> names) {
-        if (names.isEmpty()) return;
+        if (names.isEmpty())
+            return;
         var array = arena.allocate(ADDRESS, names.size());
         int n = 0;
-        for (String name : names) array.setAtIndex(ADDRESS, n++, arena.allocateFrom(name));
+        for (String name : names)
+            array.setAtIndex(ADDRESS, n++, arena.allocateFrom(name));
         i(info, offset, names.size());
         ptr(info, offset + 8, array);
     }
@@ -172,7 +191,9 @@ final class VkLoader implements AutoCloseable {
     /// Physical device and preferred graphics family, or -1 for an ineligible device.
     record Adapter(long physical, int family, MemorySegment properties) {
         /// Requires Vulkan 1.1 and a graphics-capable queue.
-        boolean eligible() { return family >= 0; }
+        boolean eligible() {
+            return family >= 0;
+        }
 
         /// Stable selection preference for Vulkan physical device types.
         int rank() {
@@ -216,8 +237,10 @@ final class VkLoader implements AutoCloseable {
         call(FAMILIES, adapter, size, families);
         int selected = -1;
         for (int k = 0; k < size.get(JAVA_INT, 0); k++) {
-            if ((families.get(JAVA_INT, k * 24L) & 1) == 0 || families.get(JAVA_INT, k * 24L + 4) == 0) continue;
-            if (selected == -1) selected = k;
+            if ((families.get(JAVA_INT, k * 24L) & 1) == 0 || families.get(JAVA_INT, k * 24L + 4) == 0)
+                continue;
+            if (selected == -1)
+                selected = k;
             if (WINDOWS && extensions.contains("VK_KHR_win32_surface") && call(WIN_PRESENT, adapter, k) != 0) {
                 return k;
             }
@@ -227,18 +250,24 @@ final class VkLoader implements AutoCloseable {
 
     /// Checks setup results before a logical device exists.
     static void success(long code) {
-        if (code == -9) throw new UnsupportedOperationException("VK_ERROR_INCOMPATIBLE_DRIVER");
-        if (code != 0) throw new IllegalStateException("Vulkan result " + code);
+        if (code == -9)
+            throw new UnsupportedOperationException("VK_ERROR_INCOMPATIBLE_DRIVER");
+        if (code != 0)
+            throw new IllegalStateException("Vulkan result " + code);
     }
 
     /// Destroys dispatch roots before unloading libraries.
-    @Override public void close() {
-        if (!arena.scope().isAlive()) return;
+    @Override
+    public void close() {
+        if (!arena.scope().isAlive())
+            return;
         try (arena) {
             try {
-                if (device != 0) call(DESTROY_DEVICE, device, 0L);
+                if (device != 0)
+                    call(DESTROY_DEVICE, device, 0L);
             } finally {
-                if (instance != 0) call(DESTROY_INSTANCE, instance, 0L);
+                if (instance != 0)
+                    call(DESTROY_INSTANCE, instance, 0L);
             }
         }
     }
@@ -256,7 +285,8 @@ final class VkLoader implements AutoCloseable {
     private MethodHandle command(VkCall fn) {
         int index = fn.ordinal();
         var h = commands[index];
-        if (h == null) commands[index] = h = resolve(fn);
+        if (h == null)
+            commands[index] = h = resolve(fn);
         return h;
     }
 
@@ -272,16 +302,19 @@ final class VkLoader implements AutoCloseable {
     /// Typed vkQueueSubmit dispatch.
     int queueSubmit(long a0, int a1, MemorySegment a2, long a3) {
         try {
-            return (int) command(QUEUE_SUBMIT).invokeExact(MemorySegment.ofAddress(a0), a1, a2, MemorySegment.ofAddress(a3));
+            return (int) command(QUEUE_SUBMIT).invokeExact(MemorySegment.ofAddress(a0), a1, a2,
+                    MemorySegment.ofAddress(a3));
         } catch (Throwable failure) {
             throw new IllegalStateException(QUEUE_SUBMIT.symbol, failure);
         }
     }
 
     /// Typed vkCmdPipelineBarrier dispatch.
-    void cmdPipelineBarrier(long a0, int a1, int a2, int a3, int a4, long a5, int a6, long a7, int a8, MemorySegment a9) {
+    void cmdPipelineBarrier(long a0, int a1, int a2, int a3, int a4, long a5, int a6, long a7, int a8,
+            MemorySegment a9) {
         try {
-            command(BARRIER).invokeExact(MemorySegment.ofAddress(a0), a1, a2, a3, a4, MemorySegment.ofAddress(a5), a6, MemorySegment.ofAddress(a7), a8, a9);
+            command(BARRIER).invokeExact(MemorySegment.ofAddress(a0), a1, a2, a3, a4, MemorySegment.ofAddress(a5), a6,
+                    MemorySegment.ofAddress(a7), a8, a9);
         } catch (Throwable failure) {
             throw new IllegalStateException(BARRIER.symbol, failure);
         }
@@ -290,7 +323,8 @@ final class VkLoader implements AutoCloseable {
     /// Typed vkCmdCopyBufferToImage dispatch.
     void cmdCopyBufferToImage(long a0, long a1, long a2, int a3, int a4, MemorySegment a5) {
         try {
-            command(UPLOAD).invokeExact(MemorySegment.ofAddress(a0), MemorySegment.ofAddress(a1), MemorySegment.ofAddress(a2), a3, a4, a5);
+            command(UPLOAD).invokeExact(MemorySegment.ofAddress(a0), MemorySegment.ofAddress(a1),
+                    MemorySegment.ofAddress(a2), a3, a4, a5);
         } catch (Throwable failure) {
             throw new IllegalStateException(UPLOAD.symbol, failure);
         }
@@ -299,7 +333,8 @@ final class VkLoader implements AutoCloseable {
     /// Typed vkCmdCopyImageToBuffer dispatch.
     void cmdCopyImageToBuffer(long a0, long a1, int a2, long a3, int a4, MemorySegment a5) {
         try {
-            command(READ).invokeExact(MemorySegment.ofAddress(a0), MemorySegment.ofAddress(a1), a2, MemorySegment.ofAddress(a3), a4, a5);
+            command(READ).invokeExact(MemorySegment.ofAddress(a0), MemorySegment.ofAddress(a1), a2,
+                    MemorySegment.ofAddress(a3), a4, a5);
         } catch (Throwable failure) {
             throw new IllegalStateException(READ.symbol, failure);
         }
@@ -308,7 +343,8 @@ final class VkLoader implements AutoCloseable {
     /// Typed vkCmdCopyImage dispatch.
     void cmdCopyImage(long a0, long a1, int a2, long a3, int a4, int a5, MemorySegment a6) {
         try {
-            command(COPY).invokeExact(MemorySegment.ofAddress(a0), MemorySegment.ofAddress(a1), a2, MemorySegment.ofAddress(a3), a4, a5, a6);
+            command(COPY).invokeExact(MemorySegment.ofAddress(a0), MemorySegment.ofAddress(a1), a2,
+                    MemorySegment.ofAddress(a3), a4, a5, a6);
         } catch (Throwable failure) {
             throw new IllegalStateException(COPY.symbol, failure);
         }
@@ -317,7 +353,8 @@ final class VkLoader implements AutoCloseable {
     /// Typed vkAcquireNextImageKHR dispatch.
     int acquireNextImageKHR(long a0, long a1, long a2, long a3, long a4, MemorySegment a5) {
         try {
-            return (int) command(ACQUIRE_NEXT_IMAGE).invokeExact(MemorySegment.ofAddress(a0), MemorySegment.ofAddress(a1), a2, MemorySegment.ofAddress(a3), MemorySegment.ofAddress(a4), a5);
+            return (int) command(ACQUIRE_NEXT_IMAGE).invokeExact(MemorySegment.ofAddress(a0),
+                    MemorySegment.ofAddress(a1), a2, MemorySegment.ofAddress(a3), MemorySegment.ofAddress(a4), a5);
         } catch (Throwable failure) {
             throw new IllegalStateException(ACQUIRE_NEXT_IMAGE.symbol, failure);
         }
@@ -335,7 +372,8 @@ final class VkLoader implements AutoCloseable {
     /// Typed vkMapMemory dispatch.
     int mapMemory(long a0, long a1, long a2, long a3, int a4, MemorySegment a5) {
         try {
-            return (int) command(MAP_MEMORY).invokeExact(MemorySegment.ofAddress(a0), MemorySegment.ofAddress(a1), a2, a3, a4, a5);
+            return (int) command(MAP_MEMORY).invokeExact(MemorySegment.ofAddress(a0), MemorySegment.ofAddress(a1), a2,
+                    a3, a4, a5);
         } catch (Throwable failure) {
             throw new IllegalStateException(MAP_MEMORY.symbol, failure);
         }
@@ -362,7 +400,8 @@ final class VkLoader implements AutoCloseable {
     /// Typed vkUpdateDescriptorSets dispatch.
     void updateDescriptorSets(long a0, int a1, MemorySegment a2, int a3, long a4) {
         try {
-            command(UPDATE_DESCRIPTOR_SETS).invokeExact(MemorySegment.ofAddress(a0), a1, a2, a3, MemorySegment.ofAddress(a4));
+            command(UPDATE_DESCRIPTOR_SETS).invokeExact(MemorySegment.ofAddress(a0), a1, a2, a3,
+                    MemorySegment.ofAddress(a4));
         } catch (Throwable failure) {
             throw new IllegalStateException(UPDATE_DESCRIPTOR_SETS.symbol, failure);
         }
@@ -416,7 +455,8 @@ final class VkLoader implements AutoCloseable {
     /// Typed vkCmdBindDescriptorSets dispatch.
     void cmdBindDescriptorSets(long a0, int a1, long a2, int a3, int a4, MemorySegment a5, int a6, MemorySegment a7) {
         try {
-            command(CMD_BIND_DESCRIPTOR_SETS).invokeExact(MemorySegment.ofAddress(a0), a1, MemorySegment.ofAddress(a2), a3, a4, a5, a6, a7);
+            command(CMD_BIND_DESCRIPTOR_SETS).invokeExact(MemorySegment.ofAddress(a0), a1, MemorySegment.ofAddress(a2),
+                    a3, a4, a5, a6, a7);
         } catch (Throwable failure) {
             throw new IllegalStateException(CMD_BIND_DESCRIPTOR_SETS.symbol, failure);
         }

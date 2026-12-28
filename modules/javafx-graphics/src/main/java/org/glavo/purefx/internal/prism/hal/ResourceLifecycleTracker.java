@@ -29,8 +29,10 @@ public final class ResourceLifecycleTracker implements AutoCloseable {
     private boolean closed;
 
     public void checkOpen() {
-        if (Thread.currentThread() != owner) throw new IllegalStateException("Wrong GPU thread");
-        if (closed) throw new IllegalStateException("Closed GPU device");
+        if (Thread.currentThread() != owner)
+            throw new IllegalStateException("Wrong GPU thread");
+        if (closed)
+            throw new IllegalStateException("Closed GPU device");
     }
 
     public <T extends AutoCloseable> T track(T resource) {
@@ -44,19 +46,24 @@ public final class ResourceLifecycleTracker implements AutoCloseable {
         resources.remove(resource);
     }
 
-    @Override public void close() {
-        if (closed) return;
+    @Override
+    public void close() {
+        if (closed)
+            return;
         checkOpen();
         RuntimeException failure = null;
         while (!resources.isEmpty()) {
             try {
                 resources.removeLast().close();
             } catch (Exception e) {
-                if (failure == null) failure = new IllegalStateException("GPU resource release failed", e);
-                else failure.addSuppressed(e);
+                if (failure == null)
+                    failure = new IllegalStateException("GPU resource release failed", e);
+                else
+                    failure.addSuppressed(e);
             }
         }
         closed = true;
-        if (failure != null) throw failure;
+        if (failure != null)
+            throw failure;
     }
 }

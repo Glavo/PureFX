@@ -43,7 +43,8 @@ final class XCBRobotInput implements DesktopRobotInput {
         test = XDGCall.loadAny(api.arena, List.of("libxcb-xtest.so.0", "libxcb-xtest.so"),
                 Map.of("xcb_test_fake_input_checked", "ipbbiissb"));
         var key = test.find("xcb_test_id");
-        if (key == null) throw new UnsupportedOperationException("Missing XTEST extension");
+        if (key == null)
+            throw new UnsupportedOperationException("Missing XTEST extension");
         var info = api.x.p("xcb_get_extension_data", api.connection, key);
         if (info.equals(MemorySegment.NULL) || XCBAPI.u8(info.reinterpret(32), 8) == 0)
             throw new UnsupportedOperationException("XTEST unavailable on display");
@@ -60,7 +61,8 @@ final class XCBRobotInput implements DesktopRobotInput {
         }
     }
 
-    @Override public void key(KeyCode key, boolean down) {
+    @Override
+    public void key(KeyCode key, boolean down) {
         int symbol = switch (key) {
             case ALT -> 0xffe9;
             case CONTROL -> 0xffe3;
@@ -92,7 +94,8 @@ final class XCBRobotInput implements DesktopRobotInput {
         throw new IllegalArgumentException("Unmapped key " + key);
     }
 
-    @Override public void button(MouseButton button, boolean down) {
+    @Override
+    public void button(MouseButton button, boolean down) {
         send(down ? 4 : 5, switch (button) {
             case PRIMARY -> 1;
             case MIDDLE -> 2;
@@ -103,11 +106,13 @@ final class XCBRobotInput implements DesktopRobotInput {
         }, 0, 0);
     }
 
-    @Override public void move(double x, double y) {
+    @Override
+    public void move(double x, double y) {
         send(6, 0, (int) Math.round(x * host.scale), (int) Math.round(y * host.scale));
     }
 
-    @Override public void wheel(int steps) {
+    @Override
+    public void wheel(int steps) {
         int button = steps < 0 ? 4 : 5;
         for (long n = Math.abs((long) steps); n > 0; n--) {
             send(4, button, 0, 0);
@@ -124,6 +129,13 @@ final class XCBRobotInput implements DesktopRobotInput {
         }
     }
 
-    @Override public double x() { return coordinate(16); }
-    @Override public double y() { return coordinate(18); }
+    @Override
+    public double x() {
+        return coordinate(16);
+    }
+
+    @Override
+    public double y() {
+        return coordinate(18);
+    }
 }

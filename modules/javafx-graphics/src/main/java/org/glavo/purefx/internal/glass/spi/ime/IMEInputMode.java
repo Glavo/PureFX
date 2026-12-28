@@ -28,14 +28,19 @@ import org.jetbrains.annotations.NotNullByDefault;
 public enum IMEInputMode {
     /// Ordinary editable text.
     TEXT,
+
     /// Secure entry without composition or personalized learning.
     PASSWORD,
+
     /// Numbers and decimal separators.
     NUMERIC,
+
     /// Search terms.
     SEARCH,
+
     /// Web addresses.
     URL,
+
     /// Email addresses.
     EMAIL
 }

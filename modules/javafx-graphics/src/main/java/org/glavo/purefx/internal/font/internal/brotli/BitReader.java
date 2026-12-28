@@ -44,9 +44,11 @@ final class BitReader {
 
     int peek() {
         int left = input.limit() - offset;
-        if (left >= 4) return input.getInt(offset) >>> bit;
+        if (left >= 4)
+            return input.getInt(offset) >>> bit;
         int value = 0;
-        for (int i = left - 1; i >= 0; i--) value = (value << 8) | (input.get(offset + i) & 255);
+        for (int i = left - 1; i >= 0; i--)
+            value = (value << 8) | (input.get(offset + i) & 255);
         return value >>> bit;
     }
 
@@ -59,18 +61,21 @@ final class BitReader {
     }
 
     static int readBits(BitReader br, int n) {
-        if (n == 0) return 0;
+        if (n == 0)
+            return 0;
         int value = br.peek() & ((1 << n) - 1);
         br.advance(n);
         return value;
     }
 
     void align() {
-        if (bit != 0 && readBits(this, 8 - bit) != 0) throw new BrotliRuntimeException("Invalid padding");
+        if (bit != 0 && readBits(this, 8 - bit) != 0)
+            throw new BrotliRuntimeException("Invalid padding");
     }
 
     void skip(int count) {
-        if (count > input.limit() - offset) throw new BrotliRuntimeException("Truncated block");
+        if (count > input.limit() - offset)
+            throw new BrotliRuntimeException("Truncated block");
         offset += count;
     }
 
@@ -79,5 +84,7 @@ final class BitReader {
         input.get(offset - count, output, pos, count);
     }
 
-    boolean finished() { return offset == input.limit(); }
+    boolean finished() {
+        return offset == input.limit();
+    }
 }

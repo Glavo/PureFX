@@ -42,19 +42,62 @@ public final class PureSWResourceFactory extends BaseResourceFactory {
         this.screen = screen;
     }
 
-    public Screen getScreen() { return screen; }
-    @Override public TextureResourcePool<?> getTextureResourcePool() { return pool; }
-    @Override public ShapeRep createArcRep() { return SHAPE; }
-    @Override public ShapeRep createEllipseRep() { return SHAPE; }
-    @Override public ShapeRep createRoundRectRep() { return RECT; }
-    @Override public ShapeRep createPathRep() { return SHAPE; }
-    @Override public int getRTTWidth(int width, WrapMode wrap) { return width; }
-    @Override public int getRTTHeight(int height, WrapMode wrap) { return height; }
-    @Override public boolean isCompatibleTexture(Texture texture) { return texture instanceof PureSWTexture t && t.factory == this; }
-    @Override public int getMaximumTextureSize() { return LIMIT; }
-    @Override protected boolean canClampToZero() { return true; }
+    public Screen getScreen() {
+        return screen;
+    }
 
-    @Override public boolean isFormatSupported(PixelFormat format) {
+    @Override
+    public TextureResourcePool<?> getTextureResourcePool() {
+        return pool;
+    }
+
+    @Override
+    public ShapeRep createArcRep() {
+        return SHAPE;
+    }
+
+    @Override
+    public ShapeRep createEllipseRep() {
+        return SHAPE;
+    }
+
+    @Override
+    public ShapeRep createRoundRectRep() {
+        return RECT;
+    }
+
+    @Override
+    public ShapeRep createPathRep() {
+        return SHAPE;
+    }
+
+    @Override
+    public int getRTTWidth(int width, WrapMode wrap) {
+        return width;
+    }
+
+    @Override
+    public int getRTTHeight(int height, WrapMode wrap) {
+        return height;
+    }
+
+    @Override
+    public boolean isCompatibleTexture(Texture texture) {
+        return texture instanceof PureSWTexture t && t.factory == this;
+    }
+
+    @Override
+    public int getMaximumTextureSize() {
+        return LIMIT;
+    }
+
+    @Override
+    protected boolean canClampToZero() {
+        return true;
+    }
+
+    @Override
+    public boolean isFormatSupported(PixelFormat format) {
         return switch (format) {
             case INT_ARGB_PRE, BYTE_BGRA_PRE, BYTE_RGB, BYTE_GRAY, BYTE_ALPHA -> true;
             default -> false;
@@ -62,44 +105,69 @@ public final class PureSWResourceFactory extends BaseResourceFactory {
     }
 
     private boolean reserve(int w, int h, PixelFormat format) {
-        if (isDisposed() || w <= 0 || h <= 0 || w > LIMIT || h > LIMIT) return false;
+        if (isDisposed() || w <= 0 || h <= 0 || w > LIMIT || h > LIMIT)
+            return false;
         return pool.prepareForAllocation(pool.estimateTextureSize(w, h, format));
     }
 
-    @Override public Presentable createPresentable(PresentableState state) {
+    @Override
+    public Presentable createPresentable(PresentableState state) {
         return reserve(state.getRenderWidth(), state.getRenderHeight(), PixelFormat.INT_ARGB_PRE)
-                ? new PureSWPresentable(state, this) : null;
+                ? new PureSWPresentable(state, this)
+                : null;
     }
 
-    @Override public PureSWRTTexture createRTTexture(int w, int h, WrapMode wrap, boolean msaa) {
+    @Override
+    public PureSWRTTexture createRTTexture(int w, int h, WrapMode wrap, boolean msaa) {
         return createRTTexture(w, h, wrap);
     }
 
-    @Override public PureSWRTTexture createRTTexture(int w, int h, WrapMode wrap) {
+    @Override
+    public PureSWRTTexture createRTTexture(int w, int h, WrapMode wrap) {
         return reserve(w, h, PixelFormat.INT_ARGB_PRE) ? new PureSWRTTexture(this, wrap, w, h) : null;
     }
 
-    @Override public Texture createTexture(PixelFormat format, Usage usage, WrapMode wrap, int w, int h) {
-        if (!isFormatSupported(format) || !reserve(w, h, format)) return null;
+    @Override
+    public Texture createTexture(PixelFormat format, Usage usage, WrapMode wrap, int w, int h) {
+        if (!isFormatSupported(format) || !reserve(w, h, format))
+            return null;
         return format == PixelFormat.BYTE_ALPHA ? new PureSWMaskTexture(this, wrap, w, h)
                 : new PureSWARGBPreTexture(this, format, wrap, w, h);
     }
 
-    @Override public Texture createTexture(PixelFormat format, Usage usage, WrapMode wrap, int w, int h, boolean mipmap) {
+    @Override
+    public Texture createTexture(PixelFormat format, Usage usage, WrapMode wrap, int w, int h, boolean mipmap) {
         return createTexture(format, usage, wrap, w, h);
     }
 
-    @Override public Texture createTexture(MediaFrame frame) {
-        return createTexture(PixelFormat.INT_ARGB_PRE, Usage.DYNAMIC, WrapMode.CLAMP_TO_EDGE, frame.getWidth(), frame.getHeight());
+    @Override
+    public Texture createTexture(MediaFrame frame) {
+        return createTexture(PixelFormat.INT_ARGB_PRE, Usage.DYNAMIC, WrapMode.CLAMP_TO_EDGE, frame.getWidth(),
+                frame.getHeight());
     }
 
-    @Override public PhongMaterial createPhongMaterial() { return new PureSWPhongMaterial(this); }
-    @Override public MeshView createMeshView(Mesh mesh) { return new PureSWMeshView((PureSWMesh) mesh); }
-    @Override public Mesh createMesh() { return new PureSWMesh(this); }
+    @Override
+    public PhongMaterial createPhongMaterial() {
+        return new PureSWPhongMaterial(this);
+    }
 
-    @Override public void trimScratchMemory() { context.trimScratchMemory(); }
+    @Override
+    public MeshView createMeshView(Mesh mesh) {
+        return new PureSWMeshView((PureSWMesh) mesh);
+    }
 
-    @Override public void dispose() {
+    @Override
+    public Mesh createMesh() {
+        return new PureSWMesh(this);
+    }
+
+    @Override
+    public void trimScratchMemory() {
+        context.trimScratchMemory();
+    }
+
+    @Override
+    public void dispose() {
         trimScratchMemory();
         super.dispose();
     }

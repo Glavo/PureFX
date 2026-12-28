@@ -88,7 +88,8 @@ final class ForeignMetadata {
             case "fcntl", "ioctl", "open" -> options.addProperty("firstVariadicArg", 2);
             case "CGEventCreateScrollWheelEvent" -> options.addProperty("firstVariadicArg", 4);
         }
-        if (!options.isEmpty()) entry.add("options", options);
+        if (!options.isEmpty())
+            entry.add("options", options);
         down.add(entry);
     }
 
@@ -96,17 +97,21 @@ final class ForeignMetadata {
         for (String name : List.of("glass.win32.internal.Call", "prism.hal.vulkan.VkCall")) {
             var method = internal(name).getDeclaredMethod("metadata");
             method.setAccessible(true);
-            var table = JsonParser.parseString((String) method.invoke(null)).getAsJsonObject().getAsJsonObject("foreign");
+            var table = JsonParser.parseString((String) method.invoke(null)).getAsJsonObject()
+                    .getAsJsonObject("foreign");
             table.getAsJsonArray("downcalls").forEach(e -> down.add(e.getAsJsonObject()));
-            if (table.has("upcalls")) table.getAsJsonArray("upcalls").forEach(e -> up.add(e.getAsJsonObject()));
+            if (table.has("upcalls"))
+                table.getAsJsonArray("upcalls").forEach(e -> up.add(e.getAsJsonObject()));
         }
         var dx = internal("prism.hal.d3d11.Call");
         var descriptor = dx.getDeclaredMethod("signature");
         descriptor.setAccessible(true);
-        for (var call : dx.getEnumConstants()) down.add(signature((FunctionDescriptor) descriptor.invoke(call)));
+        for (var call : dx.getEnumConstants())
+            down.add(signature((FunctionDescriptor) descriptor.invoke(call)));
         var metal = internal("prism.hal.metal.MetalCalls").getDeclaredMethod("downcalls");
         metal.setAccessible(true);
-        for (var call : (List<?>) metal.invoke(null)) down.add(signature((FunctionDescriptor) call));
+        for (var call : (List<?>) metal.invoke(null))
+            down.add(signature((FunctionDescriptor) call));
     }
 
     private void cocoa() throws Exception {
@@ -118,14 +123,16 @@ final class ForeignMetadata {
         }
         for (var value : (List<?>) field(objc, "MESSAGES")) {
             String code = value.toString();
-            down.add(signature((FunctionDescriptor) descriptor.invoke(null, code.charAt(0) + "pp" + code.substring(1))));
+            down.add(
+                    signature((FunctionDescriptor) descriptor.invoke(null, code.charAt(0) + "pp" + code.substring(1))));
         }
         for (var code : (List<?>) field(objc, "CALLBACKS")) {
             up.add(signature((FunctionDescriptor) descriptor.invoke(null, code)));
         }
         String source = Files.readString(sources.resolve("glass/macos/internal/MacOSObjC.java"));
         var links = Pattern.compile("(?:link\\(\"\\w+\", |descriptor\\()\"(\\w+)\"").matcher(source);
-        while (links.find()) down.add(signature((FunctionDescriptor) descriptor.invoke(null, links.group(1))));
+        while (links.find())
+            down.add(signature((FunctionDescriptor) descriptor.invoke(null, links.group(1))));
     }
 
     private void xdg() throws Exception {
@@ -151,7 +158,8 @@ final class ForeignMetadata {
     }
 
     private static List<String> layouts(String args, String width) {
-        if (args.isBlank()) return List.of();
+        if (args.isBlank())
+            return List.of();
         return Arrays.stream(args.split(",")).map(String::strip).map(arg -> switch (arg) {
             case "ADDRESS" -> "void*";
             case "JAVA_INT" -> "int";
@@ -186,7 +194,8 @@ final class ForeignMetadata {
             args.addAll(layouts(methods.group(2), ""));
             var entry = signature("int", args);
             up.add(entry);
-            if (methods.group(1).equals("GET")) down.add(entry);
+            if (methods.group(1).equals("GET"))
+                down.add(entry);
         }
     }
 

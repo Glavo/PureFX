@@ -28,8 +28,10 @@ import org.jetbrains.annotations.NotNullByDefault;
 public enum IMETextOrientation {
     /// Lines progress down the page.
     HORIZONTAL,
+
     /// Columns progress from left to right.
     VERTICAL_LR,
+
     /// Columns progress from right to left.
     VERTICAL_RL
 }

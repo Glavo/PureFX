@@ -48,5 +48,6 @@ public interface SurfaceEventListener {
     default void onKeyEvent(HostKeyEvent event) {}
 
     default void onMoved() {}
+
     default void onWindowStateChanged(boolean minimized, boolean maximized) {}
 }

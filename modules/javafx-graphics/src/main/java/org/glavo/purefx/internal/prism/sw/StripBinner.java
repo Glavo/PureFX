@@ -26,10 +26,13 @@ import java.util.Arrays;
 final class StripBinner {
     /// Row-major microtile, fragment index and two-bit scanline within the band.
     long[] keys = new long[256];
+
     /// Horizontal limits and signed vertical extent of each trapezoid.
     double[] lo = new double[256], hi = new double[256], height = new double[256];
+
     /// Initial winding per scanline.
     double[] backdrop = new double[64];
+
     /// Live fragments and row pitch in tiles.
     int size, pitch;
 
@@ -44,7 +47,8 @@ final class StripBinner {
         size = 0;
         pitch = Math.ceilDiv(edges.right, 4);
         int n = Math.ceilDiv(edges.maxRow, 4) * 4;
-        if (backdrop.length < n) backdrop = new double[n];
+        if (backdrop.length < n)
+            backdrop = new double[n];
         Arrays.fill(backdrop, edges.minRow & ~3, n, 0);
         sweep.emit(edges, rule, this, order);
         order.sort(keys, size);
@@ -67,7 +71,8 @@ final class StripBinner {
             backdrop[row] += dy;
             return;
         }
-        if (l >= edges.right) return;
+        if (l >= edges.right)
+            return;
         if (l == r) {
             add(row, l, r, dy);
             return;

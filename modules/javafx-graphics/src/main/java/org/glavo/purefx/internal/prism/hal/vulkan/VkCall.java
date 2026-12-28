@@ -131,6 +131,7 @@ public enum VkCall {
 
     /// Exported name or dispatch key.
     final String symbol;
+
     /// Native return and parameter layouts.
     final FunctionDescriptor signature;
 
@@ -138,7 +139,8 @@ public enum VkCall {
     VkCall(String symbol, String code) {
         this.symbol = symbol;
         var args = new MemoryLayout[code.length() - 1];
-        for (int n = 0; n < args.length; n++) args[n] = layout(code.charAt(n + 1));
+        for (int n = 0; n < args.length; n++)
+            args[n] = layout(code.charAt(n + 1));
         signature = code.startsWith("v") ? FunctionDescriptor.ofVoid(args)
                 : FunctionDescriptor.of(layout(code.charAt(0)), args);
     }
@@ -160,7 +162,8 @@ public enum VkCall {
                     DESTROY_INSTANCE, PHYSICAL_DEVICES, PROPERTIES, MEMORY_PROPERTIES, FEATURES,
                     FAMILIES, WIN_PRESENT, DEVICE_EXTENSIONS, CREATE_DEVICE, CREATE_WIN32_SURFACE,
                     CREATE_XCB_SURFACE, CREATE_WAYLAND_SURFACE, CREATE_METAL_SURFACE, DESTROY_SURFACE,
-                    GET_SURFACE_SUPPORT, GET_SURFACE_CAPABILITIES, GET_SURFACE_FORMATS, GET_PRESENT_MODES -> true;
+                    GET_SURFACE_SUPPORT, GET_SURFACE_CAPABILITIES, GET_SURFACE_FORMATS, GET_PRESENT_MODES ->
+                true;
             default -> false;
         };
     }
@@ -179,9 +182,12 @@ public enum VkCall {
 
     /// Canonical C type for this ABI.
     private static String type(MemoryLayout layout) {
-        if (layout.equals(ADDRESS)) return "void*";
-        if (layout.equals(JAVA_INT)) return "int";
-        if (layout.equals(JAVA_LONG)) return "long long";
+        if (layout.equals(ADDRESS))
+            return "void*";
+        if (layout.equals(JAVA_INT))
+            return "int";
+        if (layout.equals(JAVA_LONG))
+            return "long long";
         throw new IllegalArgumentException(layout.toString());
     }
 }

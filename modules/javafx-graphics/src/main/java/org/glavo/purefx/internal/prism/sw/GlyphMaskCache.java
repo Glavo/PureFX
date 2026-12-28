@@ -88,7 +88,8 @@ public final class GlyphMaskCache {
     }
 
     private FontStrike adapt(FontStrike strike, BaseTransform transform) {
-        if (matches(strike, transform)) return strike;
+        if (matches(strike, transform))
+            return strike;
         if (adapted == null || adapted.getFontResource() != strike.getFontResource()
                 || adapted.getSize() != strike.getSize() || adapted.getAAMode() != strike.getAAMode()
                 || !matches(adapted, transform)) {
@@ -98,20 +99,23 @@ public final class GlyphMaskCache {
     }
 
     public void draw(GlyphList gl, FontStrike strike, float x, float y, Color selectColor,
-                     int selectStart, int selectEnd, BaseTransform transform, Sink sink) {
+            int selectStart, int selectEnd, BaseTransform transform, Sink sink) {
         strike = adapt(strike, transform);
         for (int i = 0; i < gl.getGlyphCount(); i++) {
             int code = gl.getGlyphCode(i);
-            if ((code & CompositeGlyphMapper.GLYPHMASK) == CharToGlyphMapper.INVISIBLE_GLYPH_ID) continue;
+            if ((code & CompositeGlyphMapper.GLYPHMASK) == CharToGlyphMapper.INVISIBLE_GLYPH_ID)
+                continue;
             pen.setLocation(x + gl.getPosX(i), y + gl.getPosY(i));
             transform.transform(pen, pen);
             int phase = strike.getQuantizedPosition(pen);
             Mask mask = get(strike, code, phase);
-            if (mask == Mask.EMPTY) continue;
+            if (mask == Mask.EMPTY)
+                continue;
             Color override = null;
             if (selectColor != null) {
                 int offset = gl.getCharOffset(i);
-                if (selectStart <= offset && offset < selectEnd) override = selectColor;
+                if (selectStart <= offset && offset < selectEnd)
+                    override = selectColor;
             }
             sink.glyph(Math.round(pen.x) + mask.x, Math.round(pen.y) + mask.y,
                     mask.width, mask.height, mask.pixels, mask.channels, override);
@@ -122,7 +126,8 @@ public final class GlyphMaskCache {
         probe.set(strike, code, phase);
         Mask hit = entries.get(probe);
         probe.strike = null;
-        if (hit != null) return hit;
+        if (hit != null)
+            return hit;
 
         Mask mask = rasterize(strike, code, phase);
         if (mask.pixels.length <= MAX_BYTES) {
@@ -139,17 +144,20 @@ public final class GlyphMaskCache {
 
     private static Mask rasterize(FontStrike strike, int code, int phase) {
         Glyph glyph = strike.getGlyph(code);
-        if (glyph == null) return Mask.EMPTY;
+        if (glyph == null)
+            return Mask.EMPTY;
         // Pixel bounds belong to the most recently requested phase.
         synchronized (glyph) {
             byte[] pixels = glyph.getPixelData(phase);
-            if (pixels == null || pixels.length == 0) return Mask.EMPTY;
+            if (pixels == null || pixels.length == 0)
+                return Mask.EMPTY;
             int stride = glyph.getWidth(), height = glyph.getHeight();
             int channels = strike.getFontResource().isColorGlyph(code) ? 4 : glyph.isLCDGlyph() ? 3 : 1;
             if (stride <= 0 || height <= 0 || stride % channels != 0 || (long) stride * height > pixels.length) {
                 return Mask.EMPTY;
             }
-            if (!(glyph instanceof PureGlyph)) pixels = Arrays.copyOf(pixels, stride * height);
+            if (!(glyph instanceof PureGlyph))
+                pixels = Arrays.copyOf(pixels, stride * height);
             return new Mask(glyph.getOriginX(), glyph.getOriginY(), stride / channels, height, pixels, channels);
         }
     }
@@ -158,14 +166,17 @@ public final class GlyphMaskCache {
     private static final byte[] ENCODE = new byte[65536];
     static {
         double contrast = PrismFontFactory.getLCDContrast();
-        for (int i = 0; i < LINEAR.length; i++) LINEAR[i] = (int) Math.round(65535 * StrictMath.pow(i / 255.0, contrast));
-        for (int i = 0; i < ENCODE.length; i++) ENCODE[i] = (byte) Math.round(255 * StrictMath.pow(i / 65535.0, 1 / contrast));
+        for (int i = 0; i < LINEAR.length; i++)
+            LINEAR[i] = (int) Math.round(65535 * StrictMath.pow(i / 255.0, contrast));
+        for (int i = 0; i < ENCODE.length; i++)
+            ENCODE[i] = (byte) Math.round(255 * StrictMath.pow(i / 65535.0, 1 / contrast));
     }
 
     /// Applies per-channel contrast correction over opaque pixels. Translucent backgrounds use scalar coverage.
     public static int blendLCD(int dst, int src, int r, int g, int b) {
         int a = src >>> 24;
-        if (a == 0 || (r | g | b) == 0) return dst;
+        if (a == 0 || (r | g | b) == 0)
+            return dst;
         if ((dst >>> 24) != 255) {
             int coverage = (r + g + b + 1) / 3;
             return scale(src, coverage) + scale(dst, 255 - (a * coverage + 127) / 255);
@@ -175,8 +186,10 @@ public final class GlyphMaskCache {
     }
 
     private static int channel(int dst, int src, int a, int coverage) {
-        if (coverage == 0) return dst;
-        if (a != 255) src = Math.min(255, (src * 255 + a / 2) / a);
+        if (coverage == 0)
+            return dst;
+        if (a != 255)
+            src = Math.min(255, (src * 255 + a / 2) / a);
         int weight = (a * coverage + 127) / 255;
         int linear = (LINEAR[dst] * (255 - weight) + LINEAR[src] * weight + 127) / 255;
         return ENCODE[linear] & 255;

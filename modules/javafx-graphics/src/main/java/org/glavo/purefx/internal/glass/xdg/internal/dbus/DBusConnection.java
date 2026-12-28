@@ -45,28 +45,37 @@ import static java.nio.charset.StandardCharsets.US_ASCII;
 public final class DBusConnection implements AutoCloseable {
     /// Bus management service and interface.
     private static final String BUS = "org.freedesktop.DBus";
+
     /// Standard management path.
     private static final String ROOT = "/org/freedesktop/DBus";
+
     /// Full-duplex transport.
     private final SocketChannel socket;
+
     /// Serial allocator shared by requests, replies and signals.
     private final AtomicInteger ids = new AtomicInteger();
+
     /// Calls waiting for replies.
     private final ConcurrentMap<Integer, CompletableFuture<DBusMessage>> pending = new ConcurrentHashMap<>();
+
     /// Bus-wide signal observers.
     private final CopyOnWriteArrayList<Consumer<DBusMessage>> listeners = new CopyOnWriteArrayList<>();
+
     /// Exported object subtrees.
-    private final ConcurrentMap<String, Function<DBusMessage, CompletableFuture<List<DBusValue>>>> handlers =
-            new ConcurrentHashMap<>();
+    private final ConcurrentMap<String, Function<DBusMessage, CompletableFuture<List<DBusValue>>>> handlers = new ConcurrentHashMap<>();
+
     /// Connection termination notification.
     private final CompletableFuture<Void> disconnected = new CompletableFuture<>();
+
     /// Unique name assigned during Hello.
     private String name = "";
 
     /// Resolves the supported transport before probing native credentials.
     public static DBusConnection connect(String address) throws IOException {
-        @Nullable var path = DBusAddress.parse(address);
-        if (path == null) throw new IOException("No Unix path in D-Bus address");
+        @Nullable
+        var path = DBusAddress.parse(address);
+        if (path == null)
+            throw new IOException("No Unix path in D-Bus address");
         return connect(path, Integer.toUnsignedString(XDGCall.uid()));
     }
 
@@ -89,15 +98,19 @@ public final class DBusConnection implements AutoCloseable {
             var line = ByteBuffer.allocate(1024);
             while (line.position() < 1024) {
                 line.limit(line.position() + 1);
-                if (socket.read(line) < 0) throw new IOException("D-Bus authentication closed");
-                if (line.get(line.position() - 1) == '\n') break;
+                if (socket.read(line) < 0)
+                    throw new IOException("D-Bus authentication closed");
+                if (line.get(line.position() - 1) == '\n')
+                    break;
             }
             String result = new String(line.array(), 0, line.position(), US_ASCII);
-            if (!result.startsWith("OK ") || !result.endsWith("\r\n")) throw new IOException("EXTERNAL rejected");
+            if (!result.startsWith("OK ") || !result.endsWith("\r\n"))
+                throw new IOException("EXTERNAL rejected");
             connection.write("BEGIN\r\n".getBytes(US_ASCII));
             Thread.ofVirtual().name("xdg-dbus-reader").start(connection::receive);
             var reply = connection.call(BUS, ROOT, BUS, "Hello").get();
-            if (reply.type() != 2) throw new IOException("D-Bus Hello rejected");
+            if (reply.type() != 2)
+                throw new IOException("D-Bus Hello rejected");
             connection.name = reply.body().getFirst().text();
             return connection;
         } catch (InterruptedException interrupted) {
@@ -113,26 +126,35 @@ public final class DBusConnection implements AutoCloseable {
     }
 
     /// Owns a dedicated Unix socket.
-    private DBusConnection(SocketChannel socket) { this.socket = socket; }
+    private DBusConnection(SocketChannel socket) {
+        this.socket = socket;
+    }
 
     /// Unique sender name for request handles and object references.
-    public String uniqueName() { return name; }
+    public String uniqueName() {
+        return name;
+    }
 
     /// Completes on local close or peer disconnect.
-    public CompletableFuture<Void> disconnected() { return disconnected; }
+    public CompletableFuture<Void> disconnected() {
+        return disconnected;
+    }
 
     /// Allocates a nonzero serial.
-    private int next() { return ids.updateAndGet(n -> n == -1 ? 1 : n + 1); }
+    private int next() {
+        return ids.updateAndGet(n -> n == -1 ? 1 : n + 1);
+    }
 
     /// Completes normally for either METHOD_RETURN or ERROR.
     public CompletableFuture<DBusMessage> call(String destination, String path, String iface, String member,
-                                               DBusValue... args) {
+            DBusValue... args) {
         int id = next();
         var request = new DBusMessage(1, 0, id, 0, "", destination, path, iface, member, "", List.of(args));
         var future = new CompletableFuture<DBusMessage>();
         pending.put(id, future);
         future.whenComplete((_, _) -> pending.remove(id, future));
-        if (!socket.isOpen()) future.completeExceptionally(new IOException("D-Bus closed"));
+        if (!socket.isOpen())
+            future.completeExceptionally(new IOException("D-Bus closed"));
         else {
             try {
                 send(request);
@@ -148,7 +170,8 @@ public final class DBusConnection implements AutoCloseable {
         listeners.add(observer);
         var match = DBusValue.s(rule);
         return call(BUS, ROOT, BUS, "AddMatch", match).<Runnable>thenApply(reply -> {
-            if (reply.type() != 2) throw new IllegalStateException(reply.errorName());
+            if (reply.type() != 2)
+                throw new IllegalStateException(reply.errorName());
             return () -> {
                 if (listeners.remove(observer)) {
                     // Removal may be immediately followed by disconnect. No reply is consumed.
@@ -157,14 +180,16 @@ public final class DBusConnection implements AutoCloseable {
                 }
             };
         }).whenComplete((_, failure) -> {
-            if (failure != null) listeners.remove(observer);
+            if (failure != null)
+                listeners.remove(observer);
         });
     }
 
     /// Registers a path prefix and returns its removal action.
     public Runnable registerObjectHandler(String prefix,
             Function<DBusMessage, CompletableFuture<List<DBusValue>>> handler) {
-        if (handlers.putIfAbsent(prefix, handler) != null) throw new IllegalArgumentException(prefix);
+        if (handlers.putIfAbsent(prefix, handler) != null)
+            throw new IllegalArgumentException(prefix);
         return () -> handlers.remove(prefix, handler);
     }
 
@@ -176,7 +201,8 @@ public final class DBusConnection implements AutoCloseable {
     /// Serializes writers independently of the reader.
     private synchronized void write(byte[] bytes) throws IOException {
         var buffer = ByteBuffer.wrap(bytes);
-        while (buffer.hasRemaining()) socket.write(buffer);
+        while (buffer.hasRemaining())
+            socket.write(buffer);
     }
 
     /// Treats a partial write as a disconnect.
@@ -205,8 +231,10 @@ public final class DBusConnection implements AutoCloseable {
                         }
                     }
                     default -> {
-                        @Nullable var future = pending.remove(message.replySerial());
-                        if (future != null) future.complete(message);
+                        @Nullable
+                        var future = pending.remove(message.replySerial());
+                        if (future != null)
+                            future.complete(message);
                     }
                 }
             }
@@ -219,16 +247,21 @@ public final class DBusConnection implements AutoCloseable {
 
     /// Routes to the longest matching prefix and respects NO_REPLY_EXPECTED.
     private void invoke(DBusMessage request) {
-        var match = handlers.keySet().stream().filter(prefix ->
-                request.path().equals(prefix) || request.path().startsWith(prefix.endsWith("/") ? prefix : prefix + "/"))
+        var match = handlers.keySet().stream()
+                .filter(prefix -> request.path().equals(prefix)
+                        || request.path().startsWith(prefix.endsWith("/") ? prefix : prefix + "/"))
                 .max(java.util.Comparator.comparingInt(String::length));
         try {
             var handler = match.map(handlers::get);
-            if (handler.isEmpty()) respond(request, "UnknownObject", List.of());
-            else handler.get().apply(request).whenComplete((values, failure) -> {
-                if (failure != null) respond(request, "Failed", List.of());
-                else respond(request, "", values);
-            });
+            if (handler.isEmpty())
+                respond(request, "UnknownObject", List.of());
+            else
+                handler.get().apply(request).whenComplete((values, failure) -> {
+                    if (failure != null)
+                        respond(request, "Failed", List.of());
+                    else
+                        respond(request, "", values);
+                });
         } catch (RuntimeException ignored) {
             respond(request, "InvalidArgs", List.of());
         }

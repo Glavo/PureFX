@@ -56,21 +56,31 @@ final class DesktopApplication extends HeadlessApplication {
     PureGlassWindow grabbed;
     org.glavo.purefx.internal.glass.spi.clipboard.DataTransfer dropData;
 
-    @Override public void installDefaultMenus(MenuBar bar) {
-        if (host instanceof MacOSPlatformHost) bar.add(createMenu(getName()));
+    @Override
+    public void installDefaultMenus(MenuBar bar) {
+        if (host instanceof MacOSPlatformHost)
+            bar.add(createMenu(getName()));
     }
 
-    DesktopApplication(String platform) { this.platform = platform; }
+    DesktopApplication(String platform) {
+        this.platform = platform;
+    }
 
-    static DesktopApplication current() { return (DesktopApplication) GetApplication(); }
-    PlatformHost host() { return host; }
+    static DesktopApplication current() {
+        return (DesktopApplication) GetApplication();
+    }
+
+    PlatformHost host() {
+        return host;
+    }
 
     private static final class ModalLoop {
         boolean running = true;
         Object result;
     }
 
-    @Override protected void runLoop(Runnable launchable) {
+    @Override
+    protected void runLoop(Runnable launchable) {
         embedded = Boolean.getBoolean("javafx.embed.isEventThread")
                 && "FXCanvas".equals(System.getProperty("com.sun.javafx.application.type"));
         Runnable start = () -> {
@@ -94,12 +104,15 @@ final class DesktopApplication extends HeadlessApplication {
                         mac.setQuitHandler(this::notifyWillQuit);
                     }
                     case XDGPlatformHost xdg -> xdg.setUncaughtUpcallHandler(Application::reportException);
-                    default -> {}
+                    default -> {
+                    }
                 }
                 topology = host.queryCapability(DisplayTopologyCapability.class);
                 appearance = host.queryCapability(SystemAppearanceCapability.class);
-                if (topology != null) topology.setListener(Screen::notifySettingsChanged);
-                if (appearance != null) appearance.setListener(_ -> notifyPreferencesChanged(getPlatformPreferences()));
+                if (topology != null)
+                    topology.setListener(Screen::notifySettingsChanged);
+                if (appearance != null)
+                    appearance.setListener(_ -> notifyPreferencesChanged(getPlatformPreferences()));
                 if (embedded) {
                     // SWT owns the UI thread and dispatches native events.
                     launchable.run();
@@ -108,16 +121,22 @@ final class DesktopApplication extends HeadlessApplication {
                 host.eventLoop().post(launchable);
                 host.eventLoop().runLoop();
             } finally {
-                if (!embedded) closeHost();
+                if (!embedded)
+                    closeHost();
             }
         };
-        if (embedded) start.run();
-        else if (platform.equals("macos")) MacOSPlatformHost.runOnMainThread(start);
-        else Thread.ofPlatform().stackSize(8L << 20).name("Glass " + platform).start(start);
+        if (embedded)
+            start.run();
+        else if (platform.equals("macos"))
+            MacOSPlatformHost.runOnMainThread(start);
+        else
+            Thread.ofPlatform().stackSize(8L << 20).name("Glass " + platform).start(start);
     }
 
-    @Override public boolean dispatchEmbeddedEvents() {
-        if (!embedded || terminating || !(host instanceof XDGPlatformHost xdg)) return false;
+    @Override
+    public boolean dispatchEmbeddedEvents() {
+        if (!embedded || terminating || !(host instanceof XDGPlatformHost xdg))
+            return false;
         xdg.dispatchPending();
         return !terminating;
     }
@@ -130,30 +149,41 @@ final class DesktopApplication extends HeadlessApplication {
         }
     }
 
-    @Override protected void finishTerminating() {
+    @Override
+    protected void finishTerminating() {
         if (host == null) {
             super.finishTerminating();
             return;
         }
         terminating = true;
-        if (appearance != null) appearance.setListener(null);
-        if (topology != null) topology.setListener(null);
-        if (embedded) closeHost();
-        else host.eventLoop().requestExit();
+        if (appearance != null)
+            appearance.setListener(null);
+        if (topology != null)
+            topology.setListener(null);
+        if (embedded)
+            closeHost();
+        else
+            host.eventLoop().requestExit();
     }
 
-    @Override protected void _invokeLater(Runnable runnable) {
-        if (terminating) return;
-        if (host == null) super._invokeLater(runnable);
-        else host.eventLoop().post(runnable);
+    @Override
+    protected void _invokeLater(Runnable runnable) {
+        if (terminating)
+            return;
+        if (host == null)
+            super._invokeLater(runnable);
+        else
+            host.eventLoop().post(runnable);
     }
 
-    @Override protected void _invokeAndWait(Runnable runnable) {
+    @Override
+    protected void _invokeAndWait(Runnable runnable) {
         if (host == null) {
             super._invokeAndWait(runnable);
             return;
         }
-        if (terminating) return;
+        if (terminating)
+            return;
         var task = new FutureTask<Void>(runnable, null);
         host.eventLoop().post(task);
         try {
@@ -165,8 +195,10 @@ final class DesktopApplication extends HeadlessApplication {
         }
     }
 
-    @Override protected Object _enterNestedEventLoop() {
-        if (host == null) return super._enterNestedEventLoop();
+    @Override
+    protected Object _enterNestedEventLoop() {
+        if (host == null)
+            return super._enterNestedEventLoop();
         ModalLoop frame = new ModalLoop();
         loops.push(frame);
         try {
@@ -177,7 +209,8 @@ final class DesktopApplication extends HeadlessApplication {
         }
     }
 
-    @Override protected void _leaveNestedEventLoop(Object value) {
+    @Override
+    protected void _leaveNestedEventLoop(Object value) {
         if (host == null) {
             super._leaveNestedEventLoop(value);
             return;
@@ -197,23 +230,32 @@ final class DesktopApplication extends HeadlessApplication {
         return future.isDone() ? future.join() : null;
     }
 
-    @Override public Window createWindow(Window owner, Screen screen, int mask) {
+    @Override
+    public Window createWindow(Window owner, Screen screen, int mask) {
         return host == null ? super.createWindow(owner, screen, mask) : new PureGlassWindow(owner, screen, mask);
     }
 
-    @Override public View createView() { return host == null ? super.createView() : new DesktopView(); }
+    @Override
+    public View createView() {
+        return host == null ? super.createView() : new DesktopView();
+    }
 
-    @Override public Timer createTimer(Runnable runnable) {
+    @Override
+    public Timer createTimer(Runnable runnable) {
         return host == null ? super.createTimer(runnable) : new DesktopTimer(host.eventLoop(), runnable);
     }
 
-    @Override public GlassRobot createRobot() {
-        if (host == null) return super.createRobot();
+    @Override
+    public GlassRobot createRobot() {
+        if (host == null)
+            return super.createRobot();
         return host instanceof Win32PlatformHost ? new Win32Robot() : new DesktopRobot(this);
     }
 
-    @Override protected Screen[] staticScreen_getScreens() {
-        if (topology == null || topology.displays().isEmpty()) return super.staticScreen_getScreens();
+    @Override
+    protected Screen[] staticScreen_getScreens() {
+        if (topology == null || topology.displays().isEmpty())
+            return super.staticScreen_getScreens();
         return topology.displays().stream().sorted(Comparator.comparing(DisplayInfo::primary).reversed())
                 .map(display -> {
                     var bounds = display.logicalBounds();
@@ -221,24 +263,28 @@ final class DesktopApplication extends HeadlessApplication {
                     var pixels = display.physicalBounds();
                     float scale = display.scaleFactor();
                     return new Screen(display.displayID(), 32,
-                            Math.round(bounds.x()), Math.round(bounds.y()), Math.round(bounds.width()), Math.round(bounds.height()),
+                            Math.round(bounds.x()), Math.round(bounds.y()), Math.round(bounds.width()),
+                            Math.round(bounds.height()),
                             pixels.x(), pixels.y(), pixels.width(), pixels.height(),
-                            Math.round(work.x()), Math.round(work.y()), Math.round(work.width()), Math.round(work.height()),
+                            Math.round(work.x()), Math.round(work.y()), Math.round(work.width()),
+                            Math.round(work.height()),
                             96, 96, scale, scale, scale, scale);
                 }).toArray(Screen[]::new);
     }
 
     private List<File> choose(Window owner, String folder, String name, String title, FileDialogMode mode,
-                              List<org.glavo.purefx.internal.glass.spi.dialog.FileFilter> filters) {
+            List<org.glavo.purefx.internal.glass.spi.dialog.FileFilter> filters) {
         var service = host == null ? null : host.queryCapability(FileDialogCapability.class);
-        if (service == null) return List.of();
+        if (service == null)
+            return List.of();
         var request = new FileDialogRequest(mode, title == null ? "" : title,
                 folder == null || folder.isBlank() ? null : Path.of(folder), name, filters);
         var selected = await(service.showFileDialog(owner instanceof PureGlassWindow w ? w.surface : null, request));
         return selected == null ? List.of() : selected.stream().map(Path::toFile).toList();
     }
 
-    @Override protected CommonDialogs.FileChooserResult staticCommonDialogs_showFileChooser(
+    @Override
+    protected CommonDialogs.FileChooserResult staticCommonDialogs_showFileChooser(
             Window owner, String folder, String name, String title, int type, boolean multiple,
             CommonDialogs.ExtensionFilter[] extensions, int index) {
         var filters = new ArrayList<org.glavo.purefx.internal.glass.spi.dialog.FileFilter>();
@@ -247,7 +293,8 @@ final class DesktopApplication extends HeadlessApplication {
                 var filter = extensions[(i + Math.max(index, 0)) % extensions.length];
                 var suffixes = filter.getExtensions().stream().map(ext -> ext.startsWith("*.") ? ext.substring(2) : ext)
                         .filter(ext -> ext.matches("(?i)[a-z0-9][a-z0-9_+-]*(\\.[a-z0-9][a-z0-9_+-]*)*")).toList();
-                if (!suffixes.isEmpty()) filters.add(new FileFilter(filter.getDescription(), suffixes));
+                if (!suffixes.isEmpty())
+                    filters.add(new FileFilter(filter.getDescription(), suffixes));
             }
         }
         var mode = type == CommonDialogs.Type.SAVE ? FileDialogMode.SAVE_FILE
@@ -257,48 +304,88 @@ final class DesktopApplication extends HeadlessApplication {
                 extensions != null && index >= 0 && index < extensions.length ? extensions[index] : null);
     }
 
-    @Override protected File staticCommonDialogs_showFolderChooser(Window owner, String folder, String title) {
-        return choose(owner, folder, null, title, FileDialogMode.SELECT_DIRECTORY, List.of()).stream().findFirst().orElse(null);
+    @Override
+    protected File staticCommonDialogs_showFolderChooser(Window owner, String folder, String title) {
+        return choose(owner, folder, null, title, FileDialogMode.SELECT_DIRECTORY, List.of()).stream().findFirst()
+                .orElse(null);
     }
 
-    @Override protected void _showDocument(String uri) {
+    @Override
+    protected void _showDocument(String uri) {
         var desktop = host.queryCapability(DesktopLaunchCapability.class);
-        if (desktop == null) return;
+        if (desktop == null)
+            return;
         URI target = URI.create(uri);
-        if ("file".equalsIgnoreCase(target.getScheme())) desktop.openPath(Path.of(target));
-        else desktop.openURI(target);
+        if ("file".equalsIgnoreCase(target.getScheme()))
+            desktop.openPath(Path.of(target));
+        else
+            desktop.openURI(target);
     }
 
-    @Override protected boolean _supportsInputMethods() { return host != null; }
-    @Override protected boolean _supportsSystemMenu() { return host instanceof MacOSPlatformHost; }
-    @Override protected boolean _supportsExtendedWindows() { return host != null; }
-    @Override protected boolean _supportsTransparentWindows() {
+    @Override
+    protected boolean _supportsInputMethods() {
+        return host != null;
+    }
+
+    @Override
+    protected boolean _supportsSystemMenu() {
+        return host instanceof MacOSPlatformHost;
+    }
+
+    @Override
+    protected boolean _supportsExtendedWindows() {
+        return host != null;
+    }
+
+    @Override
+    protected boolean _supportsTransparentWindows() {
         return host instanceof XDGPlatformHost xdg && xdg.activeBackend() == XDGDisplayBackend.WAYLAND;
     }
-    @Override protected boolean supportsTransparentPopups() {
+
+    @Override
+    protected boolean supportsTransparentPopups() {
         return host instanceof Win32PlatformHost || _supportsTransparentWindows();
     }
-    @Override public boolean shouldUpdateWindow() { return host instanceof Win32PlatformHost; }
-    @Override protected int _getKeyCodeForChar(char c, int hint) {
+
+    @Override
+    public boolean shouldUpdateWindow() {
+        return host instanceof Win32PlatformHost;
+    }
+
+    @Override
+    protected int _getKeyCodeForChar(char c, int hint) {
         char upper = Character.toUpperCase(c);
         return upper >= 'A' && upper <= 'Z' || upper >= '0' && upper <= '9' ? upper : hint;
     }
 
-    @Override public Cursor createCursor(int x, int y, Pixels pixels) { return new DesktopCursor(x, y, pixels); }
-    @Override protected Size staticCursor_getBestSize(int width, int height) {
+    @Override
+    public Cursor createCursor(int x, int y, Pixels pixels) {
+        return new DesktopCursor(x, y, pixels);
+    }
+
+    @Override
+    protected Size staticCursor_getBestSize(int width, int height) {
         return new Size(Math.clamp(width, 1, 256), Math.clamp(height, 1, 256));
     }
-    @Override protected void staticCursor_setVisible(boolean visible) {
+
+    @Override
+    protected void staticCursor_setVisible(boolean visible) {
         cursorVisible = visible;
         for (Window window : Window.getWindows()) {
-            if (window instanceof PureGlassWindow w) w.showCursor(visible);
+            if (window instanceof PureGlassWindow w)
+                w.showCursor(visible);
         }
     }
 
-    @Override public Accessible createAccessible() { return new DesktopAccessible(); }
+    @Override
+    public Accessible createAccessible() {
+        return new DesktopAccessible();
+    }
 
-    @Override public Map<String, Object> getPlatformPreferences() {
-        if (appearance == null) return Map.of();
+    @Override
+    public Map<String, Object> getPlatformPreferences() {
+        if (appearance == null)
+            return Map.of();
         var state = appearance.currentAppearance();
         boolean dark = state.colorScheme() == ColorScheme.DARK;
         int accent = state.accentARGB() == null ? 0x0067c0 : state.accentARGB();
@@ -308,12 +395,14 @@ final class DesktopApplication extends HeadlessApplication {
                 "purefx.highContrast", state.highContrast(), "purefx.reducedMotion", state.reducedMotion());
     }
 
-    @Override public Map<String, Class<?>> getPlatformKeys() {
+    @Override
+    public Map<String, Class<?>> getPlatformKeys() {
         return Map.of("purefx.background", Color.class, "purefx.foreground", Color.class, "purefx.accent", Color.class,
                 "purefx.highContrast", Boolean.class, "purefx.reducedMotion", Boolean.class);
     }
 
-    @Override public Map<String, PreferenceMapping<?, ?>> getPlatformKeyMappings() {
+    @Override
+    public Map<String, PreferenceMapping<?, ?>> getPlatformKeyMappings() {
         return Map.of("purefx.background", new PreferenceMapping<>("backgroundColor", Color.class),
                 "purefx.foreground", new PreferenceMapping<>("foregroundColor", Color.class),
                 "purefx.accent", new PreferenceMapping<>("accentColor", Color.class),

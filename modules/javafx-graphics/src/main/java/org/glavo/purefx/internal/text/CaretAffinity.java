@@ -28,6 +28,7 @@ import org.jetbrains.annotations.NotNullByDefault;
 public enum CaretAffinity {
     /// Use the preceding grapheme.
     UPSTREAM,
+
     /// Use the following grapheme.
     DOWNSTREAM
 }

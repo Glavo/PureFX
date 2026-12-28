@@ -41,7 +41,7 @@ public final class AiffDecoder implements AutoCloseable {
     private long framePosition;
 
     private AiffDecoder(byte[] data, int dataOffset, int channels, int sampleRate, int bitsPerSample,
-                        long totalFrames, String compression, Map<String, Object> metadata) {
+            long totalFrames, String compression, Map<String, Object> metadata) {
         this.data = data;
         this.dataOffset = dataOffset;
         this.channels = channels;
@@ -112,7 +112,8 @@ public final class AiffDecoder implements AutoCloseable {
                 case "NAME" -> meta.put("title", asciiTrim(bytes, pos, size));
                 case "AUTH" -> meta.put("artist", asciiTrim(bytes, pos, size));
                 case "ANNO" -> meta.put("comment", asciiTrim(bytes, pos, size));
-                default -> {}
+                default -> {
+                }
             }
             pos += size + (size & 1);
         }
@@ -141,11 +142,25 @@ public final class AiffDecoder implements AutoCloseable {
         return new AiffDecoder(bytes, ssndOffset, channels, sampleRate, bitsPerSample, totalFrames, compression, meta);
     }
 
-    public int channels() { return channels; }
-    public int sampleRate() { return sampleRate; }
-    public long totalFrames() { return totalFrames; }
-    public double durationSeconds() { return sampleRate > 0 ? (double) totalFrames / sampleRate : 0.0; }
-    public Map<String, Object> metadata() { return metadata; }
+    public int channels() {
+        return channels;
+    }
+
+    public int sampleRate() {
+        return sampleRate;
+    }
+
+    public long totalFrames() {
+        return totalFrames;
+    }
+
+    public double durationSeconds() {
+        return sampleRate > 0 ? (double) totalFrames / sampleRate : 0.0;
+    }
+
+    public Map<String, Object> metadata() {
+        return metadata;
+    }
 
     public void seekFrames(long frame) {
         framePosition = Math.clamp(frame, 0, totalFrames);
@@ -190,7 +205,8 @@ public final class AiffDecoder implements AutoCloseable {
                 case 8 -> b[p] / 128.0f;
                 case 16 -> (short) ((b[p] & 0xff) | ((b[p + 1] & 0xff) << 8)) / 32768.0f;
                 case 24 -> ((b[p] & 0xff) | ((b[p + 1] & 0xff) << 8) | (b[p + 2] << 16)) / 8388608.0f;
-                case 32 -> ((b[p] & 0xff) | ((b[p + 1] & 0xff) << 8) | ((b[p + 2] & 0xff) << 16) | (b[p + 3] << 24)) / 2147483648.0f;
+                case 32 -> ((b[p] & 0xff) | ((b[p + 1] & 0xff) << 8) | ((b[p + 2] & 0xff) << 16) | (b[p + 3] << 24))
+                        / 2147483648.0f;
                 default -> 0.0f;
             };
             default -> switch (bitsPerSample) {

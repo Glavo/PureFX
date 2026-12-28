@@ -43,18 +43,21 @@ final class WARPSurface extends D3D11Resource implements PureGPUSurface {
         }
     }
 
-    @Override public void resize(int width, int height) {
+    @Override
+    public void resize(int width, int height) {
         require(device);
         output.resize(width, height);
     }
 
-    @Override public void present(PureGPUTexture source, boolean vsync, int x, int y, int width, int height) {
+    @Override
+    public void present(PureGPUTexture source, boolean vsync, int x, int y, int width, int height) {
         require(device);
         int w = source.width(), h = source.height();
         if (image == null || image.width() != w || image.height() != h) {
             var buffer = ByteBuffer.allocateDirect(Math.multiplyExact(w * 4, h));
             var texture = warp.createTexture(PureGPUTexture.Format.BGRA8, w, h, false, 1);
-            if (image != null) image.close();
+            if (image != null)
+                image.close();
             image = texture;
             pixels = buffer;
         }
@@ -63,7 +66,8 @@ final class WARPSurface extends D3D11Resource implements PureGPUSurface {
         output.present(image, vsync, x, y, width, height);
     }
 
-    @Override void destroy() {
+    @Override
+    void destroy() {
         warp.close();
     }
 }

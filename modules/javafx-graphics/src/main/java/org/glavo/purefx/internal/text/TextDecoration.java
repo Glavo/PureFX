@@ -31,10 +31,10 @@ import org.jetbrains.annotations.Unmodifiable;
 @SuppressWarnings("exports")
 @NotNullByDefault
 public record TextDecoration(@Unmodifiable Set<TextDecorationLine> lines, TextDecorationStyle style,
-                             @Nullable Color color, float thicknessScale, boolean skipInk) {
+        @Nullable Color color, float thicknessScale, boolean skipInk) {
     /// Underlines avoid descenders by default.
     public TextDecoration(Set<TextDecorationLine> lines, TextDecorationStyle style, @Nullable Color color,
-                          float thicknessScale) {
+            float thicknessScale) {
         this(lines, style, color, thicknessScale, true);
     }
 
@@ -45,12 +45,16 @@ public record TextDecoration(@Unmodifiable Set<TextDecorationLine> lines, TextDe
 
     /// No decoration.
     public static final TextDecoration NONE = new TextDecoration(Set.of(), TextDecorationStyle.SOLID, null, 1);
+
     /// A solid underline.
     public static final TextDecoration UNDERLINE = of(TextDecorationLine.UNDERLINE);
+
     /// A solid strike through the text.
     public static final TextDecoration STRIKETHROUGH = of(TextDecorationLine.STRIKETHROUGH);
+
     /// A solid overline.
     public static final TextDecoration OVERLINE = of(TextDecorationLine.OVERLINE);
+
     /// A wavy underline for annotations.
     public static final TextDecoration WAVY_UNDERLINE = UNDERLINE.withStyle(TextDecorationStyle.WAVY);
 

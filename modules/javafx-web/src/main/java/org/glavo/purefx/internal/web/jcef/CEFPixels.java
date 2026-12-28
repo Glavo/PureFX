@@ -35,11 +35,14 @@ final class CEFPixels {
     private Rectangle dirty, bounds = new Rectangle();
     private boolean scheduled, visible, closed;
 
-    CEFPixels(WebViewHostCallbacks host) { this.host = host; }
+    CEFPixels(WebViewHostCallbacks host) {
+        this.host = host;
+    }
 
     synchronized void show(boolean value) {
         visible = value;
-        if (!value) popup = null;
+        if (!value)
+            popup = null;
         invalidate(bounds);
     }
 
@@ -51,10 +54,12 @@ final class CEFPixels {
     }
 
     synchronized void paint(boolean overlay, Rectangle[] regions, ByteBuffer source, int w, int h) {
-        if (closed || w <= 0 || h <= 0) return;
+        if (closed || w <= 0 || h <= 0)
+            return;
         int size = Math.multiplyExact(Math.multiplyExact(w, h), 4);
         if (overlay) {
-            if (popup == null || popup.capacity() != size) popup = ByteBuffer.allocateDirect(size);
+            if (popup == null || popup.capacity() != size)
+                popup = ByteBuffer.allocateDirect(size);
             popupWidth = w;
             popupHeight = h;
             popup.put(0, source, 0, size);
@@ -70,7 +75,8 @@ final class CEFPixels {
         } else {
             for (Rectangle region : regions) {
                 var area = region.intersection(new Rectangle(w, h));
-                if (area.isEmpty()) continue;
+                if (area.isEmpty())
+                    continue;
                 for (int y = area.y; y < area.y + area.height; y++) {
                     int offset = (y * w + area.x) * 4;
                     page.put(offset, source, offset, area.width * 4);
@@ -82,7 +88,8 @@ final class CEFPixels {
 
     private void invalidate(Rectangle area) {
         var clipped = area.intersection(new Rectangle(width, height));
-        if (closed || clipped.isEmpty()) return;
+        if (closed || clipped.isEmpty())
+            return;
         dirty = dirty == null ? clipped : dirty.union(clipped);
         if (!scheduled) {
             scheduled = true;
@@ -92,14 +99,17 @@ final class CEFPixels {
 
     private synchronized void publish() {
         scheduled = false;
-        if (closed || dirty == null) return;
+        if (closed || dirty == null)
+            return;
         var region = new Rectangle2D(dirty.x, dirty.y, dirty.width, dirty.height);
         dirty = null;
         ByteBuffer frame = page;
         if (visible && popup != null) {
-            if (composite == null) composite = ByteBuffer.allocateDirect(page.capacity());
+            if (composite == null)
+                composite = ByteBuffer.allocateDirect(page.capacity());
             composite.put(0, page, 0, page.capacity());
-            var area = new Rectangle(bounds.x, bounds.y, popupWidth, popupHeight).intersection(new Rectangle(width, height));
+            var area = new Rectangle(bounds.x, bounds.y, popupWidth, popupHeight)
+                    .intersection(new Rectangle(width, height));
             if (!area.isEmpty()) {
                 for (int y = area.y; y < area.y + area.height; y++) {
                     int offset = ((y - bounds.y) * popupWidth + area.x - bounds.x) * 4;

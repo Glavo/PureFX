@@ -38,11 +38,13 @@ import static java.lang.foreign.ValueLayout.*;
 /// Desktop shell toplevel.
 @SuppressWarnings("restricted")
 @NotNullByDefault
-final class WaylandWindowSurface extends WaylandSurface implements WindowSurface, WindowBackdropCapability, WindowPlacementCapability, NativeViewHostCapability {
+final class WaylandWindowSurface extends WaylandSurface
+        implements WindowSurface, WindowBackdropCapability, WindowPlacementCapability, NativeViewHostCapability {
     // The compositor owns placement. Keep a virtual origin for Glass screen coordinates.
     private float screenX, screenY;
 
-    @Override public Rect screenBounds() {
+    @Override
+    public Rect screenBounds() {
         var size = metrics().logicalSize();
         return new Rect(screenX, screenY, size.width(), size.height());
     }
@@ -50,12 +52,14 @@ final class WaylandWindowSurface extends WaylandSurface implements WindowSurface
     private boolean resizable, decorated, serverDecorated, fullscreen;
     private int minW, minH, maxW, maxH;
 
-    @Override int decorationHeight() {
+    @Override
+    int decorationHeight() {
         return decorated && !serverDecorated && !fullscreen && titlebarMode() == TitlebarMode.SYSTEM ? 30 : 0;
     }
 
     /// Wayland accepts the size but reserves position for the compositor.
-    @Override public void setScreenBounds(Rect bounds) {
+    @Override
+    public void setScreenBounds(Rect bounds) {
         var size = new Size(Math.max(1, Math.round(bounds.width())), Math.max(1, Math.round(bounds.height())));
         // Custom title bars move a stage by setting its position from a mouse drag.
         if (!fullscreen && !maximized && (bounds.x() != screenX || bounds.y() != screenY)
@@ -68,23 +72,35 @@ final class WaylandWindowSurface extends WaylandSurface implements WindowSurface
         setResizable(resizable);
     }
 
-    @Override public void setOwner(long handle) {
-        if (host.surfaces.get(handle) instanceof WaylandWindowSurface parent) host.request(role, 1, parent.role);
+    @Override
+    public void setOwner(long handle) {
+        if (host.surfaces.get(handle) instanceof WaylandWindowSurface parent)
+            host.request(role, 1, parent.role);
     }
 
-    @Override public void setFullscreen(boolean value) {
-        if (value) host.request(role, 11, NULL);
-        else host.request(role, 12);
+    @Override
+    public void setFullscreen(boolean value) {
+        if (value)
+            host.request(role, 11, NULL);
+        else
+            host.request(role, 12);
     }
 
-    @Override public void setMaximized(boolean value) { host.request(role, value ? 9 : 10); }
-
-    @Override public void setMinimized(boolean value) {
-        if (value) host.request(role, 13);
-        else requestFocus();
+    @Override
+    public void setMaximized(boolean value) {
+        host.request(role, value ? 9 : 10);
     }
 
-    @Override public void setSizeLimits(int minW, int minH, int maxW, int maxH) {
+    @Override
+    public void setMinimized(boolean value) {
+        if (value)
+            host.request(role, 13);
+        else
+            requestFocus();
+    }
+
+    @Override
+    public void setSizeLimits(int minW, int minH, int maxW, int maxH) {
         this.minW = Math.max(0, minW);
         this.minH = Math.max(0, minH);
         this.maxW = maxW <= 0 || maxW == Integer.MAX_VALUE ? 0 : Math.max(this.minW, maxW);
@@ -92,7 +108,8 @@ final class WaylandWindowSurface extends WaylandSurface implements WindowSurface
         setResizable(resizable);
     }
 
-    @Override public void setResizable(boolean value) {
+    @Override
+    public void setResizable(boolean value) {
         resizable = value;
         Size size = metrics().logicalSize();
         int w = Math.round(size.width()), h = Math.round(size.height()) + decorationHeight();
@@ -100,17 +117,24 @@ final class WaylandWindowSurface extends WaylandSurface implements WindowSurface
         host.request(role, 8, value ? minW : w, value ? minH + decorationHeight() : h);
     }
 
-    @Override public void toFront() { requestFocus(); }
+    @Override
+    public void toFront() {
+        requestFocus();
+    }
 
-    @Override public void requestFocus() {
+    @Override
+    public void requestFocus() {
         var manager = host.global("xdg_activation_v1");
-        if (manager.address() == 0) return;
+        if (manager.address() == 0)
+            return;
         var token = host.create(manager, 1, "xdg_activation_token_v1");
         host.listen(token, (op, args) -> {
-            if (!isClosed()) host.request(manager, 2, string(args, 0), surface);
+            if (!isClosed())
+                host.request(manager, 2, string(args, 0), surface);
             host.destroy(token, 4);
         });
-        if (host.seat.serial != 0) host.request(token, 0, host.seat.serial, host.global("wl_seat"));
+        if (host.seat.serial != 0)
+            host.request(token, 0, host.seat.serial, host.global("wl_seat"));
         host.request(token, 2, surface);
         host.request(token, 3);
     }
@@ -119,10 +143,14 @@ final class WaylandWindowSurface extends WaylandSurface implements WindowSurface
     private WindowBackdrop material = WindowBackdrop.NONE;
 
     /// Current accepted material.
-    @Override public WindowBackdrop backdrop() { return material; }
+    @Override
+    public WindowBackdrop backdrop() {
+        return material;
+    }
 
     /// Compositor availability.
-    @Override public boolean isBackdropSupported(WindowBackdrop value) {
+    @Override
+    public boolean isBackdropSupported(WindowBackdrop value) {
         return value == WindowBackdrop.NONE || host.blurAvailable;
     }
 
@@ -130,11 +158,15 @@ final class WaylandWindowSurface extends WaylandSurface implements WindowSurface
     private MemorySegment effect = NULL;
 
     /// All materials map to the compositor's blur region.
-    @Override public boolean setBackdrop(WindowBackdrop value) {
-        if (!isBackdropSupported(value)) return false;
-        if (material == value) return true;
-        if (effect.address() == 0) effect = host.create(host.global("ext_background_effect_manager_v1"), 1,
-                "ext_background_effect_surface_v1", surface);
+    @Override
+    public boolean setBackdrop(WindowBackdrop value) {
+        if (!isBackdropSupported(value))
+            return false;
+        if (material == value)
+            return true;
+        if (effect.address() == 0)
+            effect = host.create(host.global("ext_background_effect_manager_v1"), 1,
+                    "ext_background_effect_surface_v1", surface);
         MemorySegment region = NULL;
         if (value != WindowBackdrop.NONE) {
             region = host.create(host.global("wl_compositor"), 1, "wl_region");
@@ -149,6 +181,7 @@ final class WaylandWindowSurface extends WaylandSurface implements WindowSurface
 
     /// Optional decoration negotiation.
     private MemorySegment decoration = NULL;
+
     /// Latest advertised maximization.
     private boolean maximized;
     private @Nullable Size windowedSize;
@@ -160,8 +193,10 @@ final class WaylandWindowSurface extends WaylandSurface implements WindowSurface
         decorated = descriptor.decorated();
         role = host.create(shell, 1, "xdg_toplevel");
         host.listen(role, (op, args) -> {
-            if (op == 1) events().onCloseRequested();
-            if (op != 0) return;
+            if (op == 1)
+                events().onCloseRequested();
+            if (op != 0)
+                return;
             int w = number(args, 0), h = number(args, 1);
             boolean previous = maximized;
             var states = object(args, 2).reinterpret(24);
@@ -171,12 +206,16 @@ final class WaylandWindowSurface extends WaylandSurface implements WindowSurface
             maximized = fullscreen = false;
             for (long offset = 0; offset < length; offset += 4) {
                 int state = list.get(JAVA_INT, offset);
-                if (state == 1) maximized = true;
-                if (state == 2) fullscreen = true;
-                if (state == 4) active = true;
+                if (state == 1)
+                    maximized = true;
+                if (state == 2)
+                    fullscreen = true;
+                if (state == 4)
+                    active = true;
             }
             // A zero dimension lets the client choose the size for that axis.
-            if ((fullscreen || maximized) && windowedSize == null) windowedSize = metrics().logicalSize();
+            if ((fullscreen || maximized) && windowedSize == null)
+                windowedSize = metrics().logicalSize();
             Size fallback = metrics().logicalSize();
             if (!fullscreen && !maximized && windowedSize != null) {
                 fallback = windowedSize;
@@ -184,7 +223,8 @@ final class WaylandWindowSurface extends WaylandSurface implements WindowSurface
             }
             pending = new Size(w > 0 ? w : fallback.width(),
                     h > 0 ? Math.max(1, h - decorationHeight()) : fallback.height());
-            if (previous != maximized) events().onWindowStateChanged(false, maximized);
+            if (previous != maximized)
+                events().onWindowStateChanged(false, maximized);
             events().onFocusChanged(active);
         });
         setTitle(descriptor.title());
@@ -198,14 +238,18 @@ final class WaylandWindowSurface extends WaylandSurface implements WindowSurface
             });
         }
         setResizable(descriptor.resizable());
-        if (!descriptor.decorated()) setTitlebarMode(TitlebarMode.MERGED);
-        else decorationChanged(TitlebarMode.SYSTEM);
+        if (!descriptor.decorated())
+            setTitlebarMode(TitlebarMode.MERGED);
+        else
+            decorationChanged(TitlebarMode.SYSTEM);
         configure();
     }
 
     /// Requests client-side or server-side decoration.
-    @Override protected void decorationChanged(TitlebarMode mode) {
-        if (decoration.address() != 0) host.request(decoration, 1, mode == TitlebarMode.SYSTEM ? 2 : 1);
+    @Override
+    protected void decorationChanged(TitlebarMode mode) {
+        if (decoration.address() != 0)
+            host.request(decoration, 1, mode == TitlebarMode.SYSTEM ? 2 : 1);
     }
 
     /// Handles client decoration actions using the initiating button serial.
@@ -213,7 +257,8 @@ final class WaylandWindowSurface extends WaylandSurface implements WindowSurface
         var seat = host.global("wl_seat");
         int bar = decorationHeight();
         float width = metrics().logicalSize().width();
-        if (resizable && !fullscreen && !maximized && button == 1 && (bar != 0 || titlebarMode() == TitlebarMode.MERGED)) {
+        if (resizable && !fullscreen && !maximized && button == 1
+                && (bar != 0 || titlebarMode() == TitlebarMode.MERGED)) {
             int edge = (x < 4 ? 4 : x >= width - 4 ? 8 : 0)
                     | (y < 4 ? 1 : y >= metrics().logicalSize().height() + bar - 4 ? 2 : 0);
             if (edge != 0) {
@@ -229,33 +274,44 @@ final class WaylandWindowSurface extends WaylandSurface implements WindowSurface
                 case 2 -> NonClientHitRegion.MINIMIZE_BUTTON;
                 default -> NonClientHitRegion.DRAG_AREA;
             };
-        } else if (titlebarMode() == TitlebarMode.MERGED) part = hit(x, y);
-        else return false;
+        } else if (titlebarMode() == TitlebarMode.MERGED)
+            part = hit(x, y);
+        else
+            return false;
         if (button == 2 && part == NonClientHitRegion.DRAG_AREA) {
             host.request(role, 4, seat, serial, Math.round(x), Math.round(y));
             return true;
         }
-        if (button != 1) return false;
+        if (button != 1)
+            return false;
         switch (part) {
             case DRAG_AREA -> host.request(role, 5, seat, serial);
             case MINIMIZE_BUTTON -> host.request(role, 13);
             case MAXIMIZE_BUTTON -> host.request(role, maximized ? 10 : 9);
             case CLOSE_BUTTON -> events().onCloseRequested();
-            default -> { return false; }
+            default -> {
+                return false;
+            }
         }
         return true;
     }
 
     /// Sets the UTF-8 window label.
-    @Override public void setTitle(String title) { host.request(role, 2, title); }
+    @Override
+    public void setTitle(String title) {
+        host.request(role, 2, title);
+    }
 
     private boolean hasIcon;
 
-    @Override public void setWindowIcon(TrayIconImage image) {
+    @Override
+    public void setWindowIcon(TrayIconImage image) {
         var manager = host.global("xdg_toplevel_icon_manager_v1");
-        if (manager.address() == 0) return;
+        if (manager.address() == 0)
+            return;
         int size = Math.max(image.width(), image.height());
-        try (var buffer = new WaylandSHMBuffer(host, size, size, () -> {})) {
+        try (var buffer = new WaylandSHMBuffer(host, size, size, () -> {
+        })) {
             var icon = host.create(manager, 1, "xdg_toplevel_icon_v1");
             try {
                 buffer.addIconBuffer(icon, image);
@@ -266,39 +322,49 @@ final class WaylandWindowSurface extends WaylandSurface implements WindowSurface
                 host.destroy(icon, 0);
             }
         }
-        if (configured) commit();
+        if (configured)
+            commit();
     }
 
-    @Override public void clearWindowIcon() {
-        if (!hasIcon) return;
+    @Override
+    public void clearWindowIcon() {
+        if (!hasIcon)
+            return;
         host.request(host.global("xdg_toplevel_icon_manager_v1"), 2, role, NULL);
         hasIcon = false;
-        if (configured) commit();
+        if (configured)
+            commit();
     }
 
     /// A null buffer unmaps the role until a new configure.
-    @Override public void setVisible(boolean show) {
+    @Override
+    public void setVisible(boolean show) {
         if (!show && configured) {
             awaitPresentation();
             configured = false;
             host.request(surface, 1, NULL, 0, 0);
             commit();
-        } else if (show && !configured) configure();
+        } else if (show && !configured)
+            configure();
         visible(show);
     }
 
     final Deque<WaylandPopupSurface> popups = new ArrayDeque<>();
 
     /// Anchors a transient to this shell surface.
-    @Override public PopupSurface createPopup(PopupAnchor anchor, Size size) {
+    @Override
+    public PopupSurface createPopup(PopupAnchor anchor, Size size) {
         return new WaylandPopupSurface(this, anchor, size);
     }
 
     /// Releases child popups before destroying the parent.
-    @Override protected void destroy() {
+    @Override
+    protected void destroy() {
         awaitPresentation();
-        for (var slot : java.util.List.copyOf(slots)) slot.close();
-        for (var popup : List.copyOf(popups).reversed()) popup.close();
+        for (var slot : java.util.List.copyOf(slots))
+            slot.close();
+        for (var popup : List.copyOf(popups).reversed())
+            popup.close();
         host.destroy(effect, 0);
         host.destroy(decoration, 0);
         super.destroy();
@@ -308,11 +374,20 @@ final class WaylandWindowSurface extends WaylandSurface implements WindowSurface
     private final java.util.Set<NativeChildSlot> slots = new java.util.HashSet<>();
 
     /// Platform container type.
-    @Override public NativeViewContainerKind containerKind() { return NativeViewContainerKind.WAYLAND_SUBSURFACE; }
+    @Override
+    public NativeViewContainerKind containerKind() {
+        return NativeViewContainerKind.WAYLAND_SUBSURFACE;
+    }
+
     /// Borrowed parent identifier.
-    @Override public long parentNativeHandle() { return surface.address(); }
+    @Override
+    public long parentNativeHandle() {
+        return surface.address();
+    }
+
     /// Creates a hidden child.
-    @Override public NativeViewHandle createNativeViewSlot(NativeViewSlotConfig config) {
+    @Override
+    public NativeViewHandle createNativeViewSlot(NativeViewSlotConfig config) {
         if (host.global("wl_subcompositor").address() == 0)
             throw new UnsupportedOperationException("No Wayland subcompositor");
         var slot = new WaylandNativeViewSlot(config);
@@ -324,9 +399,14 @@ final class WaylandWindowSurface extends WaylandSurface implements WindowSurface
     @NotNullByDefault
     private final class WaylandNativeViewSlot extends NativeChildSlot {
         /// Handle family.
-        @Override public NativeSurfaceKind nativeSurfaceKind() { return NativeSurfaceKind.WAYLAND_SURFACE; }
+        @Override
+        public NativeSurfaceKind nativeSurfaceKind() {
+            return NativeSurfaceKind.WAYLAND_SURFACE;
+        }
+
         /// Owned wl_surface and its subsurface role.
         private final MemorySegment child, role;
+
         /// Creates an independent surface for the external producer.
         WaylandNativeViewSlot(NativeViewSlotConfig config) {
             super(slots::remove);
@@ -334,22 +414,40 @@ final class WaylandWindowSurface extends WaylandSurface implements WindowSurface
             role = host.create(host.global("wl_subcompositor"), 1, "wl_subsurface", child, surface);
             host.request(role, 5);
         }
+
         /// Borrowed wl_surface.
-        @Override public long nativeHandle() { return child.address(); }
+        @Override
+        public long nativeHandle() {
+            return child.address();
+        }
+
         /// Shared Wayland display.
-        @Override public long nativeDisplayHandle() { return WaylandWindowSurface.this.nativeDisplayHandle(); }
+        @Override
+        public long nativeDisplayHandle() {
+            return WaylandWindowSurface.this.nativeDisplayHandle();
+        }
+
         /// Hides clipped content by detaching its buffer.
-        @Override protected void place(NativeViewPlacement p) {
+        @Override
+        protected void place(NativeViewPlacement p) {
             var b = p.physicalBounds();
             if (!p.visible() || p.occludedByModal() || !b.intersects(p.physicalClip())) {
                 host.request(child, 1, NULL, 0, 0);
                 host.request(child, 6);
-            } else host.request(role, 1, Math.round(b.x()/p.scaleFactor()), Math.round(b.y()/p.scaleFactor()));
+            } else
+                host.request(role, 1, Math.round(b.x() / p.scaleFactor()), Math.round(b.y() / p.scaleFactor()));
             commit();
         }
+
         /// The compositor assigns focus from seat events.
-        @Override protected void focus() {}
+        @Override
+        protected void focus() {}
+
         /// Retires the role before its surface.
-        @Override protected void destroySlot() { host.destroy(role, 0); host.destroy(child, 0); }
+        @Override
+        protected void destroySlot() {
+            host.destroy(role, 0);
+            host.destroy(child, 0);
+        }
     }
 }

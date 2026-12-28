@@ -75,14 +75,15 @@ public final class ShadowCompositePeer extends JSWEffectPeer<RenderState> implem
     private boolean invert;
     private boolean atop;
 
-    public ShadowCompositePeer(FilterContext context, Renderer renderer, String name, EffectPeer<RenderState> fallback) {
+    public ShadowCompositePeer(FilterContext context, Renderer renderer, String name,
+            EffectPeer<RenderState> fallback) {
         super(context, renderer, name);
         this.fallback = fallback;
     }
 
     @Override
     public ImageData filter(Effect effect, RenderState state, BaseTransform transform,
-                            Rectangle clip, ImageData... inputs) {
+            Rectangle clip, ImageData... inputs) {
         for (ImageData input : inputs) {
             BaseTransform tx = input.getTransform();
             if (!tx.isTranslateOrIdentity() || tx.getMxt() != (int) tx.getMxt() || tx.getMyt() != (int) tx.getMyt()) {

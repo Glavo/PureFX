@@ -28,10 +28,13 @@ import org.jetbrains.annotations.NotNullByDefault;
 public enum PopupFlipRule {
     /// Preserve original placement.
     NONE,
+
     /// Mirror along the horizontal axis.
     FLIP_HORIZONTAL,
+
     /// Mirror along the vertical axis.
     FLIP_VERTICAL,
+
     /// Allow either or both axes.
     FLIP_BOTH
 }

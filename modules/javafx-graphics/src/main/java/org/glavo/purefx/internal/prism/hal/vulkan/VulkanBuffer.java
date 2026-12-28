@@ -36,27 +36,40 @@ final class VulkanBuffer implements PureGPUBuffer {
     long handle, offset;
 
     VulkanBuffer(VulkanDevice device, Kind kind, int capacity) {
-        if (capacity <= 0) throw new IllegalArgumentException("Empty buffer");
+        if (capacity <= 0)
+            throw new IllegalArgumentException("Empty buffer");
         this.device = device;
         this.kind = kind;
         this.capacity = capacity;
     }
 
-    @Override public Kind kind() { return kind; }
-    @Override public int capacity() { return capacity; }
+    @Override
+    public Kind kind() {
+        return kind;
+    }
 
-    @Override public void upload(ByteBuffer src) {
+    @Override
+    public int capacity() {
+        return capacity;
+    }
+
+    @Override
+    public void upload(ByteBuffer src) {
         device.resources.checkOpen();
-        if (closed || src.remaining() > capacity) throw new IllegalStateException("Invalid buffer upload");
-        if (data == null || data.length < src.remaining()) data = new byte[src.remaining()];
+        if (closed || src.remaining() > capacity)
+            throw new IllegalStateException("Invalid buffer upload");
+        if (data == null || data.length < src.remaining())
+            data = new byte[src.remaining()];
         size = src.remaining();
         src.get(src.position(), data, 0, size);
         serial = -1;
     }
 
     void stage(VulkanDevice owner, Kind expected, boolean projection) {
-        if (closed || size == 0 || owner != device || kind != expected) throw new IllegalStateException("Invalid Vulkan buffer");
-        if (serial == device.serial) return;
+        if (closed || size == 0 || owner != device || kind != expected)
+            throw new IllegalStateException("Invalid Vulkan buffer");
+        if (serial == device.serial)
+            return;
         var ring = kind == Kind.UNIFORM ? device.frame.uniforms : device.frame.instances;
         var buffer = ring.reserve(size);
         handle = buffer.handle;
@@ -73,8 +86,10 @@ final class VulkanBuffer implements PureGPUBuffer {
         serial = device.serial;
     }
 
-    @Override public void close() {
-        if (closed) return;
+    @Override
+    public void close() {
+        if (closed)
+            return;
         device.resources.release(this);
         closed = true;
         data = null;

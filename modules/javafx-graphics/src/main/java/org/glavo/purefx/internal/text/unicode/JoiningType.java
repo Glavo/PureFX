@@ -28,14 +28,19 @@ import org.jetbrains.annotations.NotNullByDefault;
 public enum JoiningType {
     /// Join Causing.
     C,
+
     /// Dual Joining.
     D,
+
     /// Left Joining.
     L,
+
     /// Right Joining.
     R,
+
     /// Transparent.
     T,
+
     /// Non Joining.
     U
 }

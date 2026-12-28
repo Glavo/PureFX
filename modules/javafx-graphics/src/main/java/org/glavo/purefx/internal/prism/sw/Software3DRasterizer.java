@@ -54,7 +54,8 @@ final class Software3DRasterizer implements PureSWContext.Batch, PureRasterWorke
     }
 
     void clearDepth(Rectangle clip) {
-        if (depth == null || clip.isEmpty()) return;
+        if (depth == null || clip.isEmpty())
+            return;
         for (int y = clip.y; y < clip.y + clip.height; y++) {
             int start = stride * y + clip.x;
             Arrays.fill(depth, start, start + clip.width, Float.POSITIVE_INFINITY);
@@ -63,7 +64,7 @@ final class Software3DRasterizer implements PureSWContext.Batch, PureRasterWorke
 
     // Before projection w is the homogeneous coordinate. On screen it holds its reciprocal.
     record Vertex(double x, double y, double z, double w, double u, double v,
-                  Vec world, Vec normal, Vec tangent, Vec bitangent) {
+            Vec world, Vec normal, Vec tangent, Vec bitangent) {
         private static double row(GeneralTransform3D matrix, int i, double x, double y, double z) {
             return matrix.get(i) * x + matrix.get(i + 1) * y + matrix.get(i + 2) * z + matrix.get(i + 3);
         }
@@ -75,7 +76,7 @@ final class Software3DRasterizer implements PureSWContext.Batch, PureRasterWorke
         }
 
         static Vertex transform(float[] data, int i, GeneralTransform3D clip,
-                                GeneralTransform3D world, GeneralTransform3D inverse, boolean bump) {
+                GeneralTransform3D world, GeneralTransform3D inverse, boolean bump) {
             double x = data[i], y = data[i + 1], z = data[i + 2];
             double a = data[i + 5], b = data[i + 6], c = data[i + 7], d = data[i + 8];
             // BaseMesh stores the normal, tangent and signed bitangent in a quaternion.
@@ -85,8 +86,8 @@ final class Software3DRasterizer implements PureSWContext.Batch, PureRasterWorke
                     inverse.get(2) * nx + inverse.get(6) * ny + inverse.get(10) * nz);
             Vec tangent = Vec.ZERO, bitangent = Vec.ZERO;
             if (bump) {
-                tangent = direction(world, 2 * (a*b - c*d), 1 - 2 * (a*a + c*c), 2 * (b*c + a*d));
-                bitangent = direction(world, 2 * (a*c + b*d), 2 * (b*c - a*d), 1 - 2 * (a*a + b*b))
+                tangent = direction(world, 2 * (a * b - c * d), 1 - 2 * (a * a + c * c), 2 * (b * c + a * d));
+                bitangent = direction(world, 2 * (a * c + b * d), 2 * (b * c - a * d), 1 - 2 * (a * a + b * b))
                         .scale(d < 0 ? -1 : 1);
             }
             var position = new Vec(row(world, 0, x, y, z), row(world, 4, x, y, z), row(world, 8, x, y, z));
@@ -107,8 +108,8 @@ final class Software3DRasterizer implements PureSWContext.Batch, PureRasterWorke
 
         Vertex mix(Vertex other, double t) {
             double s = 1 - t;
-            return new Vertex(x*s + other.x*t, y*s + other.y*t, z*s + other.z*t, w*s + other.w*t,
-                    u*s + other.u*t, v*s + other.v*t, world.mix(other.world, t), normal.mix(other.normal, t),
+            return new Vertex(x * s + other.x * t, y * s + other.y * t, z * s + other.z * t, w * s + other.w * t,
+                    u * s + other.u * t, v * s + other.v * t, world.mix(other.world, t), normal.mix(other.normal, t),
                     tangent.mix(other.tangent, t), bitangent.mix(other.bitangent, t));
         }
 
@@ -121,12 +122,14 @@ final class Software3DRasterizer implements PureSWContext.Batch, PureRasterWorke
     }
 
     void draw(Graphics g, GeneralTransform3D projection, PureSWMesh mesh, Software3DShader shader,
-              int cull, boolean wireframe) {
+            int cull, boolean wireframe) {
         var clip = g.getFinalClipNoClone();
-        if (clip.isEmpty() || shader.alpha() == 0) return;
+        if (clip.isEmpty() || shader.alpha() == 0)
+            return;
         var world = new GeneralTransform3D().scale(1 / g.getPixelScaleFactorX(), 1 / g.getPixelScaleFactorY(), 1)
                 .mul(g.getTransformNoClone());
-        if (world.determinant() == 0) return;
+        if (world.determinant() == 0)
+            return;
         var inverse = world.copy().invert();
         projection.mul(g.getTransformNoClone());
         boolean test = g.isDepthBuffer() && g.isDepthTest();
@@ -163,7 +166,8 @@ final class Software3DRasterizer implements PureSWContext.Batch, PureRasterWorke
                     if (da < 0 && db > 0 || da > 0 && db < 0) {
                         scratch[out++] = previous.mix(next, da / (da - db));
                     }
-                    if (db >= 0) scratch[out++] = next;
+                    if (db >= 0)
+                        scratch[out++] = next;
                     previous = next;
                     da = db;
                 }
@@ -172,7 +176,8 @@ final class Software3DRasterizer implements PureSWContext.Batch, PureRasterWorke
                 scratch = temp;
                 n = out;
             }
-            for (int j = 0; j < n; j++) polygon[j] = polygon[j].screen(w, h);
+            for (int j = 0; j < n; j++)
+                polygon[j] = polygon[j].screen(w, h);
             for (int j = 2; j < n; j++) {
                 submit(polygon[0], polygon[j - 1], polygon[j], clip, shader, cull, wireframe);
             }
@@ -184,55 +189,66 @@ final class Software3DRasterizer implements PureSWContext.Batch, PureRasterWorke
     }
 
     private void submit(Vertex a, Vertex b, Vertex c, RectBounds clip, Software3DShader shader,
-                        int cull, boolean wireframe) {
+            int cull, boolean wireframe) {
         double area = edge(a, b, c.x, c.y);
-        if (!Double.isFinite(area) || area == 0 || (area < 0 ? cull == MeshView.CULL_FRONT : cull == MeshView.CULL_BACK)) {
+        if (!Double.isFinite(area) || area == 0
+                || (area < 0 ? cull == MeshView.CULL_FRONT : cull == MeshView.CULL_BACK)) {
             return;
         }
         int l = (int) Math.max(clip.getMinX(), Math.floor(Math.min(a.x, Math.min(b.x, c.x))));
         int t = (int) Math.max(clip.getMinY(), Math.floor(Math.min(a.y, Math.min(b.y, c.y))));
         int r = (int) Math.min(clip.getMaxX(), Math.ceil(Math.max(a.x, Math.max(b.x, c.x))));
         int d = (int) Math.min(clip.getMaxY(), Math.ceil(Math.max(a.y, Math.max(b.y, c.y))));
-        if (l >= r || t >= d) return;
-        if (pixels == null) pixels = (int[]) target.data();
+        if (l >= r || t >= d)
+            return;
+        if (pixels == null)
+            pixels = (int[]) target.data();
         target.damage.add(l, t, r, d);
         var triangle = new Triangle(a, area < 0 ? c : b, area < 0 ? b : c, 1 / Math.abs(area),
                 l, t, r, d, shader, wireframe);
         for (int y = t / TILE; y <= (d - 1) / TILE; y++) {
             for (int x = l / TILE; x <= (r - 1) / TILE; x++) {
                 int id = y * columns + x;
-                if (tiles[id] == null) tiles[id] = new ArrayList<>();
-                if (tiles[id].isEmpty()) active[count++] = id;
+                if (tiles[id] == null)
+                    tiles[id] = new ArrayList<>();
+                if (tiles[id].isEmpty())
+                    active[count++] = id;
                 tiles[id].add(triangle);
             }
         }
     }
 
-    @Override public void flush() {
-        if (count == 0) return;
+    @Override
+    public void flush() {
+        if (count == 0)
+            return;
         try {
             PureRasterWorkers.run(count, this);
         } finally {
-            for (int i = 0; i < count; i++) tiles[active[i]].clear();
+            for (int i = 0; i < count; i++)
+                tiles[active[i]].clear();
             count = 0;
             pixels = null;
         }
     }
 
     // Keep opaque draw order stable for ties. Translucent fragments read depth without writing it.
-    private static final Comparator<Triangle> ORDER = Comparator.comparingDouble(t ->
-            t.shader.opaque() ? Double.NEGATIVE_INFINITY : -(t.a.z + t.b.z + t.c.z));
+    private static final Comparator<Triangle> ORDER = Comparator
+            .comparingDouble(t -> t.shader.opaque() ? Double.NEGATIVE_INFINITY : -(t.a.z + t.b.z + t.c.z));
 
-    @Override public void run(int index) {
+    @Override
+    public void run(int index) {
         int id = active[index];
         int x = id % columns * TILE, y = id / columns * TILE;
         var tile = tiles[id];
-        if (depthTest) tile.sort(ORDER);
-        for (var triangle : tile) triangle.render(x, y, pixels, stride, depthTest ? depth : null);
+        if (depthTest)
+            tile.sort(ORDER);
+        for (var triangle : tile)
+            triangle.render(x, y, pixels, stride, depthTest ? depth : null);
     }
 
     private record Triangle(Vertex a, Vertex b, Vertex c, double inverseArea,
-                            int left, int top, int right, int bottom, Software3DShader shader, boolean wireframe) {
+            int left, int top, int right, int bottom, Software3DShader shader, boolean wireframe) {
         private static boolean topLeft(Vertex a, Vertex b) {
             return b.y < a.y || b.y == a.y && b.x > a.x;
         }
@@ -253,19 +269,24 @@ final class Software3DRasterizer implements PureSWContext.Batch, PureRasterWorke
                     double i = edge(b, c, x + .5, y + .5);
                     double j = edge(c, a, x + .5, y + .5);
                     double k = edge(a, b, x + .5, y + .5);
-                    if (i < 0 || j < 0 || k < 0 || i == 0 && !bc || j == 0 && !ca || k == 0 && !ab) continue;
-                    if (wireframe && i > da && j > db && k > dc) continue;
+                    if (i < 0 || j < 0 || k < 0 || i == 0 && !bc || j == 0 && !ca || k == 0 && !ab)
+                        continue;
+                    if (wireframe && i > da && j > db && k > dc)
+                        continue;
                     int index = y * stride + x;
                     float z = (float) ((i * a.z + j * b.z + k * c.z) * inverseArea);
-                    if (depth != null && z > depth[index]) continue;
+                    if (depth != null && z > depth[index])
+                        continue;
                     // Depth is linear in screen space. Other attributes need perspective correction.
                     i *= a.w;
                     j *= b.w;
                     k *= c.w;
                     double scale = 1 / (i + j + k);
                     int color = shader.shade(a, b, c, i * scale, j * scale, k * scale);
-                    if (color == 0) continue;
-                    if (depth != null && shader.opaque()) depth[index] = z;
+                    if (color == 0)
+                        continue;
+                    if (depth != null && shader.opaque())
+                        depth[index] = z;
                     pixels[index] = ARGB.over(color, pixels[index]);
                 }
             }

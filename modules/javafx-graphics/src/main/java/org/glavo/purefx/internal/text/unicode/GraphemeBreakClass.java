@@ -28,30 +28,43 @@ import org.jetbrains.annotations.NotNullByDefault;
 public enum GraphemeBreakClass {
     /// Control.
     CONTROL,
+
     /// CR.
     CR,
+
     /// Extend.
     EXTEND,
+
     /// L.
     L,
+
     /// LF.
     LF,
+
     /// LV.
     LV,
+
     /// LVT.
     LVT,
+
     /// Prepend.
     PREPEND,
+
     /// Regional Indicator.
     REGIONAL_INDICATOR,
+
     /// SpacingMark.
     SPACING_MARK,
+
     /// T.
     T,
+
     /// V.
     V,
+
     /// Other.
     OTHER,
+
     /// ZWJ.
     ZWJ
 }

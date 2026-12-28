@@ -33,22 +33,31 @@ import static org.glavo.purefx.internal.web.system.WebView2Engine.*;
 final class WebView2Textures implements AutoCloseable {
     /// Bound video memory even if a presenter stalls with multiple frames in flight.
     private static final int LIMIT = 4;
+
     /// Typed DXGI_FORMAT_B8G8R8A8_UNORM matching Windows Graphics Capture.
     private static final int BGRA = 87;
+
     /// IDXGIResource exposes a borrowed legacy handle with the lifetime of the texture.
     private static final MemorySegment RESOURCE = WebView2Com.guid("035f3ab4-482e-4e50-b41f-8a7f8bd8960b");
+
     /// Independent COM references for leases that outlive capture shutdown or resize.
     private final MemorySegment device, context;
+
     /// Physical extent of every texture in this pool.
     private final int width, height;
+
     /// Free targets whose prior consumers have retired.
     private final ArrayDeque<Target> idle = new ArrayDeque<>();
+
     /// Targets held by the mailbox or readers.
     private int outstanding;
+
     /// Whether cross-device transfer is available.
     private boolean sharing;
+
     /// Retired pools accept only lease returns and outstanding reads.
     private boolean closed;
+
     /// Readback allocation used only on the software path.
     private MemorySegment staging = NULL;
 
@@ -63,7 +72,9 @@ final class WebView2Textures implements AutoCloseable {
             try {
                 com("ipi", protection, 5, 1);
                 sharing = com("ip", protection, 6) != 0;
-            } finally { release(protection); }
+            } finally {
+                release(protection);
+            }
         }
         com("ip", device, 1);
         com("ip", context, 1);
@@ -82,8 +93,10 @@ final class WebView2Textures implements AutoCloseable {
     private final class Target implements AutoCloseable {
         /// Shared image and completion query.
         private final MemorySegment image, completion;
+
         /// Stable descriptor across reuse.
         private final long descriptor;
+
         /// Set after the first successful cross-device wait for this publication.
         private boolean ready;
 
@@ -94,10 +107,14 @@ final class WebView2Textures implements AutoCloseable {
                 try {
                     var resource = query(image, RESOURCE);
                     var out = arena.allocate(ADDRESS);
-                    try { check(com("ipp", resource, 8, out)); }
-                    finally { release(resource); }
+                    try {
+                        check(com("ipp", resource, 8, out));
+                    } finally {
+                        release(resource);
+                    }
                     long handle = out.get(ADDRESS, 0).address();
-                    if (handle == 0) throw new IllegalStateException("Missing WebView2 shared handle");
+                    if (handle == 0)
+                        throw new IllegalStateException("Missing WebView2 shared handle");
                     descriptor = handle;
                     check(com("ippp", device, 24, arena.allocateFrom(JAVA_INT, 0, 0), out));
                     completion = out.get(ADDRESS, 0);
@@ -123,7 +140,8 @@ final class WebView2Textures implements AutoCloseable {
                 for (;;) {
                     int status = com("ipppii", context, 29, completion, NULL, 0, 1);
                     check(status);
-                    if (status == 0) break;
+                    if (status == 0)
+                        break;
                     if (System.nanoTime() - start > 5_000_000_000L)
                         throw new IllegalStateException("WebView2 shared copy timed out");
                     LockSupport.parkNanos(50_000);
@@ -134,7 +152,8 @@ final class WebView2Textures implements AutoCloseable {
         }
 
         /// Releases the borrowed handle by dropping the underlying resource.
-        @Override public void close() {
+        @Override
+        public void close() {
             release(completion);
             release(image);
         }
@@ -142,11 +161,13 @@ final class WebView2Textures implements AutoCloseable {
 
     /// Prefers a reusable target. An unsupported adapter or a full pool uses software for this frame.
     private synchronized Target acquire() {
-        if (!sharing || outstanding == LIMIT) return null;
+        if (!sharing || outstanding == LIMIT)
+            return null;
         var target = idle.pollFirst();
         if (target == null) {
-            try { target = new Target(); }
-            catch (IllegalStateException unavailable) {
+            try {
+                target = new Target();
+            } catch (IllegalStateException unavailable) {
                 sharing = false;
                 return null;
             }
@@ -160,8 +181,10 @@ final class WebView2Textures implements AutoCloseable {
         outstanding--;
         if (closed) {
             target.close();
-            if (outstanding == 0) dispose();
-        } else idle.addLast(target);
+            if (outstanding == 0)
+                dispose();
+        } else
+            idle.addLast(target);
     }
 
     /// Transfers a GPU lease or copies pixels when sharing is unavailable.
@@ -172,8 +195,9 @@ final class WebView2Textures implements AutoCloseable {
             channel.onFrame(width, height, frame, null);
             return;
         }
-        try { target.copy(source); }
-        catch (RuntimeException | Error failure) {
+        try {
+            target.copy(source);
+        } catch (RuntimeException | Error failure) {
             recycle(target);
             throw failure;
         }
@@ -183,7 +207,8 @@ final class WebView2Textures implements AutoCloseable {
     /// Maps only for software consumers. Copying on the producer context orders the read after the write.
     private synchronized java.nio.ByteBuffer readback(MemorySegment source) {
         try (var arena = Arena.ofConfined()) {
-            if (staging.address() == 0) staging = texture(arena, false);
+            if (staging.address() == 0)
+                staging = texture(arena, false);
             var mapped = arena.allocate(16, 8);
             com("vppp", context, 47, staging, source);
             check(com("ippiiip", context, 14, staging, 0, 1, 0, mapped));
@@ -192,11 +217,15 @@ final class WebView2Textures implements AutoCloseable {
                 var rows = mapped.get(ADDRESS, 0).reinterpret((long) pitch * height);
                 int stride = width * 4;
                 var pixels = Arena.ofAuto().allocate((long) stride * height, 8);
-                if (pitch == stride) pixels.copyFrom(rows);
-                else for (long row = 0; row < height; row++)
-                    MemorySegment.copy(rows, row * pitch, pixels, row * stride, stride);
+                if (pitch == stride)
+                    pixels.copyFrom(rows);
+                else
+                    for (long row = 0; row < height; row++)
+                        MemorySegment.copy(rows, row * pitch, pixels, row * stride, stride);
                 return pixels.asByteBuffer();
-            } finally { com("vppi", context, 15, staging, 0); }
+            } finally {
+                com("vppi", context, 15, staging, 0);
+            }
         }
     }
 
@@ -208,10 +237,14 @@ final class WebView2Textures implements AutoCloseable {
     }
 
     /// Immediately drops unused targets. Outstanding descriptors remain valid until returned.
-    @Override public synchronized void close() {
-        if (closed) return;
+    @Override
+    public synchronized void close() {
+        if (closed)
+            return;
         closed = true;
-        while (!idle.isEmpty()) idle.removeFirst().close();
-        if (outstanding == 0) dispose();
+        while (!idle.isEmpty())
+            idle.removeFirst().close();
+        if (outstanding == 0)
+            dispose();
     }
 }

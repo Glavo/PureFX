@@ -32,8 +32,10 @@ import org.jetbrains.annotations.Unmodifiable;
 public record Color(ColorSpace space, float c0, float c1, float c2, float alpha) {
     /// Transparent black.
     public static final Color TRANSPARENT = srgb(0, 0, 0, 0);
+
     /// Opaque sRGB black.
     public static final Color BLACK = srgb(0, 0, 0);
+
     /// Opaque sRGB white.
     public static final Color WHITE = srgb(1, 1, 1);
 
@@ -48,13 +50,11 @@ public record Color(ColorSpace space, float c0, float c1, float c2, float alpha)
 
     /// Cartesian perceptual coordinates.
     @NotNullByDefault
-    public record Oklab(float l, float a, float b) {
-    }
+    public record Oklab(float l, float a, float b) {}
 
     /// Polar perceptual coordinates with hue in degrees.
     @NotNullByDefault
-    public record Oklch(float l, float c, float hueDegrees) {
-    }
+    public record Oklch(float l, float c, float hueDegrees) {}
 
     /// Requires an unsigned byte channel.
     private static int channel(int value) {
@@ -139,8 +139,10 @@ public record Color(ColorSpace space, float c0, float c1, float c2, float alpha)
     /// Decodes a signed IEC 61966-2-1 channel.
     public static float srgbToLinear(float c) {
         double x = Math.abs(c);
-        if (x <= 0.04045) return (float) (c / 12.92);
-        if (x == 1) return c;
+        if (x <= 0.04045)
+            return (float) (c / 12.92);
+        if (x == 1)
+            return c;
         if (x < 1) {
             int index = 2 * (int) (x * 256);
             double u = (x - (index + 1) / 512.0) * Decoding.TERMS[index];
@@ -149,7 +151,8 @@ public record Color(ColorSpace space, float c0, float c1, float c2, float alpha)
             double scale = 1 + u * (2.4 + u * (1.68 + u * (0.224 - 0.0336 * u)));
             double linear = Decoding.TERMS[index + 1] * scale;
             float rounded = (float) linear;
-            if (Math.abs(linear - rounded) < 0.498 * Math.ulp(rounded)) return Math.copySign(rounded, c);
+            if (Math.abs(linear - rounded) < 0.498 * Math.ulp(rounded))
+                return Math.copySign(rounded, c);
         }
         return (float) Math.copySign(Math.pow((x + 0.055) / 1.055, 2.4), c);
     }
@@ -188,8 +191,10 @@ public record Color(ColorSpace space, float c0, float c1, float c2, float alpha)
     public static float premultipliedSRGB8ToLinear(int channel8, int alpha8) {
         int alpha = channel(alpha8);
         int code = Math.min(channel(channel8), alpha);
-        if (alpha == 255) return LINEAR[code];
-        if (alpha == 0) return 0;
+        if (alpha == 255)
+            return LINEAR[code];
+        if (alpha == 0)
+            return 0;
         return Premultiplied.LINEAR[alpha * (alpha + 1) / 2 + code];
     }
 
@@ -198,6 +203,7 @@ public record Color(ColorSpace space, float c0, float c1, float c2, float alpha)
     private static final class SRGBBytes {
         /// The maximum slope is 12.92 * 255, so a bin crosses at most one threshold.
         static final byte @Unmodifiable [] BASE = new byte[4096];
+
         /// Smallest input that advances past each output code.
         static final float @Unmodifiable [] NEXT = new float[256];
 
@@ -206,15 +212,18 @@ public record Color(ColorSpace space, float c0, float c1, float c2, float alpha)
                 int low = 0, high = Float.floatToRawIntBits(1f);
                 while (low < high) {
                     int mid = (low + high) >>> 1;
-                    if (quantize(linearToSRGB(Float.intBitsToFloat(mid))) <= code) low = mid + 1;
-                    else high = mid;
+                    if (quantize(linearToSRGB(Float.intBitsToFloat(mid))) <= code)
+                        low = mid + 1;
+                    else
+                        high = mid;
                 }
                 NEXT[code] = Float.intBitsToFloat(low);
             }
             NEXT[255] = Float.POSITIVE_INFINITY;
             int code = 0;
             for (int i = 0; i < BASE.length; i++) {
-                if (i / 4096f >= NEXT[code]) code++;
+                if (i / 4096f >= NEXT[code])
+                    code++;
                 BASE[i] = (byte) code;
             }
         }
@@ -225,8 +234,10 @@ public record Color(ColorSpace space, float c0, float c1, float c2, float alpha)
 
     /// Encodes and saturates to an unsigned byte.
     public static int linearToSRGB8(float c) {
-        if (!(c > 0)) return 0;
-        if (c >= 1) return 255;
+        if (!(c > 0))
+            return 0;
+        if (c >= 1)
+            return 255;
         int code = SRGBBytes.BASE[(int) (c * 4096)] & 255;
         return c >= SRGBBytes.NEXT[code] ? code + 1 : code;
     }
@@ -236,11 +247,13 @@ public record Color(ColorSpace space, float c0, float c1, float c2, float alpha)
     private static final class AssociatedBytes {
         /// Positive float bits of 2^-9, below the end of the linear toe.
         static final int FIRST = 0x3b000000;
+
         /// 128 interpolation segments per power of two up to 1.
         static final float @Unmodifiable [] CURVE = new float[9 * 128 + 1];
 
         static {
-            for (int i = 0; i < CURVE.length; i++) CURVE[i] = linearToSRGB(Float.intBitsToFloat(FIRST + (i << 16)));
+            for (int i = 0; i < CURVE.length; i++)
+                CURVE[i] = linearToSRGB(Float.intBitsToFloat(FIRST + (i << 16)));
         }
 
         /// No instances.
@@ -250,10 +263,14 @@ public record Color(ColorSpace space, float c0, float c1, float c2, float alpha)
     /// Encodes a straight linear channel and premultiplies in sRGB before rounding.
     /// Both arguments are saturated to the unit interval.
     public static int linearToPremultipliedSRGB8(float c, float alpha) {
-        if (!(c > 0) || !(alpha > 0)) return 0;
-        if (alpha >= 1) return linearToSRGB8(c);
-        if (c >= 1) return Math.round(alpha * 255);
-        if (c <= 0.0031308) return Math.round((float) (c * 12.92) * alpha * 255);
+        if (!(c > 0) || !(alpha > 0))
+            return 0;
+        if (alpha >= 1)
+            return linearToSRGB8(c);
+        if (c >= 1)
+            return Math.round(alpha * 255);
+        if (c <= 0.0031308)
+            return Math.round((float) (c * 12.92) * alpha * 255);
         int bits = Float.floatToRawIntBits(c) - AssociatedBytes.FIRST;
         int index = bits >>> 16;
         float lo = AssociatedBytes.CURVE[index], hi = AssociatedBytes.CURVE[index + 1];
@@ -328,7 +345,8 @@ public record Color(ColorSpace space, float c0, float c1, float c2, float alpha)
         float lightness = (float) (0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s);
         float greenRed = (float) (1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s);
         float blueYellow = (float) (0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s);
-        if (destination == null) return new Oklab(lightness, greenRed, blueYellow);
+        if (destination == null)
+            return new Oklab(lightness, greenRed, blueYellow);
         destination[offset] = lightness;
         destination[offset + 1] = greenRed;
         destination[offset + 2] = blueYellow;
@@ -353,7 +371,8 @@ public record Color(ColorSpace space, float c0, float c1, float c2, float alpha)
         Oklab lab = toOklab();
         double hue = Math.toDegrees(Math.atan2(lab.b, lab.a));
         float hueDegrees = (float) ((hue + 360) % 360);
-        if (hueDegrees >= 360f) hueDegrees = 0f;
+        if (hueDegrees >= 360f)
+            hueDegrees = 0f;
         return new Oklch(lab.l, (float) Math.hypot(lab.a, lab.b), hueDegrees);
     }
 

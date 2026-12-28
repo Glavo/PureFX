@@ -27,9 +27,13 @@ import org.glavo.purefx.internal.prism.hal.PureGPUHALProvider;
 import java.lang.foreign.ValueLayout;
 
 public final class MetalGPUHALProvider implements PureGPUHALProvider {
-    @Override public boolean supports(String name) { return "mtl".equals(name); }
+    @Override
+    public boolean supports(String name) {
+        return "mtl".equals(name);
+    }
 
-    @Override public PureGPUDevice createDevice(String name, NativeHandleCapability target) {
+    @Override
+    public PureGPUDevice createDevice(String name, NativeHandleCapability target) {
         if (!supports(name) || !System.getProperty("os.name").startsWith("Mac")
                 || ValueLayout.ADDRESS.byteSize() != 8) {
             throw new UnsupportedOperationException("Metal requires macOS on a 64-bit JVM");

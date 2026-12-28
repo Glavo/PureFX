@@ -46,45 +46,64 @@ import static org.glavo.purefx.internal.font.internal.Bytes.*;
 public final class FontFace {
     /// Original file, including any TTC prefix.
     private final MemorySegment data;
+
     /// Offset table within the file.
     private final long directory;
+
     /// Collection index and number of glyphs.
     private final int faceIndex, glyphCount;
+
     /// Design metrics.
     private final FontMetrics metrics;
+
     /// Classification.
     private final FontStyle style;
+
     /// OS/2 coverage hints shared by all instances of the face.
     private final long unicodeRangeLo, unicodeRangeHi, codePageRange;
+
     /// Embedding rights.
     private final FontEmbeddingLicense license;
+
     /// Selected character maps.
     private final CharacterMap cmap;
+
     /// Horizontal metric records.
     private final MemorySegment horizontal;
+
     /// Optional vertical metrics, legacy kerning, color, and bitmap tables.
     final @Nullable MemorySegment vertical, kern, vorg, colr, cpal, sbix, cbdt, cblc;
+
     /// Cached palette view populated lazily so parse tolerates stub CPAL tables.
     private volatile @Nullable ColorPalette cachedPalette;
+
     /// Long metric counts.
     private final int hCount, vCount;
+
     /// Borrowed compact outlines, interpreted only on demand.
     private final @Nullable MemorySegment cff;
+
     /// TrueType outline reader.
     private final @Nullable TrueType outlines;
+
     /// Glyph properties.
     private final @Nullable GDEFTable gdef;
+
     /// Shared GDEF bytes for allocation-free VariationIndex resolution.
     private final @Nullable MemorySegment definition;
+
     /// Substitution view.
     private final @Nullable GSUBTable gsub;
+
     /// Positioning view.
     private final @Nullable GPOSTable gpos;
 
     /// Shared axis and variation directory.
     private final @Nullable Variations design;
+
     /// Default face for absolute instance selection.
     private final FontFace origin;
+
     /// Normalized design position.
     private final VariationCoordinates coords;
 
@@ -122,14 +141,17 @@ public final class FontFace {
             int previous = -1;
             for (int i = 0; i < u16(vorg, 6); i++) {
                 int id = u16(vorg, 8 + i * 4);
-                if (id <= previous || id >= glyphCount) throw new CorruptFontException("Invalid VORG glyph index");
+                if (id <= previous || id >= glyphCount)
+                    throw new CorruptFontException("Invalid VORG glyph index");
                 previous = id;
             }
         }
         vertical = hasVerticalMetrics() ? required(VMTX) : null;
         vCount = vertical == null ? 0 : metricCount(required(VHEA), vertical);
-        @Nullable MemorySegment os = tableData(OS2);
-        @Nullable MemorySegment post = tableData(POST);
+        @Nullable
+        MemorySegment os = tableData(OS2);
+        @Nullable
+        MemorySegment post = tableData(POST);
         unicodeRangeLo = rangePair(os, 42);
         unicodeRangeHi = rangePair(os, 50);
         codePageRange = codePageRange(os);
@@ -157,7 +179,7 @@ public final class FontFace {
         gdef = definition == null ? null : new GDEFTable(definition);
         gsub = hasTable(GSUB) ? new GSUBTable(required(GSUB)) : null;
         gpos = hasTable(GPOS) ? new GPOSTable(required(GPOS)) : null;
-        design = hasTable(FVAR) ? new Variations(this,required(FVAR)) : null;
+        design = hasTable(FVAR) ? new Variations(this, required(FVAR)) : null;
         origin = this;
         coords = VariationCoordinates.DEFAULT;
     }
@@ -194,50 +216,67 @@ public final class FontFace {
         gdef = source.gdef;
         gsub = source.gsub;
         gpos = source.gpos == null ? null : new GPOSTable(required(GPOS), this);
-        metrics = design.global == null ? source.metrics : VariationStore.metrics(design.global,source.metrics,coords);
+        metrics = design.global == null ? source.metrics
+                : VariationStore.metrics(design.global, source.metrics, coords);
         outlines = source.outlines == null || design.outlines == null ? source.outlines
-                : new TrueType(source.outlines,design.outlines,coords);
+                : new TrueType(source.outlines, design.outlines, coords);
     }
 
     /// Whether the face declares design axes.
-    public boolean isVariable() { return design != null; }
+    public boolean isVariable() {
+        return design != null;
+    }
 
     /// Ordered fvar axis definitions.
-    public @Unmodifiable List<VariationAxis> variationAxes() { return design == null ? List.of() : design.axes; }
+    public @Unmodifiable List<VariationAxis> variationAxes() {
+        return design == null ? List.of() : design.axes;
+    }
 
     /// Named fvar positions.
-    public @Unmodifiable List<NamedInstance> namedInstances() { return design == null ? List.of() : design.instances; }
+    public @Unmodifiable List<NamedInstance> namedInstances() {
+        return design == null ? List.of() : design.instances;
+    }
 
     /// Canonical coordinates for shaping and raster cache keys.
-    public VariationCoordinates variations() { return coords; }
+    public VariationCoordinates variations() {
+        return coords;
+    }
 
     /// Full fvar-order tuple including implicit zeros.
     public short @Unmodifiable [] normalizedVariationCoordsF2Dot14() {
         short[] result = new short[variationAxes().size()];
-        for (int i=0;i<result.length;i++) result[i] = coords.coordF2Dot14(i);
+        for (int i = 0; i < result.length; i++)
+            result[i] = coords.coordF2Dot14(i);
         return result;
     }
 
     /// Selects a single axis without allocating a varargs array.
     public FontFace withVariations(VariationSetting setting) {
-        return design == null ? this : withVariations(design.normalize(coords,List.of(),setting));
+        return design == null ? this : withVariations(design.normalize(coords, List.of(), setting));
     }
 
     /// Overrides selected user-space axes.
-    public FontFace withVariations(VariationSetting... values) { return withVariations(List.of(values)); }
+    public FontFace withVariations(VariationSetting... values) {
+        return withVariations(List.of(values));
+    }
 
     /// Unknown axes are ignored.
     public FontFace withVariations(List<VariationSetting> values) {
-        return design == null || values.isEmpty() ? this : withVariations(design.normalize(coords,values,null));
+        return design == null || values.isEmpty() ? this : withVariations(design.normalize(coords, values, null));
     }
 
     /// Selects an already normalized position without applying avar again.
     public FontFace withVariations(VariationCoordinates position) {
-        if (design == null || coords.equals(position)) return this;
-        if (position.isDefault()) return origin;
-        if (position.axisCount() > design.axes.size()) throw new IllegalArgumentException("Excess variation axes");
-        @Nullable var last = design.recent;
-        if (last != null && last.coords.equals(position)) return last;
+        if (design == null || coords.equals(position))
+            return this;
+        if (position.isDefault())
+            return origin;
+        if (position.axisCount() > design.axes.size())
+            throw new IllegalArgumentException("Excess variation axes");
+        @Nullable
+        var last = design.recent;
+        if (last != null && last.coords.equals(position))
+            return last;
         var selected = new FontFace(origin, design, position);
         design.recent = selected;
         return selected;
@@ -245,11 +284,13 @@ public final class FontFace {
 
     /// HVAR and VVAR take precedence over phantom point interpolation.
     private int adjustment(int glyph, boolean upright, boolean bearing) {
-        if (design == null || coords.isDefault()) return 0;
-        @Nullable var table = upright ? design.vertical : design.horizontal;
-        if (table != null && (!bearing || u32(table,12)!=0))
-            return VariationStore.metric(table,glyph,bearing,coords);
-        return outlines == null ? 0 : outlines.metric(glyph,upright,bearing);
+        if (design == null || coords.isDefault())
+            return 0;
+        @Nullable
+        var table = upright ? design.vertical : design.horizontal;
+        if (table != null && (!bearing || u32(table, 12) != 0))
+            return VariationStore.metric(table, glyph, bearing, coords);
+        return outlines == null ? 0 : outlines.metric(glyph, upright, bearing);
     }
 
     /// Checks both the long records and the trailing bearings.
@@ -285,20 +326,27 @@ public final class FontFace {
     }
 
     /// Unicode range bits 0 through 63.
-    public long unicodeRangeLo() { return unicodeRangeLo; }
+    public long unicodeRangeLo() {
+        return unicodeRangeLo;
+    }
 
     /// Unicode range bits 64 through 127.
-    public long unicodeRangeHi() { return unicodeRangeHi; }
+    public long unicodeRangeHi() {
+        return unicodeRangeHi;
+    }
 
     /// Code page range bits 0 through 63.
-    public long codePageRange() { return codePageRange; }
+    public long codePageRange() {
+        return codePageRange;
+    }
 
     /// Finds a directory record without requiring sorted tags.
     private static long record(MemorySegment data, long directory, TableTag tag) {
         int n = u16(data, directory + 4);
         for (int i = 0; i < n; i++) {
             long p = directory + 12 + i * 16L;
-            if (word(data, p) == tag.value()) return p;
+            if (word(data, p) == tag.value())
+                return p;
         }
         return -1;
     }
@@ -321,8 +369,10 @@ public final class FontFace {
 
     /// Rejects missing mandatory data.
     private MemorySegment required(TableTag tag) {
-        @Nullable MemorySegment table = tableData(tag);
-        if (table == null) throw new CorruptFontException("Missing " + tag);
+        @Nullable
+        MemorySegment table = tableData(tag);
+        if (table == null)
+            throw new CorruptFontException("Missing " + tag);
         return table;
     }
 
@@ -403,7 +453,8 @@ public final class FontFace {
 
     /// Both scanners and full faces prefer the typographic family.
     static @Nullable String familyName(@Nullable MemorySegment names) {
-        @Nullable String value = name(names, 16);
+        @Nullable
+        String value = name(names, 16);
         return value == null || value.isBlank() ? name(names, 1) : value;
     }
 
@@ -414,25 +465,30 @@ public final class FontFace {
 
     /// Malformed alternate records do not disqualify an otherwise usable family.
     static @Unmodifiable List<String> localizedFamilies(@Nullable MemorySegment names) {
-        if (names == null) return List.of();
+        if (names == null)
+            return List.of();
         int count = u16(names, 2), storage = u16(names, 4);
         range(names, 6, 12L * count);
         var families = new LinkedHashSet<String>();
         for (int i = 0; i < count; i++) {
             int p = 6 + i * 12;
             int id = u16(names, p + 6);
-            if ((id != 1 && id != 16) || nameRank(names, p) == 0) continue;
+            if ((id != 1 && id != 16) || nameRank(names, p) == 0)
+                continue;
             int length = u16(names, p + 8), start = storage + u16(names, p + 10);
-            if ((length & 1) != 0 || start + length > names.byteSize()) continue;
+            if ((length & 1) != 0 || start + length > names.byteSize())
+                continue;
             var text = decodeName(names, start, length);
-            if (!text.isBlank()) families.add(text);
+            if (!text.isBlank())
+                families.add(text);
         }
         return List.copyOf(families);
     }
 
     /// Typographic style, falling back to the legacy subfamily.
     public @Nullable String subfamilyName() {
-        @Nullable String value = name(17);
+        @Nullable
+        String value = name(17);
         return value == null || value.isBlank() ? name(2) : value;
     }
 
@@ -453,21 +509,26 @@ public final class FontFace {
 
     /// Shared name decoder used by metadata-only scans.
     static @Nullable String name(@Nullable MemorySegment names, int nameID) {
-        if (names == null) return null;
+        if (names == null)
+            return null;
         int count = u16(names, 2), storage = u16(names, 4), best = -1, score = 0;
         range(names, 6, 12L * count);
         for (int i = 0; i < count; i++) {
             int p = 6 + i * 12;
-            if (u16(names, p + 6) != nameID) continue;
+            if (u16(names, p + 6) != nameID)
+                continue;
             int rank = nameRank(names, p);
-            if (rank == 0) continue;
-            if (u16(names, p + 4) == 0x409) rank++;
+            if (rank == 0)
+                continue;
+            if (u16(names, p + 4) == 0x409)
+                rank++;
             if (rank > score) {
                 score = rank;
                 best = p;
             }
         }
-        if (best < 0) return null;
+        if (best < 0)
+            return null;
         int length = u16(names, best + 8);
         require(length % 2 == 0);
         return decodeName(names, storage + u16(names, best + 10), length);
@@ -491,11 +552,14 @@ public final class FontFace {
     }
 
     /// Resolves the first mapped Unicode scalar value for each requested glyph ID using this face's character map.
-    public java.util.@Unmodifiable Map<Integer, Integer> unicodeMappingsForGlyphs(java.util.Collection<Integer> glyphIDs) {
-        if (glyphIDs.isEmpty()) return java.util.Map.of();
+    public java.util.@Unmodifiable Map<Integer, Integer> unicodeMappingsForGlyphs(
+            java.util.Collection<Integer> glyphIDs) {
+        if (glyphIDs.isEmpty())
+            return java.util.Map.of();
         var wanted = new java.util.HashSet<Integer>();
         for (int gid : glyphIDs) {
-            if (gid > 0 && gid < glyphCount) wanted.add(gid);
+            if (gid > 0 && gid < glyphCount)
+                wanted.add(gid);
         }
         return java.util.Map.copyOf(cmap.unicodeMappingsForGlyphs(wanted, glyphCount));
     }
@@ -508,13 +572,13 @@ public final class FontFace {
     /// Horizontal advance in design units.
     public int horizontalAdvance(int glyphID) {
         Objects.checkIndex(glyphID, glyphCount);
-        return u16(horizontal, 4 * Math.min(glyphID, hCount - 1)) + adjustment(glyphID,false,false);
+        return u16(horizontal, 4 * Math.min(glyphID, hCount - 1)) + adjustment(glyphID, false, false);
     }
 
     /// Horizontal left bearing in design units.
     public int leftSideBearing(int glyphID) {
         Objects.checkIndex(glyphID, glyphCount);
-        return s16(horizontal, bearing(glyphID, hCount)) + adjustment(glyphID,false,true);
+        return s16(horizontal, bearing(glyphID, hCount)) + adjustment(glyphID, false, true);
     }
 
     /// Offset of a bearing in the long or compressed part of a metrics table.
@@ -530,20 +594,22 @@ public final class FontFace {
     /// Falls back to ascent minus descent when vertical metrics are absent.
     public int verticalAdvance(int glyphID) {
         Objects.checkIndex(glyphID, glyphCount);
-        return vertical == null ? metrics.ascent() - metrics.descent() : u16(vertical, 4 * Math.min(glyphID, vCount - 1)) + adjustment(glyphID,true,false);
+        return vertical == null ? metrics.ascent() - metrics.descent()
+                : u16(vertical, 4 * Math.min(glyphID, vCount - 1)) + adjustment(glyphID, true, false);
     }
 
     /// Returns zero without vertical metrics.
     public int topSideBearing(int glyphID) {
         Objects.checkIndex(glyphID, glyphCount);
-        return vertical == null ? 0 : s16(vertical, bearing(glyphID, vCount)) + adjustment(glyphID,true,true);
+        return vertical == null ? 0 : s16(vertical, bearing(glyphID, vCount)) + adjustment(glyphID, true, true);
     }
 
     /// Adds legacy format-zero horizontal pairs, honoring override subtables.
     public int kerning(int leftGlyphID, int rightGlyphID) {
         Objects.checkIndex(leftGlyphID, glyphCount);
         Objects.checkIndex(rightGlyphID, glyphCount);
-        if (kern == null || u16(kern, 0) != 0) return 0;
+        if (kern == null || u16(kern, 0) != 0)
+            return 0;
         int target = leftGlyphID << 16 | rightGlyphID;
         int count = u16(kern, 2), result = 0;
         long p = 4;
@@ -564,8 +630,10 @@ public final class FontFace {
                     int mid = (lo + hi) >>> 1;
                     long pair = p + 14 + mid * 6;
                     int order = Integer.compareUnsigned(word(kern, pair), target);
-                    if (order < 0) lo = mid + 1;
-                    else if (order > 0) hi = mid;
+                    if (order < 0)
+                        lo = mid + 1;
+                    else if (order > 0)
+                        hi = mid;
                     else {
                         result = ((coverage & 8) == 0 ? result : 0) + s16(kern, pair + 4);
                         break;
@@ -579,13 +647,15 @@ public final class FontFace {
 
     /// Number of named or unnamed color palettes.
     public int colorPaletteCount() {
-        @Nullable ColorPalette palette = colorPalette();
+        @Nullable
+        ColorPalette palette = colorPalette();
         return palette == null ? 0 : palette.paletteCount();
     }
 
     /// Opens a borrowed view of the palette table.
     public @Nullable ColorPalette colorPalette() {
-        if (cpal == null) return null;
+        if (cpal == null)
+            return null;
         var palette = origin.cachedPalette;
         if (palette == null) {
             palette = new ColorPalette(cpal);
@@ -603,7 +673,8 @@ public final class FontFace {
     /// Streams design-space paints, preferring version one over legacy layers.
     public boolean paintColorGlyph(int glyphID, int paletteIndex, Color foreground, COLRPainter painter) {
         Objects.checkIndex(glyphID, glyphCount);
-        return colr != null && new COLR(colr, coords, glyphCount, colorPalette(), paletteIndex, foreground, painter).glyph(glyphID, 0);
+        return colr != null && new COLR(colr, coords, glyphCount, colorPalette(), paletteIndex, foreground, painter)
+                .glyph(glyphID, 0);
     }
 
     /// Reports whether any embedded bitmap strike contains the given glyph without allocating a slice.
@@ -615,7 +686,8 @@ public final class FontFace {
     /// Prefers downsampling for CBDT and the closest strike for sbix.
     public @Nullable GlyphBitmap findBitmapGlyph(int glyphID, float requestedPPEM) {
         Objects.checkIndex(glyphID, glyphCount);
-        if (!(requestedPPEM > 0 && Float.isFinite(requestedPPEM))) throw new IllegalArgumentException("Invalid ppem");
+        if (!(requestedPPEM > 0 && Float.isFinite(requestedPPEM)))
+            throw new IllegalArgumentException("Invalid ppem");
         return Bitmaps.find(this, glyphID, requestedPPEM);
     }
 
@@ -627,12 +699,14 @@ public final class FontFace {
     /// Streams a scaled outline, optionally reflecting Y for screen coordinates.
     /// Reuse scratch across sequential calls to avoid allocations after capacity warmup.
     public boolean emitOutline(int glyphID, float fontSize, boolean flipY, GlyphOutlineSink sink,
-                               GlyphOutlineScratch scratch) {
+            GlyphOutlineScratch scratch) {
         Objects.checkIndex(glyphID, glyphCount);
         float scale = metrics.factor(fontSize);
         if (outlines == null) {
-            if (cff == null) throw new UnsupportedFontException("No supported outlines");
-            if (scratch.cff == null) scratch.cff = new CFF();
+            if (cff == null)
+                throw new UnsupportedFontException("No supported outlines");
+            if (scratch.cff == null)
+                scratch.cff = new CFF();
             return scratch.cff.emit(cff, glyphID, fontSize, flipY, sink, coords);
         }
         return outlines.emit(glyphID, scale, flipY, sink, scratch);
@@ -640,20 +714,24 @@ public final class FontFace {
 
     /// Evaluates a GPOS variation index at this face's normalized coordinates.
     public int gdefVariationDelta(int outerIndex, int innerIndex) {
-        if (coords.isDefault() || definition == null) return 0;
+        if (coords.isDefault() || definition == null)
+            return 0;
         var data = definition;
-        if (u16(data, 2) < 3) return 0;
+        if (u16(data, 2) < 3)
+            return 0;
         long store = u32(data, 14);
         return store == 0 ? 0 : VariationStore.delta(data, store, outerIndex, innerIndex, coords);
     }
 
     /// Selects the first suitable CPAL palette or the default palette.
     public int selectColorPalette(boolean darkBackground) {
-        @Nullable var palette = colorPalette();
+        @Nullable
+        var palette = colorPalette();
         if (palette != null) {
             for (int i = 0; i < palette.paletteCount(); i++) {
                 if (darkBackground ? palette.isUsableWithDarkBackground(i)
-                        : palette.isUsableWithLightBackground(i)) return i;
+                        : palette.isUsableWithLightBackground(i))
+                    return i;
             }
         }
         return 0;
@@ -667,17 +745,20 @@ public final class FontFace {
 
     /// Reserves a blank line without advancing the pen when no fonts are available.
     public static FontFace missingGlyphFace() {
-        var head = java.nio.ByteBuffer.allocate(54).putShort(18, (short)1000);
-        var hhea = java.nio.ByteBuffer.allocate(36).putShort(4, (short)800)
-                .putShort(6, (short)-200).putShort(34, (short)1);
+        var head = java.nio.ByteBuffer.allocate(54).putShort(18, (short) 1000);
+        var hhea = java.nio.ByteBuffer.allocate(36).putShort(4, (short) 800)
+                .putShort(6, (short) -200).putShort(34, (short) 1);
         var face = new org.glavo.purefx.internal.font.internal.SFNT.Face(0x10000, java.util.Map.of(
                 HEAD.value(), head.array(), HHEA.value(), hhea.array(),
-                HMTX.value(), new byte[4], MAXP.value(), new byte[]{0, 1, 0, 0, 0, 1}));
-        return parse(MemorySegment.ofArray(org.glavo.purefx.internal.font.internal.SFNT.write(0, java.util.List.of(face))));
+                HMTX.value(), new byte[4], MAXP.value(), new byte[] { 0, 1, 0, 0, 0, 1 }));
+        return parse(
+                MemorySegment.ofArray(org.glavo.purefx.internal.font.internal.SFNT.write(0, java.util.List.of(face))));
     }
 
     /// Whether vertical origins are explicit or derivable from vertical metrics.
-    public boolean hasVerticalOrigin() { return vorg != null || hasVerticalMetrics(); }
+    public boolean hasVerticalOrigin() {
+        return vorg != null || hasVerticalMetrics();
+    }
 
     /// Vertical origin relative to the horizontal baseline, in font units.
     public int verticalOriginY(int glyphID) {
@@ -693,8 +774,10 @@ public final class FontFace {
                     base = s16(vorg, offset + 2);
                     break;
                 }
-                if (glyphID < id) hi = mid;
-                else lo = mid + 1;
+                if (glyphID < id)
+                    hi = mid;
+                else
+                    lo = mid + 1;
             }
             if (design != null && !coords.isDefault() && design.vertical != null
                     && design.vertical.byteSize() >= 24 && u32(design.vertical, 20) != 0) {
@@ -703,7 +786,8 @@ public final class FontFace {
             }
             return base;
         }
-        if (vertical == null) return metrics.ascent();
+        if (vertical == null)
+            return metrics.ascent();
         return outlines == null ? metrics.ascent() : outlines.yMax(glyphID, metrics.ascent()) + topSideBearing(glyphID);
     }
 

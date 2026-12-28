@@ -36,12 +36,20 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @Timeout(15)
 final class XCBInputMethodTest {
-    @Test void fcitx() throws Exception { exercise(true); }
-    @Test void ibus() throws Exception { exercise(false); }
+    @Test
+    void fcitx() throws Exception {
+        exercise(true);
+    }
+
+    @Test
+    void ibus() throws Exception {
+        exercise(false);
+    }
 
     private void exercise(boolean fcitx) throws Exception {
-        try (var bus = new MockBus(); var connection = bus.connect();
-             var ime = new XCBInputMethod(connection, Runnable::run, r -> r)) {
+        try (var bus = new MockBus();
+                var connection = bus.connect();
+                var ime = new XCBInputMethod(connection, Runnable::run, r -> r)) {
             var events = new LinkedBlockingQueue<IMEEvent>();
             ime.setListener(events::add);
             ime.setActive(true, IMEInputMode.TEXT);
@@ -68,7 +76,8 @@ final class XCBInputMethodTest {
             String text = "\ud83d\ude00ab";
             var wrapped = v(struct(s("IBusText"), array("{sv}", List.of()), s(text)));
             if (fcitx) {
-                bus.signal(path, key.iface(), "UpdateFormattedPreedit", array("(si)", List.of(struct(s(text), i(0)))), i(4));
+                bus.signal(path, key.iface(), "UpdateFormattedPreedit", array("(si)", List.of(struct(s(text), i(0)))),
+                        i(4));
             } else {
                 bus.signal(path, key.iface(), "UpdatePreeditText", wrapped, u(1), b(true));
             }

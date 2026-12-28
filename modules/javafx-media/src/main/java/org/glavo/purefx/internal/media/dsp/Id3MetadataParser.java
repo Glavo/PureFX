@@ -56,7 +56,8 @@ public final class Id3MetadataParser {
                 case "TCOM" -> putText(result, "composer", data, pos, size);
                 case "TYER", "TDRC" -> putText(result, "year", data, pos, size);
                 case "TRCK" -> putText(result, "track number", data, pos, size);
-                default -> {}
+                default -> {
+                }
             }
             pos += size;
         }

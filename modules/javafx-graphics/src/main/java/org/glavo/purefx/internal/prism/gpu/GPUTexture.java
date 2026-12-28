@@ -46,22 +46,29 @@ class GPUTexture extends BaseTexture<GPUTexture.Storage> {
             Disposer.addRecord(this, release);
         }
 
-        @Override public void free() {
-            if (!context.isDisposed()) context.flushVertexBuffer();
+        @Override
+        public void free() {
+            if (!context.isDisposed())
+                context.flushVertexBuffer();
             release.dispose();
         }
 
         PureGPUTexture handle() {
-            if (resource == null) throw new IllegalStateException("Disposed GPU texture");
+            if (resource == null)
+                throw new IllegalStateException("Disposed GPU texture");
             return resource.texture();
         }
     }
 
     private static final class Release implements Disposer.Record {
         private PureGPUTexture texture;
-        Release(PureGPUTexture texture) { this.texture = texture; }
 
-        @Override public void dispose() {
+        Release(PureGPUTexture texture) {
+            this.texture = texture;
+        }
+
+        @Override
+        public void dispose() {
             if (texture != null) {
                 texture.close();
                 texture = null;
@@ -72,7 +79,7 @@ class GPUTexture extends BaseTexture<GPUTexture.Storage> {
     final PureGPUContext context;
 
     GPUTexture(PureGPUContext context, Storage storage, PixelFormat format, WrapMode wrap, int border,
-               int width, int height, boolean mipmap) {
+            int width, int height, boolean mipmap) {
         super(storage, format, border == 0 ? wrap : WrapMode.CLAMP_TO_ZERO_SIMULATED,
                 storage.handle().width(), storage.handle().height(), border, border, width, height, mipmap);
         this.context = context;
@@ -83,16 +90,21 @@ class GPUTexture extends BaseTexture<GPUTexture.Storage> {
         context = source.context;
     }
 
-    @Override protected Texture createSharedTexture(WrapMode wrap) {
+    @Override
+    protected Texture createSharedTexture(WrapMode wrap) {
         return new GPUTexture(this, wrap);
     }
 
-    PureGPUTexture handle() { return resource.handle(); }
+    PureGPUTexture handle() {
+        return resource.handle();
+    }
 
-    @Override public void update(Buffer buffer, PixelFormat format, int dx, int dy, int sx, int sy,
-                                 int width, int height, int scan, boolean skipFlush) {
+    @Override
+    public void update(Buffer buffer, PixelFormat format, int dx, int dy, int sx, int sy,
+            int width, int height, int scan, boolean skipFlush) {
         checkUpdateParams(buffer, format, dx, dy, sx, sy, width, height, scan);
-        if (!skipFlush) context.flushVertexBuffer();
+        if (!skipFlush)
+            context.flushVertexBuffer();
         int bpp = format.getBytesPerPixelUnit();
         int start = Math.addExact(Math.multiplyExact(sy, scan), Math.multiplyExact(sx, bpp));
         ByteBuffer data;
@@ -111,10 +123,12 @@ class GPUTexture extends BaseTexture<GPUTexture.Storage> {
         var bytes = ByteBuffer.allocateDirect(Math.multiplyExact(height, stride)).order(ByteOrder.LITTLE_ENDIAN);
         if (src instanceof IntBuffer ints) {
             var out = bytes.asIntBuffer();
-            for (int y = 0; y < height; y++) out.put(y * width, ints, src.position() + (start + y * scan) / 4, width);
+            for (int y = 0; y < height; y++)
+                out.put(y * width, ints, src.position() + (start + y * scan) / 4, width);
         } else if (src instanceof FloatBuffer floats) {
             var out = bytes.order(ByteOrder.nativeOrder()).asFloatBuffer();
-            for (int y = 0; y < height; y++) out.put(y * width * 4, floats, src.position() + (start + y * scan) / 4, width * 4);
+            for (int y = 0; y < height; y++)
+                out.put(y * width * 4, floats, src.position() + (start + y * scan) / 4, width * 4);
         } else {
             var in = (ByteBuffer) src;
             for (int y = 0; y < height; y++) {
@@ -131,9 +145,11 @@ class GPUTexture extends BaseTexture<GPUTexture.Storage> {
         return bytes;
     }
 
-    @Override public void update(MediaFrame frame, boolean skipFlush) {
+    @Override
+    public void update(MediaFrame frame, boolean skipFlush) {
         var converted = frame.convertToFormat(getPixelFormat());
-        if (converted == null) throw new IllegalArgumentException("Cannot convert media frame");
+        if (converted == null)
+            throw new IllegalArgumentException("Cannot convert media frame");
         try {
             var data = converted.getBufferForPlane(0);
             update(getPixelFormat() == PixelFormat.INT_ARGB_PRE ? data.asIntBuffer() : data,

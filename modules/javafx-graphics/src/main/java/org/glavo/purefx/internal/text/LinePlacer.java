@@ -38,26 +38,37 @@ import org.jetbrains.annotations.Nullable;
 final class LinePlacer {
     /// Finalized line breaks and reusable shaping workspace.
     private final ParagraphLayout layout;
+
     /// Inline direction of the first paragraph.
     private final TextDirection direction;
+
     /// Physical axis selection.
     private final WritingMode mode;
+
     /// Whether to exchange the inline and block axes.
     private final boolean vertical;
+
     /// Immutable output records in reading order.
     private final List<TextLine> lines = new ArrayList<>();
+
     /// Render spans in visual order within each line.
     private final List<PositionedGlyphRun> runs = new ArrayList<>();
+
     /// Decorations emitted per visual span.
     private final List<DecorationSegment> decorations = new ArrayList<>();
+
     /// Atomic objects in visual order.
     private final List<PlacedInlineEmbed> embeds = new ArrayList<>();
+
     /// Physical inline edges of each logical grapheme.
     private final float[] leading, trailing;
+
     /// Current inline pen and physical baseline.
     private float pen, baseline;
+
     /// Allocated only for horizontal skip-ink runs.
     private @Nullable UnderlineInk ink;
+
     /// Additional advance at eligible logical cluster boundaries.
     private final float @Nullable [] gaps;
 
@@ -75,7 +86,8 @@ final class LinePlacer {
     /// Places columns after total block extent is known so right-to-left columns stay positive.
     TextLayoutResult place() {
         float measure = layout.constraints.maxInlineExtent();
-        if (!Float.isFinite(measure)) measure = layout.inlineExtent;
+        if (!Float.isFinite(measure))
+            measure = layout.inlineExtent;
         float block = 0;
         for (Row row : layout.rows) {
             float height = row.before() + row.after();
@@ -85,7 +97,8 @@ final class LinePlacer {
             float expansion = justify(row, free);
             free -= expansion;
             TextDirection base = row.start() < layout.text.length()
-                    ? layout.bidi.baseDirectionAt(row.start()) : direction;
+                    ? layout.bidi.baseDirectionAt(row.start())
+                    : direction;
             pen = switch (layout.constraints.alignment()) {
                 case START, JUSTIFY -> base == TextDirection.RTL ? free : 0;
                 case END -> base == TextDirection.RTL ? 0 : free;
@@ -101,18 +114,24 @@ final class LinePlacer {
                 float hanging = 0;
                 while (measuredEnd > row.start()) {
                     int prev = layout.previous(measuredEnd);
-                    if (!ParagraphLayout.isHangingSpace(layout.text.codePointAt(prev))) break;
+                    if (!ParagraphLayout.isHangingSpace(layout.text.codePointAt(prev)))
+                        break;
                     hanging += layout.widths[prev];
                     measuredEnd = prev;
                 }
                 pen -= hanging;
             }
-            @Nullable var marker = row.suffix();
-            if (marker != null && base == TextDirection.RTL) placeMarker(marker, true);
+            @Nullable
+            var marker = row.suffix();
+            if (marker != null && base == TextDirection.RTL)
+                placeMarker(marker, true);
             var visual = layout.bidi.visualRuns(row.start(), row.end());
-            if (visual.size() > 1) layout.flags[row.start()] |= ParagraphLayout.AMBIGUOUS;
-            for (var run : visual) placeRun(run);
-            if (marker != null && base == TextDirection.LTR) placeMarker(marker, false);
+            if (visual.size() > 1)
+                layout.flags[row.start()] |= ParagraphLayout.AMBIGUOUS;
+            for (var run : visual)
+                placeRun(run);
+            if (marker != null && base == TextDirection.LTR)
+                placeMarker(marker, false);
             block += height;
         }
         float inline = Math.max(measure, layout.inlineExtent);
@@ -127,12 +146,14 @@ final class LinePlacer {
         for (int i = 0; i < buffer.size; i++) {
             buffer.clusters[i] = buffer.clusterEnds[i] = lines.getLast().endUTF16();
         }
-        if (buffer.size > 0) glyphs(marker.item(), buffer, 0, buffer.size, rtl);
+        if (buffer.size > 0)
+            glyphs(marker.item(), buffer, 0, buffer.size, rtl);
     }
 
     /// A level transition inside an indivisible cluster belongs to its first scalar.
     private int stop(int p) {
-        while ((layout.flags[p] & ParagraphLayout.STOP) == 0) p++;
+        while ((layout.flags[p] & ParagraphLayout.STOP) == 0)
+            p++;
         return p;
     }
 
@@ -140,7 +161,8 @@ final class LinePlacer {
     private void placeRun(BidiRun run) {
         boolean rtl = run.direction() == TextDirection.RTL;
         int start = stop(run.start()), end = stop(run.end());
-        if (start == end) return;
+        if (start == end)
+            return;
         int first = layout.indexAt(start), last = layout.indexAt(end - 1);
         for (int index = rtl ? last : first; index >= first && index <= last; index += rtl ? -1 : 1) {
             var item = layout.items.get(index);
@@ -150,7 +172,8 @@ final class LinePlacer {
                 if (a == item.start()) {
                     var group = item.group();
                     nested(item, group.base(), false);
-                    if (group.reading() != null) nested(item, group.reading(), true);
+                    if (group.reading() != null)
+                        nested(item, group.reading(), true);
                     pen += group.advance();
                 }
             } else if (item.embed() != null) {
@@ -161,7 +184,8 @@ final class LinePlacer {
                     for (int i = 0; i < buffer.size;) {
                         int c = buffer.clusters[i];
                         int clusterEnd = i + 1;
-                        while (clusterEnd < buffer.size && buffer.clusters[clusterEnd] == c) clusterEnd++;
+                        while (clusterEnd < buffer.size && buffer.clusters[clusterEnd] == c)
+                            clusterEnd++;
                         float gap = gaps[c];
                         if (gap != 0) {
                             int target = clusterEnd - 1;
@@ -183,16 +207,19 @@ final class LinePlacer {
                 layout.distribute(buffer, a, b);
                 for (int i = 0; i < buffer.size;) {
                     int j = i + 1;
-                    while (j < buffer.size && buffer.orientations[visual(buffer, i, rtl)]
-                            == buffer.orientations[visual(buffer, j, rtl)]) j++;
+                    while (j < buffer.size && buffer.orientations[visual(buffer, i,
+                            rtl)] == buffer.orientations[visual(buffer, j, rtl)])
+                        j++;
                     glyphs(item, buffer, i, j, rtl);
                     i = j;
                 }
             }
             float pos = rtl ? pen : origin;
             for (int p = a; p < b; p = layout.next(p)) {
-                if (rtl) layout.flags[p] |= ParagraphLayout.RTL;
-                if (layout.widths[p] == 0) layout.flags[lines.getLast().startUTF16()] |= ParagraphLayout.AMBIGUOUS;
+                if (rtl)
+                    layout.flags[p] |= ParagraphLayout.RTL;
+                if (layout.widths[p] == 0)
+                    layout.flags[lines.getLast().startUTF16()] |= ParagraphLayout.AMBIGUOUS;
                 leading[p] = pos;
                 pos += rtl ? -layout.widths[p] : layout.widths[p];
                 trailing[p] = layout.next(p) == b ? (rtl ? origin : pen) : pos;
@@ -203,7 +230,8 @@ final class LinePlacer {
     /// Resolves an object baseline from the appropriate block edge.
     private void embed(InlineEmbed object, int p) {
         float before = mode == WritingMode.VERTICAL_RL
-                ? object.blockSize() - object.baselineOffset() : object.baselineOffset();
+                ? object.blockSize() - object.baselineOffset()
+                : object.baselineOffset();
         Rect rect = vertical ? new Rect(baseline - before, pen, object.blockSize(), object.inlineSize())
                 : new Rect(pen, baseline - before, object.inlineSize(), object.blockSize());
         embeds.add(new PlacedInlineEmbed(object, p, lines.size() - 1, rect));
@@ -260,7 +288,8 @@ final class LinePlacer {
                         maxX + box.maxX() * scale, maxY - box.minY() * scale);
         if (font.syntheticBold() || font.syntheticObliqueSkew() != 0) {
             float radius = font.syntheticBold() ? Math.max(0.5f, style.fontSize() * 0.03f) : 0;
-            float shear = Math.abs(font.syntheticObliqueSkew()) * Math.max(Math.abs(box.minY()), Math.abs(box.maxY())) * scale;
+            float shear = Math.abs(font.syntheticObliqueSkew()) * Math.max(Math.abs(box.minY()), Math.abs(box.maxY()))
+                    * scale;
             float dx = radius + (rotated ? 0 : shear);
             float dy = radius + (rotated ? shear : 0);
             bounds = Rect.ofLTRB(bounds.minX() - dx, bounds.minY() - dy, bounds.maxX() + dx, bounds.maxY() + dy);
@@ -276,9 +305,11 @@ final class LinePlacer {
                     case OVERLINE -> metrics.ascent();
                 };
                 float stroke = line == TextDecorationLine.STRIKETHROUGH
-                        ? metrics.strikeoutSize() : metrics.underlineThickness();
+                        ? metrics.strikeoutSize()
+                        : metrics.underlineThickness();
                 if (stroke == 0 && offset == 0) {
-                    offset = line == TextDecorationLine.STRIKETHROUGH ? metrics.ascent() * .375f : metrics.descent() / 2f;
+                    offset = line == TextDecorationLine.STRIKETHROUGH ? metrics.ascent() * .375f
+                            : metrics.descent() / 2f;
                 }
                 float thickness = (stroke > 0 ? stroke * scale : Math.max(1, style.fontSize() / 16))
                         * decoration.thicknessScale();
@@ -297,10 +328,12 @@ final class LinePlacer {
                 var mark = new DecorationSegment(line, decoration.style(), vertical ? cross : origin,
                         vertical ? origin : cross, pen - origin, thickness, decoration.color());
                 if (line == TextDecorationLine.UNDERLINE && decoration.skipInk() && !vertical) {
-                    if (ink == null) ink = new UnderlineInk();
+                    if (ink == null)
+                        ink = new UnderlineInk();
                     ink.split(decorations, mark, font.face(), style.fontSize(), ids, x, y,
                             font.syntheticObliqueSkew(), font.syntheticBold());
-                } else decorations.add(mark);
+                } else
+                    decorations.add(mark);
             }
         }
         runs.add(new PositionedGlyphRun(run, vertical ? baseline : origin, vertical ? origin : baseline,
@@ -311,7 +344,8 @@ final class LinePlacer {
     private float justify(Row row, float free) {
         if (gaps == null || free <= 0 || row == layout.rows.getLast()
                 || !Float.isFinite(layout.constraints.maxInlineExtent())
-                || (layout.flags[row.end()] & ParagraphLayout.HARD) != 0) return 0;
+                || (layout.flags[row.end()] & ParagraphLayout.HARD) != 0)
+            return 0;
         int end = row.end();
         while (end > row.start() && ParagraphLayout.isHangingSpace(layout.text.codePointBefore(end)))
             end = layout.previous(end);
@@ -319,8 +353,11 @@ final class LinePlacer {
             int count = 0;
             for (int i = row.start(); i < end; i = layout.next(i)) {
                 int cp = layout.text.codePointAt(i), next = layout.next(i);
-                if (next >= end) break;
-                if ((layout.flags[next] & ParagraphLayout.JOIN) != 0 || layout.items.get(layout.indexAt(i)).group() != null) continue;
+                if (next >= end)
+                    break;
+                if ((layout.flags[next] & ParagraphLayout.JOIN) != 0
+                        || layout.items.get(layout.indexAt(i)).group() != null)
+                    continue;
                 if (pass == 0 ? cp == 32 || cp >= 0x2000 && cp <= 0x200a && cp != 0x2007
                         : Character.isIdeographic(cp) && Character.isIdeographic(layout.text.codePointAt(next))) {
                     gaps[i] = 1;
@@ -329,7 +366,8 @@ final class LinePlacer {
             }
             if (count > 0) {
                 float extra = Math.min(free / count, row.before() + row.after());
-                for (int i = row.start(); i < end; i = layout.next(i)) gaps[i] *= extra;
+                for (int i = row.start(); i < end; i = layout.next(i))
+                    gaps[i] *= extra;
                 return extra * count;
             }
         }
@@ -344,7 +382,8 @@ final class LinePlacer {
         float dx = vertical ? across : along, dy = vertical ? along : across, sx = 1;
         if (!ruby && group.combine()) {
             float em = Objects.requireNonNull(item.style()).fontSize();
-            if (w > em) sx = em / w;
+            if (w > em)
+                sx = em / w;
             dx = baseline - w * sx / 2;
         }
         for (var span : part.positionedGlyphRuns()) {
@@ -368,7 +407,8 @@ final class LinePlacer {
             runs.add(new PositionedGlyphRun(run, span.x() + shift, span.y() + dy, span.style(),
                     starts, ends, counts, sx));
         }
-        for (var d : part.decorations()) decorations.add(new DecorationSegment(d.line(), d.style(),
-                d.x() + dx, d.y() + dy, d.width(), d.thickness(), d.color()));
+        for (var d : part.decorations())
+            decorations.add(new DecorationSegment(d.line(), d.style(),
+                    d.x() + dx, d.y() + dy, d.width(), d.thickness(), d.color()));
     }
 }

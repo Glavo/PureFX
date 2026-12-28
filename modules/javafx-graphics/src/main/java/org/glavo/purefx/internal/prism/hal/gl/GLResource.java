@@ -32,14 +32,18 @@ abstract class GLResource implements AutoCloseable {
 
     final void require(GLDevice owner) {
         device.resources.checkOpen();
-        if (device != owner) throw new IllegalArgumentException("Foreign GL resource");
-        if (released) throw new IllegalStateException("Released GL resource");
+        if (device != owner)
+            throw new IllegalArgumentException("Foreign GL resource");
+        if (released)
+            throw new IllegalStateException("Released GL resource");
     }
 
     abstract void destroy();
 
-    @Override public final void close() {
-        if (released) return;
+    @Override
+    public final void close() {
+        if (released)
+            return;
         device.resources.release(this);
         released = true;
         destroy();

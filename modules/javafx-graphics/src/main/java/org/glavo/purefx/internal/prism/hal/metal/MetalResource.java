@@ -24,18 +24,24 @@ abstract class MetalResource implements AutoCloseable {
     final MetalDevice device;
     private boolean closed;
 
-    MetalResource(MetalDevice device) { this.device = device; }
+    MetalResource(MetalDevice device) {
+        this.device = device;
+    }
 
     final void check(MetalDevice owner) {
         device.resources.checkOpen();
-        if (device != owner) throw new IllegalArgumentException("Foreign Metal resource");
-        if (closed) throw new IllegalStateException("Closed Metal resource");
+        if (device != owner)
+            throw new IllegalArgumentException("Foreign Metal resource");
+        if (closed)
+            throw new IllegalStateException("Closed Metal resource");
     }
 
     abstract void destroy();
 
-    @Override public final void close() {
-        if (closed) return;
+    @Override
+    public final void close() {
+        if (closed)
+            return;
         device.resources.release(this);
         closed = true;
         destroy();

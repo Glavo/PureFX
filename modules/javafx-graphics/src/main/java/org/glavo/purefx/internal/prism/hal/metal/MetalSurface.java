@@ -61,24 +61,29 @@ final class MetalSurface extends MetalResource implements PureGPUSurface {
         }
     }
 
-    @Override public void resize(int w, int h) {
+    @Override
+    public void resize(int w, int h) {
         check(device);
-        if (w <= 0 || h <= 0) throw new IllegalArgumentException("Invalid drawable extent");
+        if (w <= 0 || h <= 0)
+            throw new IllegalArgumentException("Invalid drawable extent");
         try (var ignored = pool(); var arena = Arena.ofConfined()) {
             msg("vP", layer, "setDrawableSize:", arena.allocateFrom(JAVA_DOUBLE, w, h));
         }
     }
 
-    @Override public void present(PureGPUTexture source, boolean vsync, int x, int y, int width, int height) {
+    @Override
+    public void present(PureGPUTexture source, boolean vsync, int x, int y, int width, int height) {
         check(device);
         try (var ignored = pool()) {
-            if (canControlVSync) set(layer, "setDisplaySyncEnabled:", vsync);
+            if (canControlVSync)
+                set(layer, "setDisplaySyncEnabled:", vsync);
             device.encoder().present((MetalTexture) source, ptr(layer, "nextDrawable"));
             send(cls("CATransaction"), "flush");
         }
     }
 
-    @Override void destroy() {
+    @Override
+    void destroy() {
         try (var ignored = pool()) {
             send(layer, "removeFromSuperlayer");
             release(layer);

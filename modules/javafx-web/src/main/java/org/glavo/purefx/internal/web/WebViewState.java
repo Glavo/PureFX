@@ -21,4 +21,5 @@
 package org.glavo.purefx.internal.web;
 
 /// Observable navigation state.
-public record WebViewState(String url, String title, boolean loading, float progress, boolean canGoBack, boolean canGoForward) {}
+public record WebViewState(String url, String title, boolean loading, float progress, boolean canGoBack,
+        boolean canGoForward) {}

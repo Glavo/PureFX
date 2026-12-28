@@ -57,8 +57,10 @@ final class GPUPresentable implements Presentable, GraphicsResource {
         locked = target != null;
     }
 
-    @Override public boolean lockResources(PresentableState state) {
-        if (!handle.equals(state.getNativeSurface()) || target == null) return true;
+    @Override
+    public boolean lockResources(PresentableState state) {
+        if (!handle.equals(state.getNativeSurface()) || target == null)
+            return true;
         if (width != state.getOutputWidth() || height != state.getOutputHeight()) {
             width = state.getOutputWidth();
             height = state.getOutputHeight();
@@ -75,14 +77,17 @@ final class GPUPresentable implements Presentable, GraphicsResource {
         return target == null || target.isSurfaceLost();
     }
 
-    @Override public Graphics createGraphics() {
-        if (target == null) return null;
+    @Override
+    public Graphics createGraphics() {
+        if (target == null)
+            return null;
         var graphics = target.createGraphics();
         graphics.scale(scaleX, scaleY);
         return graphics;
     }
 
-    @Override public boolean prepare(Rectangle dirty) {
+    @Override
+    public boolean prepare(Rectangle dirty) {
         try {
             context.flushVertexBuffer();
             damage = dirty == null ? new Rectangle(0, 0, width, height) : new Rectangle(dirty);
@@ -95,26 +100,76 @@ final class GPUPresentable implements Presentable, GraphicsResource {
         }
     }
 
-    @Override public boolean present() {
+    @Override
+    public boolean present() {
         surface.present(target.handle(), PrismSettings.isVsyncEnabled, damage.x, damage.y, damage.width, damage.height);
         return true;
     }
 
-    @Override public void dispose() {
-        if (target != null) target.dispose();
+    @Override
+    public void dispose() {
+        if (target != null)
+            target.dispose();
         surface.close();
     }
 
-    @Override public Screen getAssociatedScreen() { return context.getAssociatedScreen(); }
-    @Override public int getPhysicalWidth() { return width; }
-    @Override public int getPhysicalHeight() { return height; }
-    @Override public int getContentX() { return 0; }
-    @Override public int getContentY() { return 0; }
-    @Override public int getContentWidth() { return width; }
-    @Override public int getContentHeight() { return height; }
-    @Override public float getPixelScaleFactorX() { return scaleX; }
-    @Override public float getPixelScaleFactorY() { return scaleY; }
-    @Override public void setOpaque(boolean opaque) { target.setOpaque(opaque); }
-    @Override public boolean isOpaque() { return target != null && target.isOpaque(); }
-    @Override public boolean isMSAA() { return target != null && target.isMSAA(); }
+    @Override
+    public Screen getAssociatedScreen() {
+        return context.getAssociatedScreen();
+    }
+
+    @Override
+    public int getPhysicalWidth() {
+        return width;
+    }
+
+    @Override
+    public int getPhysicalHeight() {
+        return height;
+    }
+
+    @Override
+    public int getContentX() {
+        return 0;
+    }
+
+    @Override
+    public int getContentY() {
+        return 0;
+    }
+
+    @Override
+    public int getContentWidth() {
+        return width;
+    }
+
+    @Override
+    public int getContentHeight() {
+        return height;
+    }
+
+    @Override
+    public float getPixelScaleFactorX() {
+        return scaleX;
+    }
+
+    @Override
+    public float getPixelScaleFactorY() {
+        return scaleY;
+    }
+
+    @Override
+    public void setOpaque(boolean opaque) {
+        target.setOpaque(opaque);
+    }
+
+    @Override
+    public boolean isOpaque() {
+        return target != null && target.isOpaque();
+    }
+
+    @Override
+    public boolean isMSAA() {
+        return target != null && target.isMSAA();
+    }
 }

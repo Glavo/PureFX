@@ -50,12 +50,35 @@ public final class SyntheticMediaProvider implements PureMediaBackendProvider {
     }
 
     private static final class Backend implements PureMediaBackend {
-        @Override public String id() { return "synthetic"; }
-        @Override public List<String> supportedContentTypes() { return List.of(CONTENT_TYPE); }
-        @Override public boolean supportsContentType(String type) { return CONTENT_TYPE.equals(type); }
-        @Override public boolean supportsProtocol(String protocol) { return "synthetic".equalsIgnoreCase(protocol); }
-        @Override public boolean isVirtualProtocol(String protocol) { return "synthetic".equalsIgnoreCase(protocol); }
-        @Override public String probeVirtualContentType(URI uri) { return CONTENT_TYPE; }
+        @Override
+        public String id() {
+            return "synthetic";
+        }
+
+        @Override
+        public List<String> supportedContentTypes() {
+            return List.of(CONTENT_TYPE);
+        }
+
+        @Override
+        public boolean supportsContentType(String type) {
+            return CONTENT_TYPE.equals(type);
+        }
+
+        @Override
+        public boolean supportsProtocol(String protocol) {
+            return "synthetic".equalsIgnoreCase(protocol);
+        }
+
+        @Override
+        public boolean isVirtualProtocol(String protocol) {
+            return "synthetic".equalsIgnoreCase(protocol);
+        }
+
+        @Override
+        public String probeVirtualContentType(URI uri) {
+            return CONTENT_TYPE;
+        }
 
         @Override
         public PureMediaDecoder openDecoder(PureMediaSource source) throws MediaException {
@@ -135,16 +158,55 @@ public final class SyntheticMediaProvider implements PureMediaBackendProvider {
             this.pool = hasVideo ? new PureVideoBuffer.Pool(width, height, 4) : null;
         }
 
-        @Override public double durationSeconds() { return duration; }
-        @Override public List<Track> tracks() { return tracks; }
-        @Override public Map<String, Object> metadata() { return Map.of("title", "Synthetic Test Media"); }
-        @Override public boolean hasVideo() { return hasVideo; }
-        @Override public boolean hasAudio() { return hasAudio; }
-        @Override public int videoWidth() { return hasVideo ? width : 0; }
-        @Override public int videoHeight() { return hasVideo ? height : 0; }
-        @Override public float videoFrameRate() { return hasVideo ? fps : 0.0f; }
-        @Override public int audioSampleRate() { return hasAudio ? sampleRate : 0; }
-        @Override public int audioChannels() { return hasAudio ? channels : 0; }
+        @Override
+        public double durationSeconds() {
+            return duration;
+        }
+
+        @Override
+        public List<Track> tracks() {
+            return tracks;
+        }
+
+        @Override
+        public Map<String, Object> metadata() {
+            return Map.of("title", "Synthetic Test Media");
+        }
+
+        @Override
+        public boolean hasVideo() {
+            return hasVideo;
+        }
+
+        @Override
+        public boolean hasAudio() {
+            return hasAudio;
+        }
+
+        @Override
+        public int videoWidth() {
+            return hasVideo ? width : 0;
+        }
+
+        @Override
+        public int videoHeight() {
+            return hasVideo ? height : 0;
+        }
+
+        @Override
+        public float videoFrameRate() {
+            return hasVideo ? fps : 0.0f;
+        }
+
+        @Override
+        public int audioSampleRate() {
+            return hasAudio ? sampleRate : 0;
+        }
+
+        @Override
+        public int audioChannels() {
+            return hasAudio ? channels : 0;
+        }
 
         @Override
         public synchronized PureVideoBuffer nextVideoFrame() {
@@ -166,8 +228,8 @@ public final class SyntheticMediaProvider implements PureMediaBackendProvider {
             switch (pattern) {
                 case "bars" -> {
                     int[] colors = {
-                            0xFFFFFFFF, 0xFFFFFF00, 0xFF00FFFF, 0xFF00FF00,
-                            0xFFFF00FF, 0xFFFF0000, 0xFF0000FF, 0xFF000000
+                        0xFFFFFFFF, 0xFFFFFF00, 0xFF00FFFF, 0xFF00FF00,
+                        0xFFFF00FF, 0xFFFF0000, 0xFF0000FF, 0xFF000000
                     };
                     for (int y = 0; y < height; y++) {
                         for (int x = 0; x < width; x++) {

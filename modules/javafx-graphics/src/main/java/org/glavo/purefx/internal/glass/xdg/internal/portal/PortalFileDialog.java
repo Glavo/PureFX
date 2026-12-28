@@ -45,31 +45,39 @@ import static org.glavo.purefx.internal.glass.xdg.internal.dbus.DBusValue.*;
 public final class PortalFileDialog implements FileDialogCapability {
     /// Portal destination.
     static final String SERVICE = PortalRequests.SERVICE;
+
     /// Portal entry point.
     static final String DESKTOP = PortalRequests.DESKTOP;
+
     /// Pending requests.
     private final PortalRequests requests;
 
     /// Uses the session bus when available.
-    public PortalFileDialog(@Nullable DBusConnection bus) { requests = new PortalRequests(bus); }
+    public PortalFileDialog(@Nullable DBusConnection bus) {
+        requests = new PortalRequests(bus);
+    }
 
     /// Accepts results only from the service that returned the request handle.
-    @Override public CompletableFuture<@Unmodifiable List<Path>> showFileDialog(
+    @Override
+    public CompletableFuture<@Unmodifiable List<Path>> showFileDialog(
             @Nullable WindowSurface owner, FileDialogRequest request) {
         String parent = parentWindow(owner);
         String method = request.mode() == FileDialogMode.SAVE_FILE ? "SaveFile" : "OpenFile";
         return requests.invoke("org.freedesktop.portal.FileChooser", method,
-                token -> new DBusValue[]{s(parent), s(request.title()), options(request, token)})
+                token -> new DBusValue[] { s(parent), s(request.title()), options(request, token) })
                 .thenApply(signal -> signal == null ? List.<Path>of() : paths(signal))
                 .exceptionally(_ -> List.of());
     }
 
     /// X11 parents use hexadecimal XIDs. Wayland needs an exported foreign handle.
     private static String parentWindow(@Nullable WindowSurface owner) {
-        if (owner == null) return "";
-        @Nullable NativeHandleCapability nativeWindow = owner.queryCapability(NativeHandleCapability.class);
+        if (owner == null)
+            return "";
+        @Nullable
+        NativeHandleCapability nativeWindow = owner.queryCapability(NativeHandleCapability.class);
         return nativeWindow != null && nativeWindow.nativeSurfaceKind() == NativeSurfaceKind.XCB_WINDOW
-                ? "x11:" + Long.toHexString(nativeWindow.nativeHandle()) : "";
+                ? "x11:" + Long.toHexString(nativeWindow.nativeHandle())
+                : "";
     }
 
     /// Encodes mode flags, NUL-terminated folder bytes and named glob groups.
@@ -84,12 +92,14 @@ public final class PortalFileDialog implements FileDialogCapability {
                     options.add(entry(s("current_name"), v(s(request.defaultFileName()))));
                 }
             }
-            case OPEN_FILE -> {}
+            case OPEN_FILE -> {
+            }
         }
         if (request.initialDirectory() != null) {
             var bytes = new ArrayList<DBusValue>();
             String folder = request.initialDirectory().toAbsolutePath().toString();
-            for (byte value : folder.getBytes(StandardCharsets.UTF_8)) bytes.add(y(value & 255));
+            for (byte value : folder.getBytes(StandardCharsets.UTF_8))
+                bytes.add(y(value & 255));
             bytes.add(y(0));
             options.add(entry(s("current_folder"), v(array("y", bytes))));
         }
@@ -97,7 +107,8 @@ public final class PortalFileDialog implements FileDialogCapability {
             var filters = new ArrayList<DBusValue>();
             for (var filter : request.filters()) {
                 var patterns = new ArrayList<DBusValue>();
-                for (String extension : filter.extensions()) patterns.add(struct(u(0), s("*." + extension)));
+                for (String extension : filter.extensions())
+                    patterns.add(struct(u(0), s("*." + extension)));
                 filters.add(struct(s(filter.description()), array("(us)", patterns)));
             }
             options.add(entry(s("filters"), v(array("(sa(us))", filters))));
@@ -108,13 +119,16 @@ public final class PortalFileDialog implements FileDialogCapability {
     /// A cancelled or malformed response never selects a file.
     private static @Unmodifiable List<Path> paths(DBusMessage signal) {
         var body = signal.body();
-        if (body.size() != 2 || body.getFirst().number().intValue() != 0) return List.of();
+        if (body.size() != 2 || body.getFirst().number().intValue() != 0)
+            return List.of();
         for (var option : body.get(1).items()) {
-            if (!"uris".equals(option.items().getFirst().text())) continue;
+            if (!"uris".equals(option.items().getFirst().text()))
+                continue;
             var uris = option.items().getLast().unwrap().items();
             var paths = new ArrayList<Path>();
             for (var uri : uris) {
-                if (uri.text().lines().count() == 1) paths.addAll(XDGURIList.parse(uri.text()));
+                if (uri.text().lines().count() == 1)
+                    paths.addAll(XDGURIList.parse(uri.text()));
             }
             return List.copyOf(paths);
         }

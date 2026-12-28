@@ -36,11 +36,31 @@ class NativeSurfaceTest {
     void snapshotPreservesDistinctIdentifiersWithoutCallingBackIntoGlass() {
         class Window implements NativeHandleCapability {
             long handle = 10;
-            @Override public long nativeHandle() { return handle; }
-            @Override public NativeSurfaceKind nativeSurfaceKind() { return NativeSurfaceKind.MACOS_CALAYER; }
-            @Override public long nativeDisplayHandle() { return handle + 1; }
-            @Override public long nativeWindowHandle() { return handle + 2; }
-            @Override public long nativeViewHandle() { return handle + 3; }
+
+            @Override
+            public long nativeHandle() {
+                return handle;
+            }
+
+            @Override
+            public NativeSurfaceKind nativeSurfaceKind() {
+                return NativeSurfaceKind.MACOS_CALAYER;
+            }
+
+            @Override
+            public long nativeDisplayHandle() {
+                return handle + 1;
+            }
+
+            @Override
+            public long nativeWindowHandle() {
+                return handle + 2;
+            }
+
+            @Override
+            public long nativeViewHandle() {
+                return handle + 3;
+            }
         }
         var window = new Window();
         var snapshot = window.snapshot();

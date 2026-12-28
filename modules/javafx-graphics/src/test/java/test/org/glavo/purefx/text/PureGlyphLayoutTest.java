@@ -93,7 +93,7 @@ class PureGlyphLayoutTest {
             selected[0] = left;
             selected[1] = right;
         });
-        assertArrayEquals(new float[] {6, 12}, selected);
+        assertArrayEquals(new float[] { 6, 12 }, selected);
     }
 
     @Test
@@ -147,9 +147,9 @@ class PureGlyphLayoutTest {
     @Test
     void cjkScriptsAndHangulRemainInSourceOrder() {
         var layout = layout("\u4e2d\u65e5\u3042\ud55c");
-        int[] glyphs = Arrays.stream(layout.getRuns()).flatMapToInt(run ->
-                IntStream.range(0, run.getGlyphCount()).map(run::getGlyphCode)).toArray();
-        assertArrayEquals(new int[] {12, 13, 14, 15}, glyphs);
+        int[] glyphs = Arrays.stream(layout.getRuns())
+                .flatMapToInt(run -> IntStream.range(0, run.getGlyphCount()).map(run::getGlyphCode)).toArray();
+        assertArrayEquals(new int[] { 12, 13, 14, 15 }, glyphs);
         layout.setWrapWidth(100);
         assertEquals(1, layout.getLines().length);
         layout.setWrapWidth(24);
@@ -193,14 +193,25 @@ class PureGlyphLayoutTest {
     @Test
     void styleBoundariesSeparateLigaturesAndPreserveOffsets() {
         record Span(String getText) implements TextSpan {
-            @Override public Object getFont() { return font; }
-            @Override public RectBounds getBounds() { return null; }
-            @Override public Region getLayoutRootRegion() { return null; }
+            @Override
+            public Object getFont() {
+                return font;
+            }
+
+            @Override
+            public RectBounds getBounds() {
+                return null;
+            }
+
+            @Override
+            public Region getLayoutRootRegion() {
+                return null;
+            }
         }
         var layout = new PrismTextLayout(0);
         var first = new Span("f");
         var second = new Span("i");
-        layout.setContent(new TextSpan[] {first, new Span(""), second});
+        layout.setContent(new TextSpan[] { first, new Span(""), second });
         var runs = layout.getRuns();
         assertEquals(2, runs.length);
         assertSame(first, runs[0].getTextSpan());
@@ -223,6 +234,6 @@ class PureGlyphLayoutTest {
         assertEquals(1, slot);
         var style = TextStyle.builder(FontFallbackChain.of(fonts.entries().get(slot)), 20).build();
         var shaped = new RunShaper().shape(text, style, TableTag.of("latn"), false);
-        assertArrayEquals(new int[] {0x01000002, 0x01000007}, shaped.glyphs());
+        assertArrayEquals(new int[] { 0x01000002, 0x01000007 }, shaped.glyphs());
     }
 }

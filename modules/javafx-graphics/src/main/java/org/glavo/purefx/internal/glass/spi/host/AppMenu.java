@@ -27,7 +27,9 @@ import java.util.List;
 @NotNullByDefault
 @SuppressWarnings("exports")
 public record AppMenu(String title, boolean enabled, @Unmodifiable List<AppMenuItem> items,
-                      Runnable opening, Runnable closed) {
+        Runnable opening, Runnable closed) {
     /// Snapshots the menu tree.
-    public AppMenu { items = List.copyOf(items); }
+    public AppMenu {
+        items = List.copyOf(items);
+    }
 }

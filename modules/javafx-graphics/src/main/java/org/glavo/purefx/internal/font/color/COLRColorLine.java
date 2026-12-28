@@ -29,8 +29,10 @@ import org.jetbrains.annotations.NotNullByDefault;
 public interface COLRColorLine {
     /// Number of stops.
     int stopCount();
+
     /// Position along the gradient.
     float stopOffset(int index);
+
     /// Straight color including stop opacity.
     Color stopColor(int index);
 }

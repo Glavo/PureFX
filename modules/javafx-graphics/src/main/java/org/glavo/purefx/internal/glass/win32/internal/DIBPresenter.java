@@ -38,14 +38,19 @@ import static java.lang.foreign.ValueLayout.*;
 final class DIBPresenter implements SoftwarePresentCapability, AutoCloseable {
     /// Window owning the destination DC.
     private final Win32Surface window;
+
     /// Current reusable bitmap.
     private @Nullable Bitmap bitmap;
+
     /// Exclusive writable frame.
     private @Nullable Frame acquired;
+
     /// Monotonic per-surface frame number.
     private long sequence;
+
     /// True when the most recently presented frame covered the entire bitmap extent.
     private boolean lastPresentFull;
+
     /// True after the destination has been retired.
     private boolean closed;
 
@@ -58,7 +63,8 @@ final class DIBPresenter implements SoftwarePresentCapability, AutoCloseable {
     @Override
     public synchronized @Nullable SoftwareFrame acquireFrame(int width, int height) {
         if (closed || window.lifecycleState() != SurfaceLifecycleState.ACTIVE
-                || acquired != null || width <= 0 || height <= 0) return null;
+                || acquired != null || width <= 0 || height <= 0)
+            return null;
         Math.multiplyExact(width, 4);
         if (bitmap == null || bitmap.width != width || bitmap.height != height) {
             disposeBitmap();
@@ -71,8 +77,10 @@ final class DIBPresenter implements SoftwarePresentCapability, AutoCloseable {
     /// Repaints exposed pixels unless a concurrent frame will replace them.
     synchronized void repaint(MemorySegment dc) {
         // Windows retains the last layered image across paint requests.
-        if (window instanceof Win32PopupSurface) return;
-        if (acquired == null && bitmap != null) bitmap.blit(dc, window.presentationHandle(), 0, 0, bitmap.width, bitmap.height);
+        if (window instanceof Win32PopupSurface)
+            return;
+        if (acquired == null && bitmap != null)
+            bitmap.blit(dc, window.presentationHandle(), 0, 0, bitmap.width, bitmap.height);
     }
 
     /// Monotonic count of frames acquired on this surface.
@@ -89,13 +97,16 @@ final class DIBPresenter implements SoftwarePresentCapability, AutoCloseable {
     @Override
     public synchronized void close() {
         closed = true;
-        if (acquired == null) disposeBitmap();
+        if (acquired == null)
+            disposeBitmap();
     }
 
     /// Discards the retained frame when the current writer has finished.
     synchronized void hibernate() {
-        if (acquired == null) disposeBitmap();
-        else acquired.retired = true;
+        if (acquired == null)
+            disposeBitmap();
+        else
+            acquired.retired = true;
     }
 
     /// Whether a native DIB is still retained.
@@ -117,14 +128,19 @@ final class DIBPresenter implements SoftwarePresentCapability, AutoCloseable {
     private static final class Bitmap implements AutoCloseable {
         /// Width in physical pixels.
         final int width;
+
         /// Height in physical pixels.
         final int height;
+
         /// Writable section address.
         final MemorySegment bits;
+
         /// Compatible memory DC.
         final MemorySegment dc;
+
         /// Selected DIB.
         final MemorySegment handle;
+
         /// Original bitmap to restore before deletion.
         final MemorySegment previous;
 
@@ -162,7 +178,8 @@ final class DIBPresenter implements SoftwarePresentCapability, AutoCloseable {
 
         /// Completes all GDI access before returning the writable DIB to Java.
         void blit(MemorySegment destination, MemorySegment hwnd, int x, int y, int w, int h) {
-            if (w <= 0 || h <= 0) return;
+            if (w <= 0 || h <= 0)
+                return;
             // A hidden HWND can have no drawable DC region. Its DIB remains valid for WM_PAINT.
             int copied = BitBlt.number(destination, x, y, w, h, dc, x, y, 0x00CC0020);
             GdiFlush.check();
@@ -192,14 +209,19 @@ final class DIBPresenter implements SoftwarePresentCapability, AutoCloseable {
     private final class Frame implements SoftwareFrame {
         /// Allocation held by this lease.
         private final Bitmap buffer;
+
         /// Lease sequence.
         private final long id;
+
         /// Each lease belongs to the acquiring thread, either the UI writer or a render worker.
         private final Arena scope = Arena.ofConfined();
+
         /// Bounded writable view of the native section.
         private final MemorySegment pixels;
+
         /// Rejects duplicate submissions.
         private boolean submitted;
+
         /// Prevents a pre-hibernation writer from restoring stale pixels.
         private boolean retired;
 
@@ -257,13 +279,16 @@ final class DIBPresenter implements SoftwarePresentCapability, AutoCloseable {
         @Override
         public void present(@Nullable IntRect physicalDamage) {
             synchronized (DIBPresenter.this) {
-                if (closed || acquired != this || submitted) throw new IllegalStateException("Inactive frame");
+                if (closed || acquired != this || submitted)
+                    throw new IllegalStateException("Inactive frame");
                 submitted = true;
-                if (retired) return;
+                if (retired)
+                    return;
                 int x = 0, y = 0, w = buffer.width, h = buffer.height;
                 if (physicalDamage != null) {
                     var clamped = physicalDamage.intersect(new IntRect(0, 0, buffer.width, buffer.height));
-                    if (clamped.isEmpty()) return;
+                    if (clamped.isEmpty())
+                        return;
                     x = clamped.x();
                     y = clamped.y();
                     w = clamped.width();
@@ -272,7 +297,8 @@ final class DIBPresenter implements SoftwarePresentCapability, AutoCloseable {
                 if (window instanceof Win32PopupSurface) {
                     // A queued frame must not resize a popup back to its previous dimensions.
                     var extent = window.metrics().physicalSize();
-                    if (extent.width() != width() || extent.height() != height()) return;
+                    if (extent.width() != width() || extent.height() != height())
+                        return;
                     var size = scope.allocateFrom(JAVA_INT, width(), height());
                     var origin = scope.allocate(Win32ABI.POINT_LAYOUT);
                     var blend = scope.allocateFrom(JAVA_BYTE, (byte) 0, (byte) 0, (byte) 255, (byte) 1);
@@ -295,10 +321,12 @@ final class DIBPresenter implements SoftwarePresentCapability, AutoCloseable {
         @Override
         public void close() {
             synchronized (DIBPresenter.this) {
-                if (acquired != this) return;
+                if (acquired != this)
+                    return;
                 scope.close();
                 acquired = null;
-                if (closed || retired) disposeBitmap();
+                if (closed || retired)
+                    disposeBitmap();
             }
         }
     }

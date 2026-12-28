@@ -40,27 +40,37 @@ import org.jetbrains.annotations.Unmodifiable;
 public final class WindowFrame implements TitlebarCapability, OverlayCapability, WindowBackdropCapability {
     /// Window owning the native frame.
     private final Win32Surface window;
+
     /// Most recently accepted compositor policy.
     private WindowBackdrop material = WindowBackdrop.NONE;
 
     /// Queries attribute support without changing the window.
-    @Override public boolean isBackdropSupported(WindowBackdrop value) {
+    @Override
+    public boolean isBackdropSupported(WindowBackdrop value) {
         window.requireLive();
-        if (value == WindowBackdrop.NONE) return true;
-        if (!DwmGetWindowAttribute.available() || !DwmSetWindowAttribute.available()) return false;
+        if (value == WindowBackdrop.NONE)
+            return true;
+        if (!DwmGetWindowAttribute.available() || !DwmSetWindowAttribute.available())
+            return false;
         try (var arena = Arena.ofConfined()) {
             return DwmGetWindowAttribute.number(window.hwnd, 38, arena.allocate(JAVA_INT), 4) == 0;
         }
     }
 
     /// Current DWM material.
-    @Override public WindowBackdrop backdrop() { return material; }
+    @Override
+    public WindowBackdrop backdrop() {
+        return material;
+    }
 
     /// Updates client margins only after DWM has accepted the requested material.
-    @Override public boolean setBackdrop(WindowBackdrop value) {
+    @Override
+    public boolean setBackdrop(WindowBackdrop value) {
         window.requireLive();
-        if (material == value) return true;
-        if (!DwmSetWindowAttribute.available()) return false;
+        if (material == value)
+            return true;
+        if (!DwmSetWindowAttribute.available())
+            return false;
         int type = switch (value) {
             case NONE -> 1;
             case MICA -> 2;
@@ -81,12 +91,15 @@ public final class WindowFrame implements TitlebarCapability, OverlayCapability,
 
     /// Follows the current system color scheme.
     void refreshAppearance() {
-        if (!DwmSetWindowAttribute.available()) return;
+        if (!DwmSetWindowAttribute.available())
+            return;
         try (var arena = Arena.ofConfined()) {
-            boolean dark = window.loop.appearance().currentAppearance().colorScheme() == org.glavo.purefx.internal.glass.spi.host.ColorScheme.DARK;
+            boolean dark = window.loop.appearance().currentAppearance()
+                    .colorScheme() == org.glavo.purefx.internal.glass.spi.host.ColorScheme.DARK;
             var value = arena.allocateFrom(JAVA_INT, dark ? 1 : 0);
             int result = DwmSetWindowAttribute.number(window.hwnd, 20, value, 4);
-            if (result < 0) result = DwmSetWindowAttribute.number(window.hwnd, 19, value, 4);
+            if (result < 0)
+                result = DwmSetWindowAttribute.number(window.hwnd, 19, value, 4);
             if (result >= 0 && SetWindowTheme.available() && !java.util.Objects.equals(lastDark, dark)) {
                 lastDark = dark;
                 SetWindowTheme.number(window.hwnd, arena.allocateFrom(dark ? "DarkMode_Explorer" : "Explorer",
@@ -97,10 +110,13 @@ public final class WindowFrame implements TitlebarCapability, OverlayCapability,
 
     /// Controls whether the system draws the caption.
     private TitlebarMode mode = TitlebarMode.SYSTEM;
+
     /// Optional logical caption layout.
     private @Nullable BiFunction<Float, Float, NonClientHitRegion> handler;
+
     /// Explicit regions take priority over whole-window transparency.
     private @Nullable @Unmodifiable List<Rect> regions;
+
     /// Default policy outside regional mode.
     private boolean transparent;
 
@@ -113,7 +129,8 @@ public final class WindowFrame implements TitlebarCapability, OverlayCapability,
     @Override
     public void setTitlebarMode(TitlebarMode mode) {
         window.requireLive();
-        if (this.mode == mode || mode == TitlebarMode.MERGED && !DwmExtendFrameIntoClientArea.available()) return;
+        if (this.mode == mode || mode == TitlebarMode.MERGED && !DwmExtendFrameIntoClientArea.available())
+            return;
         this.mode = Objects.requireNonNull(mode);
         margins();
         SetWindowPos.check(window.hwnd, NULL, 0, 0, 0, 0, 0x37);
@@ -121,11 +138,14 @@ public final class WindowFrame implements TitlebarCapability, OverlayCapability,
 
     /// Restores the merged caption inset when disabling a material.
     private void margins() {
-        if (!DwmExtendFrameIntoClientArea.available()) return;
+        if (!DwmExtendFrameIntoClientArea.available())
+            return;
         try (var arena = Arena.ofConfined()) {
             var margins = arena.allocate(16, 4);
-            if (material != WindowBackdrop.NONE) margins.fill((byte)-1);
-            else if (mode == TitlebarMode.MERGED) margins.set(JAVA_INT, 8, 1);
+            if (material != WindowBackdrop.NONE)
+                margins.fill((byte) -1);
+            else if (mode == TitlebarMode.MERGED)
+                margins.set(JAVA_INT, 8, 1);
             DwmExtendFrameIntoClientArea.number(window.hwnd, margins);
         }
     }
@@ -180,13 +200,15 @@ public final class WindowFrame implements TitlebarCapability, OverlayCapability,
     private void updateStyle() {
         int style = GetWindowLongW.number(window.hwnd, -20);
         int next = (regions == null ? transparent : regions.isEmpty()) ? style | 32 : style & ~32;
-        if (next != style) SetWindowLongW.number(window.hwnd, -20, next);
+        if (next != style)
+            SetWindowLongW.number(window.hwnd, -20, next);
     }
 
     /// Keeps the whole frame as client space except for maximized monitor overflow.
     @SuppressWarnings("restricted")
     long calculate(long address) {
-        if (mode != TitlebarMode.MERGED) return Long.MIN_VALUE;
+        if (mode != TitlebarMode.MERGED)
+            return Long.MIN_VALUE;
         if (IsZoomed.number(window.hwnd) != 0) {
             try (var arena = Arena.ofConfined()) {
                 var monitor = MonitorFromWindow.handle(window.hwnd, 2);
@@ -213,7 +235,8 @@ public final class WindowFrame implements TitlebarCapability, OverlayCapability,
 
     /// Tests a signed physical screen point before native caption handling.
     long hit(long packed) {
-        if (!transparent && regions == null && mode == TitlebarMode.SYSTEM) return Long.MIN_VALUE;
+        if (!transparent && regions == null && mode == TitlebarMode.SYSTEM)
+            return Long.MIN_VALUE;
         try (var arena = Arena.ofConfined()) {
             var point = arena.allocate(8, 4);
             point.set(JAVA_INT, 0, (short) packed);
@@ -225,7 +248,8 @@ public final class WindowFrame implements TitlebarCapability, OverlayCapability,
             if (regions == null ? transparent : regions.stream().noneMatch(r -> r.contains(x / scale, y / scale))) {
                 return -1;
             }
-            if (mode == TitlebarMode.SYSTEM) return Long.MIN_VALUE;
+            if (mode == TitlebarMode.SYSTEM)
+                return Long.MIN_VALUE;
             if ((GetWindowLongW.number(window.hwnd, -16) & 0x40000) != 0 && IsZoomed.number(window.hwnd) == 0) {
                 int dpi = Win32DPI.window(window.hwnd);
                 int edge = Win32DPI.metric(32, dpi) + Win32DPI.metric(92, dpi);
@@ -233,8 +257,10 @@ public final class WindowFrame implements TitlebarCapability, OverlayCapability,
                 boolean left = x < edge;
                 boolean right = x >= size.width() - edge;
                 if (y < edge) {
-                    if (left) return 13;
-                    if (right) return 14;
+                    if (left)
+                        return 13;
+                    if (right)
+                        return 14;
                     if (handler != null) {
                         var region = handler.apply(x / scale, y / scale);
                         if (region == NonClientHitRegion.MINIMIZE_BUTTON
@@ -253,11 +279,15 @@ public final class WindowFrame implements TitlebarCapability, OverlayCapability,
                     }
                     return 12;
                 }
-                if (y >= size.height() - edge) return left ? 16 : right ? 17 : 15;
-                if (left) return 10;
-                if (right) return 11;
+                if (y >= size.height() - edge)
+                    return left ? 16 : right ? 17 : 15;
+                if (left)
+                    return 10;
+                if (right)
+                    return 11;
             }
-            if (handler == null) return y < 30 * scale ? 2 : 1;
+            if (handler == null)
+                return y < 30 * scale ? 2 : 1;
             return switch (handler.apply(x / scale, y / scale)) {
                 case CLIENT -> 1;
                 case DRAG_AREA -> 2;

@@ -76,7 +76,8 @@ public final class ShaderCompiler {
         var reflection = ShaderEntryReflection.of(module, entry);
         var samplers = new ArrayList<String>();
         for (var tex : module.textures()) {
-            while (samplers.size() <= tex.hlslRegister()) samplers.add("");
+            while (samplers.size() <= tex.hlslRegister())
+                samplers.add("");
             samplers.set(tex.hlslRegister(), tex.name());
         }
         var offset = new StringBuilder();
@@ -90,7 +91,8 @@ public final class ShaderCompiler {
         String samplerList = samplers.stream().map(s -> "\"" + s + "\"").collect(Collectors.joining(", "));
         String code = "new PureShaderLayout(\"" + name + "\", " + reflection.uniformSizeBytes()
                 + ", List.of(" + samplerList + "), " + lookup + ")";
-        if (layouts.putIfAbsent(name, code) != null) throw new IllegalArgumentException("Duplicate shader " + name);
+        if (layouts.putIfAbsent(name, code) != null)
+            throw new IllegalArgumentException("Duplicate shader " + name);
 
         String fn = entry.name();
         byte[] spirv = SPIRVEmitter.emit(module, fn);
@@ -112,7 +114,8 @@ public final class ShaderCompiler {
         var keys = new StringBuilder();
         int id = 0;
         for (var field : fields) {
-            identifiers.append("    public static final int ID_").append(field).append(" = ").append(id++).append(";\n");
+            identifiers.append("    public static final int ID_").append(field).append(" = ").append(id++)
+                    .append(";\n");
             keys.append("            case \"").append(field).append("\" -> ID_").append(field).append(";\n");
         }
         for (String name : List.of("PureShaderLayout", "PureShaderCatalog")) {

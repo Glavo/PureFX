@@ -55,7 +55,7 @@ final class MetalDevice implements PureGPUDevice {
                 queue = own(ptr(handle, "newCommandQueue"), "command queue");
                 int samples = 1;
                 if (responds(handle, "supportsTextureSampleCount:") && supportsResolve()) {
-                    for (long n : new long[]{4, 2}) {
+                    for (long n : new long[] { 4, 2 }) {
                         if ((byte) msg("bl", handle, "supportsTextureSampleCount:", n) != 0) {
                             samples = (int) n;
                             break;
@@ -63,16 +63,22 @@ final class MetalDevice implements PureGPUDevice {
                     }
                 }
                 info = new GPUAdapterInfo("Apple", text(ptr(handle, "name")), "Metal", 16384, samples, false);
-                for (int index = 0; index < samplers.length; index++) samplers[index] = sampler(index);
+                for (int index = 0; index < samplers.length; index++)
+                    samplers[index] = sampler(index);
                 depthTest = depthState(3);
                 depthWrite = depthState(7);
                 encoder = new MetalEncoder(this);
                 // Reject a device without a working runtime compiler before Prism installs the pipeline.
-                try (var probe = new MetalPipeline(this, "PrismVertex", "Solid_Color", PureGPUPipelineState.Layout.QUAD)) {
+                try (var probe = new MetalPipeline(this, "PrismVertex", "Solid_Color",
+                        PureGPUPipelineState.Layout.QUAD)) {
                     probe.state(80, 1, false, PureGPUPipelineState.Blend.SRC);
                 }
             } catch (Throwable failure) {
-                try { resources.close(); } finally { release(handle); }
+                try {
+                    resources.close();
+                } finally {
+                    release(handle);
+                }
                 throw failure;
             }
         }
@@ -97,7 +103,9 @@ final class MetalDevice implements PureGPUDevice {
             property(desc, "setDepthCompareFunction:", comparison);
             set(desc, "setDepthWriteEnabled:", true);
             return own(ptr(handle, "newDepthStencilStateWithDescriptor:", desc), "depth stencil state");
-        } finally { release(desc); }
+        } finally {
+            release(desc);
+        }
     }
 
     private MemorySegment sampler(int index) {
@@ -108,7 +116,9 @@ final class MetalDevice implements PureGPUDevice {
             property(desc, "setSAddressMode:", index & 2);
             property(desc, "setTAddressMode:", index & 2);
             return own(ptr(handle, "newSamplerStateWithDescriptor:", desc), "sampler");
-        } finally { release(desc); }
+        } finally {
+            release(desc);
+        }
     }
 
     MemorySegment function(String name, String entry) {
@@ -120,39 +130,62 @@ final class MetalDevice implements PureGPUDevice {
                         MemorySegment.NULL, error), error, name);
                 try {
                     return own(ptr(library, "newFunctionWithName:", str(entry)), entry);
-                } finally { release(library); }
+                } finally {
+                    release(library);
+                }
             }
         });
     }
 
-    @Override public GPUAdapterInfo info() { return info; }
-    @Override public MetalEncoder encoder() { return encoder; }
-    @Override public PureGPUTexture createTexture(PureGPUTexture.Format format, int w, int h,
-                                                   boolean renderTarget, int samples) {
+    @Override
+    public GPUAdapterInfo info() {
+        return info;
+    }
+
+    @Override
+    public MetalEncoder encoder() {
+        return encoder;
+    }
+
+    @Override
+    public PureGPUTexture createTexture(PureGPUTexture.Format format, int w, int h,
+            boolean renderTarget, int samples) {
         resources.checkOpen();
         return resources.track(new MetalTexture(this, format, w, h, renderTarget, Math.max(1, samples)));
     }
-    @Override public PureGPUBuffer createBuffer(PureGPUBuffer.Kind kind, int capacity) {
+
+    @Override
+    public PureGPUBuffer createBuffer(PureGPUBuffer.Kind kind, int capacity) {
         resources.checkOpen();
         return resources.track(new MetalBuffer(this, kind, capacity));
     }
-    @Override public PureGPUSurface createSurface(NativeHandleCapability target, int width, int height) {
+
+    @Override
+    public PureGPUSurface createSurface(NativeHandleCapability target, int width, int height) {
         resources.checkOpen();
         return resources.track(new MetalSurface(this, target, width, height));
     }
-    @Override public PureGPUPipelineState createPipeline(String vertex, String fragment, PureGPUPipelineState.Layout layout) {
+
+    @Override
+    public PureGPUPipelineState createPipeline(String vertex, String fragment, PureGPUPipelineState.Layout layout) {
         resources.checkOpen();
         return resources.track(new MetalPipeline(this, vertex, fragment, layout));
     }
 
-    @Override public void close() {
-        if (closed) return;
+    @Override
+    public void close() {
+        if (closed)
+            return;
         resources.checkOpen();
         closed = true;
         try {
             encoder.sync();
         } finally {
-            try { resources.close(); } finally { release(handle); }
+            try {
+                resources.close();
+            } finally {
+                release(handle);
+            }
         }
     }
 }

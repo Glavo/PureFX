@@ -39,6 +39,7 @@ import static java.lang.foreign.ValueLayout.*;
 public final class GLBindings {
     /// Native pointer width for GL buffer offsets and sizes.
     private static final boolean PTR_64 = ADDRESS.byteSize() == 8;
+
     /// Both GLintptr and GLsizeiptr are signed.
     private static final ValueLayout GL_SIZEIPTR = PTR_64 ? JAVA_LONG : JAVA_INT;
 
@@ -261,9 +262,12 @@ public final class GLBindings {
         glGenRenderbuffers = req(platform, "glGenRenderbuffers", FunctionDescriptor.ofVoid(JAVA_INT, ADDRESS));
         glDeleteRenderbuffers = req(platform, "glDeleteRenderbuffers", FunctionDescriptor.ofVoid(JAVA_INT, ADDRESS));
         glBindRenderbuffer = req(platform, "glBindRenderbuffer", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT));
-        glRenderbufferStorageMultisample = req(platform, "glRenderbufferStorageMultisample", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT));
-        glFramebufferRenderbuffer = req(platform, "glFramebufferRenderbuffer", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT));
-        glPolygonMode = platform.isGLES() ? null : req(platform, "glPolygonMode", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT));
+        glRenderbufferStorageMultisample = req(platform, "glRenderbufferStorageMultisample",
+                FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT));
+        glFramebufferRenderbuffer = req(platform, "glFramebufferRenderbuffer",
+                FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT));
+        glPolygonMode = platform.isGLES() ? null
+                : req(platform, "glPolygonMode", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT));
         glGetError = req(platform, "glGetError", intVoid);
         glGetString = req(platform, "glGetString", ptrInt);
         glGetStringi = req(platform, "glGetStringi", ptrIntInt);
@@ -367,7 +371,8 @@ public final class GLBindings {
             getIntegerv(0x821B, info); // GL_MAJOR_VERSION
             getIntegerv(0x821C, info.asSlice(4)); // GL_MINOR_VERSION
             if (es) {
-                if (info.get(JAVA_INT, 0) < 3) throw new UnsupportedOperationException("Requires OpenGL ES 3.0");
+                if (info.get(JAVA_INT, 0) < 3)
+                    throw new UnsupportedOperationException("Requires OpenGL ES 3.0");
                 return;
             }
             getIntegerv(0x9126, info.asSlice(8)); // GL_CONTEXT_PROFILE_MASK
@@ -408,340 +413,622 @@ public final class GLBindings {
     }
 
     void bindBufferBase(int target, int slot, int buffer) {
-        try { glBindBufferBase.invokeExact(target, slot, buffer); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            glBindBufferBase.invokeExact(target, slot, buffer);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void genRenderbuffers(int count, MemorySegment buffers) {
-        try { glGenRenderbuffers.invokeExact(count, buffers); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            glGenRenderbuffers.invokeExact(count, buffers);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void deleteRenderbuffers(int count, MemorySegment buffers) {
-        try { glDeleteRenderbuffers.invokeExact(count, buffers); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            glDeleteRenderbuffers.invokeExact(count, buffers);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void bindRenderbuffer(int target, int buffer) {
-        try { glBindRenderbuffer.invokeExact(target, buffer); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            glBindRenderbuffer.invokeExact(target, buffer);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void renderbufferStorageMultisample(int target, int samples, int internalFormat, int width, int height) {
-        try { glRenderbufferStorageMultisample.invokeExact(target, samples, internalFormat, width, height); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            glRenderbufferStorageMultisample.invokeExact(target, samples, internalFormat, width, height);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void framebufferRenderbuffer(int target, int attachment, int renderbufferTarget, int buffer) {
-        try { glFramebufferRenderbuffer.invokeExact(target, attachment, renderbufferTarget, buffer); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            glFramebufferRenderbuffer.invokeExact(target, attachment, renderbufferTarget, buffer);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void polygonMode(int face, int mode) {
-        try { glPolygonMode.invokeExact(face, mode); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            glPolygonMode.invokeExact(face, mode);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     int getError() {
-        try { return (int) glGetError.invokeExact(); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            return (int) glGetError.invokeExact();
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     MemorySegment getString(int name) {
-        try { return (MemorySegment) glGetString.invokeExact(name); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            return (MemorySegment) glGetString.invokeExact(name);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     MemorySegment getStringi(int name, int index) {
-        try { return (MemorySegment) glGetStringi.invokeExact(name, index); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            return (MemorySegment) glGetStringi.invokeExact(name, index);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void getIntegerv(int pname, MemorySegment data) {
-        try { glGetIntegerv.invokeExact(pname, data); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            glGetIntegerv.invokeExact(pname, data);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void enable(int cap) {
-        try { glEnable.invokeExact(cap); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            glEnable.invokeExact(cap);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void disable(int cap) {
-        try { glDisable.invokeExact(cap); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            glDisable.invokeExact(cap);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void viewport(int x, int y, int w, int h) {
-        try { glViewport.invokeExact(x, y, w, h); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            glViewport.invokeExact(x, y, w, h);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void scissor(int x, int y, int w, int h) {
-        try { glScissor.invokeExact(x, y, w, h); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            glScissor.invokeExact(x, y, w, h);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void clearColor(float r, float g, float b, float a) {
-        try { glClearColor.invokeExact(r, g, b, a); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            glClearColor.invokeExact(r, g, b, a);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void clear(int mask) {
-        try { glClear.invokeExact(mask); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            glClear.invokeExact(mask);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void blendFuncSeparate(int srgb, int drgb, int sa, int da) {
-        try { glBlendFuncSeparate.invokeExact(srgb, drgb, sa, da); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            glBlendFuncSeparate.invokeExact(srgb, drgb, sa, da);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void blendEquationSeparate(int mrgb, int ma) {
-        try { glBlendEquationSeparate.invokeExact(mrgb, ma); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            glBlendEquationSeparate.invokeExact(mrgb, ma);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void pixelStorei(int pname, int param) {
-        try { glPixelStorei.invokeExact(pname, param); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            glPixelStorei.invokeExact(pname, param);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void finish() {
-        try { glFinish.invokeExact(); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            glFinish.invokeExact();
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void genBuffers(int n, MemorySegment buffers) {
-        try { glGenBuffers.invokeExact(n, buffers); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            glGenBuffers.invokeExact(n, buffers);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void deleteBuffers(int n, MemorySegment buffers) {
-        try { glDeleteBuffers.invokeExact(n, buffers); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            glDeleteBuffers.invokeExact(n, buffers);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void bindBuffer(int target, int buffer) {
-        try { glBindBuffer.invokeExact(target, buffer); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            glBindBuffer.invokeExact(target, buffer);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     /// Allocates a buffer whose size fits GLsizeiptr.
     void bufferData(int target, long size, MemorySegment data, int usage) {
         try {
-            if (PTR_64) glBufferData.invokeExact(target, size, data, usage);
-            else glBufferData.invokeExact(target, Math.toIntExact(size), data, usage);
-        } catch (Throwable t) { throw rethrow(t); }
+            if (PTR_64)
+                glBufferData.invokeExact(target, size, data, usage);
+            else
+                glBufferData.invokeExact(target, Math.toIntExact(size), data, usage);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     /// Updates an addressable range of the bound buffer.
     void bufferSubData(int target, long offset, long size, MemorySegment data) {
         try {
-            if (PTR_64) glBufferSubData.invokeExact(target, offset, size, data);
-            else glBufferSubData.invokeExact(target, Math.toIntExact(offset), Math.toIntExact(size), data);
-        } catch (Throwable t) { throw rethrow(t); }
+            if (PTR_64)
+                glBufferSubData.invokeExact(target, offset, size, data);
+            else
+                glBufferSubData.invokeExact(target, Math.toIntExact(offset), Math.toIntExact(size), data);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void genVertexArrays(int n, MemorySegment arrays) {
-        try { glGenVertexArrays.invokeExact(n, arrays); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            glGenVertexArrays.invokeExact(n, arrays);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void deleteVertexArrays(int n, MemorySegment arrays) {
-        try { glDeleteVertexArrays.invokeExact(n, arrays); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            glDeleteVertexArrays.invokeExact(n, arrays);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void bindVertexArray(int array) {
-        try { glBindVertexArray.invokeExact(array); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            glBindVertexArray.invokeExact(array);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void enableVertexAttribArray(int index) {
-        try { glEnableVertexAttribArray.invokeExact(index); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            glEnableVertexAttribArray.invokeExact(index);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void vertexAttribPointer(int index, int size, int type, boolean normalized, int stride, long offset) {
         try {
             glVertexAttribPointer.invokeExact(index, size, type, (byte) (normalized ? 1 : 0),
                     stride, MemorySegment.ofAddress(offset));
-        } catch (Throwable t) { throw rethrow(t); }
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void genTextures(int n, MemorySegment textures) {
-        try { glGenTextures.invokeExact(n, textures); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            glGenTextures.invokeExact(n, textures);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void deleteTextures(int n, MemorySegment textures) {
-        try { glDeleteTextures.invokeExact(n, textures); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            glDeleteTextures.invokeExact(n, textures);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void activeTexture(int texture) {
-        try { glActiveTexture.invokeExact(texture); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            glActiveTexture.invokeExact(texture);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void bindTexture(int target, int texture) {
-        try { glBindTexture.invokeExact(target, texture); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            glBindTexture.invokeExact(target, texture);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void texParameteri(int target, int pname, int param) {
-        try { glTexParameteri.invokeExact(target, pname, param); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            glTexParameteri.invokeExact(target, pname, param);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void texImage2D(int target, int level, int internalformat, int width, int height,
-                    int border, int format, int type, MemorySegment data) {
+            int border, int format, int type, MemorySegment data) {
         try {
             glTexImage2D.invokeExact(target, level, internalformat, width, height, border, format, type, data);
-        } catch (Throwable t) { throw rethrow(t); }
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void texSubImage2D(int target, int level, int x, int y, int width, int height,
-                       int format, int type, MemorySegment data) {
+            int format, int type, MemorySegment data) {
         try {
             glTexSubImage2D.invokeExact(target, level, x, y, width, height, format, type, data);
-        } catch (Throwable t) { throw rethrow(t); }
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void genSamplers(int n, MemorySegment samplers) {
-        try { glGenSamplers.invokeExact(n, samplers); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            glGenSamplers.invokeExact(n, samplers);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void deleteSamplers(int n, MemorySegment samplers) {
-        try { glDeleteSamplers.invokeExact(n, samplers); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            glDeleteSamplers.invokeExact(n, samplers);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void bindSampler(int unit, int sampler) {
-        try { glBindSampler.invokeExact(unit, sampler); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            glBindSampler.invokeExact(unit, sampler);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void samplerParameteri(int sampler, int pname, int param) {
-        try { glSamplerParameteri.invokeExact(sampler, pname, param); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            glSamplerParameteri.invokeExact(sampler, pname, param);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void genFramebuffers(int n, MemorySegment fbs) {
-        try { glGenFramebuffers.invokeExact(n, fbs); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            glGenFramebuffers.invokeExact(n, fbs);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void deleteFramebuffers(int n, MemorySegment fbs) {
-        try { glDeleteFramebuffers.invokeExact(n, fbs); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            glDeleteFramebuffers.invokeExact(n, fbs);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void bindFramebuffer(int target, int fb) {
-        try { glBindFramebuffer.invokeExact(target, fb); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            glBindFramebuffer.invokeExact(target, fb);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void framebufferTexture2D(int target, int attachment, int textarget, int texture, int level) {
         try {
             glFramebufferTexture2D.invokeExact(target, attachment, textarget, texture, level);
-        } catch (Throwable t) { throw rethrow(t); }
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     int checkFramebufferStatus(int target) {
-        try { return (int) glCheckFramebufferStatus.invokeExact(target); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            return (int) glCheckFramebufferStatus.invokeExact(target);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void blitFramebuffer(int sx0, int sy0, int sx1, int sy1, int dx0, int dy0, int dx1, int dy1,
-                         int mask, int filter) {
+            int mask, int filter) {
         try {
             glBlitFramebuffer.invokeExact(sx0, sy0, sx1, sy1, dx0, dy0, dx1, dy1, mask, filter);
-        } catch (Throwable t) { throw rethrow(t); }
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void readPixels(int x, int y, int width, int height, int format, int type, MemorySegment pixels) {
-        try { glReadPixels.invokeExact(x, y, width, height, format, type, pixels); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            glReadPixels.invokeExact(x, y, width, height, format, type, pixels);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     int createShader(int type) {
-        try { return (int) glCreateShader.invokeExact(type); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            return (int) glCreateShader.invokeExact(type);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void deleteShader(int shader) {
-        try { glDeleteShader.invokeExact(shader); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            glDeleteShader.invokeExact(shader);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void shaderSource(int shader, int count, MemorySegment strings, MemorySegment lengths) {
-        try { glShaderSource.invokeExact(shader, count, strings, lengths); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            glShaderSource.invokeExact(shader, count, strings, lengths);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void compileShader(int shader) {
-        try { glCompileShader.invokeExact(shader); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            glCompileShader.invokeExact(shader);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void getShaderiv(int shader, int pname, MemorySegment params) {
-        try { glGetShaderiv.invokeExact(shader, pname, params); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            glGetShaderiv.invokeExact(shader, pname, params);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void getShaderInfoLog(int shader, int maxLength, MemorySegment length, MemorySegment infoLog) {
         try {
             glGetShaderInfoLog.invokeExact(shader, maxLength, length, infoLog);
-        } catch (Throwable t) { throw rethrow(t); }
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     int createProgram() {
-        try { return (int) glCreateProgram.invokeExact(); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            return (int) glCreateProgram.invokeExact();
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void deleteProgram(int program) {
-        try { glDeleteProgram.invokeExact(program); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            glDeleteProgram.invokeExact(program);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void attachShader(int program, int shader) {
-        try { glAttachShader.invokeExact(program, shader); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            glAttachShader.invokeExact(program, shader);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void linkProgram(int program) {
-        try { glLinkProgram.invokeExact(program); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            glLinkProgram.invokeExact(program);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void useProgram(int program) {
-        try { glUseProgram.invokeExact(program); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            glUseProgram.invokeExact(program);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void getProgramiv(int program, int pname, MemorySegment params) {
-        try { glGetProgramiv.invokeExact(program, pname, params); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            glGetProgramiv.invokeExact(program, pname, params);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void getProgramInfoLog(int program, int maxLength, MemorySegment length, MemorySegment infoLog) {
         try {
             glGetProgramInfoLog.invokeExact(program, maxLength, length, infoLog);
-        } catch (Throwable t) { throw rethrow(t); }
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     int getUniformBlockIndex(int program, MemorySegment name) {
-        try { return (int) glGetUniformBlockIndex.invokeExact(program, name); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            return (int) glGetUniformBlockIndex.invokeExact(program, name);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void uniformBlockBinding(int program, int blockIndex, int bindingPoint) {
-        try { glUniformBlockBinding.invokeExact(program, blockIndex, bindingPoint); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            glUniformBlockBinding.invokeExact(program, blockIndex, bindingPoint);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     int getUniformLocation(int program, MemorySegment name) {
-        try { return (int) glGetUniformLocation.invokeExact(program, name); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            return (int) glGetUniformLocation.invokeExact(program, name);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void uniform1i(int location, int v0) {
-        try { glUniform1i.invokeExact(location, v0); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            glUniform1i.invokeExact(location, v0);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void drawElements(int mode, int count, int type, long offsetBytes) {
         try {
             glDrawElements.invokeExact(mode, count, type, MemorySegment.ofAddress(offsetBytes));
-        } catch (Throwable t) { throw rethrow(t); }
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void depthMask(boolean flag) {
-        try { glDepthMask.invokeExact((byte) (flag ? 1 : 0)); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            glDepthMask.invokeExact((byte) (flag ? 1 : 0));
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void depthFunc(int func) {
-        try { glDepthFunc.invokeExact(func); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            glDepthFunc.invokeExact(func);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void frontFace(int mode) {
-        try { glFrontFace.invokeExact(mode); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            glFrontFace.invokeExact(mode);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void cullFace(int mode) {
-        try { glCullFace.invokeExact(mode); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            glCullFace.invokeExact(mode);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void programParameteri(int program, int pname, int value) {
-        if (glProgramParameteri == null) return;
-        try { glProgramParameteri.invokeExact(program, pname, value); } catch (Throwable t) { throw rethrow(t); }
+        if (glProgramParameteri == null)
+            return;
+        try {
+            glProgramParameteri.invokeExact(program, pname, value);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
-    void getProgramBinary(int program, int bufSize, MemorySegment length, MemorySegment binaryFormat, MemorySegment binary) {
-        if (glGetProgramBinary == null) throw new UnsupportedOperationException("glGetProgramBinary unavailable");
+    void getProgramBinary(int program, int bufSize, MemorySegment length, MemorySegment binaryFormat,
+            MemorySegment binary) {
+        if (glGetProgramBinary == null)
+            throw new UnsupportedOperationException("glGetProgramBinary unavailable");
         try {
             glGetProgramBinary.invokeExact(program, bufSize, length, binaryFormat, binary);
-        } catch (Throwable t) { throw rethrow(t); }
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void programBinary(int program, int binaryFormat, MemorySegment binary, int length) {
-        if (glProgramBinary == null) throw new UnsupportedOperationException("glProgramBinary unavailable");
+        if (glProgramBinary == null)
+            throw new UnsupportedOperationException("glProgramBinary unavailable");
         try {
             glProgramBinary.invokeExact(program, binaryFormat, binary, length);
-        } catch (Throwable t) { throw rethrow(t); }
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     /// Propagates errors and wraps checked throwables from `invokeExact`.
     private static RuntimeException rethrow(Throwable t) {
-        if (t instanceof RuntimeException r) return r;
-        if (t instanceof Error e) throw e;
+        if (t instanceof RuntimeException r)
+            return r;
+        if (t instanceof Error e)
+            throw e;
         return new IllegalStateException("OpenGL downcall failed", t);
     }
 }

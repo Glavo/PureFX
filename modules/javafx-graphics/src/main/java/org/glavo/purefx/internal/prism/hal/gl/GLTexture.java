@@ -82,7 +82,8 @@ final class GLTexture extends GLResource implements PureGPUTexture {
             gl.texParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
             gl.texParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
             gl.texParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-            if (format == Format.R8) gl.texParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_A, GL_RED);
+            if (format == Format.R8)
+                gl.texParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_A, GL_RED);
             gl.texImage2D(GL_TEXTURE_2D, 0, internalFormat, width, height, 0, externalFormat, type, MemorySegment.NULL);
             device.checkError("Create " + format + " texture");
             if (renderTarget) {
@@ -116,10 +117,25 @@ final class GLTexture extends GLResource implements PureGPUTexture {
         }
     }
 
-    @Override public Format format() { return format; }
-    @Override public int width() { return width; }
-    @Override public int height() { return height; }
-    @Override public int samples() { return samples; }
+    @Override
+    public Format format() {
+        return format;
+    }
+
+    @Override
+    public int width() {
+        return width;
+    }
+
+    @Override
+    public int height() {
+        return height;
+    }
+
+    @Override
+    public int samples() {
+        return samples;
+    }
 
     private void bindForUpload() {
         // Unit 15 is reserved for resource creation and uploads.
@@ -151,20 +167,24 @@ final class GLTexture extends GLResource implements PureGPUTexture {
     }
 
     private void ensureResolved() {
-        if (resolved != 0) return;
-        if (format == Format.DEPTH24_STENCIL8) throw new IllegalStateException("Depth texture is not a color target");
+        if (resolved != 0)
+            return;
+        if (format == Format.DEPTH24_STENCIL8)
+            throw new IllegalStateException("Depth texture is not a color target");
         resolved = framebuffer();
         gl.framebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, name, 0);
         checkComplete();
     }
 
     int drawFramebuffer() {
-        if (!renderTarget) throw new IllegalArgumentException("Expected a render target");
+        if (!renderTarget)
+            throw new IllegalArgumentException("Expected a render target");
         return samples > 1 ? multisample : resolved;
     }
 
     void ensureDepth() {
-        if (depthBuffer != 0) return;
+        if (depthBuffer != 0)
+            return;
         gl.bindFramebuffer(GL_FRAMEBUFFER, drawFramebuffer());
         depthBuffer = attachBuffer(GL_DEPTH24_STENCIL8, GL_DEPTH_STENCIL_ATTACHMENT);
         try {
@@ -196,10 +216,12 @@ final class GLTexture extends GLResource implements PureGPUTexture {
     }
 
     static void copyRows(MemorySegment from, int fromStride, MemorySegment to,
-                         int toStride, int bytes, int rows, boolean swap) {
-        if (fromStride < bytes || toStride < bytes) throw new IllegalArgumentException("Row stride too small");
+            int toStride, int bytes, int rows, boolean swap) {
+        if (fromStride < bytes || toStride < bytes)
+            throw new IllegalArgumentException("Row stride too small");
         int mask = java.nio.ByteOrder.nativeOrder() == java.nio.ByteOrder.LITTLE_ENDIAN
-                ? 0x00ff00ff : 0xff00ff00;
+                ? 0x00ff00ff
+                : 0xff00ff00;
         for (int row = 0; row < rows; row++) {
             long src = (long) row * fromStride;
             long dst = (long) row * toStride;
@@ -214,11 +236,14 @@ final class GLTexture extends GLResource implements PureGPUTexture {
         }
     }
 
-    @Override public void upload(int x, int y, int w, int h, ByteBuffer data, int stride) {
+    @Override
+    public void upload(int x, int y, int w, int h, ByteBuffer data, int stride) {
         require(device);
-        if (samples > 1) throw new IllegalStateException("Cannot upload to a multisampled target");
+        if (samples > 1)
+            throw new IllegalStateException("Cannot upload to a multisampled target");
         checkRect(x, y, w, h);
-        if (w == 0 || h == 0) return;
+        if (w == 0 || h == 0)
+            return;
         int bytes = Math.multiplyExact(w, bytesPerPixel);
         if (stride < bytes || data.remaining() < (long) stride * (h - 1) + bytes)
             throw new IllegalArgumentException("GL upload source is too small");
@@ -235,12 +260,17 @@ final class GLTexture extends GLResource implements PureGPUTexture {
         gl.bindTexture(GL_TEXTURE_2D, 0);
     }
 
-    @Override void destroy() {
+    @Override
+    void destroy() {
         device.encoder.forget(this);
-        if (depthBuffer != 0) gl.deleteRenderbuffers(1, device.id(depthBuffer));
-        if (colorBuffer != 0) gl.deleteRenderbuffers(1, device.id(colorBuffer));
-        if (multisample != 0) gl.deleteFramebuffers(1, device.id(multisample));
-        if (resolved != 0) gl.deleteFramebuffers(1, device.id(resolved));
+        if (depthBuffer != 0)
+            gl.deleteRenderbuffers(1, device.id(depthBuffer));
+        if (colorBuffer != 0)
+            gl.deleteRenderbuffers(1, device.id(colorBuffer));
+        if (multisample != 0)
+            gl.deleteFramebuffers(1, device.id(multisample));
+        if (resolved != 0)
+            gl.deleteFramebuffers(1, device.id(resolved));
         gl.deleteTextures(1, device.id(name));
     }
 }

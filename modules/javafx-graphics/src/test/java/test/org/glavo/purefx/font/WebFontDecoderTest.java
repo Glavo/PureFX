@@ -48,12 +48,14 @@ final class WebFontDecoderTest {
         font.version = 0x4f54544f;
         font.tables.remove("glyf");
         font.tables.remove("loca");
-        var program = bytes(139,139,21,159,6,159,7,14);
-        var chars = ByteBuffer.allocate(128).putShort((short)12).put((byte)1);
-        for (int i = 0; i <= 12; i++) chars.put((byte)(1 + program.length * i));
-        for (int i = 0; i < 12; i++) chars.put(program);
-        return font.put(CFF, cat(bytes(1,0,4,1), words(1), bytes(1,1,2,65),
-                words(1), bytes(1,1,3,160,17), words(0,0), Arrays.copyOf(chars.array(), chars.position())));
+        var program = bytes(139, 139, 21, 159, 6, 159, 7, 14);
+        var chars = ByteBuffer.allocate(128).putShort((short) 12).put((byte) 1);
+        for (int i = 0; i <= 12; i++)
+            chars.put((byte) (1 + program.length * i));
+        for (int i = 0; i < 12; i++)
+            chars.put(program);
+        return font.put(CFF, cat(bytes(1, 0, 4, 1), words(1), bytes(1, 1, 2, 65),
+                words(1), bytes(1, 1, 3, 160, 17), words(0, 0), Arrays.copyOf(chars.array(), chars.position())));
     }
 
     static byte[] fixture(String path) throws IOException {
@@ -103,16 +105,18 @@ final class WebFontDecoderTest {
         assertArrayEquals(bytes, BrotliDecoder.decode(input, bytes.length));
         assertThrows(CorruptFontException.class, () -> BrotliDecoder.decode(input, bytes.length - 1));
         assertThrows(CorruptFontException.class, () -> BrotliDecoder.decode(input, bytes.length + 1));
-        assertThrows(CorruptFontException.class, () ->
-                BrotliDecoder.decode(Arrays.copyOf(input, input.length - 1), bytes.length));
+        assertThrows(CorruptFontException.class,
+                () -> BrotliDecoder.decode(Arrays.copyOf(input, input.length - 1), bytes.length));
     }
 
     static void compare(FontFace original, FontFace actual) {
         assertEquals(original.glyphCount(), actual.glyphCount());
         assertEquals(original.familyName(), actual.familyName());
         assertEquals(original.metrics(), actual.metrics());
-        for (int cp : new int[]{65, 0x4e00, 0x1f600}) assertEquals(original.glyphID(cp), actual.glyphID(cp));
-        for (int id = 0; id < actual.glyphCount(); id++) compareGlyph(original, id, actual, id);
+        for (int cp : new int[] { 65, 0x4e00, 0x1f600 })
+            assertEquals(original.glyphID(cp), actual.glyphID(cp));
+        for (int id = 0; id < actual.glyphCount(); id++)
+            compareGlyph(original, id, actual, id);
     }
 
     static void compareGlyph(FontFace original, int old, FontFace actual, int id) {
@@ -128,13 +132,15 @@ final class WebFontDecoderTest {
     static void verifyChecksums(MemorySegment sfnt) {
         var data = sfnt.asByteBuffer();
         int sum = 0;
-        while (data.hasRemaining()) sum += data.getInt();
+        while (data.hasRemaining())
+            sum += data.getInt();
         assertEquals(0xb1b0afba, sum);
         for (int i = 0; i < Short.toUnsignedInt(data.getShort(4)); i++) {
             int entry = 12 + 16 * i, offset = data.getInt(entry + 8), length = data.getInt(entry + 12);
             int actual = 0;
             for (int j = 0; j < length; j += 4) {
-                if (j != 8 || data.getInt(entry) != HEAD.value()) actual += data.getInt(offset + j);
+                if (j != 8 || data.getInt(entry) != HEAD.value())
+                    actual += data.getInt(offset + j);
             }
             assertEquals(data.getInt(entry + 4), actual);
         }
@@ -168,7 +174,7 @@ final class WebFontDecoderTest {
             assertArrayEquals(expected, BrotliDecoder.decode(encoded, expected.length), "Transform " + transform);
         }
         assertFalse(data.hasRemaining());
-        assertArrayEquals(new byte[0], BrotliDecoder.decode(new byte[]{0x2c, 0, 65, 3}, 0));
+        assertArrayEquals(new byte[0], BrotliDecoder.decode(new byte[] { 0x2c, 0, 65, 3 }, 0));
     }
 
     @Test
@@ -187,7 +193,7 @@ final class WebFontDecoderTest {
         compare(FontFace.parse(big.build()), FontFace.parse(flushed));
 
         var good = packWOFF1(new TestFontBuilder());
-        for (int field : new int[]{8, 12, 16, 24, 36, 48, 52, 56}) {
+        for (int field : new int[] { 8, 12, 16, 24, 36, 48, 52, 56 }) {
             var bad = ByteBuffer.wrap(good.clone()).putInt(field, Integer.MAX_VALUE);
             assertThrows(CorruptFontException.class, () -> FontFace.parse(MemorySegment.ofArray(bad.array())));
         }
@@ -205,10 +211,11 @@ final class WebFontDecoderTest {
         }
         var fonts = FontCollection.parse(MemorySegment.ofArray(fixture("collection.woff2")));
         assertEquals(2, fonts.faceCount());
-        for (int i = 0; i < 2; i++) compare(reference, fonts.face(i));
+        for (int i = 0; i < 2; i++)
+            compare(reference, fonts.face(i));
 
         var valid = fixture("slice.woff2");
-        for (int offset : new int[]{8, 16, 20, 28, 40, 49}) {
+        for (int offset : new int[] { 8, 16, 20, 28, 40, 49 }) {
             var bad = ByteBuffer.wrap(valid.clone()).putInt(offset, Integer.MAX_VALUE);
             assertThrows(CorruptFontException.class, () -> FontFace.parse(MemorySegment.ofArray(bad.array())));
         }
@@ -232,7 +239,8 @@ final class WebFontDecoderTest {
         var input = MemorySegment.ofArray(fixture("triplets.woff2"));
         var decoded = FontFace.parse(input);
         assertEquals(129, decoded.glyphCount());
-        for (int id = 1; id <= 128; id++) compareGlyph(reference, id, decoded, id);
+        for (int id = 1; id <= 128; id++)
+            compareGlyph(reference, id, decoded, id);
         verifyChecksums(WOFF2Decoder.decode(input));
     }
 
@@ -242,22 +250,24 @@ final class WebFontDecoderTest {
         // glyf stream? Easier: construct a minimal raw-Brotli WOFF2 with one 2-point simple glyph whose dx = 40000.
         // Build transformed glyf stream: header(36) + nContours(2) + nPoints(2) + flags(2) + coords(8) + bboxBits(4).
         byte[] contours = TestFontBuilder.words(1);
-        byte[] nPoints = new byte[]{2};
+        byte[] nPoints = new byte[] { 2 };
         // Flag 125 = dx = +uint16, dy = 0 (wait: flag 125 has bit0=1 positive x, 4 bytes coords: dx, dy).
         // First point: x = -20000, y = 0 (flag 124: -uint16, 20000, 0). Second point: dx = +40000 (flag 125: +uint16, 40000, 0).
-        byte[] flags = new byte[]{124, 125};
-        byte[] coords = new byte[]{
-                (byte) 0x4e, 0x20, 0, 0,
-                (byte) 0x9c, 0x40, 0, 0,
-                0 // hint size = 0
+        byte[] flags = new byte[] { 124, 125 };
+        byte[] coords = new byte[] {
+            (byte) 0x4e, 0x20, 0, 0,
+            (byte) 0x9c, 0x40, 0, 0,
+            0 // hint size = 0
         };
         byte[] boxes = new byte[4]; // 1 glyph -> 4 bytes explicit bitmap
-        byte[] glyfStream = ByteBuffer.allocate(36 + contours.length + nPoints.length + flags.length + coords.length + boxes.length)
+        byte[] glyfStream = ByteBuffer
+                .allocate(36 + contours.length + nPoints.length + flags.length + coords.length + boxes.length)
                 .putInt(0).putShort((short) 1).putShort((short) 0)
                 .putInt(contours.length).putInt(nPoints.length).putInt(flags.length)
                 .putInt(coords.length).putInt(0).putInt(boxes.length).putInt(0)
                 .put(contours).put(nPoints).put(flags).put(coords).put(boxes).array();
-        byte[] head = ByteBuffer.allocate(54).putInt(0x10000).putShort(18, (short) 1000).putShort(50, (short) 0).array();
+        byte[] head = ByteBuffer.allocate(54).putInt(0x10000).putShort(18, (short) 1000).putShort(50, (short) 0)
+                .array();
         byte[] maxp = TestFontBuilder.cat(TestFontBuilder.ints(0x10000), TestFontBuilder.words(1));
         byte[] hhea = ByteBuffer.allocate(36).putInt(0x10000).putShort(34, (short) 1).array();
         byte[] hmtx = TestFontBuilder.words(500, 0);
@@ -266,12 +276,20 @@ final class WebFontDecoderTest {
         byte[] brotli = uncompressedBrotli(payload);
         var dir = new java.io.ByteArrayOutputStream();
         // Known table indices: head=1, maxp=4, hhea=2, hmtx=3, glyf=10, loca=11
-        dir.write(1); writeBase128(dir, head.length);
-        dir.write(4); writeBase128(dir, maxp.length);
-        dir.write(2); writeBase128(dir, hhea.length);
-        dir.write(3); writeBase128(dir, hmtx.length);
-        dir.write(10); writeBase128(dir, 20); writeBase128(dir, glyfStream.length);
-        dir.write(11); writeBase128(dir, 4); writeBase128(dir, 0);
+        dir.write(1);
+        writeBase128(dir, head.length);
+        dir.write(4);
+        writeBase128(dir, maxp.length);
+        dir.write(2);
+        writeBase128(dir, hhea.length);
+        dir.write(3);
+        writeBase128(dir, hmtx.length);
+        dir.write(10);
+        writeBase128(dir, 20);
+        writeBase128(dir, glyfStream.length);
+        dir.write(11);
+        writeBase128(dir, 4);
+        writeBase128(dir, 0);
         byte[] dirBytes = dir.toByteArray();
         int totalLength = 48 + dirBytes.length + brotli.length;
         int origSize = 12 + 6 * 16 + SFNTPad(head.length) + SFNTPad(maxp.length) + SFNTPad(hhea.length)
@@ -313,22 +331,28 @@ final class WebFontDecoderTest {
         int count = 0;
         var out = new java.io.ByteArrayOutputStream();
         // WBITS=16: single bit 0
-        bits |= 0L << count; count += 1;
+        bits |= 0L << count;
+        count += 1;
         // ISLAST=0
-        bits |= 0L << count; count += 1;
+        bits |= 0L << count;
+        count += 1;
         // MNIBBLES=4 (00)
-        bits |= 0L << count; count += 2;
+        bits |= 0L << count;
+        count += 2;
         // MLEN-1 (16 bits)
-        bits |= (mlenMinus1 & 0xFFFFL) << count; count += 16;
+        bits |= (mlenMinus1 & 0xFFFFL) << count;
+        count += 16;
         // ISUNCOMPRESSED=1
-        bits |= 1L << count; count += 1;
+        bits |= 1L << count;
+        count += 1;
         // Align to byte boundary
         while (count >= 8) {
             out.write((int) (bits & 0xff));
             bits >>>= 8;
             count -= 8;
         }
-        if (count > 0) out.write((int) (bits & 0xff));
+        if (count > 0)
+            out.write((int) (bits & 0xff));
         out.writeBytes(payload);
         // Final empty last block: ISLAST=1, ISLASTEMPTY=1 -> 0b11
         out.write(0x03);

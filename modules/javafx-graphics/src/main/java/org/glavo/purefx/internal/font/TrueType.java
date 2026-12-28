@@ -32,13 +32,16 @@ import static org.glavo.purefx.internal.font.internal.Bytes.*;
 final class TrueType {
     /// Borrowed glyph and location tables.
     private final MemorySegment glyf, loca;
+
     /// Offset width and glyph limit.
     private final int format, count;
 
     /// Optional variation data for a non-default instance.
     private final @Nullable GVAR gvar;
+
     /// Normalized position shared by child components.
     private final VariationCoordinates coords;
+
     /// Per-thread metric decoding storage never retains the face.
     private static final ThreadLocal<GlyphOutlineScratch> METRIC = ThreadLocal.withInitial(GlyphOutlineScratch::new);
 
@@ -85,31 +88,35 @@ final class TrueType {
 
     /// Phantom-point changes relative to the unmodified hmtx or vmtx values.
     int metric(int glyph, boolean vertical, boolean bearing) {
-        if (gvar == null) return 0;
+        if (gvar == null)
+            return 0;
         var s = METRIC.get();
         try {
-            long p = location(glyph), end = location(glyph+1);
-            require(p == end || p+10 <= end);
-            int paths = p == end ? 0 : s16(glyf,p);
-            require(paths >= -1 && (paths <= 0 || p+10+2L*paths <= end));
-            int n = paths < 0 ? components(p+10,end) : paths == 0 ? 0 : u16(glyf,p+8+2L*paths)+1;
+            long p = location(glyph), end = location(glyph + 1);
+            require(p == end || p + 10 <= end);
+            int paths = p == end ? 0 : s16(glyf, p);
+            require(paths >= -1 && (paths <= 0 || p + 10 + 2L * paths <= end));
+            int n = paths < 0 ? components(p + 10, end) : paths == 0 ? 0 : u16(glyf, p + 8 + 2L * paths) + 1;
             float bound = 0;
             if (bearing && paths != 0) {
                 s.points = s.contours = s.visits = 0;
-                decode(glyph,0,s);
+                decode(glyph, 0, s);
                 if (s.points > 0) {
                     float extreme = vertical ? s.ys[0] : s.xs[0];
-                    for (int i=1;i<s.points;i++)
-                        extreme = vertical ? Math.max(extreme,s.ys[i]) : Math.min(extreme,s.xs[i]);
-                    bound = extreme - s16(glyf,p+(vertical ? 8 : 2));
+                    for (int i = 1; i < s.points; i++)
+                        extreme = vertical ? Math.max(extreme, s.ys[i]) : Math.min(extreme, s.xs[i]);
+                    bound = extreme - s16(glyf, p + (vertical ? 8 : 2));
                 }
-            } else gvar.apply(glyph,coords,s,0,0,-1,n);
+            } else
+                gvar.apply(glyph, coords, s, 0, 0, -1, n);
             var work = s.work(0);
-            if (vertical) return Math.round(work.y[n+2] - (bearing ? bound : work.y[n+3]));
-            return Math.round((bearing ? bound : work.x[n+1]) - work.x[n]);
+            if (vertical)
+                return Math.round(work.y[n + 2] - (bearing ? bound : work.y[n + 3]));
+            return Math.round((bearing ? bound : work.x[n + 1]) - work.x[n]);
         } finally {
             // Release oversized scratch arrays after decoding unusually complex glyphs.
-            if (s.xs.length > 4096) METRIC.remove();
+            if (s.xs.length > 4096)
+                METRIC.remove();
         }
     }
 
@@ -122,7 +129,8 @@ final class TrueType {
     boolean emit(int glyph, float scale, boolean flip, GlyphOutlineSink sink, GlyphOutlineScratch s) {
         s.points = s.contours = s.visits = 0;
         decode(glyph, 0, s);
-        if (s.contours == 0) return false;
+        if (s.contours == 0)
+            return false;
         s.replay(scale, flip ? -scale : scale, sink);
         return true;
     }
@@ -130,21 +138,25 @@ final class TrueType {
     /// Bounds both recursion depth and total work on branching composite graphs.
     private void decode(int glyph, int depth, GlyphOutlineScratch s) {
         require(glyph < count && depth < s.stack.length && ++s.visits <= 65536);
-        for (int i = 0; i < depth; i++) require(s.stack[i] != glyph);
+        for (int i = 0; i < depth; i++)
+            require(s.stack[i] != glyph);
         s.stack[depth] = glyph;
         long p = location(glyph), end = location(glyph + 1);
-        if (p == end) return;
+        if (p == end)
+            return;
         require(p + 10 <= end);
         int n = s16(glyf, p);
         if (n > 0) {
             int first = s.points, contour = s.contours;
             simple(p + 10, end, n, s);
-            if (gvar != null) gvar.apply(glyph, coords, s, depth, first, contour, s.points-first);
-        }
-        else if (n == -1) composite(p + 10, end, depth, s);
+            if (gvar != null)
+                gvar.apply(glyph, coords, s, depth, first, contour, s.points - first);
+        } else if (n == -1)
+            composite(p + 10, end, depth, s);
         else {
             require(n == 0);
-            if (p + 10 < end) skipInstructions(p + 10, end);
+            if (p + 10 < end)
+                skipInstructions(p + 10, end);
         }
     }
 
@@ -170,7 +182,7 @@ final class TrueType {
         }
         p = skipInstructions(p, end);
         int limit = s.points + n;
-        for (int i = s.points; i < limit; ) {
+        for (int i = s.points; i < limit;) {
             require(p < end);
             // Some installed fonts set the reserved high bit. It carries no point or delta data.
             int flag = u8(glyf, p++) & 0x7f;
@@ -210,15 +222,16 @@ final class TrueType {
 
     /// Reads signed translation arguments or unsigned attachment point indices.
     private int argument(long p, boolean words, boolean xy) {
-        if (words) return xy ? s16(glyf, p) : u16(glyf, p);
+        if (words)
+            return xy ? s16(glyf, p) : u16(glyf, p);
         return xy ? (byte) u8(glyf, p) : u8(glyf, p);
     }
 
     /// Appends child points, then maps them into the current parent's coordinate system.
     private void composite(long p, long end, int depth, GlyphOutlineScratch s) {
         int base = s.points, flags, component = 0;
-        GVAR.@Nullable Work offsets = gvar == null ? null :
-                gvar.apply(s.stack[depth], coords, s, depth, 0, -1, components(p, end));
+        GVAR.@Nullable Work offsets = gvar == null ? null
+                : gvar.apply(s.stack[depth], coords, s, depth, 0, -1, components(p, end));
         boolean instructions = false;
         do {
             require(p + 4 <= end);
@@ -273,12 +286,14 @@ final class TrueType {
             }
             instructions |= (flags & 256) != 0;
         } while ((flags & 32) != 0);
-        if (instructions) skipInstructions(p, end);
+        if (instructions)
+            skipInstructions(p, end);
     }
 
     /// Conservatively tests a font-unit band before decoding the outline.
     boolean intersects(int glyph, float bottom, float top) {
-        if (gvar != null) return true;
+        if (gvar != null)
+            return true;
         long p = location(glyph);
         return location(glyph + 1) - p >= 10 && s16(glyf, p + 4) <= top && s16(glyf, p + 8) >= bottom;
     }

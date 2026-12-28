@@ -136,8 +136,7 @@ final class Huffman {
                     tableSize = 1 << tableBits;
                     totalSize += tableSize;
                     low = key & mask;
-                    rootTable[tableOffset + low] =
-                            (tableBits + rootBits) << 16 | (currentOffset - tableOffset - low);
+                    rootTable[tableOffset + low] = (tableBits + rootBits) << 16 | (currentOffset - tableOffset - low);
                 }
                 replicateValue(rootTable, currentOffset + (key >> rootBits), step, tableSize,
                         (len - rootBits) << 16 | sorted[symbol++]);

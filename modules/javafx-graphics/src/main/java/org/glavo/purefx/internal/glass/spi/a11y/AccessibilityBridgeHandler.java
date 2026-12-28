@@ -34,16 +34,20 @@ public interface AccessibilityBridgeHandler {
     void onClientDetached();
 
     /// Returns the current root if published.
-    @Nullable A11yNodeSnapshot root();
+    @Nullable
+    A11yNodeSnapshot root();
 
     /// Resolves a live node.
-    @Nullable A11yNodeSnapshot node(long id);
+    @Nullable
+    A11yNodeSnapshot node(long id);
 
     /// Looks up the topmost accessible target.
-    @Nullable A11yNodeSnapshot hitTest(float logicalX, float logicalY);
+    @Nullable
+    A11yNodeSnapshot hitTest(float logicalX, float logicalY);
 
     /// Returns the focus owner if any.
-    @Nullable Long focusedNodeID();
+    @Nullable
+    Long focusedNodeID();
 
     /// Invokes the primary action.
     boolean invokeDefaultAction(long nodeID);

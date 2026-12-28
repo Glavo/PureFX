@@ -47,7 +47,8 @@ final class DXBC {
 
     static boolean hasPackagedShaders() {
         for (String name : PureShaderCatalog.names()) {
-            if (DXBC.class.getResource(PATH + name + ".dxbc") == null) return false;
+            if (DXBC.class.getResource(PATH + name + ".dxbc") == null)
+                return false;
         }
         return true;
     }
@@ -57,7 +58,8 @@ final class DXBC {
         try (var stream = DXBC.class.getResourceAsStream(PATH + name + ".dxbc")) {
             if (stream != null) {
                 var bytes = stream.readNBytes(LIMIT + 1);
-                if (valid(bytes)) return bytes;
+                if (valid(bytes))
+                    return bytes;
                 throw new IllegalArgumentException("Invalid DXBC resource " + name);
             }
         } catch (IOException failure) {
@@ -71,28 +73,33 @@ final class DXBC {
             try {
                 if (Files.size(cache) <= LIMIT) {
                     byte[] bytes = Files.readAllBytes(cache);
-                    if (valid(bytes)) return bytes;
+                    if (valid(bytes))
+                        return bytes;
                 }
             } catch (IOException | SecurityException unavailable) {
                 // Cache misses and read-only home directories are harmless.
             }
         }
         byte[] bytes = compile(name, source, entry, profile);
-        if (cache != null) save(cache, bytes);
+        if (cache != null)
+            save(cache, bytes);
         return bytes;
     }
 
     static boolean valid(byte[] bytes) {
-        if (bytes.length < 32 || bytes.length > LIMIT) return false;
+        if (bytes.length < 32 || bytes.length > LIMIT)
+            return false;
         var data = java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN);
         return data.getInt(0) == 0x43425844 && data.getInt(24) == bytes.length;
     }
 
     private static Path cacheFile(String name, String entry, String profile, String source) {
-        if (!Boolean.parseBoolean(System.getProperty("purefx.d3d11.shaderCache", "true"))) return null;
+        if (!Boolean.parseBoolean(System.getProperty("purefx.d3d11.shaderCache", "true")))
+            return null;
         try {
             var dir = System.getProperty("purefx.d3d11.shaderCacheDir");
-            var root = dir == null ? Path.of(System.getProperty("user.home"), ".cache", "purefx", "dxbc") : Path.of(dir);
+            var root = dir == null ? Path.of(System.getProperty("user.home"), ".cache", "purefx", "dxbc")
+                    : Path.of(dir);
             var token = "v1/" + compilerName() + "/" + FLAGS + "/" + entry + "/" + profile + "/" + source;
             var digest = MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8));
             return root.resolve(name + "-" + HexFormat.of().formatHex(digest) + ".dxbc");
@@ -117,7 +124,8 @@ final class DXBC {
     }
 
     private static byte[] compile(String name, String source, String entry, String profile) {
-        if (!compilerAvailable()) throw new UnsupportedOperationException("No compiler for " + name);
+        if (!compilerAvailable())
+            throw new UnsupportedOperationException("No compiler for " + name);
         try (var arena = Arena.ofConfined()) {
             var text = arena.allocateFrom(source);
             var output = arena.allocate(ADDRESS);
@@ -133,8 +141,10 @@ final class DXBC {
                 }
                 return blob(binary).toArray(JAVA_BYTE);
             } finally {
-                if (messages.address() != 0) Release.result(messages);
-                if (binary.address() != 0) Release.result(binary);
+                if (messages.address() != 0)
+                    Release.result(messages);
+                if (binary.address() != 0)
+                    Release.result(binary);
             }
         }
     }

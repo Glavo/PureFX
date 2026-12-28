@@ -37,7 +37,8 @@ final class DesktopCursor extends Cursor {
         this.y = Math.clamp(y, 0, image.height() - 1);
     }
 
-    @Override protected long _createCursor(int x, int y, Pixels pixels) {
+    @Override
+    protected long _createCursor(int x, int y, Pixels pixels) {
         throw new UnsupportedOperationException("Cursor creation belongs to the window surface");
     }
 }

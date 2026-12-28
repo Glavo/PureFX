@@ -28,10 +28,13 @@ import org.jetbrains.annotations.NotNullByDefault;
 public enum SurfaceLifecycleState {
     /// Available for presentation.
     ACTIVE,
+
     /// Hidden with presentation suspended.
     OCCLUDED,
+
     /// Suspended with presentation resources unloaded.
     HIBERNATED,
+
     /// Permanently retired.
     CLOSED
 }

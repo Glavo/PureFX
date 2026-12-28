@@ -40,18 +40,28 @@ final class MetalBuffer extends MetalResource implements PureGPUBuffer {
 
     MetalBuffer(MetalDevice device, Kind kind, int capacity) {
         super(device);
-        if (capacity < 1) throw new IllegalArgumentException("Empty Metal buffer");
+        if (capacity < 1)
+            throw new IllegalArgumentException("Empty Metal buffer");
         this.kind = Objects.requireNonNull(kind);
         this.capacity = capacity;
     }
 
-    @Override public Kind kind() { return kind; }
-    @Override public int capacity() { return capacity; }
+    @Override
+    public Kind kind() {
+        return kind;
+    }
 
-    @Override public void upload(ByteBuffer data) {
+    @Override
+    public int capacity() {
+        return capacity;
+    }
+
+    @Override
+    public void upload(ByteBuffer data) {
         check(device);
         int bytes = data.remaining();
-        if (bytes == 0 || bytes > capacity) throw new IllegalArgumentException("Invalid Metal buffer upload size");
+        if (bytes == 0 || bytes > capacity)
+            throw new IllegalArgumentException("Invalid Metal buffer upload size");
         // In-flight command buffers retain their own references to the previous storage.
         var next = buffer(device.handle, bytes);
         try {
@@ -68,13 +78,15 @@ final class MetalBuffer extends MetalResource implements PureGPUBuffer {
 
     MemorySegment handle(MetalDevice owner, Kind expected) {
         check(owner);
-        if (expected != kind || handle.address() == 0) throw new IllegalArgumentException("Missing " + expected + " data");
+        if (expected != kind || handle.address() == 0)
+            throw new IllegalArgumentException("Missing " + expected + " data");
         return handle;
     }
 
     MemorySegment vertexUniforms(MetalDevice owner) {
         var original = handle(owner, Kind.UNIFORM);
-        if (length < 64) throw new IllegalArgumentException("Missing MVP");
+        if (length < 64)
+            throw new IllegalArgumentException("Missing MVP");
         if (transformed.address() == 0) {
             transformed = buffer(device.handle, length);
             var output = ptr(transformed, "contents").reinterpret(length);
@@ -92,7 +104,8 @@ final class MetalBuffer extends MetalResource implements PureGPUBuffer {
         }
     }
 
-    @Override void destroy() {
+    @Override
+    void destroy() {
         release(transformed);
         release(handle);
     }

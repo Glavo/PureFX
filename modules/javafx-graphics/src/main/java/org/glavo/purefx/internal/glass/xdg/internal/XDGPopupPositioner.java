@@ -53,8 +53,10 @@ public final class XDGPopupPositioner {
         float maxY = owner.height() - h;
         float x = box.x() + offset.x();
         float y = box.maxY() + offset.y();
-        if (x > maxX && (adjustments & 4) != 0) x = box.maxX() - offset.x() - w;
-        if (y > maxY && (adjustments & 8) != 0) y = box.y() - offset.y() - h;
+        if (x > maxX && (adjustments & 4) != 0)
+            x = box.maxX() - offset.x() - w;
+        if (y > maxY && (adjustments & 8) != 0)
+            y = box.y() - offset.y() - h;
         return new Rect(Math.clamp(x, 0, maxX), Math.clamp(y, 0, maxY), w, h);
     }
 }

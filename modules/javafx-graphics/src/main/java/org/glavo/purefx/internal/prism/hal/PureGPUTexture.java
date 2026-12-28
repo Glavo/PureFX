@@ -23,13 +23,21 @@ package org.glavo.purefx.internal.prism.hal;
 import java.nio.ByteBuffer;
 
 public interface PureGPUTexture extends AutoCloseable {
-    enum Format { BGRA8, RGBA8, R8, DEPTH24_STENCIL8, RGBA32F }
+    enum Format {
+        BGRA8, RGBA8, R8, DEPTH24_STENCIL8, RGBA32F
+    }
+
     Format format();
+
     int width();
+
     int height();
+
     int samples();
 
     /// Reads rows in the texture format at the current position. Strides are bytes.
     void upload(int x, int y, int width, int height, ByteBuffer data, int stride);
-    @Override void close();
+
+    @Override
+    void close();
 }

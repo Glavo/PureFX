@@ -39,12 +39,16 @@ import org.jetbrains.annotations.Nullable;
 public final class Win32IME implements IMEInputCapability {
     /// Client window receiving composition messages.
     private final Win32Surface window;
+
     /// UI-thread consumer.
     private @Nullable Consumer<IMEEvent> listener;
+
     /// Whether the client currently accepts composition.
     private boolean enabled;
+
     /// Suppresses translated characters until WM_IME_ENDCOMPOSITION.
     private boolean composing;
+
     /// Tracks an outstanding preedit independently of the native message sequence.
     private boolean pending;
 
@@ -58,7 +62,8 @@ public final class Win32IME implements IMEInputCapability {
     public void setActive(boolean active, IMEInputMode mode) {
         window.requireLive();
         boolean enable = active && mode != IMEInputMode.PASSWORD;
-        if (!enable) cancelComposition();
+        if (!enable)
+            cancelComposition();
         enabled = enable;
         ImmAssociateContextEx.number(window.hwnd, NULL, enable ? 0x10 : 0);
     }
@@ -67,9 +72,11 @@ public final class Win32IME implements IMEInputCapability {
     @Override
     public void updateAnchor(IMEAnchor anchor) {
         window.requireLive();
-        if (!enabled) return;
+        if (!enabled)
+            return;
         var context = ImmGetContext.pointer(window.hwnd);
-        if (context.address() == 0) return;
+        if (context.address() == 0)
+            return;
         try (var arena = Arena.ofConfined()) {
             float scale = window.metrics().scaleFactor();
             var caret = anchor.caretLogical();
@@ -82,7 +89,8 @@ public final class Win32IME implements IMEInputCapability {
                 case VERTICAL_RL -> clause.x();
             }));
             form.set(JAVA_INT, 12, Math.round(scale * (anchor.orientation() == IMETextOrientation.HORIZONTAL
-                    ? clause.maxY() : caret.y())));
+                    ? clause.maxY()
+                    : caret.y())));
             form.set(JAVA_INT, 16, (int) Math.floor(scale * clause.x()));
             form.set(JAVA_INT, 20, (int) Math.floor(scale * clause.y()));
             form.set(JAVA_INT, 24, (int) Math.ceil(scale * clause.maxX()));
@@ -101,7 +109,8 @@ public final class Win32IME implements IMEInputCapability {
     @Override
     public void cancelComposition() {
         window.requireLive();
-        if (!composing && !pending) return;
+        if (!composing && !pending)
+            return;
         var context = ImmGetContext.pointer(window.hwnd);
         if (context.address() != 0) {
             try {
@@ -122,7 +131,8 @@ public final class Win32IME implements IMEInputCapability {
 
     /// Consumes IME-owned messages only for a registered client.
     boolean dispatch(int message, long flags) {
-        if (listener == null) return false;
+        if (listener == null)
+            return false;
         switch (message) {
             case 0x10D -> {
                 if (enabled) {
@@ -132,12 +142,19 @@ public final class Win32IME implements IMEInputCapability {
                 }
             }
             case 0x10F -> {
-                if (enabled) read((int) flags);
+                if (enabled)
+                    read((int) flags);
             }
             case 0x10E -> end();
-            case 0x102 -> { return composing; }
-            case 0x286 -> { return true; } // WM_IME_CHAR would duplicate the result string.
-            default -> { return false; }
+            case 0x102 -> {
+                return composing;
+            }
+            case 0x286 -> {
+                return true;
+            } // WM_IME_CHAR would duplicate the result string.
+            default -> {
+                return false;
+            }
         }
         return true;
     }
@@ -156,14 +173,19 @@ public final class Win32IME implements IMEInputCapability {
         // Standalone GCS_RESULTSTR commits (e.g. emoji picker) must not lock WM_CHAR delivery.
         boolean hasComposition = (flags & 0xB8) != 0 || flags == 0;
         var context = ImmGetContext.pointer(window.hwnd);
-        if (context.address() == 0) return;
-        if (hasComposition) composing = true;
-        @Nullable String result = null;
-        @Nullable String text = null;
+        if (context.address() == 0)
+            return;
+        if (hasComposition)
+            composing = true;
+        @Nullable
+        String result = null;
+        @Nullable
+        String text = null;
         byte[] attributes = new byte[0];
         int cursor = 0;
         try (var arena = Arena.ofConfined()) {
-            if ((flags & 0x800) != 0) result = new String(bytes(arena, context, 0x800), StandardCharsets.UTF_16LE);
+            if ((flags & 0x800) != 0)
+                result = new String(bytes(arena, context, 0x800), StandardCharsets.UTF_16LE);
             if (hasComposition) {
                 text = new String(bytes(arena, context, 8), StandardCharsets.UTF_16LE);
                 attributes = bytes(arena, context, 16);
@@ -176,13 +198,15 @@ public final class Win32IME implements IMEInputCapability {
             pending = false;
             send(IMEEventKind.COMMIT, result, List.of(), result.length());
         }
-        if (text != null && enabled && composing) updatePreedit(text, attributes, cursor);
+        if (text != null && enabled && composing)
+            updatePreedit(text, attributes, cursor);
     }
 
     /// Returns the exact bytes reported by IMM32, including non-terminated UTF-16 strings.
     private static byte[] bytes(Arena arena, MemorySegment context, int kind) {
         int count = ImmGetCompositionStringW.number(context, kind, NULL, 0);
-        if (count <= 0) return new byte[0];
+        if (count <= 0)
+            return new byte[0];
         var buffer = arena.allocate(count, 2);
         int length = ImmGetCompositionStringW.number(context, kind, buffer, count);
         return buffer.asSlice(0, Math.clamp(length, 0, count)).toArray(JAVA_BYTE);
@@ -191,12 +215,14 @@ public final class Win32IME implements IMEInputCapability {
     /// Converts contiguous attribute runs to UTF-16 clauses, including both target attributes.
     public void updatePreedit(String text, byte[] attributes, int cursor) {
         window.requireLive();
-        if (!enabled || !composing) return;
+        if (!enabled || !composing)
+            return;
         var clauses = new ArrayList<IMECompositionClause>();
         for (int start = 0; start < text.length();) {
             int attr = start < attributes.length ? attributes[start] : 0;
             int end = start + 1;
-            while (end < text.length() && (end < attributes.length ? attributes[end] : 0) == attr) end++;
+            while (end < text.length() && (end < attributes.length ? attributes[end] : 0) == attr)
+                end++;
             clauses.add(new IMECompositionClause(start, end, attr == 1 || attr == 3));
             start = end;
         }
@@ -207,16 +233,20 @@ public final class Win32IME implements IMEInputCapability {
 
     /// Targets the selection captured by the receiving text session.
     private void send(IMEEventKind kind, String text, List<IMECompositionClause> clauses, int cursor) {
-        if (listener != null) listener.accept(new IMEEvent(kind, text, -1, -1, clauses, cursor, cursor));
+        if (listener != null)
+            listener.accept(new IMEEvent(kind, text, -1, -1, clauses, cursor, cursor));
     }
 
     /// Preserve sentence flags while requesting alphanumeric entry.
-    @Override public void setActive(boolean active, IMEInputOptions options) {
+    @Override
+    public void setActive(boolean active, IMEInputOptions options) {
         var mode = options.mode();
         setActive(active, mode);
-        if (!active || (mode != IMEInputMode.EMAIL && mode != IMEInputMode.URL && mode != IMEInputMode.NUMERIC)) return;
+        if (!active || (mode != IMEInputMode.EMAIL && mode != IMEInputMode.URL && mode != IMEInputMode.NUMERIC))
+            return;
         var context = ImmGetContext.pointer(window.hwnd);
-        if (context.address() == 0) return;
+        if (context.address() == 0)
+            return;
         try (var arena = Arena.ofConfined()) {
             var conversion = arena.allocate(JAVA_INT);
             var sentence = arena.allocate(JAVA_INT);

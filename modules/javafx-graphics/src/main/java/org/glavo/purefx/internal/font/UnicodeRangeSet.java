@@ -33,23 +33,33 @@ public final class UnicodeRangeSet {
     private static final Pattern TOKEN = Pattern.compile("(?i)U\\+([0-9a-f]{0,6})(\\?{1,6}|-[0-9a-f]{1,6})?");
     private final int @Unmodifiable [] ranges;
 
-    private UnicodeRangeSet(int[] ranges) { this.ranges = ranges; }
+    private UnicodeRangeSet(int[] ranges) {
+        this.ranges = ranges;
+    }
 
     /// A single inclusive interval, validated against the Unicode limit.
-    public static UnicodeRangeSet of(int start, int end) { return builder().add(start, end).build(); }
+    public static UnicodeRangeSet of(int start, int end) {
+        return builder().add(start, end).build();
+    }
+
     /// Starts an empty set.
-    public static Builder builder() { return new Builder(); }
+    public static Builder builder() {
+        return new Builder();
+    }
 
     /// Parses scalar values, closed intervals and trailing wildcard nibbles.
     public static UnicodeRangeSet parse(String cssUnicodeRange) {
         var builder = builder();
         for (String item : cssUnicodeRange.split(",", -1)) {
             var match = TOKEN.matcher(item.strip());
-            if (!match.matches()) throw new IllegalArgumentException("Invalid unicode-range: " + item);
+            if (!match.matches())
+                throw new IllegalArgumentException("Invalid unicode-range: " + item);
             String digits = match.group(1);
-            @Nullable String suffix = match.group(2);
+            @Nullable
+            String suffix = match.group(2);
             if (suffix != null && suffix.startsWith("?")) {
-                if (digits.length() + suffix.length() > 6) throw new IllegalArgumentException("Too many digits");
+                if (digits.length() + suffix.length() > 6)
+                    throw new IllegalArgumentException("Too many digits");
                 builder.add(Integer.parseInt(digits + "0".repeat(suffix.length()), 16),
                         Integer.parseInt(digits + "f".repeat(suffix.length()), 16));
             } else {
@@ -61,15 +71,19 @@ public final class UnicodeRangeSet {
     }
 
     /// Returns false outside the supported intervals.
-    public boolean contains(int cp) { return intersects(cp, cp); }
+    public boolean contains(int cp) {
+        return intersects(cp, cp);
+    }
 
     /// Finds the first interval ending at or after start.
     public boolean intersects(int start, int end) {
         int lo = 0, hi = ranges.length / 2;
         while (lo < hi) {
             int mid = (lo + hi) >>> 1;
-            if (ranges[mid * 2 + 1] < start) lo = mid + 1;
-            else hi = mid;
+            if (ranges[mid * 2 + 1] < start)
+                lo = mid + 1;
+            else
+                hi = mid;
         }
         return start <= end && lo * 2 < ranges.length && ranges[lo * 2] <= end;
     }
@@ -94,7 +108,8 @@ public final class UnicodeRangeSet {
             int[] data = new int[intervals.size() * 2];
             int n = 0;
             for (var entry : intervals.entrySet()) {
-                if (n != 0 && entry.getKey() <= data[n - 1] + 1) data[n - 1] = Math.max(data[n - 1], entry.getValue());
+                if (n != 0 && entry.getKey() <= data[n - 1] + 1)
+                    data[n - 1] = Math.max(data[n - 1], entry.getValue());
                 else {
                     data[n++] = entry.getKey();
                     data[n++] = entry.getValue();

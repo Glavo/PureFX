@@ -43,21 +43,24 @@ record GlyphMask(int x, int y, int stride, int height, byte[] pixels) {
 
     static GlyphMask coverage(Path2D path) {
         RectBounds bounds = path.getBounds();
-        if (!fits(bounds)) return EMPTY;
+        if (!fits(bounds))
+            return EMPTY;
         var mask = ShapeUtil.rasterizeShape(path, null, bounds, BaseTransform.IDENTITY_TRANSFORM, true, true);
         int width = mask.getWidth();
         int height = mask.getHeight();
         // Marlin recycles the coverage buffer on the next rasterization.
         byte[] pixels = new byte[width * height];
         mask.getMaskBuffer().get(0, pixels);
-        if (pixels.length == 1 && pixels[0] == 0) return EMPTY;
+        if (pixels.length == 1 && pixels[0] == 0)
+            return EMPTY;
         return new GlyphMask(mask.getOriginX(), mask.getOriginY(), width, height, pixels);
     }
 
     static GlyphMask lcd(Path2D path, boolean bgr) {
         path.transform(BaseTransform.getScaleInstance(3, 1));
         GlyphMask mask = coverage(path);
-        if (mask == EMPTY) return EMPTY;
+        if (mask == EMPTY)
+            return EMPTY;
         // Include one filter tap on either side and align to whole device pixels.
         int left = Math.floorDiv(mask.x - 1, 3);
         int right = Math.ceilDiv(mask.x + mask.stride + 1, 3);
@@ -70,7 +73,8 @@ record GlyphMask(int x, int y, int stride, int height, byte[] pixels) {
             for (int i = -1; i <= mask.stride; i++) {
                 int next = i + 1 >= mask.stride ? 0 : mask.pixels[row + i + 1] & 255;
                 int x = i + offset;
-                if (bgr) x += 2 - 2 * (x % 3);
+                if (bgr)
+                    x += 2 - 2 * (x % 3);
                 output[y * stride + x] = (byte) ((prev + 2 * value + next + 2) >>> 2);
                 prev = value;
                 value = next;
@@ -80,9 +84,11 @@ record GlyphMask(int x, int y, int stride, int height, byte[] pixels) {
     }
 
     GlyphMask asBlack() {
-        if (this == EMPTY) return EMPTY;
+        if (this == EMPTY)
+            return EMPTY;
         byte[] bgra = new byte[pixels.length * 4];
-        for (int i = 0; i < pixels.length; i++) bgra[i * 4 + 3] = pixels[i];
+        for (int i = 0; i < pixels.length; i++)
+            bgra[i * 4 + 3] = pixels[i];
         return new GlyphMask(x, y, stride * 4, height, bgra);
     }
 }

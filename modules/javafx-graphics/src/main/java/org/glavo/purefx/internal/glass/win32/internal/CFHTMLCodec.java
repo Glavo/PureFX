@@ -34,6 +34,7 @@ public final class CFHTMLCodec {
             + "StartFragment:%010d\r\nEndFragment:%010d\r\n";
     /// Context before the selected fragment.
     private static final String PREFIX = "<html><body><!--StartFragment-->";
+
     /// Context following the selected fragment.
     private static final String SUFFIX = "<!--EndFragment--></body></html>";
 
@@ -54,14 +55,16 @@ public final class CFHTMLCodec {
         String header = new String(bytes, 0, Math.min(4096, bytes.length), US_ASCII);
         int start = offset(header, "StartFragment:");
         int end = offset(header, "EndFragment:");
-        if (start < 0 || end < start || end > bytes.length) throw new IllegalArgumentException("Invalid HTML offsets");
+        if (start < 0 || end < start || end > bytes.length)
+            throw new IllegalArgumentException("Invalid HTML offsets");
         return new String(bytes, start, end - start, UTF_8);
     }
 
     /// Accepts both CRLF and LF field endings.
     private static int offset(String header, String field) {
         int start = header.indexOf(field);
-        if (start < 0) throw new IllegalArgumentException("Missing " + field);
+        if (start < 0)
+            throw new IllegalArgumentException("Missing " + field);
         start += field.length();
         int end = header.indexOf('\n', start);
         return Integer.parseInt(header.substring(start, end < 0 ? header.length() : end).trim());

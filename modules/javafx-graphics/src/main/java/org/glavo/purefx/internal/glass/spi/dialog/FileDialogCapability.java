@@ -33,5 +33,5 @@ import org.jetbrains.annotations.Unmodifiable;
 public interface FileDialogCapability {
     /// Returns an empty list on cancellation. Web hosts may return temporary staging paths.
     CompletableFuture<@Unmodifiable List<Path>> showFileDialog(@Nullable WindowSurface owner,
-                                                              FileDialogRequest request);
+            FileDialogRequest request);
 }

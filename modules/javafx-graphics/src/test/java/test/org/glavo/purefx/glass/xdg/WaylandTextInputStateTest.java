@@ -37,7 +37,8 @@ final class WaylandTextInputStateTest {
     private static final String SAMPLE = "\u4f60\u597d\ud83d\ude00";
 
     /// The compositor publishes selection offsets in bytes.
-    @Test void provisionalSelection() {
+    @Test
+    void provisionalSelection() {
         var events = new ArrayList<IMEEvent>();
         var state = new WaylandTextInputState(events::add);
         state.preeditString("old", 0, 3);
@@ -59,7 +60,8 @@ final class WaylandTextInputStateTest {
     }
 
     /// A replacement spanning the cursor is applied once in absolute document coordinates.
-    @Test void replacement() {
+    @Test
+    void replacement() {
         var events = new ArrayList<IMEEvent>();
         var state = new WaylandTextInputState(events::add);
         var context = Context.slice(SAMPLE, 100, 2, 2);
@@ -76,7 +78,8 @@ final class WaylandTextInputStateTest {
     }
 
     /// No pending edits leak to a new focus owner.
-    @Test void resetAndPassword() {
+    @Test
+    void resetAndPassword() {
         var events = new ArrayList<IMEEvent>();
         var state = new WaylandTextInputState(events::add);
         state.preeditString("x", -1, -1);
@@ -95,7 +98,9 @@ final class WaylandTextInputStateTest {
         assertEquals(2, WaylandTextInputState.hints(text.withAutocapitalize(false)));
         assertEquals(4, WaylandTextInputState.hints(text.withAutocorrect(false)));
         for (var mode : java.util.List.of(IMEInputMode.URL, IMEInputMode.EMAIL))
-            assertEquals(0x100, WaylandTextInputState.hints(org.glavo.purefx.internal.glass.spi.ime.IMEInputOptions.of(mode)));
-        assertEquals(0xc0, WaylandTextInputState.hints(org.glavo.purefx.internal.glass.spi.ime.IMEInputOptions.of(IMEInputMode.PASSWORD).withMultiline(true)));
+            assertEquals(0x100,
+                    WaylandTextInputState.hints(org.glavo.purefx.internal.glass.spi.ime.IMEInputOptions.of(mode)));
+        assertEquals(0xc0, WaylandTextInputState.hints(
+                org.glavo.purefx.internal.glass.spi.ime.IMEInputOptions.of(IMEInputMode.PASSWORD).withMultiline(true)));
     }
 }

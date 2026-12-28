@@ -180,7 +180,7 @@ public final class PureAudioSpectrum implements AudioSpectrum {
 
     /// Runs a Hann-windowed radix-2 Cooley-Tukey FFT and populates magnitudes (dB) and phases (radians).
     public static void computeSpectrum(float[] monoSamples, int fftSize, int bandCount, int thresholdDb,
-                                       float[] outMagnitudes, float[] outPhases) {
+            float[] outMagnitudes, float[] outPhases) {
         double[] re = new double[fftSize];
         double[] im = new double[fftSize];
         double denom = fftSize > 1 ? (fftSize - 1) : 1.0;

@@ -37,12 +37,16 @@ import org.jetbrains.annotations.Nullable;
 public final class ProgramBinaryCache {
     /// File magic identifying PureFX GL program binaries (`PGPB`).
     private static final int MAGIC = 0x50475042;
+
     /// Format version for cache files.
     private static final int VERSION = 1;
+
     /// Maximum cached binary size accepted from disk or driver (8 MiB).
     static final int MAX_BYTES = 8 * 1024 * 1024;
+
     /// Directory storing cached binaries, or `null` when caching is disabled.
     private final @Nullable Path directory;
+
     /// Driver/version identity hash isolating binaries across GPUs and drivers.
     private final String driverKey;
 
@@ -78,16 +82,21 @@ public final class ProgramBinaryCache {
 
     /// Loads a cached binary if present and structurally valid, returning `null` otherwise.
     public @Nullable Entry load(String key) {
-        if (directory == null) return null;
+        if (directory == null)
+            return null;
         var file = directory.resolve(key);
-        if (!Files.isRegularFile(file)) return null;
+        if (!Files.isRegularFile(file))
+            return null;
         try (var in = new DataInputStream(Files.newInputStream(file))) {
-            if (in.readInt() != MAGIC || in.readInt() != VERSION) return null;
+            if (in.readInt() != MAGIC || in.readInt() != VERSION)
+                return null;
             int format = in.readInt();
             int len = in.readInt();
-            if (len <= 0 || len > MAX_BYTES) return null;
+            if (len <= 0 || len > MAX_BYTES)
+                return null;
             byte[] bytes = in.readNBytes(len);
-            if (bytes.length != len || in.read() != -1) return null;
+            if (bytes.length != len || in.read() != -1)
+                return null;
             return new Entry(format, bytes);
         } catch (IOException ignored) {
             return null;
@@ -96,7 +105,8 @@ public final class ProgramBinaryCache {
 
     /// Writes a driver-produced program binary atomically when caching is enabled.
     public void save(String key, int format, byte[] bytes) {
-        if (directory == null || bytes.length == 0 || bytes.length > MAX_BYTES) return;
+        if (directory == null || bytes.length == 0 || bytes.length > MAX_BYTES)
+            return;
         try {
             Files.createDirectories(directory);
             var target = directory.resolve(key);
@@ -125,13 +135,19 @@ public final class ProgramBinaryCache {
 
     /// Resolves the cache directory from `-Dpurefx.gl.pipelineCacheDir` or user cache location.
     private static @Nullable Path resolveDirectory() {
-        @Nullable String explicit = System.getProperty("purefx.gl.pipelineCacheDir");
+        @Nullable
+        String explicit = System.getProperty("purefx.gl.pipelineCacheDir");
         if (explicit != null && !explicit.isBlank()) {
-            try { return Path.of(explicit); }
-            catch (java.nio.file.InvalidPathException invalid) { return null; }
+            try {
+                return Path.of(explicit);
+            } catch (java.nio.file.InvalidPathException invalid) {
+                return null;
+            }
         }
-        @Nullable String home = System.getProperty("user.home");
-        if (home == null || home.isBlank()) return null;
+        @Nullable
+        String home = System.getProperty("user.home");
+        if (home == null || home.isBlank())
+            return null;
         return Path.of(home, ".cache", "purefx", "gl-programs");
     }
 

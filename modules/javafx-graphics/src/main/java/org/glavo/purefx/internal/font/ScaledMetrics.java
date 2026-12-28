@@ -27,8 +27,10 @@ import org.jetbrains.annotations.NotNullByDefault;
 @SuppressWarnings("exports")
 @NotNullByDefault
 public record ScaledMetrics(float fontSize, float ascent, float descent, float lineGap, float capHeight,
-                            float xHeight, float underlinePosition, float underlineThickness,
-                            float strikeoutPosition, float strikeoutSize, Rect boundingBox) {
+        float xHeight, float underlinePosition, float underlineThickness,
+        float strikeoutPosition, float strikeoutSize, Rect boundingBox) {
     /// Thickness of the strikeout stroke in local units.
-    public float strikeoutThickness() { return strikeoutSize; }
+    public float strikeoutThickness() {
+        return strikeoutSize;
+    }
 }

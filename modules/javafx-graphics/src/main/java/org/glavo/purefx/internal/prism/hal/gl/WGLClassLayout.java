@@ -25,7 +25,7 @@ import org.jetbrains.annotations.NotNullByDefault;
 /// WNDCLASSEXW fields used by the hidden WGL window.
 @NotNullByDefault
 record WGLClassLayout(int size, int align, int lpfnWndProcOffset, int hInstanceOffset,
-                             int lpszClassNameOffset) {
+        int lpszClassNameOffset) {
     /// Returns the Windows SDK layout for the process pointer width.
     public static WGLClassLayout forPointerSize(int bytes) {
         return switch (bytes) {

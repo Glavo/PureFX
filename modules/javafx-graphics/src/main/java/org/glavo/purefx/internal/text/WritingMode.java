@@ -28,8 +28,10 @@ import org.jetbrains.annotations.NotNullByDefault;
 public enum WritingMode {
     /// Horizontal lines stacked downwards.
     HORIZONTAL_TB,
+
     /// Vertical columns progressing to the right.
     VERTICAL_LR,
+
     /// Vertical columns progressing to the left.
     VERTICAL_RL;
 

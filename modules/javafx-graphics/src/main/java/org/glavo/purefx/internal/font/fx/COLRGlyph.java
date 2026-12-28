@@ -48,9 +48,15 @@ final class COLRGlyph implements COLRPainter {
     private int remaining = 1_000_000;
 
     private sealed interface Command {}
+
     private record Push(COLRCompositeMode mode) implements Command {}
-    private enum Pop implements Command { INSTANCE }
+
+    private enum Pop implements Command {
+        INSTANCE
+    }
+
     private record Fill(Path2D clip, Affine inverse, COLRPaint paint) implements Command {}
+
     private record Layer(COLRCompositeMode mode, int[] backdrop) {}
 
     private COLRGlyph(FontFace face, float size, Affine transform) {
@@ -68,7 +74,8 @@ final class COLRGlyph implements COLRPainter {
     Path2D outline() {
         var path = new Path2D();
         for (Command command : commands) {
-            if (command instanceof Fill fill) path.append(fill.clip, false);
+            if (command instanceof Fill fill)
+                path.append(fill.clip, false);
         }
         return path;
     }
@@ -78,14 +85,20 @@ final class COLRGlyph implements COLRPainter {
         transforms.push(transforms.element().multiply(transform));
     }
 
-    @Override public void popTransform() { transforms.pop(); }
+    @Override
+    public void popTransform() {
+        transforms.pop();
+    }
 
     @Override
     public void pushClipGlyph(int code) {
         pushClip(PureGlyph.contour(face, code, face.unitsPerEm(), false));
     }
 
-    @Override public void pushClipRect(Rect bounds) { pushClip(BitmapGlyph.rectangle(bounds)); }
+    @Override
+    public void pushClipRect(Rect bounds) {
+        pushClip(BitmapGlyph.rectangle(bounds));
+    }
 
     private void pushClip(Path2D path) {
         path.transform(GlyphMask.transform(transforms.element()));
@@ -94,20 +107,35 @@ final class COLRGlyph implements COLRPainter {
             area.intersect(new Area(clips.element()));
             path = new Path2D(area);
         }
-        if ((remaining -= path.getNumCommands()) < 0) throw new IllegalArgumentException("Excessive COLR clip complexity");
+        if ((remaining -= path.getNumCommands()) < 0)
+            throw new IllegalArgumentException("Excessive COLR clip complexity");
         clips.push(path);
     }
 
-    @Override public void popClip() { clips.pop(); }
-    @Override public void pushLayer(COLRCompositeMode mode) { commands.add(new Push(mode)); }
-    @Override public void popLayer() { commands.add(Pop.INSTANCE); }
+    @Override
+    public void popClip() {
+        clips.pop();
+    }
+
+    @Override
+    public void pushLayer(COLRCompositeMode mode) {
+        commands.add(new Push(mode));
+    }
+
+    @Override
+    public void popLayer() {
+        commands.add(Pop.INSTANCE);
+    }
 
     private void fill(COLRPaint paint) {
-        if (clips.isEmpty() || clips.element().getNumCommands() == 0) return;
+        if (clips.isEmpty() || clips.element().getNumCommands() == 0)
+            return;
         Affine inverse = transforms.element().invert();
-        if (inverse == null) return;
+        if (inverse == null)
+            return;
         var path = clips.element();
-        if ((remaining -= path.getNumCommands()) < 0) throw new IllegalArgumentException("Excessive COLR paint complexity");
+        if ((remaining -= path.getNumCommands()) < 0)
+            throw new IllegalArgumentException("Excessive COLR paint complexity");
         bounds.unionWith(path.getBounds());
         commands.add(new Fill(path, inverse, paint));
     }
@@ -123,7 +151,8 @@ final class COLRGlyph implements COLRPainter {
         double dx = b.x() - a.x(), dy = b.y() - a.y();
         double u = axis.x() - a.x(), v = axis.y() - a.y();
         double det = dx * v - dy * u;
-        if (det == 0) return;
+        if (det == 0)
+            return;
         fill(COLRPaint.gradient(stops, extend, (x, y) -> ((x - a.x()) * v - (y - a.y()) * u) / det));
     }
 
@@ -142,14 +171,16 @@ final class COLRGlyph implements COLRPainter {
             }
             double root = Math.copySign(Math.sqrt(p * p - k * q), k);
             double t = (p + root) / k;
-            if (r0 + t * dr < 0) t = (p - root) / k;
+            if (r0 + t * dr < 0)
+                t = (p - root) / k;
             return r0 + t * dr >= 0 ? t : Double.NaN;
         }));
     }
 
     @Override
     public void fillSweepGradient(Point center, float start, float end, COLRExtend extend, COLRColorLine stops) {
-        if (start == end) return;
+        if (start == end)
+            return;
         fill(COLRPaint.gradient(stops, extend, (x, y) -> {
             double angle = Math.toDegrees(Math.atan2(y - center.y(), x - center.x()));
             return ((angle < 0 ? angle + 360 : angle) - start) / (end - start);
@@ -157,7 +188,8 @@ final class COLRGlyph implements COLRPainter {
     }
 
     GlyphMask render() {
-        if (!GlyphMask.fits(bounds)) return GlyphMask.EMPTY;
+        if (!GlyphMask.fits(bounds))
+            return GlyphMask.EMPTY;
         int left = (int) Math.floor(bounds.getMinX()), top = (int) Math.floor(bounds.getMinY());
         int width = (int) Math.ceil(bounds.getMaxX()) - left;
         int height = (int) Math.ceil(bounds.getMaxY()) - top;
@@ -167,8 +199,10 @@ final class COLRGlyph implements COLRPainter {
         for (Command command : commands) {
             switch (command) {
                 case Push(var mode) -> {
-                    if ((long) target.length * (layers.size() + 2) > 16_777_216) return GlyphMask.EMPTY;
-                    if ((budget -= target.length) < 0) return GlyphMask.EMPTY;
+                    if ((long) target.length * (layers.size() + 2) > 16_777_216)
+                        return GlyphMask.EMPTY;
+                    if ((budget -= target.length) < 0)
+                        return GlyphMask.EMPTY;
                     layers.push(new Layer(mode, target));
                     target = new int[target.length];
                 }
@@ -181,12 +215,14 @@ final class COLRGlyph implements COLRPainter {
                 }
                 case Fill(var path, var inverse, var paint) -> {
                     var mask = GlyphMask.coverage(path);
-                    if ((budget -= mask.pixels().length) < 0) return GlyphMask.EMPTY;
+                    if ((budget -= mask.pixels().length) < 0)
+                        return GlyphMask.EMPTY;
                     for (int y = 0; y < mask.height(); y++) {
                         int index = (mask.y() + y - top) * width + mask.x() - left;
                         for (int x = 0; x < mask.stride(); x++) {
                             int coverage = mask.pixels()[y * mask.stride() + x] & 255;
-                            if (coverage == 0) continue;
+                            if (coverage == 0)
+                                continue;
                             float u = mask.x() + x + .5f, v = mask.y() + y + .5f;
                             int src = paint.sample(inverse.m00() * u + inverse.m01() * v + inverse.m02(),
                                     inverse.m10() * u + inverse.m11() * v + inverse.m12());

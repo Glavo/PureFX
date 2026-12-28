@@ -32,11 +32,14 @@ class RasterWorkersTest {
         for (int n = 0; n < 100; n++) {
             PureRasterWorkers.run(hits.length, i -> PureRasterWorkers.run(2, j -> hits[i] += j));
         }
-        for (int value : hits) assertEquals(100, value);
+        for (int value : hits)
+            assertEquals(100, value);
         assertThrows(IllegalStateException.class, () -> PureRasterWorkers.run(300, i -> {
-            if (i == 25) throw new IllegalStateException();
+            if (i == 25)
+                throw new IllegalStateException();
         }));
         PureRasterWorkers.run(hits.length, i -> hits[i]++);
-        for (int value : hits) assertEquals(101, value);
+        for (int value : hits)
+            assertEquals(101, value);
     }
 }

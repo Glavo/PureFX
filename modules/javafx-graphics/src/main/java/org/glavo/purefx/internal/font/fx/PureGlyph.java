@@ -69,11 +69,13 @@ public final class PureGlyph implements Glyph {
         try {
             if (face.hasColorGlyph(code)) {
                 var path = COLRGlyph.read(face, code, size, Affine.IDENTITY).outline();
-                if (path.getNumCommands() != 0) return path;
+                if (path.getNumCommands() != 0)
+                    return path;
             }
             if (face.hasBitmapGlyph(code)) {
                 var bitmap = face.findBitmapGlyph(code, size);
-                if (bitmap != null) return BitmapGlyph.outline(face, bitmap, size);
+                if (bitmap != null)
+                    return BitmapGlyph.outline(face, bitmap, size);
             }
         } catch (FontException | IllegalArgumentException ignored) {
             // A broken optional color table can still have a usable monochrome outline.
@@ -83,35 +85,85 @@ public final class PureGlyph implements Glyph {
 
     public static RectBounds bounds(FontFace face, int code, float size) {
         var path = outline(face, code, size);
-        if (path.getNumCommands() == 0) return new RectBounds(0, 0, 0, 0);
-        float[] box = {Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY,
-                Float.NEGATIVE_INFINITY, Float.NEGATIVE_INFINITY};
+        if (path.getNumCommands() == 0)
+            return new RectBounds(0, 0, 0, 0);
+        float[] box = { Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY,
+            Float.NEGATIVE_INFINITY, Float.NEGATIVE_INFINITY };
         Shape.accumulate(box, path, BaseTransform.IDENTITY_TRANSFORM);
         return new RectBounds(box[0], box[1], box[2], box[3]);
     }
 
-    @Override public int getGlyphCode() { return code; }
-    @Override public RectBounds getBBox() { return bounds(strike.getFontResource().face(), code, strike.getSize()); }
-    @Override public Path2D getShape() { return strike.createGlyphOutline(code); }
-    @Override public float getAdvance() { return strike.getFontResource().getAdvance(code, strike.getSize()); }
-    @Override public float getPixelXAdvance() { return (float) (getAdvance() * strike.getTransform().getMxx()); }
-    @Override public float getPixelYAdvance() { return (float) (getAdvance() * strike.getTransform().getMyx()); }
-    @Override public boolean isLCDGlyph() { return !color && strike.getAAMode() == FontResource.AA_LCD; }
-    @Override public int getWidth() { return width; }
-    @Override public int getHeight() { return height; }
-    @Override public int getOriginX() { return originX; }
-    @Override public int getOriginY() { return originY; }
-    @Override public byte[] getPixelData() { return getPixelData(0); }
+    @Override
+    public int getGlyphCode() {
+        return code;
+    }
+
+    @Override
+    public RectBounds getBBox() {
+        return bounds(strike.getFontResource().face(), code, strike.getSize());
+    }
+
+    @Override
+    public Path2D getShape() {
+        return strike.createGlyphOutline(code);
+    }
+
+    @Override
+    public float getAdvance() {
+        return strike.getFontResource().getAdvance(code, strike.getSize());
+    }
+
+    @Override
+    public float getPixelXAdvance() {
+        return (float) (getAdvance() * strike.getTransform().getMxx());
+    }
+
+    @Override
+    public float getPixelYAdvance() {
+        return (float) (getAdvance() * strike.getTransform().getMyx());
+    }
+
+    @Override
+    public boolean isLCDGlyph() {
+        return !color && strike.getAAMode() == FontResource.AA_LCD;
+    }
+
+    @Override
+    public int getWidth() {
+        return width;
+    }
+
+    @Override
+    public int getHeight() {
+        return height;
+    }
+
+    @Override
+    public int getOriginX() {
+        return originX;
+    }
+
+    @Override
+    public int getOriginY() {
+        return originY;
+    }
+
+    @Override
+    public byte[] getPixelData() {
+        return getPixelData(0);
+    }
 
     @Override
     public synchronized byte[] getPixelData(int subPixel) {
         int phase = Math.floorMod(subPixel, phases);
-        if (cache == null) cache = new GlyphMask[phases];
+        if (cache == null)
+            cache = new GlyphMask[phases];
         GlyphMask current = cache[phase];
         if (current == null) {
             current = rasterize((float) phase / phases);
             // Large glyphs are already cached by the rendering pipeline.
-            if (current.pixels().length <= 4096) cache[phase] = current;
+            if (current.pixels().length <= 4096)
+                cache[phase] = current;
         }
         originX = current.x();
         originY = current.y();
@@ -133,11 +185,13 @@ public final class PureGlyph implements Glyph {
             try {
                 if (face.hasColorGlyph(code)) {
                     var result = COLRGlyph.read(face, code, size, transform).render();
-                    if (result != GlyphMask.EMPTY) return result;
+                    if (result != GlyphMask.EMPTY)
+                        return result;
                 }
                 if (face.hasBitmapGlyph(code)) {
                     var result = BitmapGlyph.render(face, code, size, transform);
-                    if (result != GlyphMask.EMPTY) return result;
+                    if (result != GlyphMask.EMPTY)
+                        return result;
                 }
             } catch (FontException | IllegalArgumentException ignored) {
                 // Keep the BGRA texture format when falling back to the base contour.
@@ -145,12 +199,14 @@ public final class PureGlyph implements Glyph {
         }
         Path2D path = contour(face, code, size, true);
         path.transform(GlyphMask.transform(transform));
-        if (!GlyphMask.fits(path.getBounds())) return GlyphMask.EMPTY;
+        if (!GlyphMask.fits(path.getBounds()))
+            return GlyphMask.EMPTY;
         float ppem = size * transform.m11();
         if (transform.m01() == 0 && transform.m10() == 0 && ppem > 0 && ppem <= 32) {
             path = VerticalAutoHinter.fit(path, face.metrics(), ppem);
         }
-        if (isLCDGlyph()) return GlyphMask.lcd(path, BGR);
+        if (isLCDGlyph())
+            return GlyphMask.lcd(path, BGR);
         GlyphMask mask = GlyphMask.coverage(path);
         return color ? mask.asBlack() : mask;
     }

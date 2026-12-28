@@ -60,8 +60,10 @@ public record FontConfig(List<Path> files, Map<String, String> families) {
 
         Query(Arena arena, boolean freeBSD) {
             this.arena = arena;
-            library = SymbolLookup.libraryLookup(freeBSD ? "/usr/local/lib/libfontconfig.so" : "libfontconfig.so.1", arena);
-            getString = function("FcPatternGetString", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_INT, ADDRESS));
+            library = SymbolLookup.libraryLookup(freeBSD ? "/usr/local/lib/libfontconfig.so" : "libfontconfig.so.1",
+                    arena);
+            getString = function("FcPatternGetString",
+                    FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_INT, ADDRESS));
             destroyPattern = function("FcPatternDestroy", FunctionDescriptor.ofVoid(ADDRESS));
             output = arena.allocate(ADDRESS);
         }
@@ -71,7 +73,8 @@ public record FontConfig(List<Path> files, Map<String, String> families) {
         }
 
         private String property(MemorySegment pattern, MemorySegment key) throws Throwable {
-            if ((int) getString.invokeExact(pattern, key, 0, output) != 0) return null;
+            if ((int) getString.invokeExact(pattern, key, 0, output) != 0)
+                return null;
             MemorySegment value = output.get(ADDRESS, 0);
             return value.equals(NULL) ? null : value.reinterpret(65536).getString(0);
         }
@@ -80,7 +83,8 @@ public record FontConfig(List<Path> files, Map<String, String> families) {
             var destroy = function("FcConfigDestroy", FunctionDescriptor.ofVoid(ADDRESS));
             var init = function("FcInitLoadConfigAndFonts", FunctionDescriptor.of(ADDRESS));
             MemorySegment config = (MemorySegment) init.invokeExact();
-            if (config.equals(NULL)) throw new IllegalStateException("Fontconfig initialization failed");
+            if (config.equals(NULL))
+                throw new IllegalStateException("Fontconfig initialization failed");
             try {
                 var getFonts = function("FcConfigGetFonts", FunctionDescriptor.of(ADDRESS, ADDRESS, JAVA_INT));
                 MemorySegment set = (MemorySegment) getFonts.invokeExact(config, 0);
@@ -95,9 +99,11 @@ public record FontConfig(List<Path> files, Map<String, String> families) {
                         var key = arena.allocateFrom("file");
                         for (int i = 0; i < count; i++) {
                             MemorySegment pattern = patterns.getAtIndex(ADDRESS, i);
-                            if (pattern.equals(NULL)) continue;
+                            if (pattern.equals(NULL))
+                                continue;
                             String path = property(pattern, key);
-                            if (path != null) files.add(Path.of(path));
+                            if (path != null)
+                                files.add(Path.of(path));
                         }
                     }
                 }
@@ -109,7 +115,8 @@ public record FontConfig(List<Path> files, Map<String, String> families) {
 
         private Map<String, String> aliases(MemorySegment config) throws Throwable {
             var parse = function("FcNameParse", FunctionDescriptor.of(ADDRESS, ADDRESS));
-            var substitute = function("FcConfigSubstitute", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_INT));
+            var substitute = function("FcConfigSubstitute",
+                    FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_INT));
             var defaults = function("FcDefaultSubstitute", FunctionDescriptor.ofVoid(ADDRESS));
             var match = function("FcFontMatch", FunctionDescriptor.of(ADDRESS, ADDRESS, ADDRESS, ADDRESS));
             var result = arena.allocate(JAVA_INT);
@@ -117,15 +124,19 @@ public record FontConfig(List<Path> files, Map<String, String> families) {
             var key = arena.allocateFrom("family");
             for (String alias : List.of("sans-serif", "serif", "monospace")) {
                 MemorySegment pattern = (MemorySegment) parse.invokeExact(arena.allocateFrom(alias));
-                if (pattern.equals(NULL)) continue;
+                if (pattern.equals(NULL))
+                    continue;
                 try {
-                    if ((int) substitute.invokeExact(config, pattern, 0) == 0) continue;
+                    if ((int) substitute.invokeExact(config, pattern, 0) == 0)
+                        continue;
                     defaults.invokeExact(pattern);
                     MemorySegment matched = (MemorySegment) match.invokeExact(config, pattern, result);
-                    if (matched.equals(NULL)) continue;
+                    if (matched.equals(NULL))
+                        continue;
                     try {
                         String family = property(matched, key);
-                        if (family != null) families.put(alias, family);
+                        if (family != null)
+                            families.put(alias, family);
                     } finally {
                         destroyPattern.invokeExact(matched);
                     }

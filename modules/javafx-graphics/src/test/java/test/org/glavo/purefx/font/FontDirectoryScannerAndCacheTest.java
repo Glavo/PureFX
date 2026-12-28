@@ -45,7 +45,8 @@ class FontDirectoryScannerAndCacheTest {
     }
 
     /// Typographic family and subfamily are preferred while legacy names remain searchable.
-    @Test void metadata() {
+    @Test
+    void metadata() {
         var font = classified();
         var face = FontFace.parse(font.build());
         assertEquals(0x280000001L, face.unicodeRangeLo());
@@ -72,7 +73,8 @@ class FontDirectoryScannerAndCacheTest {
     }
 
     /// Directory entries alone suffice for flags, even with unusable outline and variation data.
-    @Test void recursive(@TempDir Path root) throws IOException {
+    @Test
+    void recursive(@TempDir Path root) throws IOException {
         var child = Files.createDirectories(root.resolve("a/b"));
         var font = classified().put(FVAR, new byte[1]).put(COLR, new byte[1]).put(CPAL, new byte[1])
                 .put(SBIX, new byte[1]).put(CMAP, new byte[1]);
@@ -107,7 +109,8 @@ class FontDirectoryScannerAndCacheTest {
     }
 
     /// Preserving the source stamp tests a true cache hit. Either size or mtime invalidates it.
-    @Test void incremental(@TempDir Path root) throws IOException {
+    @Test
+    void incremental(@TempDir Path root) throws IOException {
         var path = root.resolve("font.ttf");
         var index = root.resolve("index");
         var cache = new FontIndexCache(index);
@@ -139,13 +142,14 @@ class FontDirectoryScannerAndCacheTest {
     }
 
     /// Truncation, unknown versions and corrupted entries all lead to a fresh, valid index.
-    @Test void recovery(@TempDir Path root) throws IOException {
+    @Test
+    void recovery(@TempDir Path root) throws IOException {
         Files.write(root.resolve("a.ttf"), classified().build().toArray(JAVA_BYTE));
         var file = root.resolve("index");
         var cache = new FontIndexCache(file);
         var expected = cache.scan(root);
         var good = Files.readAllBytes(file);
-        for (int offset : new int[]{0, 7, good.length - 6}) {
+        for (int offset : new int[] { 0, 7, good.length - 6 }) {
             var damaged = good.clone();
             damaged[offset] ^= 1;
             Files.write(file, damaged);

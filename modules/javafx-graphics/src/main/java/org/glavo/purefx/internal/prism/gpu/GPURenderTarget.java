@@ -39,20 +39,53 @@ final class GPURenderTarget extends GPUTexture implements RTTexture, ReadbackRen
         super(context, storage, PixelFormat.BYTE_BGRA_PRE, wrap, border, width, height, false);
     }
 
-    @Override public Screen getAssociatedScreen() { return context.getAssociatedScreen(); }
-    @Override public Graphics createGraphics() { return new PureGPUGraphics(context, this); }
-    @Override public boolean isMSAA() { return handle().samples() > 1; }
-    @Override public boolean isOpaque() { return opaque; }
-    @Override public void setOpaque(boolean opaque) { this.opaque = opaque; }
-    @Override public boolean isVolatile() { return false; }
-    @Override public RTTexture getBackBuffer() { return this; }
-    @Override public int[] getPixels() { return null; }
+    @Override
+    public Screen getAssociatedScreen() {
+        return context.getAssociatedScreen();
+    }
 
-    @Override public boolean readPixels(Buffer pixels) {
+    @Override
+    public Graphics createGraphics() {
+        return new PureGPUGraphics(context, this);
+    }
+
+    @Override
+    public boolean isMSAA() {
+        return handle().samples() > 1;
+    }
+
+    @Override
+    public boolean isOpaque() {
+        return opaque;
+    }
+
+    @Override
+    public void setOpaque(boolean opaque) {
+        this.opaque = opaque;
+    }
+
+    @Override
+    public boolean isVolatile() {
+        return false;
+    }
+
+    @Override
+    public RTTexture getBackBuffer() {
+        return this;
+    }
+
+    @Override
+    public int[] getPixels() {
+        return null;
+    }
+
+    @Override
+    public boolean readPixels(Buffer pixels) {
         return readPixels(pixels, getContentX(), getContentY(), getContentWidth(), getContentHeight());
     }
 
-    @Override public boolean readPixels(Buffer pixels, int x, int y, int width, int height) {
+    @Override
+    public boolean readPixels(Buffer pixels, int x, int y, int width, int height) {
         Objects.checkFromIndexSize(x, width, getPhysicalWidth());
         Objects.checkFromIndexSize(y, height, getPhysicalHeight());
         context.flushVertexBuffer();
@@ -61,9 +94,12 @@ final class GPURenderTarget extends GPUTexture implements RTTexture, ReadbackRen
         context.encoder.readback(handle(), x, y, width, height, data, width * 4);
         data.clear();
         pixels.clear();
-        if (pixels instanceof IntBuffer ints) ints.put(data.asIntBuffer());
-        else if (pixels instanceof ByteBuffer bytes) bytes.put(data);
-        else return false;
+        if (pixels instanceof IntBuffer ints)
+            ints.put(data.asIntBuffer());
+        else if (pixels instanceof ByteBuffer bytes)
+            bytes.put(data);
+        else
+            return false;
         pixels.flip();
         return true;
     }

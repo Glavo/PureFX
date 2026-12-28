@@ -32,14 +32,19 @@ import org.jetbrains.annotations.Nullable;
 final class ShapingPlan {
     /// Controls visible to layout lookups but excluded from final ink.
     static final int FVS = 1 << 28, MVS = 1 << 29;
+
     /// Features enabled independently of joining form.
     static final int COMMON = 1;
+
     /// Mutually exclusive joining forms.
     static final int ISOL = 2, INIT = 4, MEDI = 8, FINA = 16;
+
     /// Font-supplied vertical forms and optional upright alternates.
     static final int VERT = 32, VRT2 = 64;
+
     /// Combining mark fallback in the absence of a GDEF classification.
     static final int MARK = 128;
+
     /// A joining barrier precedes this glyph.
     static final int BARRIER = 256;
 
@@ -53,16 +58,21 @@ final class ShapingPlan {
             RLIG = TableTag.of("rlig").value(), RCLT = TableTag.of("rclt").value(), CALT = TableTag.of("calt").value();
     /// Standard positioning features.
     private static final int KERN = TableTag.of("kern").value(), VKRN = TableTag.of("vkrn").value(),
-            CURS = TableTag.of("curs").value(), MARK_TAG = TableTag.of("mark").value(), MKMK = TableTag.of("mkmk").value();
+            CURS = TableTag.of("curs").value(), MARK_TAG = TableTag.of("mark").value(),
+            MKMK = TableTag.of("mkmk").value();
 
     /// Feature lookup indices, counted with a uint16 in OpenType.
     private int[] indices = new int[0];
+
     /// Union of enabling masks for each lookup.
     int[] masks = new int[0];
+
     /// One-based alternate choices.
     int[] choices = new int[0];
+
     /// Whether the selected language supplies a kerning feature.
     boolean hasKern;
+
     /// Lookup flags and filtering set for the current pass.
     int flags, markSet, type, count;
 
@@ -71,9 +81,11 @@ final class ShapingPlan {
         var features = style.features();
         for (int i = features.size() - 1; i >= 0; i--) {
             var feature = features.get(i);
-            if (feature.tag().value() == tag) return feature.value();
+            if (feature.tag().value() == tag)
+                return feature.value();
         }
-        return stage(tag) < LAST || scriptMask(tag) != COMMON || tag == 0x6162766d || tag == 0x626c776d || tag == 0x64697374
+        return stage(tag) < LAST || scriptMask(tag) != COMMON || tag == 0x6162766d || tag == 0x626c776d
+                || tag == 0x64697374
                 || tag == CCMP || tag == LOCL || tag == LIGA || tag == CLIG || tag == RLIG || tag == CALT || tag == RCLT
                 || tag == CURS || tag == MARK_TAG || tag == MKMK || tag == KERN || vertical && tag == VKRN
                 || tag == ISOL_TAG || tag == INIT_TAG || tag == MEDI_TAG || tag == FINA_TAG
@@ -97,20 +109,28 @@ final class ShapingPlan {
         Arrays.fill(choices, 0, count, 0);
         hasKern = false;
         int language = layout.languageOffset(layout.scriptOffset(version(script), script), style.language());
-        if (language == 0) return;
+        if (language == 0)
+            return;
         int n = layout.featureCount(language);
         for (int i = -1; i < n; i++) {
             int feature = i < 0 ? layout.requiredFeatureIndex(language) : layout.featureIndex(language, i);
-            if (feature < 0) continue;
+            if (feature < 0)
+                continue;
             int tag = layout.featureTag(feature);
             int phase = cursive(script) ? cursiveStage(tag) : stage(tag);
             int choice = value(style, tag, vertical);
-            if (choice == 0 && i >= 0) continue;
-            if (tag == KERN) hasKern = true;
-            int mask = tag == ISOL_TAG ? ISOL : tag == INIT_TAG ? INIT : tag == MEDI_TAG ? MEDI
-                    : tag == FINA_TAG ? FINA : tag == VERT_TAG ? VERT : tag == VRT2_TAG ? VRT2 : scriptMask(tag);
+            if (choice == 0 && i >= 0)
+                continue;
+            if (tag == KERN)
+                hasKern = true;
+            int mask = tag == ISOL_TAG ? ISOL
+                    : tag == INIT_TAG ? INIT
+                            : tag == MEDI_TAG ? MEDI
+                                    : tag == FINA_TAG ? FINA
+                                            : tag == VERT_TAG ? VERT : tag == VRT2_TAG ? VRT2 : scriptMask(tag);
             int needed = layout.featureLookupCount(feature);
-            if (indices.length < needed) indices = new int[Math.max(needed, Math.max(16, indices.length * 2))];
+            if (indices.length < needed)
+                indices = new int[Math.max(needed, Math.max(16, indices.length * 2))];
             int length = layout.collectLookups(feature, indices, 0);
             for (int j = 0; j < length; j++) {
                 int lookup = indices[j];
@@ -132,29 +152,39 @@ final class ShapingPlan {
     /// Uses Unicode and substitution history for glyphs unclassified in GDEF.
     static int glyphClass(ShapingBuffer b, int i, @Nullable GDEFTable gdef) {
         int defined = gdef == null ? 0 : gdef.glyphClass(b.glyphIDs[i]);
-        if (defined != 0) return defined;
-        if ((b.featureMasks[i] & MARK) != 0) return 3;
+        if (defined != 0)
+            return defined;
+        if ((b.featureMasks[i] & MARK) != 0)
+            return 3;
         return b.ligatureComponentCount[i] > 1 ? 2 : 1;
     }
 
     /// Mark filtering sets take precedence over mark attachment types.
     boolean ignored(ShapingBuffer b, int i, @Nullable GDEFTable gdef) {
-        if ((flags & 0xff1e) == 0) return false;
+        if ((flags & 0xff1e) == 0)
+            return false;
         int cls = glyphClass(b, i, gdef);
-        if (cls == 1) return (flags & 2) != 0;
-        if (cls == 2) return (flags & 4) != 0;
-        if (cls != 3) return false;
-        if ((flags & 8) != 0) return true;
+        if (cls == 1)
+            return (flags & 2) != 0;
+        if (cls == 2)
+            return (flags & 4) != 0;
+        if (cls != 3)
+            return false;
+        if ((flags & 8) != 0)
+            return true;
         int id = b.glyphIDs[i];
-        if (markSet >= 0) return gdef == null || !gdef.isInMarkGlyphSet(markSet, id);
+        if (markSet >= 0)
+            return gdef == null || !gdef.isInMarkGlyphSet(markSet, id);
         return flags >>> 8 != 0 && (gdef == null || gdef.markAttachmentClass(id) != flags >>> 8);
     }
 
     /// Finds the next participating component without crossing a non-joiner.
     int next(ShapingBuffer b, int i, @Nullable GDEFTable gdef) {
         while (++i < b.size) {
-            if ((b.featureMasks[i] & BARRIER) != 0 || b.orientations[i - 1] != b.orientations[i]) break;
-            if (!ignored(b, i, gdef)) return i;
+            if ((b.featureMasks[i] & BARRIER) != 0 || b.orientations[i - 1] != b.orientations[i])
+                break;
+            if (!ignored(b, i, gdef))
+                return i;
         }
         return -1;
     }
@@ -162,8 +192,10 @@ final class ShapingPlan {
     /// Walks the filtered buffer backwards without crossing a joining barrier.
     int previous(ShapingBuffer b, int i, @Nullable GDEFTable gdef) {
         while (i > 0) {
-            if ((b.featureMasks[i] & BARRIER) != 0 || b.orientations[i - 1] != b.orientations[i]) break;
-            if (!ignored(b, --i, gdef)) return i;
+            if ((b.featureMasks[i] & BARRIER) != 0 || b.orientations[i - 1] != b.orientations[i])
+                break;
+            if (!ignored(b, --i, gdef))
+                return i;
         }
         return -1;
     }
@@ -171,11 +203,16 @@ final class ShapingPlan {
     /// Basic substitutions precede visual reordering and presentation substitutions.
     static final int REORDER = 13, LAST = 20;
     private static final int @org.jetbrains.annotations.Unmodifiable [] STAGES = {
-        TableTag.of("locl").value(), TableTag.of("ccmp").value(), TableTag.of("nukt").value(), TableTag.of("akhn").value(),
-        TableTag.of("rphf").value(), TableTag.of("rkrf").value(), TableTag.of("pref").value(), TableTag.of("blwf").value(),
-        TableTag.of("abvf").value(), TableTag.of("half").value(), TableTag.of("pstf").value(), TableTag.of("vatu").value(),
-        TableTag.of("cjct").value(), TableTag.of("init").value(), TableTag.of("pres").value(), TableTag.of("abvs").value(),
-        TableTag.of("blws").value(), TableTag.of("psts").value(), TableTag.of("haln").value(), TableTag.of("calt").value()
+        TableTag.of("locl").value(), TableTag.of("ccmp").value(), TableTag.of("nukt").value(),
+        TableTag.of("akhn").value(),
+        TableTag.of("rphf").value(), TableTag.of("rkrf").value(), TableTag.of("pref").value(),
+        TableTag.of("blwf").value(),
+        TableTag.of("abvf").value(), TableTag.of("half").value(), TableTag.of("pstf").value(),
+        TableTag.of("vatu").value(),
+        TableTag.of("cjct").value(), TableTag.of("init").value(), TableTag.of("pres").value(),
+        TableTag.of("abvs").value(),
+        TableTag.of("blws").value(), TableTag.of("psts").value(), TableTag.of("haln").value(),
+        TableTag.of("calt").value()
     };
     int[] stages = new int[0];
 
@@ -197,7 +234,9 @@ final class ShapingPlan {
     }
 
     private static int stage(int tag) {
-        for (int i = 0; i < STAGES.length; i++) if (tag == STAGES[i]) return i;
+        for (int i = 0; i < STAGES.length; i++)
+            if (tag == STAGES[i])
+                return i;
         return LAST;
     }
 
@@ -215,7 +254,6 @@ final class ShapingPlan {
         };
     }
 
-
     /// Arabic and Mongolian require contextual alternates after positional forms.
     static boolean cursive(TableTag script) {
         return GlyphMapper.MONGOLIAN.equals(script) || GlyphMapper.ARABIC.equals(script);
@@ -223,10 +261,14 @@ final class ShapingPlan {
 
     /// Groups features that must share lookup order.
     private static int cursiveStage(int tag) {
-        if (tag == LOCL || tag == CCMP) return 0;
-        if (tag == ISOL_TAG || tag == INIT_TAG || tag == MEDI_TAG || tag == FINA_TAG) return 1;
-        if (tag == RLIG) return 2;
-        if (tag == RCLT || tag == CALT) return 3;
+        if (tag == LOCL || tag == CCMP)
+            return 0;
+        if (tag == ISOL_TAG || tag == INIT_TAG || tag == MEDI_TAG || tag == FINA_TAG)
+            return 1;
+        if (tag == RLIG)
+            return 2;
+        if (tag == RCLT || tag == CALT)
+            return 3;
         return tag == VERT_TAG || tag == VRT2_TAG ? 5 : 4;
     }
 

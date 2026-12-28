@@ -73,19 +73,23 @@ public final class Win32AudioSink {
                 MemorySegment outPtr = initArena.allocate(ADDRESS);
                 int hr = (int) callStdcall("ippipp", coCreateFn.get(),
                         CLSID_MM_DEVICE_ENUMERATOR, NULL, CLSCTX_ALL, IID_IMM_DEVICE_ENUMERATOR, outPtr);
-                if (hr < 0) return Optional.empty();
+                if (hr < 0)
+                    return Optional.empty();
                 enumerator = outPtr.get(ADDRESS, 0);
 
                 // IMMDeviceEnumerator::GetDefaultAudioEndpoint (vtable index 4)
                 outPtr.set(ADDRESS, 0, NULL);
                 hr = (int) callStdcall("ipiip", comVtable(enumerator, 4), enumerator, 0, 0, outPtr);
-                if (hr < 0) return Optional.empty();
+                if (hr < 0)
+                    return Optional.empty();
                 device = outPtr.get(ADDRESS, 0);
 
                 // IMMDevice::Activate (vtable index 3)
                 outPtr.set(ADDRESS, 0, NULL);
-                hr = (int) callStdcall("ippipp", comVtable(device, 3), device, IID_IAUDIO_CLIENT, CLSCTX_ALL, NULL, outPtr);
-                if (hr < 0) return Optional.empty();
+                hr = (int) callStdcall("ippipp", comVtable(device, 3), device, IID_IAUDIO_CLIENT, CLSCTX_ALL, NULL,
+                        outPtr);
+                if (hr < 0)
+                    return Optional.empty();
                 client = outPtr.get(ADDRESS, 0);
 
                 // WAVEFORMATEX for IEEE Float32 PCM
@@ -104,23 +108,27 @@ public final class Win32AudioSink {
                 int flags = AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY;
                 hr = (int) callStdcall("ipiillpp", comVtable(client, 3), client,
                         AUDCLNT_SHAREMODE_SHARED, flags, 1_000_000L, 0L, wfx, NULL);
-                if (hr < 0) return Optional.empty();
+                if (hr < 0)
+                    return Optional.empty();
 
                 MemorySegment bufFramesPtr = initArena.allocate(JAVA_INT);
                 // IAudioClient::GetBufferSize (vtable index 4)
                 hr = (int) callStdcall("ipp", comVtable(client, 4), client, bufFramesPtr);
-                if (hr < 0) return Optional.empty();
+                if (hr < 0)
+                    return Optional.empty();
                 int bufferFrames = bufFramesPtr.get(JAVA_INT, 0);
 
                 // IAudioClient::GetService (vtable index 14)
                 outPtr.set(ADDRESS, 0, NULL);
                 hr = (int) callStdcall("ippp", comVtable(client, 14), client, IID_IAUDIO_RENDER_CLIENT, outPtr);
-                if (hr < 0) return Optional.empty();
+                if (hr < 0)
+                    return Optional.empty();
                 renderClient = outPtr.get(ADDRESS, 0);
 
                 // IAudioClient::Start (vtable index 10)
                 hr = (int) callStdcall("ip", comVtable(client, 10), client);
-                if (hr < 0) return Optional.empty();
+                if (hr < 0)
+                    return Optional.empty();
 
                 WasapiSink sink = new WasapiSink(enumerator, device, client, renderClient,
                         sampleRate, channels, bufferFrames, needUninit ? coUninitFn.get() : NULL);
@@ -132,7 +140,8 @@ public final class Win32AudioSink {
                 releaseCom(client);
                 releaseCom(device);
                 releaseCom(enumerator);
-                if (needUninit) callStdcall("v", coUninitFn.get());
+                if (needUninit)
+                    callStdcall("v", coUninitFn.get());
             }
         } catch (RuntimeException | LinkageError unavailable) {
             return Optional.empty();
@@ -161,8 +170,8 @@ public final class Win32AudioSink {
         private volatile int lastPadding;
 
         WasapiSink(MemorySegment enumerator, MemorySegment device, MemorySegment client,
-                   MemorySegment renderClient, int sampleRate, int channels, int bufferFrames,
-                   MemorySegment coUninitFn) {
+                MemorySegment renderClient, int sampleRate, int channels, int bufferFrames,
+                MemorySegment coUninitFn) {
             this.enumerator = enumerator;
             this.device = device;
             this.client = client;
@@ -181,12 +190,15 @@ public final class Win32AudioSink {
             int srcFrame = offset / channels;
             while (!closed && remaining > 0) {
                 int hr = (int) callStdcall("ipp", comVtable(client, 6), client, tempInt); // GetCurrentPadding
-                if (hr < 0) return;
+                if (hr < 0)
+                    return;
                 int padding = tempInt.get(JAVA_INT, 0);
                 lastPadding = padding;
                 int available = bufferFrames - padding;
                 if (available <= 0) {
-                    try { Thread.sleep(2); } catch (InterruptedException e) {
+                    try {
+                        Thread.sleep(2);
+                    } catch (InterruptedException e) {
                         Thread.currentThread().interrupt();
                         return;
                     }
@@ -195,7 +207,8 @@ public final class Win32AudioSink {
                 int chunk = Math.min(remaining, available);
                 tempPtr.set(ADDRESS, 0, NULL);
                 hr = (int) callStdcall("ipip", comVtable(renderClient, 3), renderClient, chunk, tempPtr); // GetBuffer
-                if (hr < 0) return;
+                if (hr < 0)
+                    return;
                 MemorySegment dst = tempPtr.get(ADDRESS, 0).reinterpret((long) chunk * channels * 4L);
                 MemorySegment.copy(interleaved, srcFrame * channels, dst, JAVA_FLOAT, 0, chunk * channels);
                 callStdcall("ipii", comVtable(renderClient, 4), renderClient, chunk, 0); // ReleaseBuffer
@@ -204,10 +217,25 @@ public final class Win32AudioSink {
             }
         }
 
-        @Override public double latencySeconds() { return lastPadding / (double) sampleRate; }
-        @Override public void pause() { if (!closed) callStdcall("ip", comVtable(client, 11), client); } // Stop
-        @Override public void resume() { if (!closed) callStdcall("ip", comVtable(client, 10), client); } // Start
-        @Override public void flush() {
+        @Override
+        public double latencySeconds() {
+            return lastPadding / (double) sampleRate;
+        }
+
+        @Override
+        public void pause() {
+            if (!closed)
+                callStdcall("ip", comVtable(client, 11), client);
+        } // Stop
+
+        @Override
+        public void resume() {
+            if (!closed)
+                callStdcall("ip", comVtable(client, 10), client);
+        } // Start
+
+        @Override
+        public void flush() {
             if (!closed) {
                 callStdcall("ip", comVtable(client, 11), client); // Stop
                 callStdcall("ip", comVtable(client, 12), client); // Reset
@@ -217,7 +245,8 @@ public final class Win32AudioSink {
 
         @Override
         public synchronized void close() {
-            if (closed) return;
+            if (closed)
+                return;
             closed = true;
             callStdcall("ip", comVtable(client, 11), client); // Stop
             releaseCom(renderClient);
@@ -305,8 +334,8 @@ public final class Win32AudioSink {
         private volatile boolean closed;
 
         WaveOutSink(Arena arena, MemorySegment hWaveOut, MemorySegment prepFn, MemorySegment writeFn,
-                    MemorySegment pauseFn, MemorySegment restartFn, MemorySegment resetFn,
-                    MemorySegment unprepFn, MemorySegment closeFn, int sampleRate, int channels) {
+                MemorySegment pauseFn, MemorySegment restartFn, MemorySegment resetFn,
+                MemorySegment unprepFn, MemorySegment closeFn, int sampleRate, int channels) {
             this.arena = arena;
             this.hWaveOut = hWaveOut;
             this.prepFn = prepFn;
@@ -336,12 +365,15 @@ public final class Win32AudioSink {
                 MemorySegment hdr = headers[nextIndex];
                 if (inFlight[nextIndex]) {
                     while (!closed && (hdr.get(JAVA_INT, OFF_FLAGS) & WHDR_DONE) == 0) {
-                        try { Thread.sleep(2); } catch (InterruptedException e) {
+                        try {
+                            Thread.sleep(2);
+                        } catch (InterruptedException e) {
                             Thread.currentThread().interrupt();
                             return;
                         }
                     }
-                    if (closed) return;
+                    if (closed)
+                        return;
                     callStdcall("ippi", unprepFn, hWaveOut, hdr, (int) HDR_SIZE);
                     inFlight[nextIndex] = false;
                 }
@@ -365,10 +397,25 @@ public final class Win32AudioSink {
             }
         }
 
-        @Override public double latencySeconds() { return (BUFFER_FRAMES * 2.0) / sampleRate; }
-        @Override public void pause() { if (!closed && pauseFn.address() != 0) callStdcall("ip", pauseFn, hWaveOut); }
-        @Override public void resume() { if (!closed && restartFn.address() != 0) callStdcall("ip", restartFn, hWaveOut); }
-        @Override public void flush() {
+        @Override
+        public double latencySeconds() {
+            return (BUFFER_FRAMES * 2.0) / sampleRate;
+        }
+
+        @Override
+        public void pause() {
+            if (!closed && pauseFn.address() != 0)
+                callStdcall("ip", pauseFn, hWaveOut);
+        }
+
+        @Override
+        public void resume() {
+            if (!closed && restartFn.address() != 0)
+                callStdcall("ip", restartFn, hWaveOut);
+        }
+
+        @Override
+        public void flush() {
             if (!closed) {
                 callStdcall("ip", resetFn, hWaveOut);
                 for (int i = 0; i < BUFFER_COUNT; i++) {
@@ -382,7 +429,8 @@ public final class Win32AudioSink {
 
         @Override
         public synchronized void close() {
-            if (closed) return;
+            if (closed)
+                return;
             closed = true;
             callStdcall("ip", resetFn, hWaveOut);
             for (int i = 0; i < BUFFER_COUNT; i++) {

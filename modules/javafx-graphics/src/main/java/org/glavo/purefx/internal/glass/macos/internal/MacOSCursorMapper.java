@@ -28,6 +28,7 @@ import org.glavo.purefx.internal.glass.spi.surface.CursorShape;
 public final class MacOSCursorMapper {
     /// Static mapping only.
     private MacOSCursorMapper() {}
+
     /// HIDE is balanced by unhide when the pointer exits the view.
     public static String selector(CursorShape shape) {
         return switch (shape) {

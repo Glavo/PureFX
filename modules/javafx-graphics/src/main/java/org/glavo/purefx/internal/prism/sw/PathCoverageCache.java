@@ -58,9 +58,12 @@ public final class PathCoverageCache {
     // Some Shape implementations, including NGCanvas's transformed path, do not support copy().
     private Shape geometry(Shape shape) {
         if (shape instanceof Path2D || shape instanceof Line2D || shape instanceof RectangularShape
-                || shape instanceof CubicCurve2D || shape instanceof QuadCurve2D) return shape;
-        if (shape instanceof GeneralShapePair pair) shape = combine(pair);
-        if (snapshot == null) snapshot = new Path2D();
+                || shape instanceof CubicCurve2D || shape instanceof QuadCurve2D)
+            return shape;
+        if (shape instanceof GeneralShapePair pair)
+            shape = combine(pair);
+        if (snapshot == null)
+            snapshot = new Path2D();
         var iterator = shape.getPathIterator(null);
         snapshot.reset();
         snapshot.setWindingRule(iterator.getWindingRule());
@@ -71,19 +74,23 @@ public final class PathCoverageCache {
     private static Area combine(GeneralShapePair pair) {
         var outer = new Area(pair.getOuterShape());
         var inner = new Area(pair.getInnerShape());
-        if (pair.getCombinationType() == GeneralShapePair.TYPE_INTERSECT) outer.intersect(inner);
-        else outer.subtract(inner);
+        if (pair.getCombinationType() == GeneralShapePair.TYPE_INTERSECT)
+            outer.intersect(inner);
+        else
+            outer.subtract(inner);
         return outer;
     }
 
     /// Returns a sparse device-space mask, or null if the viewport receives no coverage.
     public Coverage get(Shape shape, BasicStroke stroke, BaseTransform transform, int width, int height, boolean aa) {
-        if (width <= 0 || height <= 0) return null;
+        if (width <= 0 || height <= 0)
+            return null;
         shape = geometry(shape);
         probe.set(shape, stroke, transform, width, height, aa);
         Coverage hit = entries.get(probe);
         probe.release();
-        if (hit != null) return hit;
+        if (hit != null)
+            return hit;
 
         if (lines == null) {
             lines = new LineBuffer();
@@ -92,11 +99,13 @@ public final class PathCoverageCache {
         lines.reset(0, 0, width, height);
         // Expand the stroke before transforming to preserve user-space dashes, caps and joins.
         Shape outline = stroke == null ? shape : stroke.createStrokedShape(shape);
-        if (outline instanceof Path2D path) lines.enableAdaptiveSweep(path.getNumCommands());
+        if (outline instanceof Path2D path)
+            lines.enableAdaptiveSweep(path.getNumCommands());
         int rule = flattener.flatten(outline.getPathIterator(null), transform, lines);
         strips.reset();
         strips.append(lines, rule);
-        if (strips.count == 0) return null;
+        if (strips.count == 0)
+            return null;
 
         Coverage coverage = new Coverage(strips, height, aa);
         if (strips.count <= MAX_STRIPS && !(shape instanceof Path2D path && path.getNumCommands() > 16_384)
@@ -106,7 +115,8 @@ public final class PathCoverageCache {
             }
             Key key = new Key();
             BasicStroke frozen = stroke == null ? null : stroke.copy();
-            if (frozen != null && frozen.isDashed()) frozen.set(stroke.getDashArray().clone(), stroke.getDashPhase());
+            if (frozen != null && frozen.isDashed())
+                frozen.set(stroke.getDashArray().clone(), stroke.getDashPhase());
             key.set(shape.copy(), frozen, transform, width, height, aa);
             entries.put(key, coverage);
             retained += strips.count;
@@ -177,7 +187,8 @@ public final class PathCoverageCache {
             addresses = new int[n];
             samples = Arrays.copyOf(strips.alphas, strips.used);
             if (!aa) {
-                for (int i = 0; i < samples.length; i++) samples[i] = (byte) (samples[i] >> 7);
+                for (int i = 0; i < samples.length; i++)
+                    samples[i] = (byte) (samples[i] >> 7);
             }
             top = strips.y[0];
             bottom = Math.min(height, strips.y[n - 1] + 4);
@@ -185,7 +196,8 @@ public final class PathCoverageCache {
             int row = 0, l = starts[0], r = ends[0];
             for (int i = 0; i < n; i++) {
                 int band = (strips.y[i] - top) >>> 2;
-                while (row < band) rows[++row] = i;
+                while (row < band)
+                    rows[++row] = i;
                 l = Math.min(l, starts[i]);
                 r = Math.max(r, ends[i]);
                 addresses[i] = strips.pitch[i] == 1 ? ~strips.offset[i] : strips.offset[i];
@@ -198,19 +210,24 @@ public final class PathCoverageCache {
         private int first(int lo, int hi, int x) {
             while (hi - lo > 4) {
                 int mid = (lo + hi) >>> 1;
-                if (ends[mid] <= x) lo = mid + 1;
-                else hi = mid;
+                if (ends[mid] <= x)
+                    lo = mid + 1;
+                else
+                    hi = mid;
             }
-            while (lo < hi && ends[lo] <= x) lo++;
+            while (lo < hi && ends[lo] <= x)
+                lo++;
             return lo;
         }
 
         public int alpha(int x, int y) {
-            if (x < left || x >= right || y < top || y >= bottom) return 0;
+            if (x < left || x >= right || y < top || y >= bottom)
+                return 0;
             int band = (y - top) >>> 2;
             int end = rows[band + 1];
             int i = first(rows[band], end, x);
-            if (i >= end || x < starts[i]) return 0;
+            if (i >= end || x < starts[i])
+                return 0;
             int address = addresses[i];
             int sample = address < 0 ? ~address + (y & 3) : address + 4 * (y & 3) + x - starts[i];
             return samples[sample] & 255;
@@ -220,7 +237,8 @@ public final class PathCoverageCache {
         public void copy(int x, int y, int width, int height, byte[] dst) {
             Arrays.fill(dst, 0, width * height, (byte) 0);
             int y0 = Math.max(top, y), y1 = Math.min(bottom, y + height);
-            if (y0 >= y1 || x >= right || x + width <= left) return;
+            if (y0 >= y1 || x >= right || x + width <= left)
+                return;
             for (int row = y0 & ~3; row < y1; row += 4) {
                 int band = (row - top) >>> 2;
                 int end = rows[band + 1];
@@ -229,8 +247,10 @@ public final class PathCoverageCache {
                     int address = addresses[i];
                     for (int j = Math.max(y0, row); j < Math.min(y1, row + 4); j++) {
                         int p = (j - y) * width + l - x;
-                        if (address < 0) Arrays.fill(dst, p, p + r - l, samples[~address + j - row]);
-                        else System.arraycopy(samples, address + 4 * (j - row) + l - starts[i], dst, p, r - l);
+                        if (address < 0)
+                            Arrays.fill(dst, p, p + r - l, samples[~address + j - row]);
+                        else
+                            System.arraycopy(samples, address + 4 * (j - row) + l - starts[i], dst, p, r - l);
                     }
                 }
             }

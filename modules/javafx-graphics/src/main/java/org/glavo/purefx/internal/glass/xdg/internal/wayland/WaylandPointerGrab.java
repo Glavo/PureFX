@@ -26,15 +26,25 @@ import org.jetbrains.annotations.Nullable;
 /// The pointer press available for drag-and-drop or an interactive window move.
 @NotNullByDefault
 public final class WaylandPointerGrab<T> {
-    private enum Move { NONE, PRESSED, DRAGGED, MOVING }
+    private enum Move {
+        NONE, PRESSED, DRAGGED, MOVING
+    }
 
     private Move move = Move.NONE;
     private @Nullable T origin;
     private int serial, buttons;
 
-    public @Nullable T origin() { return origin; }
-    public int serial() { return serial; }
-    public int buttons() { return buttons; }
+    public @Nullable T origin() {
+        return origin;
+    }
+
+    public int serial() {
+        return serial;
+    }
+
+    public int buttons() {
+        return buttons;
+    }
 
     public void press(T target, int button, int serial) {
         move = buttons == 0 && button == 1 ? Move.PRESSED : Move.NONE;
@@ -44,17 +54,20 @@ public final class WaylandPointerGrab<T> {
     }
 
     public void motion(T target) {
-        if (move == Move.PRESSED && target == origin) move = Move.DRAGGED;
+        if (move == Move.PRESSED && target == origin)
+            move = Move.DRAGGED;
     }
 
     public void release(int button) {
         buttons &= ~button;
-        if (buttons == 0) reset();
+        if (buttons == 0)
+            reset();
     }
 
     /// Only the pressed surface may hand its grab to the compositor, and only once.
     public boolean beginMove(T target) {
-        if (move != Move.DRAGGED || origin != target) return false;
+        if (move != Move.DRAGGED || origin != target)
+            return false;
         move = Move.MOVING;
         origin = null;
         return true;
@@ -63,8 +76,10 @@ public final class WaylandPointerGrab<T> {
     /// A compositor move takes pointer focus and may consume the button release.
     public boolean leave() {
         boolean cancel = move == Move.MOVING;
-        if (cancel) reset();
-        else move = Move.NONE;
+        if (cancel)
+            reset();
+        else
+            move = Move.NONE;
         return cancel;
     }
 

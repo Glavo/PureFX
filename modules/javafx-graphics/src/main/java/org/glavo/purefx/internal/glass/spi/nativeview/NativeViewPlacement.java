@@ -28,11 +28,12 @@ import java.util.Objects;
 @NotNullByDefault
 @SuppressWarnings("exports")
 public record NativeViewPlacement(IntRect physicalBounds, IntRect physicalClip, float scaleFactor,
-                                  boolean visible, boolean occludedByModal) {
+        boolean visible, boolean occludedByModal) {
     /// Requires a valid logical-to-physical scale.
     public NativeViewPlacement {
         Objects.requireNonNull(physicalBounds);
         Objects.requireNonNull(physicalClip);
-        if (!(scaleFactor > 0 && Float.isFinite(scaleFactor))) throw new IllegalArgumentException("Invalid scale");
+        if (!(scaleFactor > 0 && Float.isFinite(scaleFactor)))
+            throw new IllegalArgumentException("Invalid scale");
     }
 }

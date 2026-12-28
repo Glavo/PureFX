@@ -28,16 +28,31 @@ import javafx.geometry.Rectangle2D;
 /// Engine callbacks run on the application thread. Pixels are borrowed until the callback returns.
 public interface WebViewHostCallbacks {
     void onStateChanged(WebViewState state);
+
     void onFailure(Throwable error);
+
     void onMessageFromJs(String channel, String payload);
+
     String dialog(String kind, String message, String defaultValue);
+
     void onPopupRequested(URI uri);
+
     void onFrame(int width, int height, ByteBuffer bgra, Rectangle2D dirty);
+
     default void onTexture(int width, int height, java.util.function.LongSupplier handle,
-                           java.util.function.Supplier<ByteBuffer> readback, Runnable release) {
-        try { onFrame(width, height, readback.get(), null); }
-        finally { release.run(); }
+            java.util.function.Supplier<ByteBuffer> readback, Runnable release) {
+        try {
+            onFrame(width, height, readback.get(), null);
+        } finally {
+            release.run();
+        }
     }
-    default WebResourceResponse resolveScheme(WebResourceRequest request) { return null; }
-    default Set<String> registeredSchemes() { return Set.of(); }
+
+    default WebResourceResponse resolveScheme(WebResourceRequest request) {
+        return null;
+    }
+
+    default Set<String> registeredSchemes() {
+        return Set.of();
+    }
 }

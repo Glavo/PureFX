@@ -41,32 +41,56 @@ public record ShaderModule(String name,
     }
 
     /// Opens an ordered declaration builder.
-    public static Builder builder(String name) { return new Builder(name); }
+    public static Builder builder(String name) {
+        return new Builder(name);
+    }
 
     /// Accumulates declarations and validates each finished snapshot.
     @NotNullByDefault
     public static final class Builder {
         /// Program label.
         private final String name;
+
         /// Ordered uniforms.
         private final List<UniformBlock> uniforms = new java.util.ArrayList<>();
+
         /// Ordered textures.
         private final List<TextureBinding> textures = new java.util.ArrayList<>();
+
         /// Ordered samplers.
         private final List<SamplerBinding> samplers = new java.util.ArrayList<>();
+
         /// Ordered functions.
         private final List<ShaderFunction> functions = new java.util.ArrayList<>();
 
         /// Starts an empty module.
-        private Builder(String name) { this.name = name; }
+        private Builder(String name) {
+            this.name = name;
+        }
+
         /// Appends one declaration.
-        public Builder uniform(UniformBlock value) { uniforms.add(value); return this; }
+        public Builder uniform(UniformBlock value) {
+            uniforms.add(value);
+            return this;
+        }
+
         /// Appends one declaration.
-        public Builder texture(TextureBinding value) { textures.add(value); return this; }
+        public Builder texture(TextureBinding value) {
+            textures.add(value);
+            return this;
+        }
+
         /// Appends one declaration.
-        public Builder sampler(SamplerBinding value) { samplers.add(value); return this; }
+        public Builder sampler(SamplerBinding value) {
+            samplers.add(value);
+            return this;
+        }
+
         /// Appends one declaration.
-        public Builder function(ShaderFunction value) { functions.add(value); return this; }
+        public Builder function(ShaderFunction value) {
+            functions.add(value);
+            return this;
+        }
 
         /// Rejects invalid programs before code generation.
         public ShaderModule build() {

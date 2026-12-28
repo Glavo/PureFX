@@ -69,7 +69,8 @@ final class AOTMetadataGuardrailsTest {
                         assertTrue(prefixes.stream().anyMatch(name::startsWith), name);
                     }
                 });
-                if (artifact.equals("javafx-graphics")) foreign = metadata.getAsJsonObject("foreign");
+                if (artifact.equals("javafx-graphics"))
+                    foreign = metadata.getAsJsonObject("foreign");
             }
         }
         assertNotNull(foreign);
@@ -81,7 +82,8 @@ final class AOTMetadataGuardrailsTest {
                     assertTrue(actual.add(entry.getAsJsonObject()), "Duplicate " + entry);
                 }
                 for (var entry : expected.getValue()) {
-                    assertTrue(actual.stream().anyMatch(entry::equals), () -> "Missing " + expected.getKey() + " entry " + entry);
+                    assertTrue(actual.stream().anyMatch(entry::equals),
+                            () -> "Missing " + expected.getKey() + " entry " + entry);
                 }
             }
         }

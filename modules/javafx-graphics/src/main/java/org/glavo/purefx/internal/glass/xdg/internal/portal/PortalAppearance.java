@@ -39,23 +39,30 @@ import static org.glavo.purefx.internal.glass.xdg.internal.portal.PortalFileDial
 public final class PortalAppearance implements SystemAppearanceCapability {
     /// Portal settings API.
     private static final String SETTINGS = "org.freedesktop.portal.Settings";
+
     /// Standardized appearance keys.
     private static final String APPEARANCE = "org.freedesktop.appearance";
+
     /// Optional animation preference.
     private static final String GNOME = "org.gnome.desktop.interface";
+
     /// Serializes preference updates with other host events.
     private final Executor executor;
+
     /// Most recent platform snapshot.
     private volatile SystemAppearance current = SystemAppearance.DEFAULT;
+
     /// Optional listener on the platform thread.
     private @Nullable Consumer<SystemAppearance> listener;
+
     /// Unique owner of the settings service.
     private volatile @Nullable String sender;
 
     /// Subscribes before resolving the portal owner and reading the initial preferences.
     public PortalAppearance(@Nullable DBusConnection bus, Executor executor) {
         this.executor = executor;
-        if (bus == null) return;
+        if (bus == null)
+            return;
         String ownerRule = "type='signal',sender='org.freedesktop.DBus',interface='org.freedesktop.DBus',"
                 + "member='NameOwnerChanged',arg0='" + SERVICE + "'";
         bus.addSignalListener(ownerRule, this::ownerChanged);
@@ -63,10 +70,11 @@ public final class PortalAppearance implements SystemAppearanceCapability {
         bus.addSignalListener(rule, this::changed).whenComplete((_, _) -> {
             bus.call("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
                     "GetNameOwner", s(SERVICE)).thenAccept(reply -> {
-                if (reply.type() == 2 && !reply.body().isEmpty() && reply.body().getFirst().signature().equals("s")) {
-                    sender = reply.body().getFirst().text();
-                }
-            });
+                        if (reply.type() == 2 && !reply.body().isEmpty()
+                                && reply.body().getFirst().signature().equals("s")) {
+                            sender = reply.body().getFirst().text();
+                        }
+                    });
             read(bus, APPEARANCE, "color-scheme", "ReadOne");
             read(bus, APPEARANCE, "accent-color", "ReadOne");
             read(bus, APPEARANCE, "contrast", "ReadOne");
@@ -110,10 +118,12 @@ public final class PortalAppearance implements SystemAppearanceCapability {
     /// Updates only the field addressed by a supported setting.
     static @Nullable Integer accent(DBusValue value) {
         int rgb = 0xff;
-        if (!value.signature().equals("(ddd)") || value.items().size() != 3) return null;
+        if (!value.signature().equals("(ddd)") || value.items().size() != 3)
+            return null;
         for (var channel : value.items()) {
             double scalar = channel.number().doubleValue();
-            if (!(scalar >= 0 && scalar <= 1)) return null;
+            if (!(scalar >= 0 && scalar <= 1))
+                return null;
             rgb = (rgb << 8) | (int) Math.round(255 * scalar);
         }
         return rgb;
@@ -127,25 +137,37 @@ public final class PortalAppearance implements SystemAppearanceCapability {
             boolean reduced = current.reducedMotion();
             if (APPEARANCE.equals(group) && value.signature().equals("u")) {
                 boolean enabled = value.number().intValue() == 1;
-                if ("color-scheme".equals(key)) scheme = enabled ? ColorScheme.DARK : ColorScheme.LIGHT;
-                else if ("contrast".equals(key)) contrast = enabled;
-                else return;
+                if ("color-scheme".equals(key))
+                    scheme = enabled ? ColorScheme.DARK : ColorScheme.LIGHT;
+                else if ("contrast".equals(key))
+                    contrast = enabled;
+                else
+                    return;
             } else if (APPEARANCE.equals(group) && "accent-color".equals(key)
                     && value.signature().equals("(ddd)")) {
                 accent = accent(value);
             } else if (GNOME.equals(group) && "enable-animations".equals(key) && value.signature().equals("b")) {
                 reduced = !value.bool();
-            } else return;
+            } else
+                return;
             var next = new SystemAppearance(scheme, contrast, reduced, accent);
-            if (next.equals(current)) return;
+            if (next.equals(current))
+                return;
             current = next;
-            if (listener != null) listener.accept(next);
+            if (listener != null)
+                listener.accept(next);
         });
     }
 
     /// Defaults to light until a preference is available.
-    @Override public SystemAppearance currentAppearance() { return current; }
+    @Override
+    public SystemAppearance currentAppearance() {
+        return current;
+    }
 
     /// Replaces the platform-thread observer.
-    @Override public void setListener(@Nullable Consumer<SystemAppearance> listener) { this.listener = listener; }
+    @Override
+    public void setListener(@Nullable Consumer<SystemAppearance> listener) {
+        this.listener = listener;
+    }
 }

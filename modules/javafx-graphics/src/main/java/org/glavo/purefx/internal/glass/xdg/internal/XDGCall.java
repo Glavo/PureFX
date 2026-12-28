@@ -36,8 +36,10 @@ import static java.lang.foreign.ValueLayout.*;
 public final class XDGCall {
     /// Library scoped to the owning display.
     private final SymbolLookup lookup;
+
     /// ABI contract by symbol.
     private final @Unmodifiable Map<String, String> signatures;
+
     /// Lazy optional symbols permit older system libraries.
     private final Map<String, MethodHandle> handles = new ConcurrentHashMap<>();
 
@@ -50,15 +52,20 @@ public final class XDGCall {
     /// Process ABI, independent of the vendor libc soname.
     public static XDGCall libc(Map<String, String> signatures) {
         var functions = new HashMap<>(signatures);
-        if (functions.containsKey("poll") && bsd()) functions.put("poll", "ipii");
+        if (functions.containsKey("poll") && bsd())
+            functions.put("poll", "ipii");
         return new XDGCall(Linker.nativeLinker().defaultLookup(), functions);
     }
 
     /// Returns the desktop user's real UID for EXTERNAL authentication.
-    public static int uid() { return libc(Map.of("getuid", "i")).i("getuid"); }
+    public static int uid() {
+        return libc(Map.of("getuid", "i")).i("getuid");
+    }
 
     /// BSD uses unsigned int nfds_t and a different EAGAIN value.
-    public static boolean bsd() { return System.getProperty("os.name").toLowerCase(Locale.ROOT).contains("bsd"); }
+    public static boolean bsd() {
+        return System.getProperty("os.name").toLowerCase(Locale.ROOT).contains("bsd");
+    }
 
     /// O_RDWR | O_CREAT | O_EXCL for an unlink-on-open shared mapping.
     public static int shmFlags(String os) {
@@ -68,7 +75,9 @@ public final class XDGCall {
     /// Opens the first installed ABI, preferring versioned shared objects.
     public static XDGCall loadAny(Arena arena, List<String> candidates, Map<String, String> signatures) {
         var paths = new ArrayList<>(candidates);
-        if (bsd()) for (String file : candidates) paths.add("/usr/local/lib/" + file);
+        if (bsd())
+            for (String file : candidates)
+                paths.add("/usr/local/lib/" + file);
         for (String name : paths) {
             try {
                 return new XDGCall(SymbolLookup.libraryLookup(name, arena), signatures);
@@ -81,9 +90,11 @@ public final class XDGCall {
 
     /// Allocates a close-on-exec pipe or releases both ends on error.
     public boolean pipe(MemorySegment pair) {
-        if (i("pipe", pair) != 0) return false;
+        if (i("pipe", pair) != 0)
+            return false;
         int reader = pair.get(JAVA_INT, 0), writer = pair.get(JAVA_INT, 4);
-        if (i("fcntl", reader, 2, 1) == 0 && i("fcntl", writer, 2, 1) == 0) return true;
+        if (i("fcntl", reader, 2, 1) == 0 && i("fcntl", writer, 2, 1) == 0)
+            return true;
         i("close", reader);
         i("close", writer);
         return false;
@@ -141,9 +152,10 @@ public final class XDGCall {
         return Linker.nativeLinker().downcallHandle(lookup.find(symbol).orElseThrow(
                 () -> new UnsupportedOperationException("Missing function " + symbol)),
                 descriptor(Objects.requireNonNull(signatures.get(symbol), symbol)),
-                capture(symbol) ? new Linker.Option[]{Linker.Option.captureCallState("errno")}
-                        : (symbol.equals("fcntl") || symbol.equals("ioctl") || symbol.equals("open")) ? new Linker.Option[]{Linker.Option.firstVariadicArg(2)}
-                        : new Linker.Option[0]);
+                capture(symbol) ? new Linker.Option[] { Linker.Option.captureCallState("errno") }
+                        : (symbol.equals("fcntl") || symbol.equals("ioctl") || symbol.equals("open"))
+                                ? new Linker.Option[] { Linker.Option.firstVariadicArg(2) }
+                                : new Linker.Option[0]);
     }
 
     /// Narrows protocol integers to the declared C parameter widths.
@@ -175,13 +187,24 @@ public final class XDGCall {
     }
 
     /// Calls an integer function.
-    public int i(String symbol, Object... args) { return ((Number) invoke(symbol, args)).intValue(); }
+    public int i(String symbol, Object... args) {
+        return ((Number) invoke(symbol, args)).intValue();
+    }
+
     /// Calls a long function.
-    public long l(String symbol, Object... args) { return (long) invoke(symbol, args); }
+    public long l(String symbol, Object... args) {
+        return (long) invoke(symbol, args);
+    }
+
     /// Calls a pointer function.
-    public MemorySegment p(String symbol, Object... args) { return (MemorySegment) invoke(symbol, args); }
+    public MemorySegment p(String symbol, Object... args) {
+        return (MemorySegment) invoke(symbol, args);
+    }
+
     /// Calls a void function.
-    public void v(String symbol, Object... args) { invoke(symbol, args); }
+    public void v(String symbol, Object... args) {
+        invoke(symbol, args);
+    }
 
     /// Adapts heterogeneous ABI signatures once during symbol resolution.
     private static java.lang.invoke.MethodHandle adapt(java.lang.invoke.MethodHandle handle) {

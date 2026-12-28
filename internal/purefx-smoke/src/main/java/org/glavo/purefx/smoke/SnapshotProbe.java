@@ -85,11 +85,13 @@ public final class SnapshotProbe {
         new AnimationTimer() {
             final long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
 
-            @Override public void handle(long now) {
+            @Override
+            public void handle(long now) {
                 try {
                     Color pixel = robot.getPixelColor(stage.getX() + 12, stage.getY() + 12);
                     if (!Color.CORNFLOWERBLUE.equals(pixel)) {
-                        if (System.nanoTime() < deadline) return;
+                        if (System.nanoTime() < deadline)
+                            return;
                         throw new AssertionError("Headless upload returned " + pixel);
                     }
                     stop();
@@ -129,7 +131,8 @@ public final class SnapshotProbe {
         SnapshotPNG.write(png, image);
         try (var input = Files.newInputStream(png)) {
             var decoded = new Image(input);
-            if (decoded.isError() || decoded.getWidth() != image.getWidth() || decoded.getHeight() != image.getHeight()) {
+            if (decoded.isError() || decoded.getWidth() != image.getWidth()
+                    || decoded.getHeight() != image.getHeight()) {
                 throw new AssertionError("Cannot reload " + png, decoded.getException());
             }
             int index = Arrays.mismatch(raw, pixels(decoded));

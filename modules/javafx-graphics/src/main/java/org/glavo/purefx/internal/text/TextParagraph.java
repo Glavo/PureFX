@@ -36,14 +36,17 @@ import org.jetbrains.annotations.Unmodifiable;
 public final class TextParagraph {
     /// Backing string with one replacement character per embed.
     private final String text;
+
     /// Ordered non-overlapping source spans.
     final @Unmodifiable List<Span> spans;
+
     /// Metrics for empty lines when supplied.
     final @Nullable TextStyle defaultStyle;
 
     /// A span contains either styled text or one object.
     @NotNullByDefault
-    record Span(int start, int end, @Nullable TextStyle style, @Nullable InlineEmbed embed, @Nullable RubyAnnotation ruby) {}
+    record Span(int start, int end, @Nullable TextStyle style, @Nullable InlineEmbed embed,
+            @Nullable RubyAnnotation ruby) {}
 
     /// Snapshots the source ranges.
     private TextParagraph(Builder b) {
@@ -73,7 +76,8 @@ public final class TextParagraph {
             int cp = value.codePointAt(i);
             var cls = UnicodeProperties.lineBreakClass(cp);
             if (cls == LineBreakClass.BK || cls == LineBreakClass.CR
-                    || cls == LineBreakClass.LF || cls == LineBreakClass.NL) return true;
+                    || cls == LineBreakClass.LF || cls == LineBreakClass.NL)
+                return true;
             i += Character.charCount(cp);
         }
         return false;
@@ -84,8 +88,10 @@ public final class TextParagraph {
     public static final class Builder {
         /// UTF-16 source under construction.
         private final StringBuilder text = new StringBuilder();
+
         /// Contiguous styled ranges.
         private final List<Span> spans = new ArrayList<>();
+
         /// First declared style, including empty text.
         private @Nullable TextStyle defaultStyle;
 
@@ -98,7 +104,8 @@ public final class TextParagraph {
             Objects.requireNonNull(ruby);
             if (baseText.isEmpty() || containsHardBreak(baseText))
                 throw new IllegalArgumentException("Expected a single ruby base");
-            if (defaultStyle == null) defaultStyle = baseStyle;
+            if (defaultStyle == null)
+                defaultStyle = baseStyle;
             int start = text.length();
             text.append(baseText);
             spans.add(new Span(start, text.length(), baseStyle, null, ruby));
@@ -108,10 +115,13 @@ public final class TextParagraph {
         /// Coalesces adjacent ordinary spans with the same style.
         public Builder append(String value, TextStyle style) {
             Objects.requireNonNull(style);
-            if (defaultStyle == null) defaultStyle = style;
+            if (defaultStyle == null)
+                defaultStyle = style;
             if (!value.isEmpty()) {
                 int start = text.length();
-                if (!spans.isEmpty() && spans.getLast().ruby == null && !style.combineUpright() && spans.getLast().style == style) start = spans.removeLast().start;
+                if (!spans.isEmpty() && spans.getLast().ruby == null && !style.combineUpright()
+                        && spans.getLast().style == style)
+                    start = spans.removeLast().start;
                 text.append(value);
                 spans.add(new Span(start, text.length(), style, null, null));
             }

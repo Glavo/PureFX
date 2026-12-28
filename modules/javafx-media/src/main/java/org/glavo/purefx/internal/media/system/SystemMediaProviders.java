@@ -29,22 +29,50 @@ public final class SystemMediaProviders {
     private SystemMediaProviders() {}
 
     public static final class MediaFoundation implements PureMediaBackendProvider {
-        @Override public String id() { return "mf"; }
-        @Override public Optional<PureMediaBackend> create() { return MediaFoundationBackend.create(); }
+        @Override
+        public String id() {
+            return "mf";
+        }
+
+        @Override
+        public Optional<PureMediaBackend> create() {
+            return MediaFoundationBackend.create();
+        }
     }
 
     public static final class AVFoundation implements PureMediaBackendProvider {
-        @Override public String id() { return "avfoundation"; }
-        @Override public Optional<PureMediaBackend> create() { return AVFoundationBackend.create(); }
+        @Override
+        public String id() {
+            return "avfoundation";
+        }
+
+        @Override
+        public Optional<PureMediaBackend> create() {
+            return AVFoundationBackend.create();
+        }
     }
 
     public static final class GStreamer implements PureMediaBackendProvider {
-        @Override public String id() { return "gstreamer"; }
-        @Override public Optional<PureMediaBackend> create() { return GStreamerBackend.create(); }
+        @Override
+        public String id() {
+            return "gstreamer";
+        }
+
+        @Override
+        public Optional<PureMediaBackend> create() {
+            return GStreamerBackend.create();
+        }
     }
 
     public static final class FFmpeg implements PureMediaBackendProvider {
-        @Override public String id() { return "ffmpeg"; }
-        @Override public Optional<PureMediaBackend> create() { return FFmpegBackend.create(); }
+        @Override
+        public String id() {
+            return "ffmpeg";
+        }
+
+        @Override
+        public Optional<PureMediaBackend> create() {
+            return FFmpegBackend.create();
+        }
     }
 }

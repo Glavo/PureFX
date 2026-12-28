@@ -29,7 +29,8 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.*;
 
 final class XDGDragTest {
-    @Test void hoverAdvertisesOnlyTheOfferedTypes() {
+    @Test
+    void hoverAdvertisesOnlyTheOfferedTypes() {
         assertTrue(XDGDropFormats.preview(false, false).mimeTypes().isEmpty());
         var text = XDGDropFormats.preview(true, false);
         assertEquals(Set.of(DataTransfer.TEXT_PLAIN), text.mimeTypes());
@@ -41,7 +42,8 @@ final class XDGDragTest {
                 XDGDropFormats.preview(true, true).mimeTypes());
     }
 
-    @Test void keyboardPreferenceRespectsSourceActions() {
+    @Test
+    void keyboardPreferenceRespectsSourceActions() {
         assertEquals(1, XDGDropFormats.preferredAction(7, 0));
         assertEquals(2, XDGDropFormats.preferredAction(7, 1));
         assertEquals(4, XDGDropFormats.preferredAction(7, 3));
@@ -50,7 +52,8 @@ final class XDGDragTest {
         assertEquals(0, XDGDropFormats.preferredAction(0, 0));
     }
 
-    @Test void waylandDoesNotTreatLinkAsAsk() {
+    @Test
+    void waylandDoesNotTreatLinkAsAsk() {
         assertEquals(0, XDGDropFormats.waylandActions(4));
         assertEquals(3, XDGDropFormats.waylandActions(7));
     }

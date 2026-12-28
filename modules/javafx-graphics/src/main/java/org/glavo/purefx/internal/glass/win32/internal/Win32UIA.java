@@ -42,8 +42,10 @@ import static java.lang.foreign.ValueLayout.*;
 public final class Win32UIA implements AccessibilityCapability, AutoCloseable {
     /// UIA_E_ELEMENTNOTAVAILABLE.
     private static final int UNAVAILABLE = 0x80040201;
+
     /// HRESULT for rejected actions.
     private static final int FAILED = 0x80004005;
+
     /// Maps every live COM interface pointer to its shared identity.
     private static final Map<Long, Peer> LIVE = new ConcurrentHashMap<>();
 
@@ -56,12 +58,16 @@ public final class Win32UIA implements AccessibilityCapability, AutoCloseable {
     private static final class Peer {
         /// The parent bridge is dropped at disconnect.
         volatile @Nullable Win32UIA owner;
+
         /// Stable semantic identity.
         final Key key;
+
         /// One count across all interfaces.
         final AtomicInteger refs = new AtomicInteger(1);
+
         /// Native memory is owned by the last reference.
         final Arena arena = Arena.ofShared();
+
         /// Fixed interfaces supported throughout this identity's lifetime.
         final Map<UIAInterface, MemorySegment> pointers = new EnumMap<>(UIAInterface.class);
 
@@ -71,16 +77,20 @@ public final class Win32UIA implements AccessibilityCapability, AutoCloseable {
             this.key = key;
             add(SIMPLE);
             add(FRAGMENT);
-            if (root) add(FRAGMENT_ROOT);
-            if (key.row >= 0) add(VIRTUAL);
+            if (root)
+                add(FRAGMENT_ROOT);
+            if (key.row >= 0)
+                add(VIRTUAL);
             switch (role) {
                 case BUTTON, CHECKBOX, SWITCH, RADIO, TAB, COMBO_BOX, MENU_ITEM -> add(UIAInterface.BUTTON);
                 case TEXT_FIELD -> add(EDIT);
                 case SLIDER -> add(RANGE);
                 case LIST -> add(ITEMS);
-                default -> {}
+                default -> {
+                }
             }
-            for (var pointer : pointers.values()) LIVE.put(pointer.address(), this);
+            for (var pointer : pointers.values())
+                LIVE.put(pointer.address(), this);
         }
 
         /// Installs a vtable pointer in a pointer-sized COM object.
@@ -92,7 +102,8 @@ public final class Win32UIA implements AccessibilityCapability, AutoCloseable {
         int release() {
             int count = refs.decrementAndGet();
             if (count == 0) {
-                for (var pointer : pointers.values()) LIVE.remove(pointer.address());
+                for (var pointer : pointers.values())
+                    LIVE.remove(pointer.address());
                 arena.close();
             }
             return count;
@@ -101,7 +112,8 @@ public final class Win32UIA implements AccessibilityCapability, AutoCloseable {
         /// Returns a new interface reference, null for unsupported patterns.
         int provide(UIAInterface type, MemorySegment out) {
             var value = pointers.getOrDefault(type == UNKNOWN ? SIMPLE : type, NULL);
-            if (value.address() != 0) refs.incrementAndGet();
+            if (value.address() != 0)
+                refs.incrementAndGet();
             out.set(ADDRESS, 0, value);
             return 0;
         }
@@ -110,7 +122,8 @@ public final class Win32UIA implements AccessibilityCapability, AutoCloseable {
         void detach() {
             owner = null;
             try {
-                if (UiaDisconnectProvider.available()) UiaDisconnectProvider.number(pointers.get(SIMPLE));
+                if (UiaDisconnectProvider.available())
+                    UiaDisconnectProvider.number(pointers.get(SIMPLE));
             } finally {
                 release();
             }
@@ -119,14 +132,19 @@ public final class Win32UIA implements AccessibilityCapability, AutoCloseable {
 
     /// Window owning this fragment hierarchy.
     private final Win32Surface surface;
+
     /// Native identities materialized on demand.
     private final Map<Key, Peer> peers = new HashMap<>();
+
     /// Cross-thread upcalls awaiting the platform writer.
     private final Set<FutureTask<Integer>> pending = ConcurrentHashMap.newKeySet();
+
     /// Current source.
     private @Nullable AccessibilityBridgeHandler handler;
+
     /// Last reported keyboard focus.
     private @Nullable Long focus;
+
     /// Whether the subscription has started.
     private boolean attached;
 
@@ -147,37 +165,43 @@ public final class Win32UIA implements AccessibilityCapability, AutoCloseable {
 
     /// Handles only UiaRootObjectId requests.
     long getObject(long wParam, long lParam) {
-        if (handler == null || (int) lParam != -25) return 0;
+        if (handler == null || (int) lParam != -25)
+            return 0;
         if (!attached) {
             handler.onClientAttached();
             attached = true;
         }
         long pointer = rootProvider();
-        return pointer == 0 ? 0 : UiaReturnRawElementProvider.result(surface.hwnd, wParam, lParam,
-                MemorySegment.ofAddress(pointer));
+        return pointer == 0 ? 0
+                : UiaReturnRawElementProvider.result(surface.hwnd, wParam, lParam,
+                        MemorySegment.ofAddress(pointer));
     }
 
     /// Borrowed simple provider for same-thread accessibility diagnostics.
     public long rootProvider() {
         surface.loop.checkOwner();
-        @Nullable var root = attached && handler != null ? handler.root() : null;
+        @Nullable
+        var root = attached && handler != null ? handler.root() : null;
         return root == null ? 0 : peer(root).pointers.get(SIMPLE).address();
     }
 
     /// Retrieves a semantic node's canonical provider.
     private Peer peer(A11yNodeSnapshot node) {
-        return peers.computeIfAbsent(new Key(node.id(), -1), key ->
-                new Peer(this, key, node.role(), handler != null && node.equals(handler.root())));
+        return peers.computeIfAbsent(new Key(node.id(), -1),
+                key -> new Peer(this, key, node.role(), handler != null && node.equals(handler.root())));
     }
 
     /// Announces layout and focus changes and disconnects retired nodes.
     @Override
     public void notifyTreeUpdated(long version, @Unmodifiable List<Long> changedIDs, @Nullable Long focusedNodeID) {
-        if (!attached || handler == null) return;
+        if (!attached || handler == null)
+            return;
         for (var id : changedIDs) {
             if (handler.node(id) == null) {
-                @Nullable var old = peers.remove(new Key(id, -1));
-                if (old != null) old.detach();
+                @Nullable
+                var old = peers.remove(new Key(id, -1));
+                if (old != null)
+                    old.detach();
                 retireRows(id);
             }
         }
@@ -186,7 +210,8 @@ public final class Win32UIA implements AccessibilityCapability, AutoCloseable {
             UiaRaiseAutomationEvent.number(MemorySegment.ofAddress(root), 20008);
         if (!Objects.equals(focus, focusedNodeID)) {
             focus = focusedNodeID;
-            @Nullable var node = focus == null ? null : handler.node(focus);
+            @Nullable
+            var node = focus == null ? null : handler.node(focus);
             if (node != null && UiaRaiseAutomationEvent.available())
                 UiaRaiseAutomationEvent.number(peer(node).pointers.get(SIMPLE), 20005);
         }
@@ -200,11 +225,14 @@ public final class Win32UIA implements AccessibilityCapability, AutoCloseable {
         handler = null;
         focus = null;
         try {
-            if (attached && source != null) source.onClientDetached();
+            if (attached && source != null)
+                source.onClientDetached();
         } finally {
             attached = false;
-            for (var task : pending) task.cancel(false);
-            for (var peer : peers.values()) peer.detach();
+            for (var task : pending)
+                task.cancel(false);
+            for (var peer : peers.values())
+                peer.detach();
             peers.clear();
         }
     }
@@ -212,8 +240,10 @@ public final class Win32UIA implements AccessibilityCapability, AutoCloseable {
     /// Resolves references on any thread and marshals tree access to the platform thread.
     static int dispatch(UIAMethod method, Object[] args) throws Exception {
         var peer = LIVE.get(((MemorySegment) args[0]).address());
-        if (method == UIAMethod.ADD) return peer.refs.incrementAndGet();
-        if (method == UIAMethod.RELEASE) return peer.release();
+        if (method == UIAMethod.ADD)
+            return peer.refs.incrementAndGet();
+        if (method == UIAMethod.RELEASE)
+            return peer.release();
         if (method == UIAMethod.QUERY) {
             var iid = pointer(args[1], 16);
             var out = pointer(args[2], ADDRESS.byteSize());
@@ -226,24 +256,31 @@ public final class Win32UIA implements AccessibilityCapability, AutoCloseable {
             out.set(ADDRESS, 0, NULL);
             return 0x80004002;
         }
-        @Nullable var owner = peer.owner;
-        if (owner == null) return UNAVAILABLE;
-        if (owner.surface.loop.isPlatformThread()) return owner.execute(peer, method, args);
+        @Nullable
+        var owner = peer.owner;
+        if (owner == null)
+            return UNAVAILABLE;
+        if (owner.surface.loop.isPlatformThread())
+            return owner.execute(peer, method, args);
         // Do not let a queued task touch out parameters after the COM call has returned.
         for (int i = 0; i < args.length; i++) {
-            if (args[i] instanceof MemorySegment address) args[i] = MemorySegment.ofAddress(address.address());
+            if (args[i] instanceof MemorySegment address)
+                args[i] = MemorySegment.ofAddress(address.address());
         }
         var task = new FutureTask<Integer>(() -> owner.execute(peer, method, args));
         owner.pending.add(task);
         try {
-            if (peer.owner == null) return UNAVAILABLE;
+            if (peer.owner == null)
+                return UNAVAILABLE;
             owner.surface.loop.post(() -> {
-                if (owner.pending.remove(task)) task.run();
+                if (owner.pending.remove(task))
+                    task.run();
             });
             try {
                 return task.get(5, TimeUnit.SECONDS);
             } catch (TimeoutException | InterruptedException timeout) {
-                if (owner.pending.remove(task)) return UNAVAILABLE;
+                if (owner.pending.remove(task))
+                    return UNAVAILABLE;
                 // The writer has claimed the task. The out pointers must remain live until completion.
                 boolean interrupted = timeout instanceof InterruptedException;
                 try {
@@ -255,7 +292,8 @@ public final class Win32UIA implements AccessibilityCapability, AutoCloseable {
                         }
                     }
                 } finally {
-                    if (interrupted) Thread.currentThread().interrupt();
+                    if (interrupted)
+                        Thread.currentThread().interrupt();
                 }
             }
         } finally {
@@ -271,20 +309,26 @@ public final class Win32UIA implements AccessibilityCapability, AutoCloseable {
     /// Executes a provider operation against the latest committed tree.
     private int execute(Peer peer, UIAMethod method, Object[] args) {
         var source = handler;
-        if (source == null || peer.owner != this) return UNAVAILABLE;
+        if (source == null || peer.owner != this)
+            return UNAVAILABLE;
         try (var arena = Arena.ofConfined()) {
             var key = peer.key;
-            @Nullable var node = source.node(key.id);
-            if (node == null) return UNAVAILABLE;
+            @Nullable
+            var node = source.node(key.id);
+            if (node == null)
+                return UNAVAILABLE;
             if (method == UIAMethod.REALIZE)
                 return source.realizeVirtualItem(key.id, key.row) ? 0 : FAILED;
-            if (method == UIAMethod.INVOKE) return source.invokeDefaultAction(key.id) ? 0 : FAILED;
+            if (method == UIAMethod.INVOKE)
+                return source.invokeDefaultAction(key.id) ? 0 : FAILED;
             if (method == UIAMethod.SET_NUMBER) {
-                if ((node.flags() & A11yFlag.READ_ONLY.mask()) != 0) return FAILED;
+                if ((node.flags() & A11yFlag.READ_ONLY.mask()) != 0)
+                    return FAILED;
                 return source.setNumericValue(key.id, (double) args[1]) ? 0 : FAILED;
             }
             if (method == UIAMethod.SET_TEXT) {
-                if ((node.flags() & A11yFlag.READ_ONLY.mask()) != 0) return FAILED;
+                if ((node.flags() & A11yFlag.READ_ONLY.mask()) != 0)
+                    return FAILED;
                 return source.setTextValue(key.id, ((MemorySegment) args[1]).address() == 0 ? ""
                         : pointer(args[1], Integer.MAX_VALUE).getString(0, StandardCharsets.UTF_16LE)) ? 0 : FAILED;
             }
@@ -299,7 +343,8 @@ public final class Win32UIA implements AccessibilityCapability, AutoCloseable {
             if (method == UIAMethod.PATTERN) {
                 int pattern = (int) args[1];
                 for (var type : UIAInterface.values()) {
-                    if (pattern != 0 && type.pattern == pattern) return peer.provide(type, out);
+                    if (pattern != 0 && type.pattern == pattern)
+                        return peer.provide(type, out);
                 }
                 return 0;
             }
@@ -309,7 +354,8 @@ public final class Win32UIA implements AccessibilityCapability, AutoCloseable {
             }
             if (key.row >= 0) {
                 node = source.virtualItem(key.id, key.row);
-                if (node == null) return UNAVAILABLE;
+                if (node == null)
+                    return UNAVAILABLE;
             }
             var origin = arena.allocate(8, 4);
             float scale = surface.metrics().scaleFactor();
@@ -319,14 +365,21 @@ public final class Win32UIA implements AccessibilityCapability, AutoCloseable {
                     if (peer.pointers.containsKey(FRAGMENT_ROOT) && UiaHostProviderFromHwnd.available())
                         return UiaHostProviderFromHwnd.number(surface.hwnd, out);
                 }
-                case EMBEDDED -> {}
-                case RUNTIME_ID -> {
-                    if (!peer.pointers.containsKey(FRAGMENT_ROOT)) runtimeID(arena, node.id(), out);
+                case EMBEDDED -> {
                 }
-                case ROOT -> { return provide(source.root(), FRAGMENT_ROOT, out); }
-                case FOCUS -> { return source.setFocus(node.id()) ? 0 : FAILED; }
+                case RUNTIME_ID -> {
+                    if (!peer.pointers.containsKey(FRAGMENT_ROOT))
+                        runtimeID(arena, node.id(), out);
+                }
+                case ROOT -> {
+                    return provide(source.root(), FRAGMENT_ROOT, out);
+                }
+                case FOCUS -> {
+                    return source.setFocus(node.id()) ? 0 : FAILED;
+                }
                 case GET_FOCUS -> {
-                    @Nullable var id = source.focusedNodeID();
+                    @Nullable
+                    var id = source.focusedNodeID();
                     return provide(id == null ? null : source.node(id), FRAGMENT, out);
                 }
                 case FROM_POINT -> {
@@ -342,7 +395,9 @@ public final class Win32UIA implements AccessibilityCapability, AutoCloseable {
                     out.set(JAVA_DOUBLE, 16, bounds.width() * scale);
                     out.set(JAVA_DOUBLE, 24, bounds.height() * scale);
                 }
-                case NAVIGATE -> { return provide(navigate(source, node, (int) args[1]), FRAGMENT, out); }
+                case NAVIGATE -> {
+                    return provide(navigate(source, node, (int) args[1]), FRAGMENT, out);
+                }
                 case TEXT -> {
                     boolean redacted = (node.flags() & (A11yFlag.PASSWORD.mask() | A11yFlag.SENSITIVE.mask())) != 0;
                     out.set(ADDRESS, 0, string(arena, redacted ? "" : Objects.requireNonNullElse(node.value(), "")));
@@ -355,8 +410,12 @@ public final class Win32UIA implements AccessibilityCapability, AutoCloseable {
                 case MINIMUM -> out.set(JAVA_DOUBLE, 0, Objects.requireNonNullElse(node.valueMin(), 0d));
                 case MAXIMUM -> out.set(JAVA_DOUBLE, 0, Objects.requireNonNullElse(node.valueMax(), 0d));
                 case LARGE_CHANGE, SMALL_CHANGE -> out.set(JAVA_DOUBLE, 0, Double.NaN);
-                case FIND -> { return find(key.id, args, out); }
-                default -> { return FAILED; }
+                case FIND -> {
+                    return find(key.id, args, out);
+                }
+                default -> {
+                    return FAILED;
+                }
             }
             return 0;
         } catch (Throwable failure) {
@@ -374,7 +433,8 @@ public final class Win32UIA implements AccessibilityCapability, AutoCloseable {
     private void retireRows(@Nullable Long listID) {
         for (var iterator = peers.values().iterator(); iterator.hasNext();) {
             var peer = iterator.next();
-            if (peer.key.row < 0 || (listID == null ? peer.refs.get() != 1 : peer.key.id != listID)) continue;
+            if (peer.key.row < 0 || (listID == null ? peer.refs.get() != 1 : peer.key.id != listID))
+                continue;
             iterator.remove();
             peer.detach();
         }
@@ -382,49 +442,60 @@ public final class Win32UIA implements AccessibilityCapability, AutoCloseable {
 
     /// Finds a virtual row by decimal AutomationId without forcing realization.
     private int find(long listID, Object[] args, MemorySegment out) {
-        if ((int) args[2] != 30011) return 0x80070057;
+        if ((int) args[2] != 30011)
+            return 0x80070057;
         var variant = pointer(args[3], 8 + 2 * ADDRESS.byteSize());
         int index;
         if (variant.get(JAVA_SHORT, 0) == 3) {
             index = variant.get(JAVA_INT, 8);
         } else if (variant.get(JAVA_SHORT, 0) == 8) {
             var bstr = variant.get(ADDRESS, 8);
-            if (bstr.address() == 0) return 0;
+            if (bstr.address() == 0)
+                return 0;
             try {
                 index = Integer.parseInt(pointer(bstr, Integer.MAX_VALUE).getString(0, StandardCharsets.UTF_16LE));
             } catch (NumberFormatException invalid) {
                 return 0;
             }
-        } else return 0x80070057;
-        @Nullable var after = LIVE.get(((MemorySegment) args[1]).address());
-        if (index < 0 || after != null && after.key.row >= index) return 0;
-        if (peers.size() >= 64) retireRows(null);
+        } else
+            return 0x80070057;
+        @Nullable
+        var after = LIVE.get(((MemorySegment) args[1]).address());
+        if (index < 0 || after != null && after.key.row >= index)
+            return 0;
+        if (peers.size() >= 64)
+            retireRows(null);
         return peers.computeIfAbsent(new Key(listID, index),
                 key -> new Peer(this, key, A11yRole.LIST_ITEM, false)).provide(SIMPLE, out);
     }
 
     /// Resolves parent, siblings and first or last child using published child order.
     private static @Nullable A11yNodeSnapshot navigate(AccessibilityBridgeHandler source,
-                                                       A11yNodeSnapshot node, int direction) {
+            A11yNodeSnapshot node, int direction) {
         if (direction == 3 || direction == 4) {
             var children = node.childIDs();
             return children.isEmpty() ? null : source.node(direction == 3 ? children.getFirst() : children.getLast());
         }
         var queue = new ArrayDeque<A11yNodeSnapshot>();
-        @Nullable var root = source.root();
-        if (root != null) queue.add(root);
+        @Nullable
+        var root = source.root();
+        if (root != null)
+            queue.add(root);
         while (!queue.isEmpty()) {
             var parent = queue.remove();
             var ids = parent.childIDs();
             int index = ids.indexOf(node.id());
             if (index >= 0) {
-                if (direction == 0) return parent;
+                if (direction == 0)
+                    return parent;
                 index += direction == 1 ? 1 : -1;
                 return index < 0 || index >= ids.size() ? null : source.node(ids.get(index));
             }
             for (long id : ids) {
-                @Nullable var child = source.node(id);
-                if (child != null) queue.add(child);
+                @Nullable
+                var child = source.node(id);
+                if (child != null)
+                    queue.add(child);
             }
         }
         return null;
@@ -482,7 +553,8 @@ public final class Win32UIA implements AccessibilityCapability, AutoCloseable {
             out.set(ADDRESS, 8, string(arena, node.name()));
             out.set(JAVA_SHORT, 0, (short) 8);
         } else {
-            @Nullable A11yFlag flag = switch (id) {
+            @Nullable
+            A11yFlag flag = switch (id) {
                 case 30008 -> A11yFlag.FOCUSED;
                 case 30009 -> A11yFlag.FOCUSABLE;
                 case 30010 -> A11yFlag.ENABLED;

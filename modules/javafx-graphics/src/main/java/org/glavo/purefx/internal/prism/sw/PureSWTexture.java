@@ -36,12 +36,14 @@ abstract class PureSWTexture extends BaseTexture<PureSWTexture.Storage> {
     static final class Storage extends ManagedResource<Object> {
         long version;
         private final PureSWContext context;
+
         Storage(PureSWResourceFactory factory, Object array) {
             super(array, factory.pool);
             context = factory.context;
         }
 
-        @Override public void free() {
+        @Override
+        public void free() {
             context.flush();
             resource = null;
         }
@@ -79,13 +81,16 @@ abstract class PureSWTexture extends BaseTexture<PureSWTexture.Storage> {
         return resource.getResource();
     }
 
-    @Override protected Texture createSharedTexture(WrapMode wrap) {
+    @Override
+    protected Texture createSharedTexture(WrapMode wrap) {
         return getPixelFormat() == PixelFormat.BYTE_ALPHA
-                ? new PureSWMaskTexture(this, wrap) : new PureSWARGBPreTexture(this, wrap);
+                ? new PureSWMaskTexture(this, wrap)
+                : new PureSWARGBPreTexture(this, wrap);
     }
 
-    @Override public void update(Buffer buffer, PixelFormat format, int dx, int dy, int sx, int sy,
-                                 int width, int height, int scan, boolean skipFlush) {
+    @Override
+    public void update(Buffer buffer, PixelFormat format, int dx, int dy, int sx, int sy,
+            int width, int height, int scan, boolean skipFlush) {
         checkUpdateParams(buffer, format, dx, dy, sx, sy, width, height, scan);
         factory.context.flush();
         resource.version++;
@@ -127,9 +132,11 @@ abstract class PureSWTexture extends BaseTexture<PureSWTexture.Storage> {
         }
     }
 
-    @Override public void update(MediaFrame frame, boolean skipFlush) {
+    @Override
+    public void update(MediaFrame frame, boolean skipFlush) {
         MediaFrame converted = frame.convertToFormat(getPixelFormat());
-        if (converted == null) throw new IllegalArgumentException("Cannot convert media frame");
+        if (converted == null)
+            throw new IllegalArgumentException("Cannot convert media frame");
         try {
             ByteBuffer bytes = converted.getBufferForPlane(0);
             Buffer source = getPixelFormat() == PixelFormat.INT_ARGB_PRE ? bytes.asIntBuffer() : bytes;

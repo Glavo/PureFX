@@ -39,8 +39,10 @@ import static org.junit.jupiter.api.Assertions.*;
 final class XDGATSPIBridgeTest {
     /// Canonical application root.
     private static final String BASE = "/org/a11y/atspi/accessible/";
+
     /// Accessibility interface namespace.
     private static final String SPI = "org.a11y.atspi.";
+
     /// Standard property methods.
     private static final String PROPERTIES = "org.freedesktop.DBus.Properties";
 
@@ -54,10 +56,11 @@ final class XDGATSPIBridgeTest {
     }
 
     /// Exercises registry setup, lazy activation, disclosure policy, actions and close.
-    @Test void exportsTreeOnDemand() throws Exception {
+    @Test
+    void exportsTreeOnDemand() throws Exception {
         try (var bus = new MockBus();
-             var writer = Executors.newSingleThreadExecutor();
-             var bridge = new XDGATSPIBridge(writer, bus.connect())) {
+                var writer = Executors.newSingleThreadExecutor();
+                var bridge = new XDGATSPIBridge(writer, bus.connect())) {
             var tree = writer.submit(Tree::new).get();
             writer.submit(() -> {
                 bridge.setHandler(tree);
@@ -104,19 +107,28 @@ final class XDGATSPIBridgeTest {
     private static final class Tree implements AccessibilityBridgeHandler {
         /// Expected semantic writer.
         private final Thread writer = Thread.currentThread();
+
         /// Start count.
         private volatile int attachments;
+
         /// Stop count.
         private volatile int detachments;
+
         /// Latest slider value.
         private double value;
+
         /// Slot occupancy.
         private boolean realized;
 
         /// Resolves a root node.
-        @Override public A11yNodeSnapshot root() { return node(1); }
+        @Override
+        public A11yNodeSnapshot root() {
+            return node(1);
+        }
+
         /// Provides nodes with stable identifiers.
-        @Override public A11yNodeSnapshot node(long id) {
+        @Override
+        public A11yNodeSnapshot node(long id) {
             assertSame(writer, Thread.currentThread());
             A11yRole role = switch ((int) id) {
                 case 1 -> A11yRole.WINDOW;
@@ -127,35 +139,75 @@ final class XDGATSPIBridgeTest {
                 case 6 -> A11yRole.LIST_ITEM;
                 default -> throw new AssertionError();
             };
-            @Unmodifiable List<Long> children = id == 1 ? List.of(2L, 3L, 4L, 5L)
+            @Unmodifiable
+            List<Long> children = id == 1 ? List.of(2L, 3L, 4L, 5L)
                     : id == 5 && realized ? List.of(6L) : List.of();
             return new A11yNodeSnapshot(id, role, id == 6 ? "Row 50000" : role.name(), "secret",
                     new Rect(4, 5, 8, 9), id == 3 ? A11yFlag.PASSWORD.mask() : A11yFlag.ENABLED.mask(),
                     children, 0d, 100d, id == 4 ? value : null);
         }
+
         /// Records projection start.
-        @Override public void onClientAttached() { assertSame(writer, Thread.currentThread()); attachments++; }
+        @Override
+        public void onClientAttached() {
+            assertSame(writer, Thread.currentThread());
+            attachments++;
+        }
+
         /// Records projection stop.
-        @Override public void onClientDetached() { assertSame(writer, Thread.currentThread()); detachments++; }
+        @Override
+        public void onClientDetached() {
+            assertSame(writer, Thread.currentThread());
+            detachments++;
+        }
+
         /// Resolves the first button.
-        @Override public A11yNodeSnapshot hitTest(float x, float y) { return node(2); }
+        @Override
+        public A11yNodeSnapshot hitTest(float x, float y) {
+            return node(2);
+        }
+
         /// Current focus.
-        @Override public Long focusedNodeID() { return 2L; }
+        @Override
+        public Long focusedNodeID() {
+            return 2L;
+        }
+
         /// Checks the requested target.
-        @Override public boolean invokeDefaultAction(long id) { return id == 2; }
+        @Override
+        public boolean invokeDefaultAction(long id) {
+            return id == 2;
+        }
+
         /// Focuses the button.
-        @Override public boolean setFocus(long id) { return id == 2; }
+        @Override
+        public boolean setFocus(long id) {
+            return id == 2;
+        }
+
         /// Verifies editable text delivery.
-        @Override public boolean setTextValue(long id, String text) { return id == 3 && text.equals("secret"); }
+        @Override
+        public boolean setTextValue(long id, String text) {
+            return id == 3 && text.equals("secret");
+        }
+
         /// Updates the slider.
-        @Override public boolean setNumericValue(long id, double number) { value = number; return id == 4; }
+        @Override
+        public boolean setNumericValue(long id, double number) {
+            value = number;
+            return id == 4;
+        }
+
         /// Brings the requested virtual slot into view.
-        @Override public boolean realizeVirtualItem(long id, int index) {
+        @Override
+        public boolean realizeVirtualItem(long id, int index) {
             realized = id == 5 && index == 50_000;
             return realized;
         }
+
         /// Gets the newly exposed item.
-        @Override public @Nullable A11yNodeSnapshot virtualItem(long id, int index) {
+        @Override
+        public @Nullable A11yNodeSnapshot virtualItem(long id, int index) {
             return realized && index == 50_000 ? node(6) : null;
         }
     }

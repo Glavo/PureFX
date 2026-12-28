@@ -38,7 +38,8 @@ public final class DfontDecoder {
         range(map, types + 2, count * 8L);
         for (int i = 0; i < count; i++) {
             int type = types + 2 + i * 8;
-            if (word(map, type) != 0x73666e74) continue;
+            if (word(map, type) != 0x73666e74)
+                continue;
             int faces = u16(map, type + 4) + 1;
             int references = types + u16(map, type + 6);
             range(map, references, faces * 12L);

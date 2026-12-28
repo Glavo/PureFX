@@ -42,11 +42,14 @@ import static java.nio.charset.StandardCharsets.*;
 public final class WindowDesktop implements CursorCapability, DropTargetCapability {
     /// Owning client window.
     private final Win32Surface window;
+
     /// Borrowed shared cursors, never destroyed by the client.
     private final EnumMap<CursorShape, MemorySegment> cursors = new EnumMap<>(CursorShape.class);
+
     /// Desired client shape.
     private CursorShape current = CursorShape.DEFAULT;
     private MemorySegment custom = NULL;
+
     /// Null disables WM_DROPFILES.
     private @Nullable DropTargetHandler handler;
 
@@ -86,7 +89,8 @@ public final class WindowDesktop implements CursorCapability, DropTargetCapabili
         updateCursor();
     }
 
-    @Override public void setCursor(org.glavo.purefx.internal.glass.spi.tray.TrayIconImage image, int x, int y) {
+    @Override
+    public void setCursor(org.glavo.purefx.internal.glass.spi.tray.TrayIconImage image, int x, int y) {
         window.requireLive();
         replaceCursor(Win32WindowSurface.createIcon(image, false, x, y));
         updateCursor();
@@ -96,7 +100,8 @@ public final class WindowDesktop implements CursorCapability, DropTargetCapabili
         var old = custom;
         custom = value;
         if (old.address() != 0) {
-            if (GetCursor.pointer().address() == old.address()) SetCursor.invoke(value);
+            if (GetCursor.pointer().address() == old.address())
+                SetCursor.invoke(value);
             DestroyIcon.number(old);
         }
     }
@@ -109,10 +114,12 @@ public final class WindowDesktop implements CursorCapability, DropTargetCapabili
     private void updateCursor() {
         try (var arena = Arena.ofConfined()) {
             var point = arena.allocate(Win32ABI.POINT_LAYOUT);
-            if (GetCursorPos.exactInt(point) == 0) return;
+            if (GetCursorPos.exactInt(point) == 0)
+                return;
             long capture = GetCapture.pointer().address();
             if (capture != window.hwnd.address()
-                    && WindowFromPoint.pointer(point).address() != window.hwnd.address()) return;
+                    && WindowFromPoint.pointer(point).address() != window.hwnd.address())
+                return;
             if (capture == window.hwnd.address()) {
                 setCursorMessage(1);
                 return;
@@ -124,7 +131,8 @@ public final class WindowDesktop implements CursorCapability, DropTargetCapabili
 
     /// Non-client hit codes always delegate to DefWindowProcW.
     public long setCursorMessage(long lParam) {
-        if ((lParam & 0xffff) != 1) return Long.MIN_VALUE;
+        if ((lParam & 0xffff) != 1)
+            return Long.MIN_VALUE;
         SetCursor.invoke(custom.address() != 0 ? custom : cursors.computeIfAbsent(current, WindowDesktop::load));
         return 1;
     }
@@ -138,11 +146,15 @@ public final class WindowDesktop implements CursorCapability, DropTargetCapabili
     @Override
     public void setDropHandler(@Nullable DropTargetHandler handler) {
         window.requireLive();
-        if (this.handler != null) detach();
+        if (this.handler != null)
+            detach();
         this.handler = handler;
-        if (handler == null) return;
-        if (window.loop.ole()) target = OLETransfer.register(window, handler);
-        if (target == null) DragAcceptFiles.invoke(window.hwnd, 1);
+        if (handler == null)
+            return;
+        if (window.loop.ole())
+            target = OLETransfer.register(window, handler);
+        if (target == null)
+            DragAcceptFiles.invoke(window.hwnd, 1);
     }
 
     /// Releases the handler before window destruction.
@@ -150,7 +162,8 @@ public final class WindowDesktop implements CursorCapability, DropTargetCapabili
         if (target != null) {
             target.revoke();
             target = null;
-        } else if (handler != null) DragAcceptFiles.invoke(window.hwnd, 0);
+        } else if (handler != null)
+            DragAcceptFiles.invoke(window.hwnd, 0);
         handler = null;
     }
 
@@ -164,19 +177,23 @@ public final class WindowDesktop implements CursorCapability, DropTargetCapabili
     /// CF_HDROP uses an absolute file list terminated by a second wide NUL.
     static byte @Nullable [] dropFiles(DataTransfer data) {
         byte[] list = data.getBytes(DataTransfer.TEXT_URI_LIST);
-        if (list == null) return null;
+        if (list == null)
+            return null;
         var paths = new StringBuilder();
         for (String uri : new String(list, UTF_8).lines().toList()) {
-            if (!uri.startsWith("file:")) continue;
+            if (!uri.startsWith("file:"))
+                continue;
             try {
                 paths.append(Path.of(java.net.URI.create(uri))).append('\0');
             } catch (IllegalArgumentException ignored) {
                 // Non-local URIs remain available in text/uri-list.
             }
         }
-        if (paths.isEmpty()) return null;
+        if (paths.isEmpty())
+            return null;
         byte[] names = paths.append('\0').toString().getBytes(UTF_16LE);
-        var output = java.nio.ByteBuffer.allocate(Math.addExact(20, names.length)).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        var output = java.nio.ByteBuffer.allocate(Math.addExact(20, names.length))
+                .order(java.nio.ByteOrder.LITTLE_ENDIAN);
         output.putInt(0, 20).putInt(16, 1).position(20).put(names);
         return output.array();
     }
@@ -193,7 +210,8 @@ public final class WindowDesktop implements CursorCapability, DropTargetCapabili
         for (int index = 0; index < count; index++) {
             int size = DragQueryFileW.number(handle, index, NULL, 0) + 1;
             var name = arena.allocate(size * 2L, 2);
-            if (DragQueryFileW.number(handle, index, name, size) > 0) paths.add(Path.of(name.getString(0, UTF_16LE)));
+            if (DragQueryFileW.number(handle, index, name, size) > 0)
+                paths.add(Path.of(name.getString(0, UTF_16LE)));
         }
         return paths;
     }
@@ -201,7 +219,8 @@ public final class WindowDesktop implements CursorCapability, DropTargetCapabili
     /// Copies shell paths before returning ownership of HDROP.
     void drop(MemorySegment handle, int modifiers) {
         try (var arena = Arena.ofConfined()) {
-            if (handler == null) return;
+            if (handler == null)
+                return;
             var point = arena.allocate(8, 4);
             DragQueryPoint.number(handle, point);
             float scale = window.metrics().scaleFactor();

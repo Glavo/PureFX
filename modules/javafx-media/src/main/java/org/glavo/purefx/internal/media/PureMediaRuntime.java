@@ -307,7 +307,7 @@ public final class PureMediaRuntime {
     }
 
     public AudioClip createAudioClip(byte[] data, int dataOffset, int sampleCount,
-                                     int sampleFormat, int channels, int sampleRate) {
+            int sampleFormat, int channels, int sampleRate) {
         return PureAudioClip.create(audioMixer, data, dataOffset, sampleCount, sampleFormat, channels, sampleRate);
     }
 

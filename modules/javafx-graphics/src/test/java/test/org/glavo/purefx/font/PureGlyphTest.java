@@ -72,7 +72,8 @@ class PureGlyphTest {
 
     @Test
     void oversizedGlyphKeepsItsOutlineWithoutAllocatingAFullMask() {
-        var strike = font(new TestFontBuilder()).getStrike(100_000, BaseTransform.IDENTITY_TRANSFORM, FontResource.AA_GREYSCALE);
+        var strike = font(new TestFontBuilder()).getStrike(100_000, BaseTransform.IDENTITY_TRANSFORM,
+                FontResource.AA_GREYSCALE);
         var glyph = strike.getGlyph(1);
         assertEquals(0, glyph.getPixelData().length);
         assertEquals(40_000, glyph.getShape().getBounds().getHeight(), .01);
@@ -95,14 +96,16 @@ class PureGlyphTest {
         assertEquals(0, glyph.getOriginX());
         assertEquals(0, glyph.getOriginY());
         assertEquals(128, mask.length);
-        for (byte sample : mask) assertEquals(255, sample & 255);
+        for (byte sample : mask)
+            assertEquals(255, sample & 255);
         assertEquals(0, strike.getGlyph(0).getPixelData().length);
         assertEquals(0, strike.getGlyph(CharToGlyphMapper.INVISIBLE_GLYPH_ID).getAdvance());
     }
 
     @Test
     void grayscaleFitsVerticalStemsAndPreservesFractionalHorizontalPositions() {
-        var strike = font(new TestFontBuilder()).getStrike(17, BaseTransform.IDENTITY_TRANSFORM, FontResource.AA_GREYSCALE);
+        var strike = font(new TestFontBuilder()).getStrike(17, BaseTransform.IDENTITY_TRANSFORM,
+                FontResource.AA_GREYSCALE);
         Glyph glyph = strike.getGlyph(1);
         byte[] mask = glyph.getPixelData();
         assertEquals(-7, glyph.getOriginY());
@@ -180,7 +183,8 @@ class PureGlyphTest {
 
     @Test
     void malformedColorGraphFallsBackToPremultipliedMonochrome() {
-        var cyclic = cat(words(1, 0), ints(0, 0), words(0), ints(34, 0, 0, 0, 0, 1), words(1), ints(10), bytes(11, 0, 1));
+        var cyclic = cat(words(1, 0), ints(0, 0), words(0), ints(34, 0, 0, 0, 0, 1), words(1), ints(10),
+                bytes(11, 0, 1));
         var glyph = glyph(new TestFontBuilder().put(COLR, cyclic));
         byte[] data = glyph.getPixelData();
         assertEquals(4 * 4, glyph.getWidth());
@@ -190,7 +194,8 @@ class PureGlyphTest {
 
     @Test
     void bitmapBearingsUseTheCorrectOriginForEachFormat() {
-        var png = Base64.getDecoder().decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==");
+        var png = Base64.getDecoder().decode(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==");
         var record = cat(bytes(1, 1, -1, 1, 1), ints(png.length), png);
         var cblc = cat(ints(0x30000, 1, 56, 24, 1, 0), new byte[24], words(1, 1),
                 bytes(20, 20, 32, 1), words(1, 1), ints(8), words(1, 17), ints(4, 0, record.length));

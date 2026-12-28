@@ -39,7 +39,7 @@ final class UnicodeRangeTest {
         assertFalse(ranges.intersects(129, 0x2000));
         assertFalse(ranges.contains(0x4f00));
         assertTrue(UnicodeRangeSet.ALL.contains(0x10ffff));
-        for (String token : new String[]{"U+110000", "U+FF-00", "U+4?F", "U+??????", "U+1,", "U+"}) {
+        for (String token : new String[] { "U+110000", "U+FF-00", "U+4?F", "U+??????", "U+1,", "U+" }) {
             assertThrows(IllegalArgumentException.class, () -> UnicodeRangeSet.parse(token));
         }
     }

@@ -28,6 +28,7 @@ import org.jetbrains.annotations.NotNullByDefault;
 public enum TitlebarMode {
     /// Uses native non-client caption layout.
     SYSTEM,
+
     /// Extends application content into the caption.
     MERGED
 }

@@ -30,9 +30,12 @@ import org.jetbrains.annotations.Nullable;
 interface GLPlatform extends AutoCloseable {
     static GLPlatform open(boolean gles, @Nullable NativeHandleCapability target) {
         String os = System.getProperty("os.name");
-        if (os.equals("Linux") || os.equals("FreeBSD")) return EGLPlatform.open(gles, target);
-        if (!gles && os.startsWith("Windows")) return WGLPlatform.open();
-        if (!gles && os.startsWith("Mac")) return new MacOSGLPlatform();
+        if (os.equals("Linux") || os.equals("FreeBSD"))
+            return EGLPlatform.open(gles, target);
+        if (!gles && os.startsWith("Windows"))
+            return WGLPlatform.open();
+        if (!gles && os.startsWith("Mac"))
+            return new MacOSGLPlatform();
         throw new UnsupportedOperationException("Unsupported GL profile on " + os);
     }
 
@@ -49,7 +52,8 @@ interface GLPlatform extends AutoCloseable {
         void swapBuffers(boolean vsync);
 
         /// Releases the native surface without destroying the caller-owned window handle.
-        @Override void close();
+        @Override
+        void close();
     }
 
     /// Resolves an OpenGL function pointer for the active context, returning `NULL` if unavailable.
@@ -68,5 +72,6 @@ interface GLPlatform extends AutoCloseable {
     String platformName();
 
     /// Destroys the context and any helper window or display owned by this platform instance.
-    @Override void close();
+    @Override
+    void close();
 }

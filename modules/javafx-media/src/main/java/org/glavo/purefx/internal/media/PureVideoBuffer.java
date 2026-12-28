@@ -46,8 +46,13 @@ public final class PureVideoBuffer implements VideoDataBuffer, MediaFrame {
             this.free = new ArrayBlockingQueue<>(Math.max(1, capacity));
         }
 
-        public int width() { return width; }
-        public int height() { return height; }
+        public int width() {
+            return width;
+        }
+
+        public int height() {
+            return height;
+        }
 
         public PureVideoBuffer acquire(double timestamp) {
             ByteBuffer storage = closed ? null : free.poll();
@@ -89,7 +94,7 @@ public final class PureVideoBuffer implements VideoDataBuffer, MediaFrame {
         this.width = width;
         this.height = height;
         this.stride = stride;
-        this.strides = new int[]{stride};
+        this.strides = new int[] { stride };
         this.timestamp = timestamp;
     }
 
@@ -254,17 +259,64 @@ public final class PureVideoBuffer implements VideoDataBuffer, MediaFrame {
             this.format = format;
         }
 
-        @Override public ByteBuffer getBufferForPlane(int plane) { return delegate.getBufferForPlane(plane); }
-        @Override public PixelFormat getPixelFormat() { return format; }
-        @Override public int getWidth() { return delegate.width; }
-        @Override public int getHeight() { return delegate.height; }
-        @Override public int getEncodedWidth() { return delegate.width; }
-        @Override public int getEncodedHeight() { return delegate.height; }
-        @Override public int planeCount() { return 1; }
-        @Override public int[] planeStrides() { return delegate.planeStrides(); }
-        @Override public int strideForPlane(int planeIndex) { return delegate.strideForPlane(planeIndex); }
-        @Override public MediaFrame convertToFormat(PixelFormat fmt) { return delegate.convertToFormat(fmt); }
-        @Override public void holdFrame() { delegate.holdFrame(); }
-        @Override public void releaseFrame() { delegate.releaseFrame(); }
+        @Override
+        public ByteBuffer getBufferForPlane(int plane) {
+            return delegate.getBufferForPlane(plane);
+        }
+
+        @Override
+        public PixelFormat getPixelFormat() {
+            return format;
+        }
+
+        @Override
+        public int getWidth() {
+            return delegate.width;
+        }
+
+        @Override
+        public int getHeight() {
+            return delegate.height;
+        }
+
+        @Override
+        public int getEncodedWidth() {
+            return delegate.width;
+        }
+
+        @Override
+        public int getEncodedHeight() {
+            return delegate.height;
+        }
+
+        @Override
+        public int planeCount() {
+            return 1;
+        }
+
+        @Override
+        public int[] planeStrides() {
+            return delegate.planeStrides();
+        }
+
+        @Override
+        public int strideForPlane(int planeIndex) {
+            return delegate.strideForPlane(planeIndex);
+        }
+
+        @Override
+        public MediaFrame convertToFormat(PixelFormat fmt) {
+            return delegate.convertToFormat(fmt);
+        }
+
+        @Override
+        public void holdFrame() {
+            delegate.holdFrame();
+        }
+
+        @Override
+        public void releaseFrame() {
+            delegate.releaseFrame();
+        }
     }
 }

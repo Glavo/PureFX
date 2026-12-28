@@ -41,7 +41,8 @@ class OpenTypeLayoutTableTest {
     @Test
     void definitions() {
         var def = Objects.requireNonNull(face.gdef());
-        for (int i = 0; i <= 4; i++) assertEquals(i, def.glyphClass(i));
+        for (int i = 0; i <= 4; i++)
+            assertEquals(i, def.glyphClass(i));
         assertEquals(0, def.glyphClass(5));
         assertEquals(5, def.markAttachmentClass(3));
         assertEquals(0, def.markAttachmentClass(2));
@@ -50,8 +51,8 @@ class OpenTypeLayoutTableTest {
         assertFalse(def.isInMarkGlyphSet(0, 1));
         assertFalse(def.isInMarkGlyphSet(1, 3));
         var anchor = OpenTypeLayout.anchor(MemorySegment.ofArray(words(1, -30, -20)), 0);
-        assertEquals(-30, (int)(anchor >> 32));
-        assertEquals(-20, (int)anchor);
+        assertEquals(-30, (int) (anchor >> 32));
+        assertEquals(-20, (int) anchor);
         var coverage = MemorySegment.ofArray(words(2, 2, 1, 3, 0, 8, 11, 3));
         assertEquals(5, OpenTypeLayout.coverageIndex(coverage, 0, 10));
         assertEquals(-1, OpenTypeLayout.coverageIndex(coverage, 0, 7));
@@ -76,7 +77,7 @@ class OpenTypeLayoutTableTest {
         assertEquals(TableTag.of("liga").value(), dir.featureTag(0));
         int[] indices = new int[5];
         assertEquals(5, dir.collectLookups(0, indices, 0));
-        assertArrayEquals(new int[]{0, 1, 2, 3, 4}, indices);
+        assertArrayEquals(new int[] { 0, 1, 2, 3, 4 }, indices);
         assertEquals(5, sub.lookupCount());
         assertEquals(1, sub.lookupType(0));
         assertEquals(16, sub.lookupFlag(0));
@@ -148,7 +149,7 @@ class OpenTypeLayoutTableTest {
             values[2] = u;
             values[3] = v;
         }));
-        assertArrayEquals(new int[]{100, 700, -20, 30}, values);
+        assertArrayEquals(new int[] { 100, 700, -20, 30 }, values);
     }
 
     /// Device offsets cannot point beyond the table even when only design units are requested.
@@ -178,8 +179,10 @@ class OpenTypeLayoutTableTest {
         ByteBuffer.wrap(raw).putInt(p - 4, -1);
         assertThrows(CorruptFontException.class, () -> sub.subtableOffset(0, 0));
         assertThrows(CorruptFontException.class, () -> sub.lookupSingleSubst(Integer.MAX_VALUE, 1));
-        assertThrows(CorruptFontException.class, () -> OpenTypeLayout.coverageIndex(MemorySegment.ofArray(words(1, 5)), 0, 1));
-        assertThrows(CorruptFontException.class, () -> OpenTypeLayout.glyphClass(MemorySegment.ofArray(words(2, 5)), 0, 1));
+        assertThrows(CorruptFontException.class,
+                () -> OpenTypeLayout.coverageIndex(MemorySegment.ofArray(words(1, 5)), 0, 1));
+        assertThrows(CorruptFontException.class,
+                () -> OpenTypeLayout.glyphClass(MemorySegment.ofArray(words(2, 5)), 0, 1));
         var bytes = LayoutFixtures.gpos();
         var pos = new GPOSTable(MemorySegment.ofArray(bytes));
         int m = pos.subtableOffset(3, 0);

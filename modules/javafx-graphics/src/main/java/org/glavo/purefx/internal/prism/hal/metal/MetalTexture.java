@@ -44,7 +44,8 @@ final class MetalTexture extends MetalResource implements PureGPUTexture {
     MetalTexture(MetalDevice device, Format format, int width, int height, boolean renderTarget, int samples) {
         super(device);
         int limit = device.info().maxTextureSize();
-        if (width <= 0 || height <= 0 || width > limit || height > limit) throw new IllegalArgumentException("Invalid extent");
+        if (width <= 0 || height <= 0 || width > limit || height > limit)
+            throw new IllegalArgumentException("Invalid extent");
         if (samples != 1 && (!renderTarget || (samples != 2 && samples != 4) || samples > device.info().maxSamples()))
             throw new IllegalArgumentException("Invalid sample count");
         this.width = width;
@@ -65,7 +66,8 @@ final class MetalTexture extends MetalResource implements PureGPUTexture {
                 return;
             }
             image = create(pixelFormat, 1, 5);
-            if (samples > 1) multisample = create(pixelFormat, samples, 4);
+            if (samples > 1)
+                multisample = create(pixelFormat, samples, 4);
             device.encoder().initialize(this);
         } catch (Throwable failure) {
             destroy();
@@ -84,35 +86,57 @@ final class MetalTexture extends MetalResource implements PureGPUTexture {
             property(desc, "setStorageMode:", 2);
             property(desc, "setUsage:", usage);
             return require(ptr(device.handle, "newTextureWithDescriptor:", desc), "texture");
-        } finally { release(desc); }
+        } finally {
+            release(desc);
+        }
     }
 
     MemorySegment depth() {
-        if (depth.address() == 0) depth = create(252, samples, 4);
+        if (depth.address() == 0)
+            depth = create(252, samples, 4);
         return depth;
     }
 
-    @Override public Format format() { return format; }
-    @Override public int width() { return width; }
-    @Override public int height() { return height; }
-    @Override public int samples() { return samples; }
+    @Override
+    public Format format() {
+        return format;
+    }
+
+    @Override
+    public int width() {
+        return width;
+    }
+
+    @Override
+    public int height() {
+        return height;
+    }
+
+    @Override
+    public int samples() {
+        return samples;
+    }
 
     void checkRect(int x, int y, int w, int h) {
         Objects.checkFromIndexSize(x, w, width);
         Objects.checkFromIndexSize(y, h, height);
     }
 
-    static int pitch(int bytes) { return Math.addExact(bytes, 255) & -256; }
+    static int pitch(int bytes) {
+        return Math.addExact(bytes, 255) & -256;
+    }
 
     static void checkData(ByteBuffer data, int stride, int row, int h) {
         if (stride < row || (long) stride * (h - 1) + row > data.remaining())
             throw new IllegalArgumentException("Invalid Metal transfer stride or data size");
     }
 
-    @Override public void upload(int x, int y, int w, int h, ByteBuffer data, int stride) {
+    @Override
+    public void upload(int x, int y, int w, int h, ByteBuffer data, int stride) {
         check(device);
         checkRect(x, y, w, h);
-        if (w == 0 || h == 0) return;
+        if (w == 0 || h == 0)
+            return;
         if (samples > 1 || format == Format.DEPTH24_STENCIL8)
             throw new IllegalArgumentException("Cannot upload multisample or depth data");
         int row = w * (format == Format.RGBA32F ? 16 : 4);
@@ -131,21 +155,27 @@ final class MetalTexture extends MetalResource implements PureGPUTexture {
                         int alpha = in.get(JAVA_BYTE, (long) i * stride + j) & 255;
                         out.set(JAVA_INT, offset + 4L * j, alpha << 24);
                     }
-                } else MemorySegment.copy(in, (long) i * stride, out, offset, row);
+                } else
+                    MemorySegment.copy(in, (long) i * stride, out, offset, row);
             }
             var blit = device.encoder().blitEncoder();
             try {
                 command(Operation.UPLOAD, blit, "copyFromBuffer:sourceOffset:sourceBytesPerRow:sourceBytesPerImage:"
-                                + "sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin:",
+                        + "sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin:",
                         staging, 0L, (long) pitch, bytes, arena.allocateFrom(JAVA_LONG, w, h, 1),
                         image, 0L, 0L, arena.allocateFrom(JAVA_LONG, x, y, 0));
-            } finally { send(blit, "endEncoding"); }
-        } finally { release(staging); }
+            } finally {
+                send(blit, "endEncoding");
+            }
+        } finally {
+            release(staging);
+        }
     }
 
     void read(int x, int y, int w, int h, ByteBuffer data, int stride) {
         checkRect(x, y, w, h);
-        if (w == 0 || h == 0) return;
+        if (w == 0 || h == 0)
+            return;
         if (data.isReadOnly() || format == Format.RGBA32F || format == Format.DEPTH24_STENCIL8)
             throw new IllegalArgumentException("Expected a writable BGRA destination and an 8-bit texture");
         int row = w * 4;
@@ -157,10 +187,12 @@ final class MetalTexture extends MetalResource implements PureGPUTexture {
             var blit = device.encoder().blitEncoder();
             try {
                 command(Operation.DOWNLOAD, blit, "copyFromTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:"
-                                + "toBuffer:destinationOffset:destinationBytesPerRow:destinationBytesPerImage:",
+                        + "toBuffer:destinationOffset:destinationBytesPerRow:destinationBytesPerImage:",
                         image, 0L, 0L, arena.allocateFrom(JAVA_LONG, x, y, 0), arena.allocateFrom(JAVA_LONG, w, h, 1),
                         staging, 0L, (long) pitch, bytes);
-            } finally { send(blit, "endEncoding"); }
+            } finally {
+                send(blit, "endEncoding");
+            }
             device.encoder().sync();
             var src = ptr(staging, "contents").reinterpret(bytes);
             var dst = MemorySegment.ofBuffer(data);
@@ -175,10 +207,13 @@ final class MetalTexture extends MetalResource implements PureGPUTexture {
                     }
                 }
             }
-        } finally { release(staging); }
+        } finally {
+            release(staging);
+        }
     }
 
-    @Override void destroy() {
+    @Override
+    void destroy() {
         release(depth);
         release(multisample);
         release(image);

@@ -28,10 +28,13 @@ import org.jetbrains.annotations.NotNullByDefault;
 public enum HostScrollSource {
     /// Source unavailable.
     UNKNOWN,
+
     /// Discrete wheel or detent.
     WHEEL,
+
     /// Precision touch surface.
     TRACKPAD,
+
     /// Other continuous scrolling device.
     CONTINUOUS
 }

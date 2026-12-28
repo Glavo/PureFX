@@ -27,7 +27,7 @@ public final class YuvConverter {
     private YuvConverter() {}
 
     public static void nv12ToBgra(ByteBuffer nv12, int yStride, int uvOffset, int uvStride,
-                                  int width, int height, ByteBuffer bgraOut, boolean bt709) {
+            int width, int height, ByteBuffer bgraOut, boolean bt709) {
         int dstStride = width * 4;
         for (int y = 0; y < height; y++) {
             int yRow = y * yStride;
@@ -44,8 +44,8 @@ public final class YuvConverter {
     }
 
     public static void i420ToBgra(ByteBuffer yPlane, int yStride, ByteBuffer uPlane, int uStride,
-                                  ByteBuffer vPlane, int vStride, int width, int height,
-                                  ByteBuffer bgraOut, boolean bt709) {
+            ByteBuffer vPlane, int vStride, int width, int height,
+            ByteBuffer bgraOut, boolean bt709) {
         int dstStride = width * 4;
         for (int y = 0; y < height; y++) {
             int yRow = y * yStride;

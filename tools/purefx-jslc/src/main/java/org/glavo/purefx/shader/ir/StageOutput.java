@@ -36,7 +36,7 @@ public record StageOutput(String name,
         boolean perInstance,
         int blendIndex) {
     public StageOutput(String name, ShaderType type, @Nullable ShaderBuiltIn builtIn, int location,
-                       String semanticName, int semanticIndex, boolean flat, boolean perInstance) {
+            String semanticName, int semanticIndex, boolean flat, boolean perInstance) {
         this(name, type, builtIn, location, semanticName, semanticIndex, flat, perInstance, 0);
     }
 

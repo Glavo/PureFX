@@ -36,8 +36,10 @@ final class PureSWMesh extends BaseMesh {
     private static final class Lifetime implements Disposer.Record {
         boolean disposed;
 
-        @Override public void dispose() {
-            if (disposed) return;
+        @Override
+        public void dispose() {
+            if (disposed)
+                return;
             disposed = true;
             count--;
         }
@@ -50,25 +52,38 @@ final class PureSWMesh extends BaseMesh {
         count++;
     }
 
-    @Override public boolean buildNativeGeometry(float[] data, int length, short[] faces, int size) {
-        if (!isValid() || length == 0 || size == 0) return false;
+    @Override
+    public boolean buildNativeGeometry(float[] data, int length, short[] faces, int size) {
+        if (!isValid() || length == 0 || size == 0)
+            return false;
         vertices = Arrays.copyOf(data, length);
         indices = new int[size];
-        for (int i = 0; i < size; i++) indices[i] = Short.toUnsignedInt(faces[i]);
+        for (int i = 0; i < size; i++)
+            indices[i] = Short.toUnsignedInt(faces[i]);
         return true;
     }
 
-    @Override public boolean buildNativeGeometry(float[] data, int length, int[] faces, int size) {
-        if (!isValid() || length == 0 || size == 0) return false;
+    @Override
+    public boolean buildNativeGeometry(float[] data, int length, int[] faces, int size) {
+        if (!isValid() || length == 0 || size == 0)
+            return false;
         vertices = Arrays.copyOf(data, length);
         indices = Arrays.copyOf(faces, size);
         return true;
     }
 
-    @Override public boolean isValid() { return !lifetime.disposed && !factory.isDisposed(); }
-    @Override public int getCount() { return count; }
+    @Override
+    public boolean isValid() {
+        return !lifetime.disposed && !factory.isDisposed();
+    }
 
-    @Override public void dispose() {
+    @Override
+    public int getCount() {
+        return count;
+    }
+
+    @Override
+    public void dispose() {
         lifetime.dispose();
         vertices = null;
         indices = null;

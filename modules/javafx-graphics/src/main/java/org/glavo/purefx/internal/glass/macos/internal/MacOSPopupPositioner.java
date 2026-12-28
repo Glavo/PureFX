@@ -29,6 +29,7 @@ import org.glavo.purefx.internal.glass.spi.surface.*;
 public final class MacOSPopupPositioner {
     /// Static geometry only.
     private MacOSPopupPositioner() {}
+
     /// Flips around the anchor before clamping to the screen work area.
     public static Rect position(PopupAnchor anchor, Size size, Rect owner, Rect screen) {
         var a = anchor.anchorRectLogical();

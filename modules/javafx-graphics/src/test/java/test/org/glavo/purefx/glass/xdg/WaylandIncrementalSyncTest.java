@@ -33,7 +33,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 @NotNullByDefault
 final class WaylandIncrementalSyncTest {
     /// Delayed release must catch up with every missed edit while preserving the gap.
-    @Test void busySlotsRetainIndependentDamage() {
+    @Test
+    void busySlotsRetainIndependentDamage() {
         var pixels = MemorySegment.ofArray(new byte[128 * 64 * 4]);
         var a = MemorySegment.ofArray(new byte[128 * 64 * 4]);
         var b = MemorySegment.ofArray(new byte[128 * 64 * 4]);

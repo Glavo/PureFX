@@ -40,14 +40,14 @@ public final class FontDirectoryScanner {
     public static final int DEFAULT_MAX_DEPTH = 6;
 
     /// No instances.
-    private FontDirectoryScanner() { }
+    private FontDirectoryScanner() {}
 
     /// Detached metadata for one face in a file.
     @NotNullByDefault
     public record Entry(String familyName, FontStyle style, Path filePath, int faceIndex,
-                        long unicodeRangeLo, long unicodeRangeHi, long codePageRange,
-                        boolean variable, boolean colorOutlines, boolean colorBitmaps,
-                        @Unmodifiable List<String> localizedFamilies, String fullName, String postScriptName) {
+            long unicodeRangeLo, long unicodeRangeHi, long codePageRange,
+            boolean variable, boolean colorOutlines, boolean colorBitmaps,
+            @Unmodifiable List<String> localizedFamilies, String fullName, String postScriptName) {
         /// Takes an immutable snapshot of the family aliases.
         public Entry {
             localizedFamilies = List.copyOf(localizedFamilies);
@@ -55,7 +55,8 @@ public final class FontDirectoryScanner {
 
         /// A face with no additional coverage or format hints.
         public Entry(String familyName, FontStyle style, Path filePath, int faceIndex) {
-            this(familyName, style, filePath, faceIndex, 0, 0, 0, false, false, false, List.of(), familyName, familyName);
+            this(familyName, style, filePath, faceIndex, 0, 0, 0, false, false, false, List.of(), familyName,
+                    familyName);
         }
     }
 
@@ -71,16 +72,20 @@ public final class FontDirectoryScanner {
 
     /// Preserves root priority and deterministic ordering across overlapping trees.
     static Map<Path, BasicFileAttributes> files(int maxDepth, Path... directories) {
-        if (maxDepth < 0) throw new IllegalArgumentException("Negative scan depth");
+        if (maxDepth < 0)
+            throw new IllegalArgumentException("Negative scan depth");
         var result = new LinkedHashMap<Path, BasicFileAttributes>();
         for (Path dir : directories) {
-            if (!Files.isDirectory(dir, LinkOption.NOFOLLOW_LINKS)) continue;
+            if (!Files.isDirectory(dir, LinkOption.NOFOLLOW_LINKS))
+                continue;
             var files = new TreeMap<Path, BasicFileAttributes>();
             try {
                 Files.walkFileTree(dir, Set.of(), maxDepth, new SimpleFileVisitor<>() {
                     /// Indexes regular font files by canonical path.
-                    @Override public FileVisitResult visitFile(Path path, BasicFileAttributes attrs) {
-                        if (!attrs.isRegularFile()) return FileVisitResult.CONTINUE;
+                    @Override
+                    public FileVisitResult visitFile(Path path, BasicFileAttributes attrs) {
+                        if (!attrs.isRegularFile())
+                            return FileVisitResult.CONTINUE;
                         String name = path.getFileName().toString().toLowerCase(Locale.ROOT);
                         if (name.endsWith(".ttf") || name.endsWith(".otf") ||
                                 name.endsWith(".woff") || name.endsWith(".woff2") ||
@@ -95,12 +100,14 @@ public final class FontDirectoryScanner {
                     }
 
                     /// Skips inaccessible files or subtrees.
-                    @Override public FileVisitResult visitFileFailed(Path path, IOException failure) {
+                    @Override
+                    public FileVisitResult visitFileFailed(Path path, IOException failure) {
                         return FileVisitResult.CONTINUE;
                     }
 
                     /// Keeps sibling directories eligible after a partial read.
-                    @Override public FileVisitResult postVisitDirectory(Path path, @Nullable IOException failure) {
+                    @Override
+                    public FileVisitResult postVisitDirectory(Path path, @Nullable IOException failure) {
                         return FileVisitResult.CONTINUE;
                     }
                 });
@@ -122,21 +129,30 @@ public final class FontDirectoryScanner {
                 try {
                     data = fonts.data(i);
                     long directory = fonts.directory(i);
-                    @Nullable MemorySegment names = FontFace.table(data, directory, NAME);
-                    @Nullable String family = FontFace.familyName(names);
-                    if (family == null || family.isBlank()) continue;
-                    @Nullable MemorySegment head = FontFace.table(data, directory, HEAD);
-                    if (head == null) continue;
+                    @Nullable
+                    MemorySegment names = FontFace.table(data, directory, NAME);
+                    @Nullable
+                    String family = FontFace.familyName(names);
+                    if (family == null || family.isBlank())
+                        continue;
+                    @Nullable
+                    MemorySegment head = FontFace.table(data, directory, HEAD);
+                    if (head == null)
+                        continue;
                     int mac = org.glavo.purefx.internal.font.internal.Bytes.u16(head, 44);
-                    @Nullable MemorySegment os = FontFace.table(data, directory, OS2);
+                    @Nullable
+                    MemorySegment os = FontFace.table(data, directory, OS2);
                     var style = FontFace.style(mac, os, FontFace.table(data, directory, POST));
                     result.add(new Entry(family, style, path, i, FontFace.rangePair(os, 42),
                             FontFace.rangePair(os, 50), FontFace.codePageRange(os),
                             FontFace.table(data, directory, FVAR) != null,
-                            FontFace.table(data, directory, COLR) != null && FontFace.table(data, directory, CPAL) != null,
+                            FontFace.table(data, directory, COLR) != null
+                                    && FontFace.table(data, directory, CPAL) != null,
                             FontFace.table(data, directory, SBIX) != null ||
-                                    FontFace.table(data, directory, CBDT) != null && FontFace.table(data, directory, CBLC) != null,
-                            FontFace.localizedFamilies(names), Objects.requireNonNullElse(FontFace.name(names, 4), family),
+                                    FontFace.table(data, directory, CBDT) != null
+                                            && FontFace.table(data, directory, CBLC) != null,
+                            FontFace.localizedFamilies(names),
+                            Objects.requireNonNullElse(FontFace.name(names, 4), family),
                             Objects.requireNonNullElse(FontFace.name(names, 6), family)));
                 } catch (FontException ignored) {
                     // One damaged face need not exclude its siblings.

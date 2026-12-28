@@ -40,8 +40,10 @@ final class Win32DPI {
     /// Leaves an existing process policy in place if Windows rejects the request.
     static void initialize() {
         if (SetProcessDpiAwarenessContext.available()
-                && SetProcessDpiAwarenessContext.number(MemorySegment.ofAddress(-4)) != 0) return;
-        if (SetProcessDpiAwareness.available() && SetProcessDpiAwareness.number(2) >= 0) return;
+                && SetProcessDpiAwarenessContext.number(MemorySegment.ofAddress(-4)) != 0)
+            return;
+        if (SetProcessDpiAwareness.available() && SetProcessDpiAwareness.number(2) >= 0)
+            return;
         if (SetProcessDPIAware.available()) {
             SetProcessDPIAware.number();
         }
@@ -49,13 +51,16 @@ final class Win32DPI {
 
     /// Uses the screen DC on systems without a process DPI query.
     static int system() {
-        if (OVERRIDE > 0) return OVERRIDE;
+        if (OVERRIDE > 0)
+            return OVERRIDE;
         if (GetDpiForSystem.available()) {
             int dpi = GetDpiForSystem.number();
-            if (dpi > 0) return dpi;
+            if (dpi > 0)
+                return dpi;
         }
         var dc = GetDC.pointer(NULL);
-        if (dc.address() == 0) return 96;
+        if (dc.address() == 0)
+            return 96;
         try {
             int dpi = GetDeviceCaps.number(dc, 88); // LOGPIXELSX
             return dpi > 0 ? dpi : 96;
@@ -66,12 +71,14 @@ final class Win32DPI {
 
     /// Returns the monitor's effective DPI or the supplied system DPI.
     static int monitor(MemorySegment monitor, Arena arena, int fallback) {
-        if (OVERRIDE > 0) return OVERRIDE;
+        if (OVERRIDE > 0)
+            return OVERRIDE;
         if (monitor.address() != 0 && GetDpiForMonitor.available()) {
             var dpi = arena.allocate(JAVA_INT, 2);
             if (GetDpiForMonitor.number(monitor, 0, dpi, dpi.asSlice(4)) == 0) {
                 int x = dpi.get(JAVA_INT, 0);
-                if (x > 0) return x;
+                if (x > 0)
+                    return x;
             }
         }
         return fallback > 0 ? fallback : system();
@@ -79,12 +86,15 @@ final class Win32DPI {
 
     /// Prefers the window's own awareness context over the nearest monitor.
     static int window(MemorySegment hwnd) {
-        if (OVERRIDE > 0) return OVERRIDE;
+        if (OVERRIDE > 0)
+            return OVERRIDE;
         if (GetDpiForWindow.available()) {
             int dpi = GetDpiForWindow.number(hwnd);
-            if (dpi > 0) return dpi;
+            if (dpi > 0)
+                return dpi;
         }
-        if (!GetDpiForMonitor.available()) return system();
+        if (!GetDpiForMonitor.available())
+            return system();
         try (var arena = Arena.ofConfined()) {
             return monitor(MonitorFromWindow.pointer(hwnd, 2), arena, 0);
         }
@@ -92,8 +102,10 @@ final class Win32DPI {
 
     /// Converts a client rectangle to its outer frame size.
     static void adjust(MemorySegment rect, int style, int dpi) {
-        if (AdjustWindowRectExForDpi.available()) AdjustWindowRectExForDpi.check(rect, style, 0, 0, dpi);
-        else AdjustWindowRectEx.check(rect, style, 0, 0);
+        if (AdjustWindowRectExForDpi.available())
+            AdjustWindowRectExForDpi.check(rect, style, 0, 0, dpi);
+        else
+            AdjustWindowRectEx.check(rect, style, 0, 0);
     }
 
     /// Returns a physical non-client metric.

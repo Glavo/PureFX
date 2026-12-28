@@ -43,16 +43,22 @@ import static java.util.Objects.requireNonNull;
 public final class Win32Clipboard implements ClipboardCapability {
     /// Platform-thread dispatcher.
     private final Win32EventLoop loop;
+
     /// Owner HWND.
     private final MemorySegment mailbox;
+
     /// Unrendered promises by registered format.
     private final Map<Integer, String> delayed = new HashMap<>();
+
     /// Exact payload lengths for owned custom data, excluding allocator padding.
     private final Map<Integer, Integer> lengths = new HashMap<>();
+
     /// Snapshot retained only while promises are outstanding.
     private DataTransfer snapshot = DataTransfer.empty();
+
     /// Reads still waiting for the message pump.
     private final Set<CompletableFuture<DataTransfer>> pending = new HashSet<>();
+
     /// Rejects access through stale capability references.
     private boolean closed;
 
@@ -65,12 +71,14 @@ public final class Win32Clipboard implements ClipboardCapability {
     /// Platform ownership is required for synchronous operations.
     private void check() {
         loop.checkOwner();
-        if (closed) throw new IllegalStateException("Closed clipboard");
+        if (closed)
+            throw new IllegalStateException("Closed clipboard");
     }
 
     /// Native format names for interoperable snapshots.
     static int format(String mime) {
-        if (mime.equals(TEXT_PLAIN)) return 13;
+        if (mime.equals(TEXT_PLAIN))
+            return 13;
         String name = switch (mime) {
             case TEXT_HTML -> "HTML Format";
             case IMAGE_PNG -> "PNG";
@@ -78,20 +86,27 @@ public final class Win32Clipboard implements ClipboardCapability {
         };
         try (var arena = Arena.ofConfined()) {
             int id = RegisterClipboardFormatW.number(arena.allocateFrom(name, UTF_16LE));
-            if (id == 0) throw new IllegalArgumentException("Invalid clipboard format");
+            if (id == 0)
+                throw new IllegalArgumentException("Invalid clipboard format");
             return id;
         }
     }
 
     /// Recognizes only byte-oriented registered formats and Unicode text.
     private static @Nullable String mime(int format, MemorySegment name) {
-        if (format == 13) return TEXT_PLAIN;
-        if (format < 0xC000) return null;
+        if (format == 13)
+            return TEXT_PLAIN;
+        if (format < 0xC000)
+            return null;
         int chars = GetClipboardFormatNameW.number(format, name, 256);
-        if (chars <= 0) return null;
-        String value = new String(name.asSlice(0, chars * 2L).toArray(java.lang.foreign.ValueLayout.JAVA_BYTE), UTF_16LE);
-        if (value.equalsIgnoreCase("PNG")) return IMAGE_PNG;
-        if (value.equalsIgnoreCase("HTML Format")) return TEXT_HTML;
+        if (chars <= 0)
+            return null;
+        String value = new String(name.asSlice(0, chars * 2L).toArray(java.lang.foreign.ValueLayout.JAVA_BYTE),
+                UTF_16LE);
+        if (value.equalsIgnoreCase("PNG"))
+            return IMAGE_PNG;
+        if (value.equalsIgnoreCase("HTML Format"))
+            return TEXT_HTML;
         return value.contains("/") ? value : null;
     }
 
@@ -102,14 +117,15 @@ public final class Win32Clipboard implements ClipboardCapability {
         return IsClipboardFormatAvailable.number(format(mimeType)) != 0
                 || TEXT_URI_LIST.equals(mimeType) && IsClipboardFormatAvailable.number(15) != 0
                 || IMAGE_PNG.equals(mimeType)
-                && (IsClipboardFormatAvailable.number(17) != 0 || IsClipboardFormatAvailable.number(8) != 0);
+                        && (IsClipboardFormatAvailable.number(17) != 0 || IsClipboardFormatAvailable.number(8) != 0);
     }
 
     /// Acquires the clipboard lock with brief retries to tolerate transient cross-process contention.
     private void openClipboard() {
         // Clipboard monitors can hold the lock across several consecutive writes.
         for (int delay = 2; OpenClipboard.number(mailbox) == 0; delay *= 2) {
-            if (delay > 128) throw new IllegalStateException("OpenClipboard failed");
+            if (delay > 128)
+                throw new IllegalStateException("OpenClipboard failed");
             try {
                 Thread.sleep(delay);
             } catch (InterruptedException interrupted) {
@@ -124,8 +140,10 @@ public final class Win32Clipboard implements ClipboardCapability {
     public void write(DataTransfer data) {
         check();
         var formats = new HashMap<Integer, String>();
-        for (String mime : data.mimeTypes()) formats.put(format(mime), mime);
-        if (data.hasMIME(IMAGE_PNG)) formats.put(17, IMAGE_PNG);
+        for (String mime : data.mimeTypes())
+            formats.put(format(mime), mime);
+        if (data.hasMIME(IMAGE_PNG))
+            formats.put(17, IMAGE_PNG);
         // Unicode text has a single native representation and needs no delayed OLE rendering.
         boolean plainText = formats.size() == 1 && formats.containsKey(13);
         if (!plainText && !formats.isEmpty() && formats.values().stream().noneMatch(data::isLazy) && loop.ole()
@@ -141,14 +159,16 @@ public final class Win32Clipboard implements ClipboardCapability {
             formats.forEach((id, mime) -> {
                 if (data.isLazy(mime)) {
                     SetClipboardData.pointer(id, NULL);
-                    if (IsClipboardFormatAvailable.number(id) == 0) throw new IllegalStateException("Delayed format failed");
+                    if (IsClipboardFormatAvailable.number(id) == 0)
+                        throw new IllegalStateException("Delayed format failed");
                     delayed.put(id, mime);
                 } else {
                     publish(id, mime);
                 }
             });
         } finally {
-            if (delayed.isEmpty()) snapshot = DataTransfer.empty();
+            if (delayed.isEmpty())
+                snapshot = DataTransfer.empty();
             CloseClipboard.check();
         }
     }
@@ -164,7 +184,8 @@ public final class Win32Clipboard implements ClipboardCapability {
             transferred = true;
             lengths.put(id, bytes.length);
         } finally {
-            if (!transferred) GlobalFree.pointer(handle);
+            if (!transferred)
+                GlobalFree.pointer(handle);
         }
     }
 
@@ -191,7 +212,8 @@ public final class Win32Clipboard implements ClipboardCapability {
             transferred = true;
             return handle;
         } finally {
-            if (!transferred) GlobalFree.pointer(handle);
+            if (!transferred)
+                GlobalFree.pointer(handle);
         }
     }
 
@@ -199,7 +221,8 @@ public final class Win32Clipboard implements ClipboardCapability {
     @Override
     public synchronized CompletableFuture<DataTransfer> readAsync() {
         var future = new CompletableFuture<DataTransfer>();
-        if (closed) return CompletableFuture.failedFuture(new IllegalStateException("Closed clipboard"));
+        if (closed)
+            return CompletableFuture.failedFuture(new IllegalStateException("Closed clipboard"));
         pending.add(future);
         try {
             loop.post(() -> {
@@ -207,7 +230,8 @@ public final class Win32Clipboard implements ClipboardCapability {
                     pending.remove(future);
                 }
                 try {
-                    if (!future.isCancelled()) future.complete(read());
+                    if (!future.isCancelled())
+                        future.complete(read());
                 } catch (Throwable failure) {
                     future.completeExceptionally(failure);
                 }
@@ -230,19 +254,24 @@ public final class Win32Clipboard implements ClipboardCapability {
             var files = GetClipboardData.pointer(15);
             if (files.address() != 0) {
                 var list = WindowDesktop.readFiles(files);
-                if (list != null) builder.putBytes(TEXT_URI_LIST, list);
+                if (list != null)
+                    builder.putBytes(TEXT_URI_LIST, list);
             }
             for (int id = EnumClipboardFormats.number(0); id != 0; id = EnumClipboardFormats.number(id)) {
-                @Nullable String mime = mime(id, name);
-                if (mime == null) continue;
+                @Nullable
+                String mime = mime(id, name);
+                if (mime == null)
+                    continue;
                 var handle = GetClipboardData.pointer(id);
-                if (handle.address() == 0) continue;
+                if (handle.address() == 0)
+                    continue;
                 byte[] bytes = copy(handle, id);
                 png |= IMAGE_PNG.equals(mime);
                 switch (mime) {
                     case TEXT_PLAIN -> {
                         int end = 0;
-                        while (end + 1 < bytes.length && (bytes[end] != 0 || bytes[end + 1] != 0)) end += 2;
+                        while (end + 1 < bytes.length && (bytes[end] != 0 || bytes[end + 1] != 0))
+                            end += 2;
                         builder.putText(new String(bytes, 0, end, UTF_16LE));
                     }
                     case TEXT_HTML -> {
@@ -257,7 +286,8 @@ public final class Win32Clipboard implements ClipboardCapability {
             }
             if (!png) {
                 byte @Nullable [] encoded = bitmapPNG();
-                if (encoded != null) builder.putBytes(IMAGE_PNG, encoded);
+                if (encoded != null)
+                    builder.putBytes(IMAGE_PNG, encoded);
             }
             return builder.build();
         } finally {
@@ -269,17 +299,22 @@ public final class Win32Clipboard implements ClipboardCapability {
     public byte @Nullable [] readBitmapPNG() {
         check();
         openClipboard();
-        try { return bitmapPNG(); }
-        finally { CloseClipboard.check(); }
+        try {
+            return bitmapPNG();
+        } finally {
+            CloseClipboard.check();
+        }
     }
 
     /// Prefers explicit V5 alpha masks to a legacy DIB.
     private byte @Nullable [] bitmapPNG() {
-        for (int id : new int[]{17, 8}) {
+        for (int id : new int[] { 17, 8 }) {
             var bitmap = GetClipboardData.pointer(id);
-            if (bitmap.address() == 0) continue;
+            if (bitmap.address() == 0)
+                continue;
             byte @Nullable [] encoded = CFDIBCodec.decodeDIBToPNG(copy(bitmap, id));
-            if (encoded != null) return encoded;
+            if (encoded != null)
+                return encoded;
         }
         return null;
     }
@@ -287,10 +322,12 @@ public final class Win32Clipboard implements ClipboardCapability {
     /// Locks only for the duration of a bounded copy.
     @SuppressWarnings("restricted")
     private byte[] copy(MemorySegment handle, int id) {
-        if (GetClipboardOwner.pointer().address() != mailbox.address()) reset();
+        if (GetClipboardOwner.pointer().address() != mailbox.address())
+            reset();
         int size = Math.toIntExact(GlobalSize.result(handle));
         int length = Math.min(size, lengths.getOrDefault(id, size));
-        if (length == 0) return new byte[0];
+        if (length == 0)
+            return new byte[0];
         var pointer = GlobalLock.handle(handle);
         try {
             return pointer.reinterpret(length).toArray(java.lang.foreign.ValueLayout.JAVA_BYTE);
@@ -303,25 +340,31 @@ public final class Win32Clipboard implements ClipboardCapability {
     boolean dispatch(int message, long wParam, long lParam) {
         switch (message) {
             case 0x030d -> { // WM_CHANGECBCHAIN
-                if (wParam != 0 && nextViewer.address() == wParam) nextViewer = MemorySegment.ofAddress(lParam);
-                else forward(message, wParam, lParam);
+                if (wParam != 0 && nextViewer.address() == wParam)
+                    nextViewer = MemorySegment.ofAddress(lParam);
+                else
+                    forward(message, wParam, lParam);
             }
             case 0x0308, 0x031d -> {
-                if (message == 0x0308) forward(message, wParam, lParam);
+                if (message == 0x0308)
+                    forward(message, wParam, lParam);
                 try {
-                    if (changeListener != null) changeListener.run();
+                    if (changeListener != null)
+                        changeListener.run();
                 } catch (Throwable failure) {
                     loop.report(failure);
                 }
             }
             case 0x0305 -> {
-                if (GetClipboardOwner.pointer().address() == mailbox.address()) render((int) wParam);
+                if (GetClipboardOwner.pointer().address() == mailbox.address())
+                    render((int) wParam);
             }
             case 0x0306 -> {
                 if (!delayed.isEmpty() && OpenClipboard.number(mailbox) != 0) {
                     try {
                         if (GetClipboardOwner.pointer().address() == mailbox.address()) {
-                            for (int id : Set.copyOf(delayed.keySet())) render(id);
+                            for (int id : Set.copyOf(delayed.keySet()))
+                                render(id);
                         }
                     } finally {
                         CloseClipboard.check();
@@ -329,19 +372,24 @@ public final class Win32Clipboard implements ClipboardCapability {
                 }
             }
             case 0x0307 -> reset();
-            default -> { return false; }
+            default -> {
+                return false;
+            }
         }
         return true;
     }
 
     /// A failing producer must not prevent other formats from completing.
     private void render(int id) {
-        @Nullable String mime = delayed.get(id);
-        if (mime == null) return;
+        @Nullable
+        String mime = delayed.get(id);
+        if (mime == null)
+            return;
         try {
             publish(id, mime);
             delayed.remove(id);
-            if (delayed.isEmpty()) snapshot = DataTransfer.empty();
+            if (delayed.isEmpty())
+                snapshot = DataTransfer.empty();
         } catch (Throwable failure) {
             loop.report(failure);
         }
@@ -358,7 +406,8 @@ public final class Win32Clipboard implements ClipboardCapability {
     synchronized void close() {
         closed = true;
         reset();
-        for (var future : pending) future.completeExceptionally(new IllegalStateException("Closed clipboard"));
+        for (var future : pending)
+            future.completeExceptionally(new IllegalStateException("Closed clipboard"));
         pending.clear();
     }
 
@@ -379,13 +428,17 @@ public final class Win32Clipboard implements ClipboardCapability {
 
     /// Active mailbox subscription.
     private @Nullable Runnable changeListener;
+
     /// Registers only across null-to-live transitions.
-    @Override public void setChangeListener(@Nullable Runnable listener) {
+    @Override
+    public void setChangeListener(@Nullable Runnable listener) {
         check();
         if ((changeListener == null) != (listener == null)) {
             if (AddClipboardFormatListener.available() && RemoveClipboardFormatListener.available()) {
-                if (listener == null) RemoveClipboardFormatListener.check(mailbox);
-                else AddClipboardFormatListener.check(mailbox);
+                if (listener == null)
+                    RemoveClipboardFormatListener.check(mailbox);
+                else
+                    AddClipboardFormatListener.check(mailbox);
             } else if (listener != null) {
                 nextViewer = SetClipboardViewer.pointer(mailbox);
             } else {

@@ -37,7 +37,8 @@ final class GLPipelineState extends GLResource implements PureGPUPipelineState {
         super(device);
         this.layout = layout;
         program = gl.createProgram();
-        if (program == 0) throw new IllegalStateException("Cannot create OpenGL program");
+        if (program == 0)
+            throw new IllegalStateException("Cannot create OpenGL program");
         try {
             if (device.cache.isEnabled()) {
                 String key = device.cache.programKey(layout.name(), vertex, fragment);
@@ -51,16 +52,20 @@ final class GLPipelineState extends GLResource implements PureGPUPipelineState {
             }
             try (var local = Arena.ofConfined()) {
                 int vertexIndex = gl.getUniformBlockIndex(program, local.allocateFrom("VertexParams"));
-                if (vertexIndex != GL_INVALID_INDEX) gl.uniformBlockBinding(program, vertexIndex, 0);
+                if (vertexIndex != GL_INVALID_INDEX)
+                    gl.uniformBlockBinding(program, vertexIndex, 0);
                 int fragmentIndex = gl.getUniformBlockIndex(program, local.allocateFrom("FragmentParams"));
-                if (fragmentIndex != GL_INVALID_INDEX) gl.uniformBlockBinding(program, fragmentIndex, 1);
+                if (fragmentIndex != GL_INVALID_INDEX)
+                    gl.uniformBlockBinding(program, fragmentIndex, 1);
                 gl.useProgram(program);
                 try {
                     for (int i = 0; i < samplers.size(); i++) {
                         String name = samplers.get(i);
-                        if (name.isEmpty()) continue;
+                        if (name.isEmpty())
+                            continue;
                         int location = gl.getUniformLocation(program, local.allocateFrom(name));
-                        if (location >= 0) gl.uniform1i(location, i);
+                        if (location >= 0)
+                            gl.uniform1i(location, i);
                     }
                 } finally {
                     device.encoder.restoreProgram();
@@ -73,11 +78,15 @@ final class GLPipelineState extends GLResource implements PureGPUPipelineState {
         }
     }
 
-    @Override public Layout layout() { return layout; }
+    @Override
+    public Layout layout() {
+        return layout;
+    }
 
     private boolean loadBinary(String key) {
         var entry = device.cache.load(key);
-        if (entry == null) return false;
+        if (entry == null)
+            return false;
         try (var local = Arena.ofConfined()) {
             var binary = local.allocateFrom(JAVA_BYTE, entry.bytes());
             gl.programBinary(program, entry.format(), binary, entry.bytes().length);
@@ -88,7 +97,8 @@ final class GLPipelineState extends GLResource implements PureGPUPipelineState {
 
     private void saveBinary(String key) {
         int length = parameter(GL_PROGRAM_BINARY_LENGTH);
-        if (length <= 0 || length > ProgramBinaryCache.MAX_BYTES) return;
+        if (length <= 0 || length > ProgramBinaryCache.MAX_BYTES)
+            return;
         try (var local = Arena.ofConfined()) {
             var written = local.allocate(JAVA_INT);
             var format = local.allocate(JAVA_INT);
@@ -140,7 +150,8 @@ final class GLPipelineState extends GLResource implements PureGPUPipelineState {
         }
     }
 
-    @Override void destroy() {
+    @Override
+    void destroy() {
         device.encoder.forget(this);
         gl.deleteProgram(program);
     }

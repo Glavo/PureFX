@@ -32,6 +32,7 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 final class XCBPopupSurface extends XCBSurface implements PopupSurface {
     /// Logical anchor owner.
     final XCBWindowSurface owner;
+
     /// Last requested placement.
     private PopupAnchor anchor;
 
@@ -47,17 +48,22 @@ final class XCBPopupSurface extends XCBSurface implements PopupSurface {
     }
 
     /// Current anchor in owner coordinates.
-    @Override public PopupAnchor anchor() { return anchor; }
+    @Override
+    public PopupAnchor anchor() {
+        return anchor;
+    }
 
     /// Applies flip and slide policy in root coordinates, then clamps to screen bounds.
-    @Override public void reposition(PopupAnchor anchor, Size size) {
+    @Override
+    public void reposition(PopupAnchor anchor, Size size) {
         this.anchor = anchor;
         int origin = api.translate(owner.id, api.root, 0, 0);
         float ox = (origin >> 16) / host.scale;
         float oy = ((short) origin) / host.scale;
         var box = anchor.anchorRectLogical();
         var rootAnchor = new PopupAnchor(
-                new org.glavo.purefx.internal.glass.base.geometry.Rect(box.x() + ox, box.y() + oy, box.width(), box.height()),
+                new org.glavo.purefx.internal.glass.base.geometry.Rect(box.x() + ox, box.y() + oy, box.width(),
+                        box.height()),
                 anchor.offsetLogical(), anchor.flipRule());
         int screenW = XCBAPI.u16(api.screen, 20);
         int screenH = XCBAPI.u16(api.screen, 22);

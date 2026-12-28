@@ -48,7 +48,7 @@ public final class WavDecoder implements AutoCloseable {
     private long framePosition;
 
     private WavDecoder(byte[] data, int dataOffset, int dataLength, int formatTag, int channels,
-                       int sampleRate, int bitsPerSample, int blockAlign, Map<String, Object> metadata) {
+            int sampleRate, int bitsPerSample, int blockAlign, Map<String, Object> metadata) {
         this.data = data;
         this.dataOffset = dataOffset;
         this.dataLength = dataLength;
@@ -116,7 +116,8 @@ public final class WavDecoder implements AutoCloseable {
                         }
                         int subFormat = u16le(bytes, pos + 24);
                         int validBits = u16le(bytes, pos + 18);
-                        if (validBits > 0 && validBits <= bitsPerSample && (subFormat == FORMAT_PCM || subFormat == FORMAT_IEEE_FLOAT)) {
+                        if (validBits > 0 && validBits <= bitsPerSample
+                                && (subFormat == FORMAT_PCM || subFormat == FORMAT_IEEE_FLOAT)) {
                             formatTag = subFormat;
                         } else if (subFormat == FORMAT_PCM || subFormat == FORMAT_IEEE_FLOAT) {
                             formatTag = subFormat;
@@ -132,7 +133,8 @@ public final class WavDecoder implements AutoCloseable {
                     hasData = true;
                 }
                 case "LIST" -> parseListChunk(bytes, pos, size, meta);
-                default -> {}
+                default -> {
+                }
             }
             pos += size + (size & 1);
         }
@@ -146,7 +148,8 @@ public final class WavDecoder implements AutoCloseable {
         if (formatTag != FORMAT_PCM && formatTag != FORMAT_IEEE_FLOAT) {
             throw new IOException("Unsupported WAV format tag: " + formatTag);
         }
-        if (formatTag == FORMAT_PCM && bitsPerSample != 8 && bitsPerSample != 16 && bitsPerSample != 24 && bitsPerSample != 32) {
+        if (formatTag == FORMAT_PCM && bitsPerSample != 8 && bitsPerSample != 16 && bitsPerSample != 24
+                && bitsPerSample != 32) {
             throw new IOException("Unsupported PCM bit depth: " + bitsPerSample);
         }
         if (formatTag == FORMAT_IEEE_FLOAT && bitsPerSample != 32 && bitsPerSample != 64) {
@@ -156,7 +159,8 @@ public final class WavDecoder implements AutoCloseable {
         if (blockAlign < minBlockAlign) {
             blockAlign = minBlockAlign;
         }
-        WavDecoder decoder = new WavDecoder(bytes, dataOffset, dataLength, formatTag, channels, sampleRate, bitsPerSample, blockAlign, meta);
+        WavDecoder decoder = new WavDecoder(bytes, dataOffset, dataLength, formatTag, channels, sampleRate,
+                bitsPerSample, blockAlign, meta);
         return decoder;
     }
 
@@ -189,13 +193,33 @@ public final class WavDecoder implements AutoCloseable {
         }
     }
 
-    public int channels() { return channels; }
-    public int sampleRate() { return sampleRate; }
-    public int bitsPerSample() { return bitsPerSample; }
-    public long totalFrames() { return totalFrames; }
-    public double durationSeconds() { return sampleRate > 0 ? (double) totalFrames / sampleRate : 0.0; }
-    public Map<String, Object> metadata() { return metadata; }
-    public long framePosition() { return framePosition; }
+    public int channels() {
+        return channels;
+    }
+
+    public int sampleRate() {
+        return sampleRate;
+    }
+
+    public int bitsPerSample() {
+        return bitsPerSample;
+    }
+
+    public long totalFrames() {
+        return totalFrames;
+    }
+
+    public double durationSeconds() {
+        return sampleRate > 0 ? (double) totalFrames / sampleRate : 0.0;
+    }
+
+    public Map<String, Object> metadata() {
+        return metadata;
+    }
+
+    public long framePosition() {
+        return framePosition;
+    }
 
     public void seekFrames(long frame) {
         framePosition = Math.clamp(frame, 0, totalFrames);
@@ -286,7 +310,8 @@ public final class WavDecoder implements AutoCloseable {
     }
 
     private static void writeAscii(ByteArrayOutputStream out, String s) {
-        for (int i = 0; i < s.length(); i++) out.write(s.charAt(i));
+        for (int i = 0; i < s.length(); i++)
+            out.write(s.charAt(i));
     }
 
     private static void writeI16le(ByteArrayOutputStream out, int v) {
@@ -307,7 +332,8 @@ public final class WavDecoder implements AutoCloseable {
 
     private static String readZString(byte[] b, int off, int len) {
         int end = off + len;
-        while (end > off && b[end - 1] == 0) end--;
+        while (end > off && b[end - 1] == 0)
+            end--;
         return new String(b, off, end - off, StandardCharsets.UTF_8).trim();
     }
 
@@ -329,6 +355,7 @@ public final class WavDecoder implements AutoCloseable {
 
     private static long i64le(byte[] b, int p) {
         return (b[p] & 0xffL) | ((b[p + 1] & 0xffL) << 8) | ((b[p + 2] & 0xffL) << 16) | ((b[p + 3] & 0xffL) << 24)
-                | ((b[p + 4] & 0xffL) << 32) | ((b[p + 5] & 0xffL) << 40) | ((b[p + 6] & 0xffL) << 48) | ((b[p + 7] & 0xffL) << 56);
+                | ((b[p + 4] & 0xffL) << 32) | ((b[p + 5] & 0xffL) << 40) | ((b[p + 6] & 0xffL) << 48)
+                | ((b[p + 7] & 0xffL) << 56);
     }
 }

@@ -40,18 +40,23 @@ final class PureSWPhongMaterial implements PhongMaterial {
         this.factory = factory;
     }
 
-    @Override public void setDiffuseColor(float r, float g, float b, float a) {
+    @Override
+    public void setDiffuseColor(float r, float g, float b, float a) {
         diffuse = new Vec(r, g, b);
         alpha = a;
     }
 
-    @Override public void setSpecularColor(boolean set, float r, float g, float b, float power) {
+    @Override
+    public void setSpecularColor(boolean set, float r, float g, float b, float power) {
         specularSet = set;
         specular = new Vec(r, g, b);
         this.power = power;
     }
 
-    @Override public void setTextureMap(TextureMap map) { maps[map.getType().ordinal()] = map; }
+    @Override
+    public void setTextureMap(TextureMap map) {
+        maps[map.getType().ordinal()] = map;
+    }
 
     // Queued triangles retain their own immutable version of each image until the batch finishes.
     static final class MapImage {
@@ -82,10 +87,12 @@ final class PureSWPhongMaterial implements PhongMaterial {
         }
     }
 
-    @Override public void lockTextureMaps() {
+    @Override
+    public void lockTextureMaps() {
         for (int i = 0; i < maps.length; i++) {
             var map = maps[i];
-            if (map == null) continue;
+            if (map == null)
+                continue;
             var image = map.getImage();
             if (image == null) {
                 images[i] = null;
@@ -100,7 +107,8 @@ final class PureSWPhongMaterial implements PhongMaterial {
         }
     }
 
-    @Override public void unlockTextureMaps() {}
+    @Override
+    public void unlockTextureMaps() {}
 
     Software3DShader shader(Vec ambient, Software3DShader.Light[] lights, Vec eye, float opacity) {
         lockTextureMaps();
@@ -113,11 +121,15 @@ final class PureSWPhongMaterial implements PhongMaterial {
         }
     }
 
-    @Override public void dispose() {
+    @Override
+    public void dispose() {
         disposed = true;
         Arrays.fill(images, null);
         Arrays.fill(maps, null);
     }
 
-    @Override public boolean isValid() { return !disposed && !factory.isDisposed(); }
+    @Override
+    public boolean isValid() {
+        return !disposed && !factory.isDisposed();
+    }
 }

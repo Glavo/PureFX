@@ -21,6 +21,7 @@
 package org.glavo.purefx.internal.glass.spi.nativeview;
 
 import org.jetbrains.annotations.*;
+
 /// Native child container independent of graphics presentation.
 @NotNullByDefault
 @SuppressWarnings("exports")

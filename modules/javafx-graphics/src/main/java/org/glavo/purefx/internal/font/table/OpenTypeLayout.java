@@ -34,8 +34,10 @@ import static org.glavo.purefx.internal.font.internal.Bytes.*;
 public final class OpenTypeLayout {
     /// Default script tag.
     private static final TableTag DEFAULT = TableTag.of("DFLT");
+
     /// Borrowed layout table.
     private final MemorySegment data;
+
     /// Extension lookup type for the enclosing table.
     private final int extension;
 
@@ -67,7 +69,8 @@ public final class OpenTypeLayout {
         int count = u16(data, list);
         range(data, list + 2L, 6L * count);
         for (int i = 0; i < count; i++) {
-            if (word(data, list + 2L + 6L * i) == tag.value()) return i;
+            if (word(data, list + 2L + 6L * i) == tag.value())
+                return i;
         }
         return -1;
     }
@@ -81,16 +84,20 @@ public final class OpenTypeLayout {
     public int scriptOffset(TableTag tag, TableTag legacy) {
         int list = scriptListOffset();
         int i = find(list, tag);
-        if (i < 0 && !tag.equals(legacy)) i = find(list, legacy);
-        if (i < 0) i = find(list, DEFAULT);
+        if (i < 0 && !tag.equals(legacy))
+            i = find(list, legacy);
+        if (i < 0)
+            i = find(list, DEFAULT);
         return i < 0 ? 0 : ref(data, list, list + 6L + i * 6);
     }
 
     /// Finds a language system, falling back to the script default for null or unknown tags.
     public int languageOffset(int script, @Nullable TableTag language) {
-        if (script == 0) return 0;
+        if (script == 0)
+            return 0;
         int i = language == null ? -1 : find(script + 2, language);
-        if (i >= 0) return ref(data, script, script + 8L + i * 6);
+        if (i >= 0)
+            return ref(data, script, script + 8L + i * 6);
         int delta = u16(data, script);
         return delta == 0 ? 0 : offset(data, script, delta);
     }
@@ -143,7 +150,8 @@ public final class OpenTypeLayout {
         range(data, p + 4L, 2L * n);
         Objects.checkFromIndexSize(start, n, destination.length);
         int limit = lookupCount();
-        for (int i = 0; i < n; i++) destination[start + i] = index(u16(data, p + 4L + 2L * i), limit);
+        for (int i = 0; i < n; i++)
+            destination[start + i] = index(u16(data, p + 4L + 2L * i), limit);
         return n;
     }
 
@@ -194,14 +202,16 @@ public final class OpenTypeLayout {
     /// Effective type, resolving ExtensionSubst or ExtensionPos. Returns 0 for an empty extension lookup.
     public int lookupType(int lookup) {
         int p = lookupOffset(lookup), type = u16(data, p);
-        if (type != extension) return type;
+        if (type != extension)
+            return type;
         return u16(data, p + 4L) == 0 ? 0 : extendedType(header(p, 0));
     }
 
     /// Effective subtable offset including any 32-bit extension displacement.
     public int subtableOffset(int lookup, int ordinal) {
         int p = lookupOffset(lookup), sub = header(p, ordinal);
-        if (u16(data, p) != extension) return sub;
+        if (u16(data, p) != extension)
+            return sub;
         require(extendedType(sub) == extendedType(header(p, 0)));
         return offset(data, sub, u32(data, sub + 4L));
     }
@@ -209,16 +219,20 @@ public final class OpenTypeLayout {
     /// Searches either Coverage format. Returns -1 when uncovered.
     public static int coverageIndex(MemorySegment table, int coverageOffset, int glyphID) {
         int format = u16(table, coverageOffset);
-        if (format == 2) return searchRanges(table, coverageOffset, glyphID, true);
+        if (format == 2)
+            return searchRanges(table, coverageOffset, glyphID, true);
         require(format == 1);
         int lo = 0, hi = u16(table, coverageOffset + 2L);
         range(table, coverageOffset + 4L, 2L * hi);
         while (lo < hi) {
             int mid = (lo + hi) >>> 1;
             int value = u16(table, coverageOffset + 4L + mid * 2);
-            if (value < glyphID) lo = mid + 1;
-            else if (value > glyphID) hi = mid;
-            else return mid;
+            if (value < glyphID)
+                lo = mid + 1;
+            else if (value > glyphID)
+                hi = mid;
+            else
+                return mid;
         }
         return -1;
     }
@@ -226,7 +240,8 @@ public final class OpenTypeLayout {
     /// Searches either ClassDef format. Unlisted glyphs have class zero.
     public static int glyphClass(MemorySegment table, int classDefOffset, int glyphID) {
         int format = u16(table, classDefOffset);
-        if (format == 2) return searchRanges(table, classDefOffset, glyphID, false);
+        if (format == 2)
+            return searchRanges(table, classDefOffset, glyphID, false);
         require(format == 1);
         int i = glyphID - u16(table, classDefOffset + 2L), count = u16(table, classDefOffset + 4L);
         range(table, classDefOffset + 6L, 2L * count);
@@ -242,9 +257,12 @@ public final class OpenTypeLayout {
             long record = p + 4L + 6L * mid;
             int start = u16(t, record), end = u16(t, record + 2);
             require(start <= end);
-            if (glyph < start) hi = mid;
-            else if (glyph > end) lo = mid + 1;
-            else return u16(t, record + 4) + (coverage ? glyph - start : 0);
+            if (glyph < start)
+                hi = mid;
+            else if (glyph > end)
+                lo = mid + 1;
+            else
+                return u16(t, record + 4) + (coverage ? glyph - start : 0);
         }
         return coverage ? -1 : 0;
     }
@@ -258,21 +276,30 @@ public final class OpenTypeLayout {
         if (format == 3) {
             for (int i = 6; i <= 8; i += 2) {
                 int delta = u16(t, p + (long) i);
-                if (delta != 0) range(t, offset(t, p, delta), 6);
+                if (delta != 0)
+                    range(t, offset(t, p, delta), 6);
             }
         }
         return (long) s16(t, p + 2L) << 32 | Integer.toUnsignedLong(s16(t, p + 4L));
     }
 
     /// Reads a checked unsigned word from a contextual rule.
-    public int wordAt(int p) { return u16(data, p); }
+    public int wordAt(int p) {
+        return u16(data, p);
+    }
 
     /// Resolves a required table-relative reference.
-    public int reference(int base, int field) { return ref(data, base, field); }
+    public int reference(int base, int field) {
+        return ref(data, base, field);
+    }
 
     /// Searches a coverage within this layout table.
-    public int coverage(int p, int glyph) { return coverageIndex(data, p, glyph); }
+    public int coverage(int p, int glyph) {
+        return coverageIndex(data, p, glyph);
+    }
 
     /// Searches a class definition within this layout table.
-    public int classify(int p, int glyph) { return glyphClass(data, p, glyph); }
+    public int classify(int p, int glyph) {
+        return glyphClass(data, p, glyph);
+    }
 }

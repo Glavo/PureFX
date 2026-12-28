@@ -26,12 +26,16 @@ import java.util.Arrays;
 final class StripRasterizer {
     /// Reusable microtile binning state.
     private final StripBinner bins = new StripBinner();
+
     /// Per-lane winding and a single active 4x4 area block.
     private final double[] winding = new double[4], area = new double[16];
+
     /// Strip bounds, alpha offsets and sample pitches.
     int[] x = new int[64], y = new int[64], end = new int[64], offset = new int[64], pitch = new int[64];
+
     /// Quantized samples.
     byte[] alphas = new byte[1024];
+
     /// Live descriptors and sample count.
     int count, used;
 
@@ -55,9 +59,11 @@ final class StripRasterizer {
     /// Appends coverage for one filled path.
     public void append(LineBuffer edges, int rule) {
         edges.prepare();
-        if (edges.size == 0) return;
+        if (edges.size == 0)
+            return;
         if (edges.transposed) {
-            if (columns == null) columns = new StripRasterizer();
+            if (columns == null)
+                columns = new StripRasterizer();
             columns.reset();
             columns.integrate(edges, rule);
             transpose(columns, edges.clipTop, edges.bottom);
@@ -77,10 +83,13 @@ final class StripRasterizer {
             while (item < bins.size) {
                 int key = (int) (bins.keys[item] >>> 32);
                 int column = key - band;
-                if (Integer.compareUnsigned(column, bins.pitch) >= 0) break;
+                if (Integer.compareUnsigned(column, bins.pitch) >= 0)
+                    break;
                 int left = column * 4;
-                if (cursor < left) emit(cursor, top, left, 1, winding);
-                for (int i = 0; i < 4; i++) Arrays.fill(area, i * 4, i * 4 + 4, winding[i]);
+                if (cursor < left)
+                    emit(cursor, top, left, 1, winding);
+                for (int i = 0; i < 4; i++)
+                    Arrays.fill(area, i * 4, i * 4 + 4, winding[i]);
                 do {
                     int fragment = (int) bins.keys[item++];
                     int index = fragment >>> 2, lane = fragment & 3;
@@ -92,7 +101,8 @@ final class StripRasterizer {
                         // A fragment confined to one column has a trapezoid there
                         // and contributes its full signed height to every later column.
                         area[p + first] += h * (first + 1 - (l + r) * 0.5);
-                        for (int col = first + 1; col < 4; col++) area[p + col] += h;
+                        for (int col = first + 1; col < 4; col++)
+                            area[p + col] += h;
                     } else {
                         // The two ends are triangles. Complete columns between them
                         // sample the straight boundary at the column midpoint.
@@ -100,18 +110,21 @@ final class StripRasterizer {
                         double leading = first + 1 - l;
                         area[p + first] += 0.5 * rate * leading * leading;
                         int last = (int) r;
-                        for (int col = first + 1; col < last; col++) area[p + col] += rate * (col + 0.5 - l);
+                        for (int col = first + 1; col < last; col++)
+                            area[p + col] += rate * (col + 0.5 - l);
                         if (last < 4) {
                             double trailing = r - last;
                             area[p + last] += h - 0.5 * rate * trailing * trailing;
-                            for (int col = last + 1; col < 4; col++) area[p + col] += h;
+                            for (int col = last + 1; col < 4; col++)
+                                area[p + col] += h;
                         }
                     }
                 } while (item < bins.size && (int) (bins.keys[item] >>> 32) == key);
                 emit(left, top, Math.min(left + 4, edges.right), 4, area);
                 cursor = left + 4;
             }
-            if (cursor < edges.right) emit(cursor, top, edges.right, 1, winding);
+            if (cursor < edges.right)
+                emit(cursor, top, edges.right, 1, winding);
         }
     }
 
@@ -123,7 +136,8 @@ final class StripRasterizer {
         int n = 0;
         for (int i = 0; i < source.count; i++) {
             for (int top = source.x[i]; top < source.end[i]; top += 4) {
-                if (n == keys.length) keys = Arrays.copyOf(keys, n * 2);
+                if (n == keys.length)
+                    keys = Arrays.copyOf(keys, n * 2);
                 keys[n++] = ((long) top << 32) | i;
             }
         }
@@ -133,7 +147,8 @@ final class StripRasterizer {
             int i = (int) keys[k], top = (int) (keys[k] >>> 32);
             int first = source.y[i], last = Math.min(first + 4, clipRight);
             int stride = source.pitch[i], base = source.offset[i];
-            if (used + 16 > alphas.length) alphas = Arrays.copyOf(alphas, alphas.length * 2);
+            if (used + 16 > alphas.length)
+                alphas = Arrays.copyOf(alphas, alphas.length * 2);
             int any = 0;
             for (int row = 0; row < 4; row++) {
                 int pos = used + 4 * row;
@@ -148,26 +163,30 @@ final class StripRasterizer {
                     any |= value;
                 }
             }
-            if (any != 0) commit(first, top, last, 4);
+            if (any != 0)
+                commit(first, top, last, 4);
         }
     }
 
     /// Stores one repeated interior column or a complete boundary microtile.
     private void emit(int left, int top, int right, int stride, double[] values) {
         int n = 4 * stride;
-        if (used + n > alphas.length) alphas = Arrays.copyOf(alphas, alphas.length * 2);
+        if (used + n > alphas.length)
+            alphas = Arrays.copyOf(alphas, alphas.length * 2);
         int any = 0;
         for (int i = 0; i < n; i++) {
             int alpha = (int) Math.round(Math.clamp(values[i], 0, 1) * 255);
             alphas[used + i] = (byte) alpha;
             any |= alpha;
         }
-        if (any != 0) commit(left, top, right, stride);
+        if (any != 0)
+            commit(left, top, right, stride);
     }
 
     /// Publishes a nonempty microtile or repeated span.
     private void commit(int left, int top, int right, int stride) {
-        if (count == x.length) grow(count * 2);
+        if (count == x.length)
+            grow(count * 2);
         x[count] = left;
         y[count] = top;
         end[count] = right;

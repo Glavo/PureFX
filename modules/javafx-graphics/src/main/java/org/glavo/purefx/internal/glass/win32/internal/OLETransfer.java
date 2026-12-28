@@ -89,19 +89,20 @@ final class OLETransfer implements AutoCloseable {
         }
     }
 
-    private static final MethodHandle GET_DATA =
-            Linker.nativeLinker().downcallHandle(GET.descriptor, WindowsABI.options());
+    private static final MethodHandle GET_DATA = Linker.nativeLinker().downcallHandle(GET.descriptor,
+            WindowsABI.options());
     private static final MemorySegment TARGET_TABLE = table(ENTER, OVER, LEAVE, DROP);
     private static final MemorySegment SOURCE_TABLE = table(CONTINUE, FEEDBACK);
-    private static final MemorySegment DATA_TABLE =
-            table(GET, GET_HERE, CAN_GET, CANONICAL, SET, ENUM, ADVISE, UNADVISE, ENUM_ADVISE);
+    private static final MemorySegment DATA_TABLE = table(GET, GET_HERE, CAN_GET, CANONICAL, SET, ENUM, ADVISE,
+            UNADVISE, ENUM_ADVISE);
 
     private static MemorySegment table(Method... methods) {
         var table = Arena.global().allocate(ADDRESS, 3 + methods.length);
         table.setAtIndex(ADDRESS, 0, QUERY.stub);
         table.setAtIndex(ADDRESS, 1, ADD.stub);
         table.setAtIndex(ADDRESS, 2, RELEASE.stub);
-        for (int i = 0; i < methods.length; i++) table.setAtIndex(ADDRESS, i + 3, methods[i].stub);
+        for (int i = 0; i < methods.length; i++)
+            table.setAtIndex(ADDRESS, i + 3, methods[i].stub);
         return table.asReadOnly();
     }
 
@@ -125,7 +126,8 @@ final class OLETransfer implements AutoCloseable {
         var target = new OLETransfer(TARGET, TARGET_TABLE);
         target.window = window;
         target.handler = handler;
-        if (RegisterDragDrop.number(window.hwnd, target.self) >= 0) return target;
+        if (RegisterDragDrop.number(window.hwnd, target.self) >= 0)
+            return target;
         target.close();
         return null;
     }
@@ -139,8 +141,8 @@ final class OLETransfer implements AutoCloseable {
 
     static int drag(DataTransfer data, int actions) {
         try (var object = new OLETransfer(DATA, DATA_TABLE);
-             var source = new OLETransfer(SOURCE, SOURCE_TABLE);
-             var temp = Arena.ofConfined()) {
+                var source = new OLETransfer(SOURCE, SOURCE_TABLE);
+                var temp = Arena.ofConfined()) {
             object.prepare(data);
             var effect = temp.allocate(JAVA_INT);
             int hr = DoDragDrop.number(object.self, source.self, actions & 7, effect);
@@ -149,10 +151,12 @@ final class OLETransfer implements AutoCloseable {
     }
 
     static boolean publish(DataTransfer data) {
-        if (!SHCreateStdEnumFmtEtc.available()) return false;
+        if (!SHCreateStdEnumFmtEtc.available())
+            return false;
         try (var object = new OLETransfer(DATA, DATA_TABLE)) {
             object.prepare(data);
-            if (OleSetClipboard.number(object.self) < 0) return false;
+            if (OleSetClipboard.number(object.self) < 0)
+                return false;
             return OleFlushClipboard.number() >= 0;
         }
     }
@@ -164,13 +168,17 @@ final class OLETransfer implements AutoCloseable {
             formats.put(format, Win32Clipboard.serialize(data, format, mime));
         }
         byte[] files = WindowDesktop.dropFiles(data);
-        if (files != null) formats.put(15, files);
+        if (files != null)
+            formats.put(15, files);
         if (data.hasMIME(DataTransfer.IMAGE_PNG)) {
             formats.put(17, Win32Clipboard.serialize(data, 17, DataTransfer.IMAGE_PNG));
         }
     }
 
-    @Override public void close() { release(); }
+    @Override
+    public void close() {
+        release();
+    }
 
     private int release() {
         int remaining = references.decrementAndGet();
@@ -207,7 +215,8 @@ final class OLETransfer implements AutoCloseable {
                 byte[] content = formats.get(Short.toUnsignedInt(format.get(JAVA_SHORT, 0)));
                 if (content == null || (format.get(JAVA_INT, POINTER * 2L + 8) & TYMED_HGLOBAL) == 0
                         || format.get(JAVA_INT, POINTER * 2L) != 1
-                        || format.get(JAVA_INT, POINTER * 2L + 4) != -1) yield DV_E_FORMATETC;
+                        || format.get(JAVA_INT, POINTER * 2L + 4) != -1)
+                    yield DV_E_FORMATETC;
                 if (method == GET) {
                     var medium = ((MemorySegment) args[2]).reinterpret(MEDIUM_SIZE);
                     medium.fill((byte) 0);
@@ -232,11 +241,13 @@ final class OLETransfer implements AutoCloseable {
     }
 
     private int enumerate(int direction, MemorySegment result) {
-        if (direction != 1 || !SHCreateStdEnumFmtEtc.available()) return 0x80004001;
+        if (direction != 1 || !SHCreateStdEnumFmtEtc.available())
+            return 0x80004001;
         try (var temp = Arena.ofConfined()) {
             var array = temp.allocate((long) formats.size() * FORMAT_SIZE, POINTER);
             int index = 0;
-            for (int id : formats.keySet()) format(array.asSlice(index++ * FORMAT_SIZE, FORMAT_SIZE), id);
+            for (int id : formats.keySet())
+                format(array.asSlice(index++ * FORMAT_SIZE, FORMAT_SIZE), id);
             return SHCreateStdEnumFmtEtc.number(formats.size(), array, result);
         }
     }
@@ -244,7 +255,8 @@ final class OLETransfer implements AutoCloseable {
     private int drop(Method method, Object[] args) {
         var target = window;
         var receiver = handler;
-        if (target == null || receiver == null || !target.loop.isPlatformThread()) return E_FAIL;
+        if (target == null || receiver == null || !target.loop.isPlatformThread())
+            return E_FAIL;
         try {
             if (method == LEAVE) {
                 receiver.onDropEvent(new HostDropEvent(DropAction.LEAVE, 0, 0, payload, 0));
@@ -255,7 +267,8 @@ final class OLETransfer implements AutoCloseable {
             var output = ((MemorySegment) args[index + 2]).reinterpret(4);
             int allowed = output.get(JAVA_INT, 0);
             output.set(JAVA_INT, 0, 0);
-            if (method == ENTER || method == DROP) payload = read((MemorySegment) args[1]);
+            if (method == ENTER || method == DROP)
+                payload = read((MemorySegment) args[1]);
             try (var temp = Arena.ofConfined()) {
                 var client = temp.allocate(Win32ABI.POINT_LAYOUT).copyFrom(point);
                 ScreenToClient.exactCheck(target.hwnd, client);
@@ -276,14 +289,16 @@ final class OLETransfer implements AutoCloseable {
             target.loop.report(failure);
             return E_FAIL;
         } finally {
-            if (method == DROP || method == LEAVE) payload = DataTransfer.empty();
+            if (method == DROP || method == LEAVE)
+                payload = DataTransfer.empty();
         }
     }
 
     /// IDataObject.GetData returns an owned STGMEDIUM even for in-process drags.
     private static DataTransfer read(MemorySegment data) throws Throwable {
         var own = LIVE.get(data.address());
-        if (own != null && own.iid == DATA) return own.source;
+        if (own != null && own.iid == DATA)
+            return own.source;
         var result = DataTransfer.builder();
         var table = data.reinterpret(POINTER).get(ADDRESS, 0);
         var get = table.reinterpret(4L * POINTER).getAtIndex(ADDRESS, 3);
@@ -292,30 +307,36 @@ final class OLETransfer implements AutoCloseable {
             var medium = temp.allocate(MEDIUM_SIZE, POINTER);
             int html = Win32Clipboard.format(DataTransfer.TEXT_HTML);
             int png = Win32Clipboard.format(DataTransfer.IMAGE_PNG);
-            for (int id : new int[] {13, 15, html, png}) {
+            for (int id : new int[] { 13, 15, html, png }) {
                 format(format, id);
                 int hr = (int) GET_DATA.invokeExact(get, data, format, medium);
-                if (hr < 0) continue;
+                if (hr < 0)
+                    continue;
                 try {
-                    if (medium.get(JAVA_INT, 0) != TYMED_HGLOBAL) continue;
+                    if (medium.get(JAVA_INT, 0) != TYMED_HGLOBAL)
+                        continue;
                     var handle = medium.get(ADDRESS, POINTER);
                     if (id == 15) {
                         var files = WindowDesktop.readFiles(handle);
-                        if (files != null) result.putBytes(DataTransfer.TEXT_URI_LIST, files);
+                        if (files != null)
+                            result.putBytes(DataTransfer.TEXT_URI_LIST, files);
                         continue;
                     }
                     long size = GlobalSize.result(handle);
-                    if (size <= 0 || size > Integer.MAX_VALUE) continue;
+                    if (size <= 0 || size > Integer.MAX_VALUE)
+                        continue;
                     var ptr = GlobalLock.handle(handle);
                     try {
                         var bytes = ptr.reinterpret(size);
                         if (id == 13) {
                             long end = 0;
-                            while (end + 2 <= size && bytes.get(JAVA_SHORT, end) != 0) end += 2;
+                            while (end + 2 <= size && bytes.get(JAVA_SHORT, end) != 0)
+                                end += 2;
                             result.putText(new String(bytes.asSlice(0, end).toArray(JAVA_BYTE), UTF_16LE));
                         } else if (id == html) {
                             result.putHTML(CFHTMLCodec.decode(bytes.toArray(JAVA_BYTE)));
-                        } else result.putBytes(DataTransfer.IMAGE_PNG, bytes.toArray(JAVA_BYTE));
+                        } else
+                            result.putBytes(DataTransfer.IMAGE_PNG, bytes.toArray(JAVA_BYTE));
                     } finally {
                         GlobalUnlock.number(handle);
                     }

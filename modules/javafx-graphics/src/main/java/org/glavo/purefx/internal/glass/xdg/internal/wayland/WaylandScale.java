@@ -33,7 +33,8 @@ public record WaylandScale(boolean viewporter, boolean fractionalManager, boolea
 
     public float resolve(float preferred) {
         float scale = override > 0 ? override : preferred;
-        if (useViewport()) return scale;
+        if (useViewport())
+            return scale;
         return bufferScale ? Math.max(1, Math.round(scale)) : 1;
     }
 }

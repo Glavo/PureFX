@@ -30,20 +30,28 @@ import org.jetbrains.annotations.NotNullByDefault;
 final class CFF {
     /// Current table, detached on exit.
     private MemorySegment data = MemorySegment.NULL;
+
     /// DICT and Type 2 operand stack.
     private final double[] s = new double[513];
+
     /// Type 2 transient array, scoped to the current glyph.
     private final double[] transientValues = new double[32];
+
     /// Per-glyph deterministic random state.
     private int seed;
+
     /// Byte cursor, limit and remaining instruction budget.
     private long pos, end, budget;
+
     /// Offsets relative to the CFF table.
     private long global, local, chars, fdArray, select, store, privateStart, privateSize;
+
     /// Stack height, hint count and variation data index.
     private int n, stems, vs;
+
     /// Current point and font-to-screen matrix.
     private double x, y, a, b, c, d, tx, ty;
+
     /// Format and contour state.
     private boolean modern, open, width;
 
@@ -57,12 +65,14 @@ final class CFF {
         long size = count(p);
         require(i >= 0 && i <= size);
         long start = p + (modern ? 4 : 2);
-        if (size == 0) return start;
+        if (size == 0)
+            return start;
         int bytes = u8(data, start++);
         require(bytes >= 1 && bytes <= 4);
         long base = start + (size + 1) * bytes;
         long delta = 0;
-        for (int j = 0; j < bytes; j++) delta = delta * 256 + u8(data, start + i * bytes + j);
+        for (int j = 0; j < bytes; j++)
+            delta = delta * 256 + u8(data, start + i * bytes + j);
         require(delta > 0 && (i != 0 || delta == 1));
         range(data, base, delta - 1);
         return base + delta - 1;
@@ -90,18 +100,23 @@ final class CFF {
             int pair = read();
             for (int shift = 4; shift >= 0; shift -= 4) {
                 int k = (pair >> shift) & 15;
-                if (k == 15) return sign * value * Math.pow(10, power + es * exponent);
-                if (k == 14) sign = -1;
-                else if (k == 10) fraction = true;
+                if (k == 15)
+                    return sign * value * Math.pow(10, power + es * exponent);
+                if (k == 14)
+                    sign = -1;
+                else if (k == 10)
+                    fraction = true;
                 else if (k == 11 || k == 12) {
                     exp = true;
                     es = k == 12 ? -1 : 1;
                 } else {
                     require(k < 10 && exponent < 1000);
-                    if (exp) exponent = exponent * 10 + k;
+                    if (exp)
+                        exponent = exponent * 10 + k;
                     else {
                         value = value * 10 + k;
-                        if (fraction) power--;
+                        if (fraction)
+                            power--;
                     }
                 }
             }
@@ -113,14 +128,20 @@ final class CFF {
     private void number(int op, boolean dict) {
         require(n < (modern ? s.length : 48));
         double v;
-        if (op == 28) v = (short) (read() << 8 | read());
-        else if (dict && op == 30) v = real();
+        if (op == 28)
+            v = (short) (read() << 8 | read());
+        else if (dict && op == 30)
+            v = real();
         else if (op == (dict ? 29 : 255)) {
             v = read() << 24 | read() << 16 | read() << 8 | read();
-            if (!dict) v /= 65536;
-        } else if (op <= 246) v = op - 139;
-        else if (op <= 250) v = (op - 247) * 256 + read() + 108;
-        else v = -(op - 251) * 256 - read() - 108;
+            if (!dict)
+                v /= 65536;
+        } else if (op <= 246)
+            v = op - 139;
+        else if (op <= 250)
+            v = (op - 247) * 256 + read() + 108;
+        else
+            v = -(op - 251) * 256 - read() - 108;
         require(Double.isFinite(v));
         s[n++] = v;
     }
@@ -150,7 +171,8 @@ final class CFF {
         if (!coords.isDefault() && regions > 0) {
             for (int j = 0; j < regions; j++) {
                 float weight = VariationStore.scalar(data, p, item, j, coords);
-                for (int i = 0; i < size; i++) s[n - size + i] += weight * s[n + i * regions + j];
+                for (int i = 0; i < size; i++)
+                    s[n - size + i] += weight * s[n + i * regions + j];
             }
         }
     }
@@ -165,7 +187,8 @@ final class CFF {
                 number(op, true);
                 continue;
             }
-            if (op == 12) op = 1200 + read();
+            if (op == 12)
+                op = 1200 + read();
             switch (op) {
                 case 17 -> chars = integer(0);
                 case 18 -> {
@@ -201,7 +224,8 @@ final class CFF {
                     d = bb * s[2] + d * s[3];
                     matrix = true;
                 }
-                default -> { }
+                default -> {
+                }
             }
             n = 0;
         }
@@ -213,9 +237,11 @@ final class CFF {
 
     /// Locates the CID font dictionary by glyph range.
     private int fd(int glyph) {
-        if (select == 0) return 0;
+        if (select == 0)
+            return 0;
         int format = u8(data, select);
-        if (format == 0) return u8(data, select + 1 + glyph);
+        if (format == 0)
+            return u8(data, select + 1 + glyph);
         require(format == 3 || format == 4);
         boolean wide = format == 4;
         long hi = wide ? u32(data, select + 1) : u16(data, select + 1);
@@ -225,8 +251,10 @@ final class CFF {
         require((wide ? u32(data, sentinel) : u16(data, sentinel)) > glyph);
         while (lo < hi) {
             long mid = (lo + hi) >>> 1, r = start + mid * stride;
-            if ((wide ? u32(data, r) : u16(data, r)) <= glyph) lo = mid + 1;
-            else hi = mid;
+            if ((wide ? u32(data, r) : u16(data, r)) <= glyph)
+                lo = mid + 1;
+            else
+                hi = mid;
         }
         require(lo > 0);
         long p = start + (lo - 1) * stride;
@@ -234,7 +262,8 @@ final class CFF {
     }
 
     /// Opens an outline, resolving subroutine indices without creating table slices.
-    boolean emit(MemorySegment table, int glyph, float size, boolean flip, GlyphOutlineSink sink, VariationCoordinates coords) {
+    boolean emit(MemorySegment table, int glyph, float size, boolean flip, GlyphOutlineSink sink,
+            VariationCoordinates coords) {
         this.coords = coords;
         data = table;
         try {
@@ -281,7 +310,8 @@ final class CFF {
             select(chars, glyph);
             budget = 1_000_000;
             run(sink, 0);
-            if (open) sink.closePath();
+            if (open)
+                sink.closePath();
             return open;
         } finally {
             data = MemorySegment.NULL;
@@ -313,7 +343,7 @@ final class CFF {
 
     /// Emits a six-operand cubic.
     private void cubic(GlyphOutlineSink sink, int i) {
-        curve(sink, s[i], s[i+1], s[i+2], s[i+3], s[i+4], s[i+5]);
+        curve(sink, s[i], s[i + 1], s[i + 2], s[i + 3], s[i + 4], s[i + 5]);
     }
 
     /// Emits a relative line.
@@ -353,7 +383,8 @@ final class CFF {
                 n--;
                 long resume = pos, limit = end;
                 select(sub, id);
-                if (run(sink, depth + 1)) return true;
+                if (run(sink, depth + 1))
+                    return true;
                 pos = resume;
                 end = limit;
                 continue;
@@ -380,9 +411,12 @@ final class CFF {
             } else if (op == 4 || op == 21 || op == 22) {
                 int args = op == 21 ? 2 : 1;
                 require(n == args || width && n == args + 1);
-                if (open) sink.closePath();
-                if (op != 4) x += s[n - args];
-                if (op != 22) y += s[n - 1];
+                if (open)
+                    sink.closePath();
+                if (op != 4)
+                    x += s[n - args];
+                if (op != 22)
+                    y += s[n - 1];
                 sink.moveTo(px(x, y), py(x, y));
                 open = true;
             } else if (modern && op == 15) {
@@ -404,11 +438,12 @@ final class CFF {
     /// Supports legacy CFF1 stack, logic, arithmetic and transient-array operators.
     private void calculate(int op) {
         switch (op) {
-            case 0 -> { }
+            case 0 -> {
+            }
             case 3, 4, 10, 11, 12, 15, 24 -> {
                 require(n >= 2);
-                double right = s[--n], left = s[n-1];
-                s[n-1] = switch (op) {
+                double right = s[--n], left = s[n - 1];
+                s[n - 1] = switch (op) {
                     case 3 -> left != 0 && right != 0 ? 1 : 0;
                     case 4 -> left != 0 || right != 0 ? 1 : 0;
                     case 10 -> left + right;
@@ -420,8 +455,8 @@ final class CFF {
             }
             case 5, 9, 14, 26 -> {
                 require(n > 0);
-                double value = s[n-1];
-                s[n-1] = switch (op) {
+                double value = s[n - 1];
+                s[n - 1] = switch (op) {
                     case 5 -> value == 0 ? 1 : 0;
                     case 9 -> Math.abs(value);
                     case 14 -> -value;
@@ -434,16 +469,17 @@ final class CFF {
             }
             case 20 -> {
                 require(n >= 2);
-                transientValues[index(integer(n-1), 32)] = s[n-2];
+                transientValues[index(integer(n - 1), 32)] = s[n - 2];
                 n -= 2;
             }
             case 21 -> {
-                int i = index(integer(n-1), 32);
-                s[n-1] = transientValues[i];
+                int i = index(integer(n - 1), 32);
+                s[n - 1] = transientValues[i];
             }
             case 22 -> {
                 require(n >= 4);
-                if (s[n-2] > s[n-1]) s[n-4] = s[n-3];
+                if (s[n - 2] > s[n - 1])
+                    s[n - 4] = s[n - 3];
                 n -= 3;
             }
             case 23 -> {
@@ -453,32 +489,32 @@ final class CFF {
             }
             case 27 -> {
                 require(n > 0 && n < 48);
-                s[n] = s[n-1];
+                s[n] = s[n - 1];
                 n++;
             }
             case 28 -> {
                 require(n >= 2);
-                double tmp = s[n-1];
-                s[n-1] = s[n-2];
-                s[n-2] = tmp;
+                double tmp = s[n - 1];
+                s[n - 1] = s[n - 2];
+                s[n - 2] = tmp;
             }
             case 29 -> {
                 require(n >= 2);
-                int i = Math.max(0, integer(n-1));
-                s[n-1] = s[n-2-index(i, n-1)];
+                int i = Math.max(0, integer(n - 1));
+                s[n - 1] = s[n - 2 - index(i, n - 1)];
             }
             case 30 -> {
-                int size = integer(n-2), shift = integer(n-1);
+                int size = integer(n - 2), shift = integer(n - 1);
                 n -= 2;
                 require(size > 0 && size <= n);
-                int start = n-size, pivot = n-Math.floorMod(shift, size);
+                int start = n - size, pivot = n - Math.floorMod(shift, size);
                 reverse(start, pivot);
                 reverse(pivot, n);
                 reverse(start, n);
             }
             default -> throw new CorruptFontException("Invalid Type 2 calculation");
         }
-        require(n == 0 || Double.isFinite(s[n-1]));
+        require(n == 0 || Double.isFinite(s[n - 1]));
     }
 
     /// Reverses a stack interval for roll.
@@ -496,8 +532,10 @@ final class CFF {
             case 5, 25 -> {
                 int limit = n - (op == 25 ? 6 : 0);
                 require(limit >= 2 && limit % 2 == 0);
-                for (int i = 0; i < limit; i += 2) line(sink, s[i], s[i+1]);
-                if (op == 25) cubic(sink, limit);
+                for (int i = 0; i < limit; i += 2)
+                    line(sink, s[i], s[i + 1]);
+                if (op == 25)
+                    cubic(sink, limit);
             }
             case 6, 7 -> {
                 boolean horizontal = op == 6;
@@ -509,8 +547,10 @@ final class CFF {
             case 8, 24 -> {
                 int limit = n - (op == 24 ? 2 : 0);
                 require(limit >= 6 && limit % 6 == 0);
-                for (int i = 0; i < limit; i += 6) cubic(sink, i);
-                if (op == 24) line(sink, s[limit], s[limit + 1]);
+                for (int i = 0; i < limit; i += 6)
+                    cubic(sink, i);
+                if (op == 24)
+                    line(sink, s[limit], s[limit + 1]);
             }
             case 26, 27, 30, 31 -> {
                 require(n >= 4 && n % 4 <= 1);
@@ -518,11 +558,12 @@ final class CFF {
                 int i = alternate ? 0 : n % 4;
                 double first = i == 0 ? 0 : s[0];
                 for (; i + 4 <= n; i += 4) {
-                    double last = i + 5 == n ? s[i+4] : 0;
-                    curve(sink, h ? s[i] : first, h ? first : s[i], s[i+1], s[i+2],
-                            h != alternate ? s[i+3] : last, h != alternate ? last : s[i+3]);
+                    double last = i + 5 == n ? s[i + 4] : 0;
+                    curve(sink, h ? s[i] : first, h ? first : s[i], s[i + 1], s[i + 2],
+                            h != alternate ? s[i + 3] : last, h != alternate ? last : s[i + 3]);
                     first = 0;
-                    if (alternate) h = !h;
+                    if (alternate)
+                        h = !h;
                 }
             }
             default -> throw new CorruptFontException("Invalid Type 2 drawing operator");
@@ -545,11 +586,11 @@ final class CFF {
             case 36 -> {
                 require(n == 9);
                 curve(sink, s[0], s[1], s[2], s[3], s[4], 0);
-                curve(sink, s[5], 0, s[6], s[7], s[8], -s[1]-s[3]-s[7]);
+                curve(sink, s[5], 0, s[6], s[7], s[8], -s[1] - s[3] - s[7]);
             }
             case 37 -> {
                 require(n == 11);
-                double dx = s[0]+s[2]+s[4]+s[6]+s[8], dy = s[1]+s[3]+s[5]+s[7]+s[9];
+                double dx = s[0] + s[2] + s[4] + s[6] + s[8], dy = s[1] + s[3] + s[5] + s[7] + s[9];
                 boolean h = Math.abs(dx) > Math.abs(dy);
                 cubic(sink, 0);
                 curve(sink, s[6], s[7], s[8], s[9], h ? s[10] : -dx, h ? -dy : s[10]);
@@ -566,12 +607,13 @@ final class CFF {
         dict();
         require(chars > 0 && count(chars) == keep.length);
         int width = u8(data, chars + 2);
-        int base = (int)boundary(chars, 0), dst = base;
-        int limit = (int)boundary(chars, keep.length), start = base;
+        int base = (int) boundary(chars, 0), dst = base;
+        int limit = (int) boundary(chars, keep.length), start = base;
         for (int i = 0; i < keep.length; i++) {
-            int stop = (int)boundary(chars, i + 1);
+            int stop = (int) boundary(chars, i + 1);
             require(stop > start && stop <= limit);
-            if (keep[i] == 0) source[dst++] = 14;
+            if (keep[i] == 0)
+                source[dst++] = 14;
             else {
                 System.arraycopy(source, start, source, dst, stop - start);
                 dst += stop - start;
@@ -579,9 +621,9 @@ final class CFF {
             start = stop;
             int offset = dst - base + 1;
             for (int j = 0; j < width; j++)
-                source[(int)chars + 3 + (i + 2) * width - 1 - j] = (byte)(offset >>> (8 * j));
+                source[(int) chars + 3 + (i + 2) * width - 1 - j] = (byte) (offset >>> (8 * j));
         }
-        java.util.Arrays.fill(source, dst, limit, (byte)0);
+        java.util.Arrays.fill(source, dst, limit, (byte) 0);
         return limit == source.length ? java.util.Arrays.copyOf(source, dst) : source;
     }
 }

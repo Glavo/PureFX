@@ -30,7 +30,7 @@ import org.jetbrains.annotations.Unmodifiable;
 /// Immutable selection options with optional directory and suggested file name.
 @NotNullByDefault
 public record FileDialogRequest(FileDialogMode mode, String title, @Nullable Path initialDirectory,
-                                @Nullable String defaultFileName, @Unmodifiable List<FileFilter> filters) {
+        @Nullable String defaultFileName, @Unmodifiable List<FileFilter> filters) {
     /// Rejects embedded nulls in native strings.
     public FileDialogRequest {
         Objects.requireNonNull(mode);

@@ -37,7 +37,8 @@ record PureSystemFontDiscovery(List<Entry> faces, Map<String, String> aliases) {
     private static final boolean MAC = OS.startsWith("mac");
 
     static Path systemDirectory() {
-        if (WINDOWS) return Path.of(System.getenv().getOrDefault("WINDIR", "C:\\Windows"), "Fonts");
+        if (WINDOWS)
+            return Path.of(System.getenv().getOrDefault("WINDIR", "C:\\Windows"), "Fonts");
         return Path.of(MAC ? "/System/Library/Fonts" : "/usr/share/fonts");
     }
 
@@ -48,26 +49,32 @@ record PureSystemFontDiscovery(List<Entry> faces, Map<String, String> aliases) {
         String home = System.getProperty("user.home");
         if (WINDOWS) {
             String local = System.getenv("LOCALAPPDATA");
-            if (local != null) roots.add(Path.of(local, "Microsoft", "Windows", "Fonts"));
+            if (local != null)
+                roots.add(Path.of(local, "Microsoft", "Windows", "Fonts"));
             String family = Win32Appearance.messageFontFamily();
-            if (family != null) aliases = Map.of("system", family);
+            if (family != null)
+                aliases = Map.of("system", family);
         } else if (MAC) {
             // The recursive scan includes Supplemental.
             roots.add(Path.of("/Library/Fonts"));
-            if (home != null) roots.add(Path.of(home, "Library/Fonts"));
+            if (home != null)
+                roots.add(Path.of(home, "Library/Fonts"));
         } else {
             if (OS.equals("linux") || OS.equals("freebsd")) {
                 var config = FontConfig.query(OS.equals("freebsd"));
                 List<Entry> entries = new ArrayList<>();
                 for (Path path : config.files()) {
                     var faces = FontDirectoryScanner.read(path);
-                    if (faces != null) entries.addAll(faces);
+                    if (faces != null)
+                        entries.addAll(faces);
                 }
-                if (!entries.isEmpty()) return new PureSystemFontDiscovery(entries, config.families());
+                if (!entries.isEmpty())
+                    return new PureSystemFontDiscovery(entries, config.families());
             }
             roots.add(Path.of("/usr/local/share/fonts"));
             String data = System.getenv("XDG_DATA_HOME");
-            if (data != null && !data.isBlank()) roots.add(Path.of(data, "fonts"));
+            if (data != null && !data.isBlank())
+                roots.add(Path.of(data, "fonts"));
             if (home != null) {
                 roots.add(Path.of(home, ".local/share/fonts"));
                 roots.add(Path.of(home, ".fonts"));
@@ -79,20 +86,25 @@ record PureSystemFontDiscovery(List<Entry> faces, Map<String, String> aliases) {
     List<String> candidates(String alias) {
         var names = new ArrayList<String>();
         String configured = aliases.get(alias);
-        if (configured == null && alias.equals("system")) configured = aliases.get("sans-serif");
-        if (configured != null) names.add(configured);
+        if (configured == null && alias.equals("system"))
+            configured = aliases.get("sans-serif");
+        if (configured != null)
+            names.add(configured);
         switch (alias) {
             case "system", "sans-serif" -> {
                 if (WINDOWS) {
-                    if (alias.equals("system")) names.addAll(List.of("Segoe UI", "Tahoma"));
+                    if (alias.equals("system"))
+                        names.addAll(List.of("Segoe UI", "Tahoma"));
                     names.add("Arial");
                 } else if (MAC) {
                     names.addAll(List.of(".SF NS", "SF Pro", "SF Pro Text", "Helvetica Neue", "Helvetica"));
                 }
                 names.addAll(List.of("Noto Sans", "DejaVu Sans", "Liberation Sans", "Arial"));
             }
-            case "serif" -> names.addAll(List.of("Times New Roman", "Times", "Noto Serif", "DejaVu Serif", "Liberation Serif"));
-            case "monospace" -> names.addAll(List.of("Consolas", "Menlo", "DejaVu Sans Mono", "Liberation Mono", "Courier New"));
+            case "serif" ->
+                names.addAll(List.of("Times New Roman", "Times", "Noto Serif", "DejaVu Serif", "Liberation Serif"));
+            case "monospace" ->
+                names.addAll(List.of("Consolas", "Menlo", "DejaVu Sans Mono", "Liberation Mono", "Courier New"));
         }
         return names;
     }

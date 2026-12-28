@@ -43,6 +43,7 @@ public final class Win32Appearance implements SystemAppearanceCapability {
 
     /// Last observed settings.
     private SystemAppearance current = read();
+
     /// Optional platform-thread observer.
     private @Nullable Consumer<SystemAppearance> listener;
 
@@ -50,7 +51,8 @@ public final class Win32Appearance implements SystemAppearanceCapability {
 
     /// Returns the current user's message font family, or null if Windows cannot provide it.
     public static @Nullable String messageFontFamily() {
-        if (!WindowsABI.isSupported() || !Win32Appearance.class.getModule().isNativeAccessEnabled()) return null;
+        if (!WindowsABI.isSupported() || !Win32Appearance.class.getModule().isNativeAccessEnabled())
+            return null;
         try (var arena = Arena.ofConfined()) {
             var metrics = arena.allocate(NON_CLIENT_METRICS);
             if (!readMetrics(metrics, (int) metrics.byteSize())
@@ -76,7 +78,9 @@ public final class Win32Appearance implements SystemAppearanceCapability {
     /// Falls back to light colors and normal motion when settings are inaccessible.
     private static SystemAppearance read() {
         try (var arena = Arena.ofConfined();
-             @Nullable var key = Win32Registry.open(0x80000001, "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", arena)) {
+                @Nullable
+                var key = Win32Registry.open(0x80000001,
+                        "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", arena)) {
             boolean dark = key != null && key.number("AppsUseLightTheme", 1, arena) == 0;
             var value = arena.allocate(JAVA_INT);
             var contrast = arena.allocate(Win32ABI.CURRENT.contrast);
@@ -93,7 +97,8 @@ public final class Win32Appearance implements SystemAppearanceCapability {
         try (var dwm = Win32Registry.open(0x80000001, "Software\\Microsoft\\Windows\\DWM", arena)) {
             if (dwm != null) {
                 int abgr = dwm.number("AccentColor", 0, arena);
-                if (abgr != 0) return 0xff000000 | Integer.reverseBytes(abgr) >>> 8;
+                if (abgr != 0)
+                    return 0xff000000 | Integer.reverseBytes(abgr) >>> 8;
             }
         }
         var color = arena.allocate(JAVA_INT);
@@ -109,7 +114,8 @@ public final class Win32Appearance implements SystemAppearanceCapability {
         var next = read();
         if (!next.equals(current)) {
             current = next;
-            if (listener != null) listener.accept(next);
+            if (listener != null)
+                listener.accept(next);
         }
     }
 

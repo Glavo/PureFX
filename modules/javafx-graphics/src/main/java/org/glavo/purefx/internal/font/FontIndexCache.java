@@ -38,8 +38,10 @@ import org.jetbrains.annotations.Unmodifiable;
 public final class FontIndexCache {
     /// File signature "OFIX".
     private static final int MAGIC = 0x4F464958;
+
     /// Increment when the binary layout or metadata interpretation changes.
     private static final int VERSION = 2;
+
     /// Null disables both reads and writes.
     private final @Nullable Path cacheFile;
 
@@ -54,7 +56,8 @@ public final class FontIndexCache {
 
     /// Per-user system font index, disabled if no home directory is configured.
     public static FontIndexCache systemDefault() {
-        @Nullable String home = System.getProperty("user.home");
+        @Nullable
+        String home = System.getProperty("user.home");
         return new FontIndexCache(home == null || home.isBlank() ? null : Path.of(home, ".purefx", "font-index.bin"));
     }
 
@@ -66,23 +69,30 @@ public final class FontIndexCache {
     /// Reuses unchanged canonical paths and drops absent files from the index.
     public @Unmodifiable List<Entry> scan(int maxDepth, Path... directories) {
         var files = FontDirectoryScanner.files(maxDepth, directories);
-        @Nullable Map<Path, Snapshot> previous = cacheFile == null ? null : load(cacheFile);
+        @Nullable
+        Map<Path, Snapshot> previous = cacheFile == null ? null : load(cacheFile);
         var updated = new LinkedHashMap<Path, Snapshot>();
         var result = new ArrayList<Entry>();
         for (var file : files.entrySet()) {
             Path path = file.getKey();
             long modified = file.getValue().lastModifiedTime().to(TimeUnit.NANOSECONDS);
             long size = file.getValue().size();
-            @Nullable Snapshot snapshot = previous == null ? null : previous.get(path);
+            @Nullable
+            Snapshot snapshot = previous == null ? null : previous.get(path);
             if (snapshot == null || modified != snapshot.modifiedNanos || size != snapshot.size) {
-                @Nullable @Unmodifiable List<Entry> entries = FontDirectoryScanner.read(path);
-                if (entries == null) continue;
+                @Nullable
+                @Unmodifiable
+                List<Entry> entries = FontDirectoryScanner.read(path);
+                if (entries == null)
+                    continue;
                 snapshot = new Snapshot(modified, size, entries);
             }
             result.addAll(snapshot.entries);
-            if (cacheFile != null) updated.put(path, snapshot);
+            if (cacheFile != null)
+                updated.put(path, snapshot);
         }
-        if (cacheFile != null && !updated.equals(previous)) store(cacheFile, updated);
+        if (cacheFile != null && !updated.equals(previous))
+            store(cacheFile, updated);
         return List.copyOf(result);
     }
 
@@ -91,21 +101,26 @@ public final class FontIndexCache {
         var crc = new CRC32();
         try (var in = new DataInputStream(new CheckedInputStream(
                 new BufferedInputStream(Files.newInputStream(path)), crc))) {
-            if (in.readInt() != MAGIC || in.readInt() != VERSION) return null;
+            if (in.readInt() != MAGIC || in.readInt() != VERSION)
+                return null;
             int count = in.readInt();
-            if (count < 0) return null;
+            if (count < 0)
+                return null;
             var snapshots = new HashMap<Path, Snapshot>();
             for (int i = 0; i < count; i++) {
                 var file = Path.of(in.readUTF());
                 long modified = in.readLong(), size = in.readLong();
                 int faces = in.readInt();
-                if (!file.isAbsolute() || size < 0 || faces < 0) return null;
+                if (!file.isAbsolute() || size < 0 || faces < 0)
+                    return null;
                 var entries = new ArrayList<Entry>();
-                for (int j = 0; j < faces; j++) entries.add(readEntry(in, file));
+                for (int j = 0; j < faces; j++)
+                    entries.add(readEntry(in, file));
                 snapshots.put(file, new Snapshot(modified, size, List.copyOf(entries)));
             }
             int checksum = (int) crc.getValue();
-            if (checksum != in.readInt() || in.read() != -1) return null;
+            if (checksum != in.readInt() || in.read() != -1)
+                return null;
             return snapshots;
         } catch (IOException | InvalidPathException ignored) {
             return null;
@@ -122,15 +137,18 @@ public final class FontIndexCache {
         long lo = in.readLong(), hi = in.readLong(), pages = in.readLong();
         int count = in.readUnsignedShort();
         var families = new ArrayList<String>();
-        for (int i = 0; i < count; i++) families.add(in.readUTF());
+        for (int i = 0; i < count; i++)
+            families.add(in.readUTF());
         return new Entry(name, style, path, index, lo, hi, pages,
                 (flags & 8) != 0, (flags & 16) != 0, (flags & 32) != 0, families, in.readUTF(), in.readUTF());
     }
 
     /// An interrupted or failed rewrite leaves the original index intact.
     private static void store(Path path, Map<Path, Snapshot> snapshots) {
-        @Nullable Path parent = path.getParent();
-        if (parent == null) return;
+        @Nullable
+        Path parent = path.getParent();
+        if (parent == null)
+            return;
         try {
             Files.createDirectories(parent);
             var temporary = Files.createTempFile(parent, "purefx-font-", ".tmp");
@@ -147,7 +165,8 @@ public final class FontIndexCache {
                         out.writeLong(snapshot.modifiedNanos);
                         out.writeLong(snapshot.size);
                         out.writeInt(snapshot.entries.size());
-                        for (Entry entry : snapshot.entries) writeEntry(out, entry);
+                        for (Entry entry : snapshot.entries)
+                            writeEntry(out, entry);
                     }
                     out.writeInt((int) crc.getValue());
                 }
@@ -173,7 +192,8 @@ public final class FontIndexCache {
         out.writeLong(entry.unicodeRangeHi());
         out.writeLong(entry.codePageRange());
         out.writeShort(entry.localizedFamilies().size());
-        for (String family : entry.localizedFamilies()) out.writeUTF(family);
+        for (String family : entry.localizedFamilies())
+            out.writeUTF(family);
         out.writeUTF(entry.fullName());
         out.writeUTF(entry.postScriptName());
     }

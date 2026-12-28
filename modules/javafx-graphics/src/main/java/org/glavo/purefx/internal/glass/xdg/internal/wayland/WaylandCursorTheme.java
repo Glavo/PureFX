@@ -47,7 +47,8 @@ final class WaylandCursorTheme implements AutoCloseable {
                     Map.of("wl_cursor_theme_load", "ppip", "wl_cursor_theme_destroy", "vp",
                             "wl_cursor_theme_get_cursor", "ppp", "wl_cursor_image_get_buffer", "pp"));
             theme = cursors.p("wl_cursor_theme_load", NULL, 24, host.global("wl_shm"));
-            if (theme.equals(NULL)) throw new UnsupportedOperationException("Missing cursor theme");
+            if (theme.equals(NULL))
+                throw new UnsupportedOperationException("Missing cursor theme");
             try {
                 surface = host.create(host.global("wl_compositor"), 0, "wl_surface");
             } catch (Throwable failure) {
@@ -76,12 +77,15 @@ final class WaylandCursorTheme implements AutoCloseable {
         };
         try (var scratch = Arena.ofConfined()) {
             var cursor = cursors.p("wl_cursor_theme_get_cursor", theme, scratch.allocateFrom(name));
-            if (cursor.equals(NULL)) cursor = cursors.p("wl_cursor_theme_get_cursor", theme, scratch.allocateFrom("left_ptr"));
-            if (cursor.equals(NULL) || cursor.reinterpret(16).get(JAVA_INT, 0) == 0) return;
+            if (cursor.equals(NULL))
+                cursor = cursors.p("wl_cursor_theme_get_cursor", theme, scratch.allocateFrom("left_ptr"));
+            if (cursor.equals(NULL) || cursor.reinterpret(16).get(JAVA_INT, 0) == 0)
+                return;
             var images = cursor.reinterpret(16).get(ADDRESS, 8);
             var image = images.reinterpret(8).get(ADDRESS, 0).reinterpret(20);
             var buffer = cursors.p("wl_cursor_image_get_buffer", image);
-            if (buffer.equals(NULL)) return;
+            if (buffer.equals(NULL))
+                return;
             host.request(pointer, 0, serial, surface, image.get(JAVA_INT, 8), image.get(JAVA_INT, 12));
             host.request(surface, 1, buffer, 0, 0);
             host.request(surface, 2, 0, 0, image.get(JAVA_INT, 0), image.get(JAVA_INT, 4));
@@ -89,7 +93,8 @@ final class WaylandCursorTheme implements AutoCloseable {
         }
     }
 
-    @Override public void close() {
+    @Override
+    public void close() {
         try (arena) {
             host.destroy(surface, 0);
             cursors.v("wl_cursor_theme_destroy", theme);

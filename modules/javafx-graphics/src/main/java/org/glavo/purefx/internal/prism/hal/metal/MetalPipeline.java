@@ -52,6 +52,7 @@ final class MetalPipeline extends MetalResource implements PureGPUPipelineState 
             """;
 
     private record Key(long format, int samples, boolean depth, Blend blend) {}
+
     private final HashMap<Key, MemorySegment> states = new HashMap<>();
     private final Layout layout;
     private final MemorySegment vertex, fragment;
@@ -74,14 +75,18 @@ final class MetalPipeline extends MetalResource implements PureGPUPipelineState 
             var info = PureShaderCatalog.get(fragmentName);
             int mask = 0;
             for (int i = 0; i < info.samplers().size(); i++) {
-                if (!info.samplers().get(i).isEmpty()) mask |= 1 << i;
+                if (!info.samplers().get(i).isEmpty())
+                    mask |= 1 << i;
             }
             textureMask = mask;
             usesUniforms = info.byteSize() != 0;
         }
     }
 
-    @Override public Layout layout() { return layout; }
+    @Override
+    public Layout layout() {
+        return layout;
+    }
 
     MemorySegment state(long format, int samples, boolean depth, Blend blend) {
         check(device);
@@ -113,19 +118,23 @@ final class MetalPipeline extends MetalResource implements PureGPUPipelineState 
             property(stream, "setStepFunction:", 1);
             property(stream, "setStepRate:", 1);
             send(desc, "setVertexDescriptor:", vertexDesc);
-        } finally { release(vertexDesc); }
+        } finally {
+            release(vertexDesc);
+        }
     }
 
     private MemorySegment compile(Key key) {
         try (var arena = Arena.ofConfined(); var ignored = pool()) {
             var desc = descriptor("MTLRenderPipelineDescriptor");
             try {
-                if (!transfer) configureVertices(desc);
+                if (!transfer)
+                    configureVertices(desc);
                 send(desc, "setVertexFunction:", vertex);
                 send(desc, "setFragmentFunction:", fragment);
                 property(desc, responds(desc, "setRasterSampleCount:") ? "setRasterSampleCount:" : "setSampleCount:",
                         key.samples);
-                if (key.depth) property(desc, "setDepthAttachmentPixelFormat:", 252);
+                if (key.depth)
+                    property(desc, "setDepthAttachmentPixelFormat:", 252);
                 var color = at(ptr(desc, "colorAttachments"), 0);
                 property(color, "setPixelFormat:", key.format);
                 if (key.blend != Blend.SRC) {
@@ -149,11 +158,14 @@ final class MetalPipeline extends MetalResource implements PureGPUPipelineState 
                 var error = arena.allocate(ADDRESS);
                 return checked(ptr(device.handle, "newRenderPipelineStateWithDescriptor:error:", desc, error),
                         error, "Metal pipeline");
-            } finally { release(desc); }
+            } finally {
+                release(desc);
+            }
         }
     }
 
-    @Override void destroy() {
+    @Override
+    void destroy() {
         states.values().forEach(MetalCalls::release);
         states.clear();
     }

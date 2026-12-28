@@ -105,7 +105,7 @@ public final class PureAudioClip extends AudioClip {
     }
 
     static PureAudioClip create(AudioMixer mixer, byte[] data, int dataOffset, int sampleCount,
-                                int sampleFormat, int channels, int sampleRate) {
+            int sampleFormat, int channels, int sampleRate) {
         if (data == null || dataOffset < 0 || sampleCount < 0 || channels <= 0 || sampleRate <= 0) {
             throw new IllegalArgumentException("Invalid AudioClip PCM arguments");
         }
@@ -140,17 +140,30 @@ public final class PureAudioClip extends AudioClip {
             case SAMPLE_FORMAT_S16LE -> (short) ((b[p] & 0xff) | ((b[p + 1] & 0xff) << 8)) / 32768.0f;
             case SAMPLE_FORMAT_U16LE -> (((b[p] & 0xff) | ((b[p + 1] & 0xff) << 8)) - 32768) / 32768.0f;
             case SAMPLE_FORMAT_S24BE -> ((b[p] << 16) | ((b[p + 1] & 0xff) << 8) | (b[p + 2] & 0xff)) / 8388608.0f;
-            case SAMPLE_FORMAT_U24BE -> ((((b[p] & 0xff) << 16) | ((b[p + 1] & 0xff) << 8) | (b[p + 2] & 0xff)) - 8388608) / 8388608.0f;
+            case SAMPLE_FORMAT_U24BE ->
+                ((((b[p] & 0xff) << 16) | ((b[p + 1] & 0xff) << 8) | (b[p + 2] & 0xff)) - 8388608) / 8388608.0f;
             case SAMPLE_FORMAT_S24LE -> ((b[p] & 0xff) | ((b[p + 1] & 0xff) << 8) | (b[p + 2] << 16)) / 8388608.0f;
-            case SAMPLE_FORMAT_U24LE -> (((b[p] & 0xff) | ((b[p + 1] & 0xff) << 8) | ((b[p + 2] & 0xff) << 16)) - 8388608) / 8388608.0f;
+            case SAMPLE_FORMAT_U24LE ->
+                (((b[p] & 0xff) | ((b[p + 1] & 0xff) << 8) | ((b[p + 2] & 0xff) << 16)) - 8388608) / 8388608.0f;
             default -> 0.0f;
         };
     }
 
-    public int frameCount() { return frameCount; }
-    public int channels() { return channels; }
-    public int sampleRate() { return sampleRate; }
-    public float[] pcmSamples() { return pcm.clone(); }
+    public int frameCount() {
+        return frameCount;
+    }
+
+    public int channels() {
+        return channels;
+    }
+
+    public int sampleRate() {
+        return sampleRate;
+    }
+
+    public float[] pcmSamples() {
+        return pcm.clone();
+    }
 
     private PureAudioClip copyParamsTo(PureAudioClip target) {
         target.setPriority(clipPriority);
@@ -206,13 +219,15 @@ public final class PureAudioClip extends AudioClip {
         float[] a = upmix(this.pcm, this.frameCount, this.channels, dstChannels);
         float[] bSrc = other.sampleRate == this.sampleRate
                 ? other.pcm
-                : LinearResampler.resample(other.pcm, other.frameCount, other.channels, other.sampleRate, this.sampleRate);
+                : LinearResampler.resample(other.pcm, other.frameCount, other.channels, other.sampleRate,
+                        this.sampleRate);
         int bFrames = bSrc.length / other.channels;
         float[] b = upmix(bSrc, bFrames, other.channels, dstChannels);
         float[] combined = new float[a.length + b.length];
         System.arraycopy(a, 0, combined, 0, a.length);
         System.arraycopy(b, 0, combined, a.length, b.length);
-        return copyParamsTo(new PureAudioClip(mixer, combined, this.frameCount + bFrames, dstChannels, this.sampleRate));
+        return copyParamsTo(
+                new PureAudioClip(mixer, combined, this.frameCount + bFrames, dstChannels, this.sampleRate));
     }
 
     private static float[] upmix(float[] src, int frames, int srcCh, int dstCh) {

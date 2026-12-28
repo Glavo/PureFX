@@ -56,7 +56,8 @@ public final class PureRasterWorkers {
     public static void run(int count, Task task) {
         Thread current = Thread.currentThread();
         if (LANES == 1 || count <= 1 || current instanceof Worker || current == INSTANCE.caller) {
-            for (int i = 0; i < count; i++) task.run(i);
+            for (int i = 0; i < count; i++)
+                task.run(i);
         } else {
             INSTANCE.dispatch(count, task);
         }
@@ -79,20 +80,25 @@ public final class PureRasterWorkers {
             interrupted |= Thread.interrupted();
             LockSupport.park(this);
         }
-        if (interrupted) Thread.currentThread().interrupt();
+        if (interrupted)
+            Thread.currentThread().interrupt();
         caller = null;
         task = null;
         Throwable thrown = failure;
         failure = null;
-        if (thrown instanceof RuntimeException ex) throw ex;
-        if (thrown instanceof Error ex) throw ex;
-        if (thrown != null) throw new IllegalStateException(thrown);
+        if (thrown instanceof RuntimeException ex)
+            throw ex;
+        if (thrown instanceof Error ex)
+            throw ex;
+        if (thrown != null)
+            throw new IllegalStateException(thrown);
     }
 
     private void drain() {
         try {
             int i;
-            while (failure == null && (i = next.getAndIncrement()) < end) task.run(i);
+            while (failure == null && (i = next.getAndIncrement()) < end)
+                task.run(i);
         } catch (Throwable ex) {
             failure = ex;
         }
@@ -117,7 +123,8 @@ public final class PureRasterWorkers {
                 ready = false;
                 drain();
                 Thread submitter = caller;
-                if (pending.decrementAndGet() == 0) LockSupport.unpark(submitter);
+                if (pending.decrementAndGet() == 0)
+                    LockSupport.unpark(submitter);
             }
         }
     }

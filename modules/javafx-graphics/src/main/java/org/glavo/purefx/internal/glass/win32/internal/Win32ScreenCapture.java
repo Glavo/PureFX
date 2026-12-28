@@ -33,18 +33,22 @@ import static java.lang.foreign.ValueLayout.*;
 @NotNullByDefault
 record Win32ScreenCapture(Win32Displays topology) implements ScreenCaptureCapability {
     /// Captures the exact monitor pixel rectangle.
-    @Override public CompletableFuture<@Nullable CapturedFrame> captureDisplay(long id) {
-        for (var d : topology.displays()) if (d.displayID() == id)
-            return CompletableFuture.supplyAsync(() -> capture(d.physicalBounds(), d.scaleFactor()));
+    @Override
+    public CompletableFuture<@Nullable CapturedFrame> captureDisplay(long id) {
+        for (var d : topology.displays())
+            if (d.displayID() == id)
+                return CompletableFuture.supplyAsync(() -> capture(d.physicalBounds(), d.scaleFactor()));
         return CompletableFuture.completedFuture(null);
     }
 
     /// Includes every intersecting monitor at native resolution.
-    @Override public CompletableFuture<@Nullable CapturedFrame> captureRegion(Rect bounds) {
+    @Override
+    public CompletableFuture<@Nullable CapturedFrame> captureRegion(Rect bounds) {
         IntRect region = IntRect.EMPTY;
         for (var d : topology.displays()) {
             var part = bounds.intersect(d.logicalBounds());
-            if (!part.isEmpty()) region = region.union(d.physical(part));
+            if (!part.isEmpty())
+                region = region.union(d.physical(part));
         }
         var area = region;
         float scale = topology.target(bounds).scaleFactor();
@@ -64,28 +68,33 @@ record Win32ScreenCapture(Win32Displays topology) implements ScreenCaptureCapabi
             info.set(JAVA_SHORT, 14, (short) 32);
             var out = arena.allocate(ADDRESS);
             var dc = GetDC.pointer(NULL);
-            if (dc.address() == 0) return null;
+            if (dc.address() == 0)
+                return null;
             MemorySegment copy = NULL, bitmap = NULL, old = NULL;
             try {
                 copy = CreateCompatibleDC.handle(dc);
                 bitmap = CreateDIBSection.handle(dc, info, 0, out, NULL, 0);
                 old = SelectObject.handle(copy, bitmap);
-                if (BitBlt.number(copy,0,0,w,h,dc,r.x(),r.y(),0x40cc0020) == 0
-                        && BitBlt.number(copy,0,0,w,h,dc,r.x(),r.y(),0x00cc0020) == 0) return null;
+                if (BitBlt.number(copy, 0, 0, w, h, dc, r.x(), r.y(), 0x40cc0020) == 0
+                        && BitBlt.number(copy, 0, 0, w, h, dc, r.x(), r.y(), 0x00cc0020) == 0)
+                    return null;
                 GdiFlush.check();
-                var pixels = out.get(ADDRESS, 0).reinterpret(4L*w*h);
+                var pixels = out.get(ADDRESS, 0).reinterpret(4L * w * h);
                 long pixelCount = (long) w * h;
                 for (long i = 0; i < pixelCount; i++) {
                     long off = i * 4L;
                     pixels.set(JAVA_INT_UNALIGNED, off, pixels.get(JAVA_INT_UNALIGNED, off) | 0xFF000000);
                 }
-                var frame = CapturedFrame.allocate(w,h,true,scale);
+                var frame = CapturedFrame.allocate(w, h, true, scale);
                 frame.pixels().copyFrom(pixels);
                 return frame;
             } finally {
-                if (old.address() != 0) SelectObject.pointer(copy, old);
-                if (bitmap.address() != 0) DeleteObject.number(bitmap);
-                if (copy.address() != 0) DeleteDC.number(copy);
+                if (old.address() != 0)
+                    SelectObject.pointer(copy, old);
+                if (bitmap.address() != 0)
+                    DeleteObject.number(bitmap);
+                if (copy.address() != 0)
+                    DeleteDC.number(copy);
                 ReleaseDC.number(NULL, dc);
             }
         }

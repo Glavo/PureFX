@@ -60,7 +60,8 @@ final class VulkanSwapchain implements PureGPUSurface {
         resize(width, height);
     }
 
-    @Override public void resize(int width, int height) {
+    @Override
+    public void resize(int width, int height) {
         d.resources.checkOpen();
         this.width = width;
         this.height = height;
@@ -74,18 +75,22 @@ final class VulkanSwapchain implements PureGPUSurface {
         d.check(d.vk.call(GET_SURFACE_FORMATS, d.physical, surface, count, formats));
         boolean rgba = false;
         for (int n = 0; n < count.get(JAVA_INT, 0); n++) {
-            if (formats.get(JAVA_INT, 8L * n + 4) != 0) continue;
+            if (formats.get(JAVA_INT, 8L * n + 4) != 0)
+                continue;
             int format = formats.get(JAVA_INT, 8L * n);
-            if (format == 44 || format == 0) return 44;
+            if (format == 44 || format == 0)
+                return 44;
             rgba |= format == 37;
         }
-        if (rgba) return 37;
+        if (rgba)
+            return 37;
         throw new IllegalStateException("Surface lacks an 8-bit UNORM format");
     }
 
     /// Selects mailbox or immediate mode for uncapped rendering, with FIFO as fallback.
     private int presentMode(Arena arena) {
-        if (vsync) return 2;
+        if (vsync)
+            return 2;
         var count = arena.allocate(JAVA_INT);
         d.check(d.vk.call(GET_PRESENT_MODES, d.physical, surface, count, 0L));
         var modes = arena.allocate(JAVA_INT, count.get(JAVA_INT, 0));
@@ -93,15 +98,19 @@ final class VulkanSwapchain implements PureGPUSurface {
         int best = 2;
         for (int n = 0; n < count.get(JAVA_INT, 0); n++) {
             int mode = modes.getAtIndex(JAVA_INT, n);
-            if (mode == 1) return 1;
-            if (mode == 0) best = 0;
+            if (mode == 1)
+                return 1;
+            if (mode == 0)
+                best = 0;
         }
         return best;
     }
 
     private boolean recreate(int width, int height) {
-        if (width <= 0 || height <= 0) return false;
-        if (chain != 0) d.check(d.vk.call(DEVICE_IDLE, d.handle));
+        if (width <= 0 || height <= 0)
+            return false;
+        if (chain != 0)
+            d.check(d.vk.call(DEVICE_IDLE, d.handle));
         try (var arena = Arena.ofConfined()) {
             var caps = arena.allocate(52, 4);
             d.check(d.vk.call(GET_SURFACE_CAPABILITIES, d.physical, surface, caps));
@@ -110,14 +119,16 @@ final class VulkanSwapchain implements PureGPUSurface {
             int format = selectFormat(arena);
             int supported = caps.get(JAVA_INT, 48);
             int usage = 2; // VK_IMAGE_USAGE_TRANSFER_DST_BIT
-            if ((supported & usage) == 0) throw new UnsupportedOperationException("Swapchain cannot receive blits");
+            if ((supported & usage) == 0)
+                throw new UnsupportedOperationException("Swapchain cannot receive blits");
             if (caps.get(JAVA_INT, 8) != -1) {
                 width = caps.get(JAVA_INT, 8);
                 height = caps.get(JAVA_INT, 12);
             }
             width = Math.clamp(width, caps.get(JAVA_INT, 16), caps.get(JAVA_INT, 24));
             height = Math.clamp(height, caps.get(JAVA_INT, 20), caps.get(JAVA_INT, 28));
-            if (width == 0 || height == 0) return false;
+            if (width == 0 || height == 0)
+                return false;
             var info = struct(arena, 104, 1000001000);
             put(info, 24, surface);
             i(info, 32, max == 0 ? desired : Math.min(max, desired));
@@ -130,7 +141,8 @@ final class VulkanSwapchain implements PureGPUSurface {
             // Wayland composites Prism's premultiplied pixels, including popup shadows.
             int alpha = caps.get(JAVA_INT, 44);
             i(info, 84, wayland && (alpha & VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR) != 0
-                    ? VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR : Integer.lowestOneBit(alpha));
+                    ? VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR
+                    : Integer.lowestOneBit(alpha));
             i(info, 88, presentMode(arena));
             i(info, 92, 1);
             put(info, 96, chain);
@@ -159,11 +171,13 @@ final class VulkanSwapchain implements PureGPUSurface {
         return out.get(JAVA_LONG, 0);
     }
 
-    @Override public void present(PureGPUTexture source, boolean vsync, int x, int y, int w, int h) {
+    @Override
+    public void present(PureGPUTexture source, boolean vsync, int x, int y, int w, int h) {
         d.finishPresentation();
         var texture = (VulkanTexture) source;
         texture.require(d);
-        if (surface == 0) throw new IllegalStateException("Closed Vulkan surface");
+        if (surface == 0)
+            throw new IllegalStateException("Closed Vulkan surface");
         if (vsync != this.vsync) {
             this.vsync = vsync;
             stale = true;
@@ -171,12 +185,15 @@ final class VulkanSwapchain implements PureGPUSurface {
         try (var a = Arena.ofConfined()) {
             var out = a.allocate(JAVA_INT);
             for (int attempt = 0; attempt < 2; attempt++) {
-                if (stale && !recreate(width, height + top)) return;
+                if (stale && !recreate(width, height + top))
+                    return;
                 long acquire = d.frame.acquireSemaphore(a);
                 long result = d.vk.acquireNextImageKHR(d.handle, chain, -1L, acquire, 0L, out);
                 stale = result == OUT_OF_DATE || result == SUBOPTIMAL;
-                if (result == OUT_OF_DATE) continue;
-                if (result != SUBOPTIMAL) d.check(result);
+                if (result == OUT_OF_DATE)
+                    continue;
+                if (result != SUBOPTIMAL)
+                    d.check(result);
                 int index = out.get(JAVA_INT, 0);
                 var dest = images.get(index);
                 int caption = Math.min(top, dest.height - 1);
@@ -220,28 +237,35 @@ final class VulkanSwapchain implements PureGPUSurface {
     }
 
     private void checkPresentation(int result) {
-        if (result == OUT_OF_DATE || result == SUBOPTIMAL) stale = true;
-        else d.check(result);
+        if (result == OUT_OF_DATE || result == SUBOPTIMAL)
+            stale = true;
+        else
+            d.check(result);
     }
 
     private void releaseImages() {
         images.clear();
         for (long semaphore : ready) {
-            if (semaphore != 0) d.vk.call(DESTROY_SEMAPHORE, d.handle, semaphore, 0L);
+            if (semaphore != 0)
+                d.vk.call(DESTROY_SEMAPHORE, d.handle, semaphore, 0L);
         }
-        if (chain != 0) d.vk.call(DESTROY_SWAPCHAIN, d.handle, chain, 0L);
+        if (chain != 0)
+            d.vk.call(DESTROY_SWAPCHAIN, d.handle, chain, 0L);
         chain = 0;
         ready = new long[0];
     }
 
-    @Override public void close() {
-        if (surface == 0) return;
+    @Override
+    public void close() {
+        if (surface == 0)
+            return;
         d.resources.release(this);
         try {
             try {
                 d.finishPresentation();
             } finally {
-                if (chain != 0 && !d.isLost()) d.check(d.vk.call(DEVICE_IDLE, d.handle));
+                if (chain != 0 && !d.isLost())
+                    d.check(d.vk.call(DEVICE_IDLE, d.handle));
             }
         } finally {
             releaseImages();

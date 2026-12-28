@@ -36,7 +36,8 @@ public final class XDGURIList {
     /// Emits ASCII URIs separated by CRLF.
     public static String format(List<Path> files) {
         var result = new StringBuilder();
-        for (var path : files) result.append(path.toUri().toASCIIString()).append("\r\n");
+        for (var path : files)
+            result.append(path.toUri().toASCIIString()).append("\r\n");
         return result.toString();
     }
 
@@ -44,7 +45,8 @@ public final class XDGURIList {
     public static @Unmodifiable List<Path> parse(String text) {
         var result = new ArrayList<Path>();
         text.lines().map(String::strip).forEach(line -> {
-            if (line.isEmpty() || line.startsWith("#")) return;
+            if (line.isEmpty() || line.startsWith("#"))
+                return;
             try {
                 var uri = URI.create(line);
                 if ("file".equalsIgnoreCase(uri.getScheme()) && uri.getAuthority() == null) {

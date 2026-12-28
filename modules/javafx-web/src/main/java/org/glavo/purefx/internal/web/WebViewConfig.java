@@ -23,4 +23,4 @@ package org.glavo.purefx.internal.web;
 import java.nio.file.Path;
 
 public record WebViewConfig(Path userDataDir, String userAgent, boolean transparentBackground,
-                            boolean incognito, boolean devToolsEnabled) {}
+        boolean incognito, boolean devToolsEnabled) {}

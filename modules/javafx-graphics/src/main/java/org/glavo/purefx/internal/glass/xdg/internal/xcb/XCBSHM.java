@@ -45,9 +45,11 @@ final class XCBSHM implements AutoCloseable {
                     "xcb_shm_attach_checked", "ipiib", "xcb_shm_detach", "ipi",
                     "xcb_shm_put_image_checked", "ipiissssssssbbbii"));
             var key = extension.find("xcb_shm_id");
-            if (key == null) return null;
+            if (key == null)
+                return null;
             var info = api.x.p("xcb_get_extension_data", api.connection, key);
-            if (info.equals(NULL) || XCBAPI.u8(info.reinterpret(32), 8) == 0) return null;
+            if (info.equals(NULL) || XCBAPI.u8(info.reinterpret(32), 8) == 0)
+                return null;
             return new XCBSHM(api, extension);
         } catch (IllegalArgumentException | LinkageError unavailable) {
             return null;
@@ -62,7 +64,8 @@ final class XCBSHM implements AutoCloseable {
 
     private boolean checked(int cookie) {
         var error = api.x.p("xcb_request_check", api.connection, cookie);
-        if (error.equals(NULL)) return true;
+        if (error.equals(NULL))
+            return true;
         api.free(error);
         return false;
     }
@@ -70,18 +73,22 @@ final class XCBSHM implements AutoCloseable {
     private boolean attach(long size) {
         close();
         int id = libc.i("shmget", 0, size, 0600 | 01000);
-        if (id < 0) return false;
+        if (id < 0)
+            return false;
         try {
             var address = libc.p("shmat", id, NULL, 0);
-            if (address.address() == -1) return false;
+            if (address.address() == -1)
+                return false;
             try {
                 int xid = api.id();
-                if (!checked(extension.i("xcb_shm_attach_checked", api.connection, xid, id, 1))) return false;
+                if (!checked(extension.i("xcb_shm_attach_checked", api.connection, xid, id, 1)))
+                    return false;
                 pixels = address.reinterpret(size);
                 segment = xid;
                 return true;
             } finally {
-                if (pixels.equals(NULL)) libc.i("shmdt", address);
+                if (pixels.equals(NULL))
+                    libc.i("shmdt", address);
             }
         } finally {
             libc.i("shmctl", id, 0, NULL);
@@ -89,19 +96,24 @@ final class XCBSHM implements AutoCloseable {
     }
 
     boolean put(int window, int gc, MemorySegment source, int width, int height, int depth, IntDamageRegion damage) {
-        if (width > 32767 || height > 32767) return false;
+        if (width > 32767 || height > 32767)
+            return false;
         long size = 4L * width * height;
-        if (pixels.byteSize() < size && !attach(size)) return false;
+        if (pixels.byteSize() < size && !attach(size))
+            return false;
         XDGSurface.copyPixels(source, pixels, width, damage);
         for (var r : damage.rects()) {
             if (!checked(extension.i("xcb_shm_put_image_checked", api.connection, window, gc, width, height,
-                    r.x(), r.y(), r.width(), r.height(), r.x(), r.y(), depth, 2, 0, segment, 0))) return false;
+                    r.x(), r.y(), r.width(), r.height(), r.x(), r.y(), depth, 2, 0, segment, 0)))
+                return false;
         }
         return true;
     }
 
-    @Override public void close() {
-        if (pixels.equals(NULL)) return;
+    @Override
+    public void close() {
+        if (pixels.equals(NULL))
+            return;
         try {
             extension.i("xcb_shm_detach", api.connection, segment);
         } finally {

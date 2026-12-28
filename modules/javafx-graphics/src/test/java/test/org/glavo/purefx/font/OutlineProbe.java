@@ -28,6 +28,7 @@ import org.jetbrains.annotations.NotNullByDefault;
 final class OutlineProbe implements GlyphOutlineSink {
     /// Ordered control points and endpoints.
     final float[] coords = new float[128];
+
     /// Coordinate cursor and verb counts.
     int used, contours, curves;
 

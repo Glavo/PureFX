@@ -36,24 +36,34 @@ import org.jetbrains.annotations.Unmodifiable;
 public final class FontFallbackChain {
     /// Nonempty snapshot in priority order.
     private final @Unmodifiable List<FontEntry> entries;
+
     /// Fallback outside the fixed chain, when configured.
     private final @Nullable DynamicFontFallback dynamic;
+
     /// Range-restricted faces take precedence over ordinary fallback entries.
     private final @Nullable DynamicFontFallback preferred;
+
     /// Cached absence, distinct from an unused slot.
     private static final Object MISS = new Object();
+
     /// Number of non-ASCII slots.
     private static final int CACHE_CAPACITY = 2048;
+
     /// Wraps probes within the non-ASCII table.
     private static final int CACHE_MASK = CACHE_CAPACITY - 1;
+
     /// Reset before exceeding half occupancy.
     private static final int MAX_CACHE_ENTRIES = CACHE_CAPACITY / 2;
+
     /// Four presentation and provider combinations per ASCII character.
     private @Nullable Object @Nullable [] asciiCache;
+
     /// Encoded non-ASCII codepoints and lookup flags.
     private int @Nullable [] cacheKeys;
+
     /// Font entries, misses or unused slots, guarded by this chain.
     private @Nullable Object @Nullable [] cacheValues;
+
     /// Occupied non-ASCII slots, including misses.
     private int cacheSize;
 
@@ -64,14 +74,16 @@ public final class FontFallbackChain {
 
     /// Preserves composite slot order while opening only the faces examined during fallback.
     public FontFallbackChain(int count, IntFunction<FontEntry> load) {
-        if (count <= 0) throw new IllegalArgumentException("Empty font chain");
+        if (count <= 0)
+            throw new IllegalArgumentException("Empty font chain");
         preferred = dynamic = null;
         entries = new AbstractList<>() {
             private final FontEntry[] slots = new FontEntry[count];
 
             @Override
             public synchronized FontEntry get(int index) {
-                if (slots[index] == null) slots[index] = Objects.requireNonNull(load.apply(index));
+                if (slots[index] == null)
+                    slots[index] = Objects.requireNonNull(load.apply(index));
                 return slots[index];
             }
 
@@ -89,10 +101,11 @@ public final class FontFallbackChain {
 
     /// A preferred resolver can supply lazy CSS faces before ordinary fallback.
     public FontFallbackChain(List<FontEntry> fonts, @Nullable DynamicFontFallback dynamic,
-                             @Nullable DynamicFontFallback preferred) {
+            @Nullable DynamicFontFallback preferred) {
         this.preferred = preferred;
         entries = List.copyOf(fonts);
-        if (entries.isEmpty()) throw new IllegalArgumentException("Empty font chain");
+        if (entries.isEmpty())
+            throw new IllegalArgumentException("Empty font chain");
         this.dynamic = dynamic;
     }
 
@@ -115,20 +128,26 @@ public final class FontFallbackChain {
     public FontEntry resolve(int codepoint, boolean preferColorEmoji) {
         if (preferred != null) {
             var match = lookup(codepoint, preferColorEmoji, preferred, true);
-            if (match != null) return match;
+            if (match != null)
+                return match;
         }
-        @Nullable FontEntry first = null;
+        @Nullable
+        FontEntry first = null;
         for (int i = 0; i < entries.size(); i++) {
             var font = entries.get(i);
             int gid = font.face().glyphID(codepoint);
-            if (gid == 0) continue;
-            if (color(font, gid) == preferColorEmoji) return font;
-            if (first == null) first = font;
+            if (gid == 0)
+                continue;
+            if (color(font, gid) == preferColorEmoji)
+                return font;
+            if (first == null)
+                first = font;
         }
         if (first != null) {
             if (preferColorEmoji && dynamic != null) {
                 var match = lookup(codepoint, true, dynamic, false);
-                if (match != null && color(match, match.face().glyphID(codepoint))) return match;
+                if (match != null && color(match, match.face().glyphID(codepoint)))
+                    return match;
             }
             return first;
         }
@@ -145,24 +164,31 @@ public final class FontFallbackChain {
 
     /// Rejects providers that return a face without the requested glyph.
     private static @Nullable FontEntry discover(int cp, boolean emoji, DynamicFontFallback resolver) {
-        @Nullable var found = resolver.resolve(cp, emoji);
+        @Nullable
+        var found = resolver.resolve(cp, emoji);
         return found != null && found.face().glyphID(cp) != 0 ? found : null;
     }
 
     /// Serializes discovery and caches both matches and misses across layout threads.
-    private synchronized @Nullable FontEntry lookup(int cp, boolean emoji, DynamicFontFallback resolver, boolean priority) {
+    private synchronized @Nullable FontEntry lookup(int cp, boolean emoji, DynamicFontFallback resolver,
+            boolean priority) {
         if (cp >= 0 && cp < 128) {
-            if (asciiCache == null) asciiCache = new @Nullable Object[128 * 4];
+            if (asciiCache == null)
+                asciiCache = new @Nullable Object[128 * 4];
             int index = (cp << 2) | (emoji ? 1 : 0) | (priority ? 2 : 0);
-            @Nullable Object cached = asciiCache[index];
-            if (cached != null) return cached == MISS ? null : (FontEntry) cached;
-            @Nullable var found = discover(cp, emoji, resolver);
+            @Nullable
+            Object cached = asciiCache[index];
+            if (cached != null)
+                return cached == MISS ? null : (FontEntry) cached;
+            @Nullable
+            var found = discover(cp, emoji, resolver);
             asciiCache[index] = found == null ? MISS : found;
             return found;
         }
 
         // Only Unicode codepoints leave the flag bits available.
-        if (!Character.isValidCodePoint(cp)) return discover(cp, emoji, resolver);
+        if (!Character.isValidCodePoint(cp))
+            return discover(cp, emoji, resolver);
         if (cacheValues == null) {
             cacheKeys = new int[CACHE_CAPACITY];
             cacheValues = new @Nullable Object[CACHE_CAPACITY];
@@ -172,21 +198,27 @@ public final class FontFallbackChain {
         int home = mix(key) & CACHE_MASK;
         int slot = home;
         while (true) {
-            @Nullable Object cached = cacheValues[slot];
-            if (cached == null) break;
-            if (keys[slot] == key) return cached == MISS ? null : (FontEntry) cached;
+            @Nullable
+            Object cached = cacheValues[slot];
+            if (cached == null)
+                break;
+            if (keys[slot] == key)
+                return cached == MISS ? null : (FontEntry) cached;
             slot = (slot + 1) & CACHE_MASK;
         }
 
-        @Nullable var found = discover(cp, emoji, resolver);
+        @Nullable
+        var found = discover(cp, emoji, resolver);
         if (cacheSize >= MAX_CACHE_ENTRIES) {
             Arrays.fill(cacheValues, null);
             cacheSize = 0;
         }
         // Discovery can reenter this chain, filling or clearing slots before insertion.
         slot = home;
-        while (cacheValues[slot] != null && keys[slot] != key) slot = (slot + 1) & CACHE_MASK;
-        if (cacheValues[slot] == null) cacheSize++;
+        while (cacheValues[slot] != null && keys[slot] != key)
+            slot = (slot + 1) & CACHE_MASK;
+        if (cacheValues[slot] == null)
+            cacheSize++;
         keys[slot] = key;
         cacheValues[slot] = found == null ? MISS : found;
         return found;
@@ -202,12 +234,14 @@ public final class FontFallbackChain {
     /// Selects one face for the grapheme, honoring text presentation before emoji defaults.
     FontEntry cluster(String text, int start, int end, boolean rtl) {
         int first = text.codePointAt(start);
-        if (end - start == Character.charCount(first)) return resolve(rtl ? UnicodeProperties.bidiMirror(first) : first);
+        if (end - start == Character.charCount(first))
+            return resolve(rtl ? UnicodeProperties.bidiMirror(first) : first);
         if (HangulShaper.form(first) == HangulShaper.L || first >= 0xac00 && first <= 0xd7a3) {
             int composed = HangulShaper.compose(text, start, end);
             if (composed != 0) {
                 var font = resolve(composed);
-                if (font.face().glyphID(composed) != 0) return font;
+                if (font.face().glyphID(composed) != 0)
+                    return font;
             }
         }
         boolean emoji = UnicodeProperties.isEmojiPresentation(first);
@@ -219,27 +253,34 @@ public final class FontFallbackChain {
                 emoji = false;
                 break;
             }
-            if (cp == 0xfe0f) selector = cp;
-            if (cp == 0xfe0f || cp == 0x200d || cp == 0x20e3 || cp >= 0x1f3fb && cp <= 0x1f3ff) emoji = true;
+            if (cp == 0xfe0f)
+                selector = cp;
+            if (cp == 0xfe0f || cp == 0x200d || cp == 0x20e3 || cp >= 0x1f3fb && cp <= 0x1f3ff)
+                emoji = true;
             p += Character.charCount(cp);
         }
-        if (rtl) first = UnicodeProperties.bidiMirror(first);
-        @Nullable FontEntry covering = null;
+        if (rtl)
+            first = UnicodeProperties.bidiMirror(first);
+        @Nullable
+        FontEntry covering = null;
         var lazy = preferred == null ? null : lookup(first, emoji, preferred, true);
-        fonts:
-        for (int i = lazy == null ? 0 : -1; i < entries.size(); i++) {
+        fonts: for (int i = lazy == null ? 0 : -1; i < entries.size(); i++) {
             var font = i < 0 ? java.util.Objects.requireNonNull(lazy) : entries.get(i);
             int gid = selector == 0 ? font.face().glyphID(first) : font.face().glyphID(first, selector);
-            if (gid == 0) continue;
+            if (gid == 0)
+                continue;
             for (int p = start + Character.charCount(first); p < end;) {
                 int cp = text.codePointAt(p);
                 p += Character.charCount(cp);
                 if (!UnicodeProperties.isDefaultIgnorable(cp)
-                        && font.face().glyphID(rtl ? UnicodeProperties.bidiMirror(cp) : cp) == 0) continue fonts;
+                        && font.face().glyphID(rtl ? UnicodeProperties.bidiMirror(cp) : cp) == 0)
+                    continue fonts;
             }
             if (emoji && (font.face().hasColorOutlines() || font.face().hasBitmapStrikes())
-                    || color(font, gid) == emoji) return font;
-            if (covering == null) covering = font;
+                    || color(font, gid) == emoji)
+                return font;
+            if (covering == null)
+                covering = font;
         }
         return covering == null ? resolve(first, emoji) : covering;
     }

@@ -28,10 +28,13 @@ import org.jetbrains.annotations.NotNullByDefault;
 public enum IMEEventKind {
     /// Begins a provisional edit.
     START_COMPOSITION,
+
     /// Replaces the provisional string and its clauses.
     UPDATE_PREEDIT,
+
     /// Applies a confirmed replacement.
     COMMIT,
+
     /// Discards provisional text.
     CANCEL
 }

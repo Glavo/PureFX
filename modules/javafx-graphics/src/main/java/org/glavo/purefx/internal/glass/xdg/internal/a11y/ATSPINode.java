@@ -36,10 +36,13 @@ import static org.glavo.purefx.internal.glass.spi.a11y.A11yFlag.*;
 record ATSPINode(AccessibilityBridgeHandler handler, String bus, A11yNodeSnapshot node, long root) {
     /// Prefix shared by the standard accessibility interfaces.
     static final String PREFIX = "org.a11y.atspi.";
+
     /// Exported object subtree.
     static final String PATH = "/org/a11y/atspi/accessible/";
+
     /// Each connection exports exactly one application root.
     static final String ROOT = PATH + "root";
+
     /// Standard sentinel for missing or defunct elements.
     private static final DBusValue NONE = struct(s(""), o("/org/a11y/atspi/null"));
 
@@ -50,7 +53,8 @@ record ATSPINode(AccessibilityBridgeHandler handler, String bus, A11yNodeSnapsho
 
     /// Stable AT-SPI role IDs, independent of Java enum order.
     private int role() {
-        if (has(PASSWORD)) return 40;
+        if (has(PASSWORD))
+            return 40;
         return switch (node.role()) {
             case WINDOW -> 69;
             case GROUP, RADIO_GROUP -> 99;
@@ -89,22 +93,33 @@ record ATSPINode(AccessibilityBridgeHandler handler, String bus, A11yNodeSnapsho
     /// AT-SPI StateSet uses two unsigned words, low bits first.
     private DBusValue state() {
         long bits = (1L << 25) | (1L << 30);
-        if (has(ENABLED)) bits |= (1L << 8) | (1L << 24);
-        if (has(CHECKED)) bits |= 1L << 4;
-        if (has(EXPANDED)) bits |= (1L << 9) | (1L << 10);
-        if (has(FOCUSABLE)) bits |= 1L << 11;
-        if (has(FOCUSED)) bits |= 1L << 12;
-        if (has(MODAL)) bits |= 1L << 16;
-        if (has(SELECTED)) bits |= (1L << 22) | (1L << 23);
-        if (has(MIXED)) bits |= 1L << 32;
-        if (has(READ_ONLY)) bits |= 1L << 43;
-        else if (node.role() == A11yRole.TEXT_FIELD) bits |= 1L << 7;
+        if (has(ENABLED))
+            bits |= (1L << 8) | (1L << 24);
+        if (has(CHECKED))
+            bits |= 1L << 4;
+        if (has(EXPANDED))
+            bits |= (1L << 9) | (1L << 10);
+        if (has(FOCUSABLE))
+            bits |= 1L << 11;
+        if (has(FOCUSED))
+            bits |= 1L << 12;
+        if (has(MODAL))
+            bits |= 1L << 16;
+        if (has(SELECTED))
+            bits |= (1L << 22) | (1L << 23);
+        if (has(MIXED))
+            bits |= 1L << 32;
+        if (has(READ_ONLY))
+            bits |= 1L << 43;
+        else if (node.role() == A11yRole.TEXT_FIELD)
+            bits |= 1L << 7;
         return array("u", List.of(u((int) bits), u((int) (bits >>> 32))));
     }
 
     /// Does not use accessible labels as fallback content for protected fields.
     private String content() {
-        if (has(PASSWORD) || has(SENSITIVE)) return "";
+        if (has(PASSWORD) || has(SENSITIVE))
+            return "";
         return Objects.requireNonNullElse(node.value(), node.role() == A11yRole.TEXT ? node.name() : "");
     }
 
@@ -119,17 +134,22 @@ record ATSPINode(AccessibilityBridgeHandler handler, String bus, A11yNodeSnapsho
 
     /// Resolves a parent only on demand, without retaining an additional shadow tree.
     private @Nullable A11yNodeSnapshot parent() {
-        if (node.id() == root) return null;
+        if (node.id() == root)
+            return null;
         var visited = new HashSet<Long>();
         var queue = new ArrayDeque<Long>();
         visited.add(root);
         queue.add(root);
         while (!queue.isEmpty()) {
-            @Nullable var candidate = handler.node(queue.remove());
-            if (candidate == null) continue;
-            if (candidate.childIDs().contains(node.id())) return candidate;
+            @Nullable
+            var candidate = handler.node(queue.remove());
+            if (candidate == null)
+                continue;
+            if (candidate.childIDs().contains(node.id()))
+                return candidate;
             for (long childID : candidate.childIDs()) {
-                if (visited.add(childID)) queue.add(childID);
+                if (visited.add(childID))
+                    queue.add(childID);
             }
         }
         return null;
@@ -152,11 +172,15 @@ record ATSPINode(AccessibilityBridgeHandler handler, String bus, A11yNodeSnapsho
 
     /// Requests a virtual slot before looking up the new snapshot.
     private DBusValue child(int index) {
-        if (index < 0) return NONE;
+        if (index < 0)
+            return NONE;
         if (node.role() == A11yRole.LIST) {
-            @Nullable var item = handler.virtualItem(node.id(), index);
-            if (item != null) return reference(item);
-            if (handler.realizeVirtualItem(node.id(), index)) return reference(handler.virtualItem(node.id(), index));
+            @Nullable
+            var item = handler.virtualItem(node.id(), index);
+            if (item != null)
+                return reference(item);
+            if (handler.realizeVirtualItem(node.id(), index))
+                return reference(handler.virtualItem(node.id(), index));
         }
         return index < node.childIDs().size() ? reference(node.childIDs().get(index)) : NONE;
     }
@@ -166,11 +190,16 @@ record ATSPINode(AccessibilityBridgeHandler handler, String bus, A11yNodeSnapsho
         var names = new ArrayList<DBusValue>();
         names.add(s(PREFIX + "Accessible"));
         names.add(s(PREFIX + "Component"));
-        if (node.id() == root) names.add(s(PREFIX + "Application"));
-        if (actions() > 0) names.add(s(PREFIX + "Action"));
-        if (node.role() == A11yRole.TEXT || node.role() == A11yRole.TEXT_FIELD) names.add(s(PREFIX + "Text"));
-        if (node.role() == A11yRole.TEXT_FIELD && !has(READ_ONLY)) names.add(s(PREFIX + "EditableText"));
-        if (node.valueNow() != null) names.add(s(PREFIX + "Value"));
+        if (node.id() == root)
+            names.add(s(PREFIX + "Application"));
+        if (actions() > 0)
+            names.add(s(PREFIX + "Action"));
+        if (node.role() == A11yRole.TEXT || node.role() == A11yRole.TEXT_FIELD)
+            names.add(s(PREFIX + "Text"));
+        if (node.role() == A11yRole.TEXT_FIELD && !has(READ_ONLY))
+            names.add(s(PREFIX + "EditableText"));
+        if (node.valueNow() != null)
+            names.add(s(PREFIX + "Value"));
         return array("s", names);
     }
 
@@ -204,7 +233,8 @@ record ATSPINode(AccessibilityBridgeHandler handler, String bus, A11yNodeSnapsho
 
     /// Enforces action permissions again through the semantic handler.
     private boolean setValue(DBusValue value) {
-        return !has(READ_ONLY) && node.valueNow() != null && handler.setNumericValue(node.id(), value.number().doubleValue());
+        return !has(READ_ONLY) && node.valueNow() != null
+                && handler.setNumericValue(node.id(), value.number().doubleValue());
     }
 
     /// Gets an argument using the signed integer representation.
@@ -213,30 +243,36 @@ record ATSPINode(AccessibilityBridgeHandler handler, String bus, A11yNodeSnapsho
     }
 
     /// Handles the requested interface on the UI thread.
-    @Unmodifiable List<DBusValue> reply(DBusMessage call) {
+    @Unmodifiable
+    List<DBusValue> reply(DBusMessage call) {
         var args = call.body();
         String member = call.member();
         if (call.iface().equals("org.freedesktop.DBus.Properties")) {
             String iface = args.getFirst().text();
             var map = properties(iface);
-            if (member.equals("GetAll")) return List.of(dictionary(map));
+            if (member.equals("GetAll"))
+                return List.of(dictionary(map));
             String name = args.get(1).text();
-            if (member.equals("Get")) return List.of(v(Objects.requireNonNull(map.get(name))));
+            if (member.equals("Get"))
+                return List.of(v(Objects.requireNonNull(map.get(name))));
             if (member.equals("Set") && iface.equals(PREFIX + "Value") && name.equals("CurrentValue")
-                    && setValue(args.get(2).unwrap())) return List.of();
+                    && setValue(args.get(2).unwrap()))
+                return List.of();
             throw new IllegalArgumentException("Invalid property");
         }
         var bounds = node.logicalBounds();
         return List.of(switch (call.iface() + "." + member) {
             case PREFIX + "Accessible.GetRole" -> u(role());
             case PREFIX + "Accessible.GetRoleName", PREFIX + "Accessible.GetLocalizedRoleName" ->
-                    s(has(PASSWORD) ? "password text" : node.role().name().toLowerCase(Locale.ROOT).replace('_', ' '));
+                s(has(PASSWORD) ? "password text" : node.role().name().toLowerCase(Locale.ROOT).replace('_', ' '));
             case PREFIX + "Accessible.GetState" -> state();
             case PREFIX + "Accessible.GetChildAtIndex" -> child(arg(call, 0));
-            case PREFIX + "Accessible.GetChildren" -> array("(so)", node.childIDs().stream().map(this::reference).toList());
+            case PREFIX + "Accessible.GetChildren" ->
+                array("(so)", node.childIDs().stream().map(this::reference).toList());
             case PREFIX + "Accessible.GetApplication" -> reference(root);
             case PREFIX + "Accessible.GetIndexInParent" -> {
-                @Nullable var parent = parent();
+                @Nullable
+                var parent = parent();
                 yield i(parent == null ? -1 : parent.childIDs().indexOf(node.id()));
             }
             case PREFIX + "Accessible.GetRelationSet" -> array("(ua(so))", List.of());
@@ -250,12 +286,13 @@ record ATSPINode(AccessibilityBridgeHandler handler, String bus, A11yNodeSnapsho
             case PREFIX + "Action.GetName", PREFIX + "Action.GetLocalizedName" -> s("click");
             case PREFIX + "Action.GetActions" -> array("(sss)", actions() == 0 ? List.of()
                     : List.of(struct(s("click"), s(""), s(""))));
-            case PREFIX + "Action.DoAction" -> b(arg(call, 0) == 0 && actions() != 0 && handler.invokeDefaultAction(node.id()));
+            case PREFIX + "Action.DoAction" ->
+                b(arg(call, 0) == 0 && actions() != 0 && handler.invokeDefaultAction(node.id()));
             case PREFIX + "Text.GetText" -> s(range(arg(call, 0), arg(call, 1)));
             case PREFIX + "EditableText.SetTextContents" -> b(!has(READ_ONLY) && node.role() == A11yRole.TEXT_FIELD
                     && handler.setTextValue(node.id(), args.getFirst().text()));
             case PREFIX + "Value.MinimumValue", PREFIX + "Value.MaximumValue", PREFIX + "Value.CurrentValue" ->
-                    properties(call.iface()).get(member);
+                properties(call.iface()).get(member);
             case PREFIX + "Value.SetCurrentValue" -> b(setValue(args.getFirst()));
             default -> throw new IllegalArgumentException("Unsupported accessibility method");
         });

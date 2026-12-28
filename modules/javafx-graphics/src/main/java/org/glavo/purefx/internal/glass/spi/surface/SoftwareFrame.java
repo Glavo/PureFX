@@ -68,7 +68,9 @@ public interface SoftwareFrame extends AutoCloseable {
     }
 
     /// Bytes synchronized between buffers during the most recent submission.
-    default long lastSyncedBytes() { return 0L; }
+    default long lastSyncedBytes() {
+        return 0L;
+    }
 
     /// Releases the lease, discarding an unsubmitted frame.
     @Override

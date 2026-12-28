@@ -38,30 +38,39 @@ final class COLR {
 
     /// Adds deltas in the encoded units before conversion to floating point.
     private int delta(long base, int field) {
-        if (base == 0xffffffffL || coords.isDefault()) return 0;
+        if (base == 0xffffffffL || coords.isDefault())
+            return 0;
         long store = u32(t, 30);
         return store == 0 ? 0 : VariationStore.mappedDelta(t, store, u32(t, 26), base + field, coords);
     }
 
     /// Shared source and palette selection.
     private final MemorySegment t;
+
     /// Total glyph count from maxp for validating referenced layer and clip glyph IDs.
     private final int glyphCount;
+
     /// Optional palette for foreground-only fonts.
     private final @Nullable ColorPalette palette;
+
     /// Caller-selected palette.
     private final int choice;
+
     /// Current text color.
     private final Color foreground;
+
     /// Visitor for this traversal.
     private final COLRPainter out;
+
     /// Active paint offsets for cycle detection.
     private final long[] stack = new long[64];
+
     /// Caps exponential DAG expansion.
     private int remaining = 100_000;
 
     /// Starts an independent traversal.
-    COLR(MemorySegment t, VariationCoordinates coords, int glyphCount, @Nullable ColorPalette palette, int choice, Color foreground, COLRPainter out) {
+    COLR(MemorySegment t, VariationCoordinates coords, int glyphCount, @Nullable ColorPalette palette, int choice,
+            Color foreground, COLRPainter out) {
         this.t = t;
         this.coords = coords;
         this.glyphCount = glyphCount;
@@ -77,15 +86,18 @@ final class COLR {
         require(version <= 1);
         for (int v = version; v >= 0; v--) {
             long base = u32(t, v == 1 ? 14 : 4);
-            if (base == 0) continue;
+            if (base == 0)
+                continue;
             long lo = 0, hi = v == 1 ? u32(t, base) : u16(t, 2);
             long start = base + v * 4;
             range(t, start, hi * 6);
             while (lo < hi) {
                 long mid = (lo + hi) >>> 1, p = start + 6 * mid;
                 int key = u16(t, p);
-                if (key < id) lo = mid + 1;
-                else if (key > id) hi = mid;
+                if (key < id)
+                    lo = mid + 1;
+                else if (key > id)
+                    hi = mid;
                 else {
                     if (v == 1) {
                         long delta = u32(t, p + 2);
@@ -102,16 +114,19 @@ final class COLR {
     /// Resolves an optional v1 clip box.
     private boolean clip(int id) {
         long base = u32(t, 22);
-        if (base == 0) return false;
+        if (base == 0)
+            return false;
         require(u8(t, base) == 1);
-        long count = u32(t, base+1);
-        range(t, base+5, count * 7);
+        long count = u32(t, base + 1);
+        range(t, base + 5, count * 7);
         long lo = 0, hi = count;
         while (lo < hi) {
             long mid = (lo + hi) >>> 1;
             long p = base + 5 + mid * 7;
-            if (id < u16(t, p)) hi = mid;
-            else if (id > u16(t, p + 2)) lo = mid + 1;
+            if (id < u16(t, p))
+                hi = mid;
+            else if (id > u16(t, p + 2))
+                lo = mid + 1;
             else {
                 long b = p24(base, p + 4);
                 require(u8(t, b) == 1 || u8(t, b) == 2);
@@ -134,21 +149,30 @@ final class COLR {
     /// Paints either a layer sequence or a paint graph.
     boolean glyph(int id, int depth) {
         long p = find(t, id);
-        if (p == 0) return false;
+        if (p == 0)
+            return false;
         if (p < 0) {
-            if (depth > 0) return false;
-            int first = u16(t, 2-p), n = u16(t, 4-p);
+            if (depth > 0)
+                return false;
+            int first = u16(t, 2 - p), n = u16(t, 4 - p);
             require(first + n <= u16(t, 12));
             for (int i = 0; i < n; i++) {
-                long q = u32(t, 8) + 4L * (first+i);
+                long q = u32(t, 8) + 4L * (first + i);
                 out.pushClipGlyph(index(u16(t, q), glyphCount));
-                try { out.fillSolid(color(u16(t, q+2), 1)); }
-                finally { out.popClip(); }
+                try {
+                    out.fillSolid(color(u16(t, q + 2), 1));
+                } finally {
+                    out.popClip();
+                }
             }
         } else {
             boolean clipped = depth == 0 && clip(id);
-            try { paint(p, depth); }
-            finally { if (clipped) out.popClip(); }
+            try {
+                paint(p, depth);
+            } finally {
+                if (clipped)
+                    out.popClip();
+            }
         }
         return true;
     }
@@ -187,6 +211,7 @@ final class COLR {
     private final class Stops implements COLRColorLine {
         /// First stop address.
         private final long p;
+
         /// Record width in bytes.
         private final int stride;
 
@@ -204,17 +229,19 @@ final class COLR {
             colors = new Color[count];
             for (int i = 0; i < count; i++) {
                 long q = p + i * stride;
-                colors[i] = color(u16(t, q+2), fraction(q+4, stride == 10 ? u32(t, q+6) : 0xffffffffL, 1));
+                colors[i] = color(u16(t, q + 2), fraction(q + 4, stride == 10 ? u32(t, q + 6) : 0xffffffffL, 1));
             }
         }
 
         /// Number of entries.
-        public int stopCount() { return u16(t, p-2); }
+        public int stopCount() {
+            return u16(t, p - 2);
+        }
 
         /// Position of one stop.
         public float stopOffset(int i) {
             long q = p + index(i, stopCount()) * stride;
-            return fraction(q, stride == 10 ? u32(t, q+6) : 0xffffffffL, 0);
+            return fraction(q, stride == 10 ? u32(t, q + 6) : 0xffffffffL, 0);
         }
 
         /// Resolved color.
@@ -226,7 +253,7 @@ final class COLR {
     /// Decodes all affine paint variants at the current design position.
     private Affine transform(int op, long p, boolean variable) {
         if (op == 12) {
-            long q = p24(p-4, p);
+            long q = p24(p - 4, p);
             long base = variable ? u32(t, q + 24) : 0xffffffffL;
             return new Affine(fixed(q, base, 0), fixed(q, base, 2), fixed(q, base, 4),
                     fixed(q, base, 1), fixed(q, base, 3), fixed(q, base, 5));
@@ -234,12 +261,18 @@ final class COLR {
         boolean pair = op < 20 || op >= 28;
         int fields = (pair ? 2 : 1) + (op != 14 && op % 4 != 0 ? 2 : 0);
         long base = variable ? u32(t, p + 2 * fields) : 0xffffffffL;
-        if (op == 14) return Affine.translate(s16(t, p) + delta(base, 0), s16(t, p+2) + delta(base, 1));
+        if (op == 14)
+            return Affine.translate(s16(t, p) + delta(base, 0), s16(t, p + 2) + delta(base, 1));
         Affine m;
-        if (op < 24) m = Affine.scale(fraction(p, base, 0), pair ? fraction(p+2, base, 1) : fraction(p, base, 0));
-        else if (op < 28) m = Affine.rotate((float) (fraction(p, base, 0) * Math.PI));
-        else m = Affine.skew((float) -Math.tan(fraction(p, base, 0) * Math.PI), (float) Math.tan(fraction(p+2, base, 1) * Math.PI));
-        if (op % 4 == 0) return m;
+        if (op < 24)
+            m = Affine.scale(fraction(p, base, 0), pair ? fraction(p + 2, base, 1) : fraction(p, base, 0));
+        else if (op < 28)
+            m = Affine.rotate((float) (fraction(p, base, 0) * Math.PI));
+        else
+            m = Affine.skew((float) -Math.tan(fraction(p, base, 0) * Math.PI),
+                    (float) Math.tan(fraction(p + 2, base, 1) * Math.PI));
+        if (op % 4 == 0)
+            return m;
         Point center = point(p + (pair ? 4 : 2), base, fields - 2);
         return Affine.translate(center.x(), center.y()).multiply(m)
                 .multiply(Affine.translate(-center.x(), -center.y()));
@@ -248,15 +281,16 @@ final class COLR {
     /// Dispatches a paint and always balances visitor scopes on failure.
     private void paint(long p, int depth) {
         require(depth < stack.length && --remaining >= 0);
-        for (int i = 0; i < depth; i++) require(stack[i] != p);
+        for (int i = 0; i < depth; i++)
+            require(stack[i] != p);
         stack[depth++] = p;
         int format = u8(t, p);
         int op = format == 1 || format == 11 ? format : format & ~1;
         require(format <= 32);
         switch (op) {
             case 1 -> {
-                long list = u32(t, 18), first = u32(t, p+2);
-                int n = u8(t, p+1);
+                long list = u32(t, 18), first = u32(t, p + 2);
+                int n = u8(t, p + 1);
                 require(list > 0 && first + n <= u32(t, list));
                 for (int i = 0; i < n; i++) {
                     long delta = u32(t, list + 4 + (first + i) * 4);
@@ -264,39 +298,57 @@ final class COLR {
                     paint(list + delta, depth);
                 }
             }
-            case 2 -> out.fillSolid(color(u16(t, p+1), fraction(p+3, format == 3 ? u32(t, p+5) : 0xffffffffL, 0)));
+            case 2 ->
+                out.fillSolid(color(u16(t, p + 1), fraction(p + 3, format == 3 ? u32(t, p + 5) : 0xffffffffL, 0)));
             case 4, 6, 8 -> {
-                long q = p24(p, p+1);
+                long q = p24(p, p + 1);
                 COLRExtend extend = COLRExtend.values()[index(u8(t, q), 3)];
                 var line = new Stops(q, format == op ? 6 : 10);
                 long base = format == op ? 0xffffffffL : u32(t, p + (op == 8 ? 12 : 16));
-                if (op == 4) out.fillLinearGradient(point(p+4, base, 0), point(p+8, base, 2), point(p+12, base, 4), extend, line);
-                else if (op == 6) out.fillRadialGradient(point(p+4, base, 0), Math.max(0, u16(t, p+8) + delta(base, 2)), point(p+10, base, 3),
-                        Math.max(0, u16(t, p+14) + delta(base, 5)), extend, line);
-                else out.fillSweepGradient(point(p+4, base, 0), (1+fraction(p+8, base, 2))*180, (1+fraction(p+10, base, 3))*180, extend, line);
+                if (op == 4)
+                    out.fillLinearGradient(point(p + 4, base, 0), point(p + 8, base, 2), point(p + 12, base, 4), extend,
+                            line);
+                else if (op == 6)
+                    out.fillRadialGradient(point(p + 4, base, 0), Math.max(0, u16(t, p + 8) + delta(base, 2)),
+                            point(p + 10, base, 3),
+                            Math.max(0, u16(t, p + 14) + delta(base, 5)), extend, line);
+                else
+                    out.fillSweepGradient(point(p + 4, base, 0), (1 + fraction(p + 8, base, 2)) * 180,
+                            (1 + fraction(p + 10, base, 3)) * 180, extend, line);
             }
             case 10 -> {
                 out.pushClipGlyph(index(u16(t, p + 4), glyphCount));
-                try { paint(p24(p, p+1), depth); }
-                finally { out.popClip(); }
+                try {
+                    paint(p24(p, p + 1), depth);
+                } finally {
+                    out.popClip();
+                }
             }
-            case 11 -> require(glyph(u16(t, p+1), depth));
+            case 11 -> require(glyph(u16(t, p + 1), depth));
             case 32 -> {
                 var modes = COLRCompositeMode.values();
-                var mode = modes[index(u8(t, p+4), modes.length)];
+                var mode = modes[index(u8(t, p + 4), modes.length)];
                 out.pushLayer(COLRCompositeMode.SRC_OVER);
                 try {
-                    paint(p24(p, p+5), depth);
+                    paint(p24(p, p + 5), depth);
                     out.pushLayer(mode);
-                    try { paint(p24(p, p+1), depth); }
-                    finally { out.popLayer(); }
-                } finally { out.popLayer(); }
+                    try {
+                        paint(p24(p, p + 1), depth);
+                    } finally {
+                        out.popLayer();
+                    }
+                } finally {
+                    out.popLayer();
+                }
             }
             default -> {
                 require(op >= 12 && op <= 30);
-                out.pushTransform(transform(op, p+4, format != op));
-                try { paint(p24(p, p+1), depth); }
-                finally { out.popTransform(); }
+                out.pushTransform(transform(op, p + 4, format != op));
+                try {
+                    paint(p24(p, p + 1), depth);
+                } finally {
+                    out.popTransform();
+                }
             }
         }
     }

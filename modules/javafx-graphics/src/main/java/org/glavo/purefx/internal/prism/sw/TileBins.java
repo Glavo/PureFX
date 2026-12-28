@@ -54,7 +54,8 @@ final class TileBins implements PureRasterWorkers.Task {
                 for (int x = x0 / SIZE; x <= (x1 - 1) / SIZE; x++) {
                     int id = y * columns + x;
                     int base = id * WORDS;
-                    if ((bits[base] | bits[base + 1] | bits[base + 2] | bits[base + 3]) == 0) dirty[count++] = id;
+                    if ((bits[base] | bits[base + 1] | bits[base + 2] | bits[base + 3]) == 0)
+                        dirty[count++] = id;
                     if (replaces && x0 <= x * SIZE && y0 <= y * SIZE &&
                             x1 >= Math.min(width, (x + 1) * SIZE) && y1 >= Math.min(height, (y + 1) * SIZE)) {
                         Arrays.fill(bits, base, base + WORDS, 0L);
@@ -65,7 +66,8 @@ final class TileBins implements PureRasterWorkers.Task {
         }
         try {
             if (count < 64 || PureRasterWorkers.lanes() == 1) {
-                for (int n = 0; n < count; n++) run(n);
+                for (int n = 0; n < count; n++)
+                    run(n);
             } else {
                 PureRasterWorkers.run(count, this);
             }
@@ -78,7 +80,8 @@ final class TileBins implements PureRasterWorkers.Task {
         }
     }
 
-    @Override public void run(int n) {
+    @Override
+    public void run(int n) {
         int tile = dirty[n];
         int x = tile % columns * SIZE, y = tile / columns * SIZE;
         for (int w = 0; w < WORDS; w++) {

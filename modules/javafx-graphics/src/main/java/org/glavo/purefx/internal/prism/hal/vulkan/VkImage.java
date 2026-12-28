@@ -53,7 +53,8 @@ final class VkImage implements AutoCloseable {
             i(info, 24, format);
             i(info, 28, w);
             i(info, 32, h);
-            for (int n = 36; n <= 44; n += 4) i(info, n, 1);
+            for (int n = 36; n <= 44; n += 4)
+                i(info, n, 1);
             i(info, 48, samples);
             i(info, 56, usage);
             d.check(d.vk.call(CREATE_IMAGE, d.handle, info, 0L, out));
@@ -71,7 +72,8 @@ final class VkImage implements AutoCloseable {
             put(descriptor, 24, image);
             i(descriptor, 32, 1);
             i(descriptor, 36, format);
-            if (format == 9) i(descriptor, 52, 3); // Glyph masks store alpha in red.
+            if (format == 9)
+                i(descriptor, 52, 3); // Glyph masks store alpha in red.
             range(descriptor, 56);
             d.check(d.vk.call(CREATE_VIEW, d.handle, descriptor, 0L, out));
             view = out.get(JAVA_LONG, 0);
@@ -80,7 +82,8 @@ final class VkImage implements AutoCloseable {
             var sub = a.allocate(20, 4);
             range(sub, 0);
             var clear = a.allocate(16, 4);
-            if (aspect == 6) f(clear, 0, 1);
+            if (aspect == 6)
+                f(clear, 0, 1);
             d.vk.call(aspect == 1 ? CLEAR_COLOR : CLEAR_DEPTH, d.command(), image, 7, clear, 1, sub);
         } catch (RuntimeException | Error failure) {
             d.dispose(this::close);
@@ -109,7 +112,7 @@ final class VkImage implements AutoCloseable {
         return switch (layout) {
             case 2 -> 0x400; // Color attachment output
             case 3 -> 0x300; // Early and late fragment tests
-            case 5 -> 0x88;  // Vertex and fragment shader reads
+            case 5 -> 0x88; // Vertex and fragment shader reads
             case 6, 7 -> 0x1000; // Transfer
             default -> 0x10000; // Undefined or presentation layout
         };
@@ -135,10 +138,12 @@ final class VkImage implements AutoCloseable {
     }
 
     void transition(int next) {
-        if (layout == 5 && next == 5) return;
+        if (layout == 5 && next == 5)
+            return;
         // Transfers must be outside the pass even if their layout is unchanged.
         d.endPass();
-        if (layout == 6 && next == 6) return;
+        if (layout == 6 && next == 6)
+            return;
         try (var a = Arena.ofConfined()) {
             var barrier = struct(a, 72, 45);
             i(barrier, 16, access(layout));
@@ -169,7 +174,8 @@ final class VkImage implements AutoCloseable {
     }
 
     void copyTo(VkImage destination, int sx, int sy, int ex, int ey, int dx, int dy, int tx, int ty) {
-        if (this == destination) throw new IllegalArgumentException("Image cannot be both source and destination");
+        if (this == destination)
+            throw new IllegalArgumentException("Image cannot be both source and destination");
         transition(6);
         destination.transition(7);
         try (var a = Arena.ofConfined()) {
@@ -184,10 +190,14 @@ final class VkImage implements AutoCloseable {
         }
     }
 
-    @Override public void close() {
-        if (view != 0) d.vk.call(DESTROY_VIEW, d.handle, view, 0L);
-        if (image != 0) d.vk.call(DESTROY_IMAGE, d.handle, image, 0L);
-        if (memory != 0) d.vk.call(FREE_MEMORY, d.handle, memory, 0L);
+    @Override
+    public void close() {
+        if (view != 0)
+            d.vk.call(DESTROY_VIEW, d.handle, view, 0L);
+        if (image != 0)
+            d.vk.call(DESTROY_IMAGE, d.handle, image, 0L);
+        if (memory != 0)
+            d.vk.call(FREE_MEMORY, d.handle, memory, 0L);
         memory = image = view = 0;
     }
 }

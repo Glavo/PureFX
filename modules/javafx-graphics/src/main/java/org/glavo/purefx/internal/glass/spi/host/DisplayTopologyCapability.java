@@ -29,13 +29,17 @@ import java.util.List;
 @SuppressWarnings("exports")
 public interface DisplayTopologyCapability {
     /// Currently connected monitors.
-    @Unmodifiable List<DisplayInfo> displays();
+    @Unmodifiable
+    List<DisplayInfo> displays();
+
     /// Union including gaps between monitors.
     default Rect virtualDesktopLogicalBounds() {
         Rect bounds = Rect.EMPTY;
-        for (var display : displays()) bounds = bounds.union(display.logicalBounds());
+        for (var display : displays())
+            bounds = bounds.union(display.logicalBounds());
         return bounds;
     }
+
     /// Replaces or removes the listener.
     void setListener(@Nullable Runnable onTopologyChanged);
 }

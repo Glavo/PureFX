@@ -28,22 +28,26 @@ final class GPUPhongMaterial implements PhongMaterial {
     private final PureGPUResourceFactory factory;
     private final TextureMap[] maps = new TextureMap[MAX_MAP_TYPE];
     final GPUTexture[] textures = new GPUTexture[MAX_MAP_TYPE];
-    final float[] diffuse = {1, 1, 1, 1};
-    final float[] specular = {1, 1, 1, 32};
+    final float[] diffuse = { 1, 1, 1, 1 };
+    final float[] specular = { 1, 1, 1, 32 };
     boolean specularSet;
     int mask;
     private boolean disposed;
 
-    GPUPhongMaterial(PureGPUResourceFactory factory) { this.factory = factory; }
+    GPUPhongMaterial(PureGPUResourceFactory factory) {
+        this.factory = factory;
+    }
 
-    @Override public void setDiffuseColor(float r, float g, float b, float a) {
+    @Override
+    public void setDiffuseColor(float r, float g, float b, float a) {
         diffuse[0] = r;
         diffuse[1] = g;
         diffuse[2] = b;
         diffuse[3] = a;
     }
 
-    @Override public void setSpecularColor(boolean set, float r, float g, float b, float power) {
+    @Override
+    public void setSpecularColor(boolean set, float r, float g, float b, float power) {
         specularSet = set;
         specular[0] = r;
         specular[1] = g;
@@ -51,25 +55,40 @@ final class GPUPhongMaterial implements PhongMaterial {
         specular[3] = power;
     }
 
-    @Override public void setTextureMap(TextureMap map) { maps[map.getType().ordinal()] = map; }
+    @Override
+    public void setTextureMap(TextureMap map) {
+        maps[map.getType().ordinal()] = map;
+    }
 
-    @Override public void lockTextureMaps() {
+    @Override
+    public void lockTextureMaps() {
         mask = 0;
         for (int i = 0; i < maps.length; i++) {
             var map = maps[i];
-            if (map == null || map.getImage() == null) continue;
+            if (map == null || map.getImage() == null)
+                continue;
             textures[i] = (GPUTexture) factory.getCachedTexture(map.getImage(), Texture.WrapMode.REPEAT);
-            if (textures[i] != null) mask |= 1 << i;
+            if (textures[i] != null)
+                mask |= 1 << i;
         }
     }
 
-    @Override public void unlockTextureMaps() {
+    @Override
+    public void unlockTextureMaps() {
         for (int i = 0; i < maps.length; i++) {
-            if (textures[i] != null) textures[i].unlock();
+            if (textures[i] != null)
+                textures[i].unlock();
             textures[i] = null;
         }
     }
 
-    @Override public void dispose() { disposed = true; }
-    @Override public boolean isValid() { return !disposed && !factory.isDisposed(); }
+    @Override
+    public void dispose() {
+        disposed = true;
+    }
+
+    @Override
+    public boolean isValid() {
+        return !disposed && !factory.isDisposed();
+    }
 }

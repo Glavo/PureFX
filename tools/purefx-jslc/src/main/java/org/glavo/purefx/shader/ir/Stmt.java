@@ -54,7 +54,8 @@ public sealed interface Stmt {
 
     /// Counted integer iteration with exclusive upper bound.
     @NotNullByDefault
-    record ForRange(String loopVar, int startInclusive, int endExclusive, @Unmodifiable List<Stmt> body) implements Stmt {
+    record ForRange(String loopVar, int startInclusive, int endExclusive, @Unmodifiable List<Stmt> body)
+            implements Stmt {
         /// Freezes child order.
         public ForRange {
             body = List.copyOf(body);

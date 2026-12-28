@@ -60,21 +60,27 @@ import static java.lang.foreign.ValueLayout.*;
 public final class Win32EventLoop implements HostEventLoop, AutoCloseable {
     /// One-shot callbacks sharing the platform wait.
     private final PlatformAlarms alarms = new PlatformAlarms();
+
     /// Private deadline timer on the mailbox window.
     private static final long DEADLINE_TIMER = 0x584A;
+
     /// Timestamp represented by the live user32 timer.
     private long armedDeadlineNanos = Long.MAX_VALUE;
+
     /// Whether an immediate drain already owns a mailbox wakeup.
     private boolean drainPosted;
+
     /// Avoids rearming during callback dispatch.
     private boolean drainingAlarms;
+
     /// Monitor coordinates for this thread.
     final Win32Displays displays = new Win32Displays();
 
     /// Current desktop topology.
     public org.glavo.purefx.internal.glass.spi.host.DisplayTopologyCapability displays() {
         requireOpen();
-        if (monitorWindow.address() == 0) monitorWindow = createHandle(0x80, 0x80000000, "", 0, 0, 0, 0, NULL);
+        if (monitorWindow.address() == 0)
+            monitorWindow = createHandle(0x80, 0x80000000, "", 0, 0, 0, 0, NULL);
         return displays;
     }
 
@@ -86,45 +92,58 @@ public final class Win32EventLoop implements HostEventLoop, AutoCloseable {
 
     /// Disambiguates classes registered in the same process.
     private static final AtomicLong CLASS_IDS = new AtomicLong();
+
     /// Whether the current thread is on the input desktop (UOI_IO).
     public static boolean interactiveDesktop() {
         try (var arena = Arena.ofConfined()) {
             var active = arena.allocate(JAVA_INT);
             var desktop = GetThreadDesktop.handle(GetCurrentThreadId.number());
-            GetUserObjectInformationW.check(desktop,6,active,4,NULL);
-            return active.get(JAVA_INT,0) != 0;
+            GetUserObjectInformationW.check(desktop, 6, active, 4, NULL);
+            return active.get(JAVA_INT, 0) != 0;
         }
     }
 
     /// Hidden top-level receiver for broadcast display changes.
     private MemorySegment monitorWindow = NULL;
+
     /// Private mailbox message in the WM_APP range.
     private static final int WAKEUP = 0x8001;
+
     /// Last system message below WM_USER, excluding application mailboxes.
     private static final int SYSTEM_LAST = 0x03ff;
+
     /// Limits native input bursts between tasks without imposing an idle timer.
     private static final int SYSTEM_BURST = 16;
+
     /// The only thread allowed to enter native window lifecycle operations.
     private final Thread owner = Thread.currentThread();
+
     /// Class metadata and callback lifetime.
     private final Arena arena = Arena.ofConfined();
+
     /// Native application instance.
     private final MemorySegment instance;
+
     /// Registered UTF-16 class name.
     private final MemorySegment className;
+
     /// Windows system color index for the default window background.
     private static final int COLOR_WINDOW = 5;
+
     /// Window class descriptor retained for registering the opaque slot variant.
     private final MemorySegment windowClass;
+
     /// Separate class for opaque slots, registered only on first use.
     private @Nullable MemorySegment opaqueSlotClass;
+
     /// Stable handle for cross-thread notifications.
     private final MemorySegment mailbox;
     private boolean oleReady;
 
     boolean ole() {
         requireOpen();
-        if (!oleReady) oleReady = OleInitialize.number(NULL) >= 0;
+        if (!oleReady)
+            oleReady = OleInitialize.number(NULL) >= 0;
         return oleReady;
     }
 
@@ -134,32 +153,46 @@ public final class Win32EventLoop implements HostEventLoop, AutoCloseable {
 
     /// Installed only on the first clipboard request.
     private @Nullable Win32Clipboard clipboard;
+
     /// Preferences are queried only when requested by the host application.
     private @Nullable Win32Appearance appearance;
+
     /// Input-transparent presentation children, independent of application window lifetime.
     final HashMap<Long, Win32Surface> renderChildren = new HashMap<>();
+
     /// Live user and owned windows.
     private final HashMap<Long, Win32Surface> windows = new HashMap<>();
+
     /// UI-thread animation continuations, one at most per surface.
     private final ArrayDeque<Win32Surface> frames = new ArrayDeque<>();
+
     /// A request from this frame must yield to the native queue before presenting again.
     private @Nullable Win32Surface rendering;
+
     /// Pending tasks from any thread.
     private final ConcurrentLinkedQueue<Runnable> tasks = new ConcurrentLinkedQueue<>();
+
     /// Maximum queued WAKEUP messages to avoid Win32's 10,000-message queue limit while preserving FIFO ordering.
     private static final int MAX_QUEUED_WAKEUPS = 256;
+
     /// Counts posted WAKEUP messages not yet dispatched by the mailbox window.
     private final AtomicInteger queuedWakeups = new AtomicInteger();
+
     /// Callback failure observer.
     private Consumer<Throwable> uncaught = Throwable::printStackTrace;
+
     /// Guards against recursive pump entry.
     private boolean running;
+
     /// Nesting level of synchronous native entries.
     private int callbackDepth;
+
     /// Host closure requested inside an active upcall.
     private boolean closeRequested;
+
     /// Cross-thread loop termination request.
     private volatile boolean exitRequested;
+
     /// Rejects new work once shutdown begins.
     private volatile boolean closed;
 
@@ -228,14 +261,14 @@ public final class Win32EventLoop implements HostEventLoop, AutoCloseable {
 
     /// Creates the owner or popup HWND without showing it.
     MemorySegment createHandle(int extended, int style, String title, int x, int y,
-                               int width, int height, MemorySegment parent) {
+            int width, int height, MemorySegment parent) {
         requireOpen();
         return createHandle(className, extended, style, title, x, y, width, height, parent);
     }
 
     /// Creates an HWND using a class registered by this pump.
     private MemorySegment createHandle(MemorySegment name, int extended, int style, String title, int x, int y,
-                                       int width, int height, MemorySegment parent) {
+            int width, int height, MemorySegment parent) {
         try (var temp = Arena.ofConfined()) {
             return CreateWindowExW.handle(extended, name, temp.allocateFrom(title, StandardCharsets.UTF_16LE),
                     style, x, y, width, height, parent, NULL, instance, NULL);
@@ -247,7 +280,8 @@ public final class Win32EventLoop implements HostEventLoop, AutoCloseable {
         windows.put(surface.hwnd.address(), surface);
     }
 
-    @Nullable Win32WindowSurface owner(long handle) {
+    @Nullable
+    Win32WindowSurface owner(long handle) {
         return windows.get(handle) instanceof Win32WindowSurface owner ? owner : null;
     }
 
@@ -282,34 +316,42 @@ public final class Win32EventLoop implements HostEventLoop, AutoCloseable {
     /// Queues scalar messages only to this host's live application windows.
     public void postMessage(long hwnd, int message, long wParam, long lParam) {
         checkOwner();
-        if (!windows.containsKey(hwnd)) throw new IllegalArgumentException("Unknown window");
+        if (!windows.containsKey(hwnd))
+            throw new IllegalArgumentException("Unknown window");
         switch (message) {
             case 0x0005, 0x0007, 0x0008, 0x000F, 0x0010, 0x0100, 0x0101, 0x0102,
-                 0x0200, 0x0201, 0x0202, 0x0204, 0x0205, 0x020A, 0x02A3 -> {}
+                    0x0200, 0x0201, 0x0202, 0x0204, 0x0205, 0x020A, 0x02A3 ->
+                {
+                }
             default -> throw new IllegalArgumentException("Expected a scalar input or window message");
         }
         PostMessageW.exactCheck(MemorySegment.ofAddress(hwnd), message, wParam, lParam);
     }
 
     /// Whether shutdown has begun.
-    boolean isClosed() { return closed; }
+    boolean isClosed() {
+        return closed;
+    }
 
     /// Rejects new desktop requests after host teardown.
     void requireOpen() {
         checkOwner();
-        if (closed) throw new IllegalStateException("Closed host");
+        if (closed)
+            throw new IllegalStateException("Closed host");
     }
 
     /// Returns the shared preferences snapshot and change notifications.
     public SystemAppearanceCapability appearance() {
         requireOpen();
-        if (appearance == null) appearance = new Win32Appearance();
+        if (appearance == null)
+            appearance = new Win32Appearance();
         return appearance;
     }
 
     /// Refreshes preferences once even when several HWNDs receive the same broadcast.
     void refreshAppearance() {
-        if (appearance != null) appearance.refresh();
+        if (appearance != null)
+            appearance.refresh();
     }
 
     /// Returns an asynchronous shell dialog launcher.
@@ -321,20 +363,25 @@ public final class Win32EventLoop implements HostEventLoop, AutoCloseable {
     /// Resolves the optional service on the UI thread.
     public ClipboardCapability clipboard() {
         requireOpen();
-        if (clipboard == null) clipboard = new Win32Clipboard(this, mailbox);
+        if (clipboard == null)
+            clipboard = new Win32Clipboard(this, mailbox);
         return clipboard;
     }
 
     /// Dispatches a scalar message and returns its native result.
     public long sendMessage(long hwnd, int message, long wParam, long lParam) {
         checkOwner();
-        if (!windows.containsKey(hwnd) && !renderChildren.containsKey(hwnd)) throw new IllegalArgumentException("Unknown window");
+        if (!windows.containsKey(hwnd) && !renderChildren.containsKey(hwnd))
+            throw new IllegalArgumentException("Unknown window");
         switch (message) {
             case 0x001A, 0x0020, 0x031A, 0x003D, 0x007F, 0x0084, 0x0100, 0x0101, 0x0102, 0x0104, 0x0105,
-                 0x010D, 0x010E, 0x010F, 0x0207, 0x0208, 0x020B, 0x020C -> {}
+                    0x010D, 0x010E, 0x010F, 0x0207, 0x0208, 0x020B, 0x020C ->
+                {
+                }
             default -> throw new IllegalArgumentException("Expected a scalar window message");
         }
-        if (message == 0x001A && lParam != 0) throw new IllegalArgumentException("Expected no settings string");
+        if (message == 0x001A && lParam != 0)
+            throw new IllegalArgumentException("Expected no settings string");
         return SendMessageW.result(MemorySegment.ofAddress(hwnd), message, wParam, lParam);
     }
 
@@ -346,10 +393,14 @@ public final class Win32EventLoop implements HostEventLoop, AutoCloseable {
         }
         callbackDepth++;
         try {
-            if ((message == 0x001a || message == 0x031a || message == 0x0320) && hwnd.address() == monitorWindow.address()) refreshAppearance();
-            if (message == 0x007e && hwnd.address() == monitorWindow.address()) displays.refresh();
+            if ((message == 0x001a || message == 0x031a || message == 0x0320)
+                    && hwnd.address() == monitorWindow.address())
+                refreshAppearance();
+            if (message == 0x007e && hwnd.address() == monitorWindow.address())
+                displays.refresh();
             if (message == WAKEUP && mailbox != null && hwnd.address() == mailbox.address()) {
-                if (!closed) drainTasks();
+                if (!closed)
+                    drainTasks();
                 return 0;
             }
             if (mailbox != null && hwnd.address() == mailbox.address() && !closed) {
@@ -359,28 +410,36 @@ public final class Win32EventLoop implements HostEventLoop, AutoCloseable {
                     return 0;
                 }
             }
-            if (clipboard != null && hwnd.address() == mailbox.address() && clipboard.dispatch(message, wParam, lParam)) return 0;
+            if (clipboard != null && hwnd.address() == mailbox.address() && clipboard.dispatch(message, wParam, lParam))
+                return 0;
             if (!renderChildren.isEmpty()) {
-                @Nullable var owner = renderChildren.get(hwnd.address());
+                @Nullable
+                var owner = renderChildren.get(hwnd.address());
                 if (owner != null) {
-                    if (message == 0x0084) return -1; // HTTRANSPARENT
-                    if (message == 0x0014) return 1;
+                    if (message == 0x0084)
+                        return -1; // HTTRANSPARENT
+                    if (message == 0x0014)
+                        return 1;
                     if (message == 0x000F) {
                         owner.paint(hwnd);
                         return 0;
                     }
                 }
             }
-            @Nullable Win32Surface window = windows.get(hwnd.address());
+            @Nullable
+            Win32Surface window = windows.get(hwnd.address());
             if (window != null) {
                 long result = window.intercept(message, wParam, lParam);
-                if (result != Long.MIN_VALUE) return result;
-                if (window.dispatch(message, wParam, lParam)) return 0;
+                if (result != Long.MIN_VALUE)
+                    return result;
+                if (window.dispatch(message, wParam, lParam))
+                    return 0;
             }
             return DefWindowProcW.exactLong(hwnd, message, wParam, lParam);
         } catch (Throwable failure) {
             report(failure);
-            if (message == 0x0010) return 0; // A failed close request must not destroy an in-flight surface.
+            if (message == 0x0010)
+                return 0; // A failed close request must not destroy an in-flight surface.
             try {
                 return DefWindowProcW.exactLong(hwnd, message, wParam, lParam);
             } catch (Throwable ignored) {
@@ -410,23 +469,29 @@ public final class Win32EventLoop implements HostEventLoop, AutoCloseable {
         // Only drain multiple tasks on the last pending WAKEUP so intervening WM_* messages run first.
         int budget = remaining == 0 ? Math.min(Math.max(1, tasks.size()), 64) : 1;
         for (int i = 0; i < budget && !closed; i++) {
-            @Nullable Runnable task = tasks.poll();
-            if (task == null) break;
+            @Nullable
+            Runnable task = tasks.poll();
+            if (task == null)
+                break;
             // Keep queued work reachable if the task starts a nested Glass event loop.
-            if (!tasks.isEmpty() && queuedWakeups.get() == 0) wakeUp();
+            if (!tasks.isEmpty() && queuedWakeups.get() == 0)
+                wakeUp();
             try {
                 task.run();
             } catch (Throwable failure) {
                 report(failure);
             }
-            if (exitRequested) return;
+            if (exitRequested)
+                return;
         }
-        if (!closed && !tasks.isEmpty() && queuedWakeups.get() == 0) wakeUp();
+        if (!closed && !tasks.isEmpty() && queuedWakeups.get() == 0)
+            wakeUp();
     }
 
     /// Rejects thread-affinity violations before entering user32.
     void checkOwner() {
-        if (!isPlatformThread()) throw new IllegalStateException("Expected the platform thread");
+        if (!isPlatformThread())
+            throw new IllegalStateException("Expected the platform thread");
     }
 
     /// Whether this is the UI writer thread.
@@ -436,9 +501,12 @@ public final class Win32EventLoop implements HostEventLoop, AutoCloseable {
     }
 
     /// Shares a single one-shot mailbox timer among all window deadlines.
-    @Override public Runnable scheduleAt(long deadlineNanos, Runnable task) {
+    @Override
+    public Runnable scheduleAt(long deadlineNanos, Runnable task) {
         checkOwner();
-        if (closed) return () -> {};
+        if (closed)
+            return () -> {
+            };
         var cancel = alarms.add(deadlineNanos, task);
         try {
             armDeadlineTimer();
@@ -455,16 +523,19 @@ public final class Win32EventLoop implements HostEventLoop, AutoCloseable {
 
     /// Stops periodic WM_TIMER delivery before invoking application code.
     private void disarmDeadlineTimer() {
-        if (armedDeadlineNanos == Long.MAX_VALUE) return;
+        if (armedDeadlineNanos == Long.MAX_VALUE)
+            return;
         KillTimer.exactInt(mailbox, DEADLINE_TIMER);
         armedDeadlineNanos = Long.MAX_VALUE;
     }
 
     /// Uses a posted task for due work and rounds future waits up to whole milliseconds.
     private void armDeadlineTimer() {
-        if (closed || drainingAlarms) return;
+        if (closed || drainingAlarms)
+            return;
         long due = alarms.first();
-        if (due == armedDeadlineNanos) return;
+        if (due == armedDeadlineNanos)
+            return;
         int wait = alarms.limitTimeout(-1, System.nanoTime());
         if (wait <= 0) {
             disarmDeadlineTimer();
@@ -485,14 +556,20 @@ public final class Win32EventLoop implements HostEventLoop, AutoCloseable {
 
     /// Checks the clock again for stale messages and long waits split across timers.
     private void drainDeadlines() {
-        if (drainingAlarms) return;
+        if (drainingAlarms)
+            return;
         drainingAlarms = true;
         try {
             for (int i = 0; i < 256 && !exitRequested && !closed; i++) {
-                @Nullable var task = alarms.pollDue(System.nanoTime());
-                if (task == null) break;
-                try { task.run(); }
-                catch (Throwable failure) { report(failure); }
+                @Nullable
+                var task = alarms.pollDue(System.nanoTime());
+                if (task == null)
+                    break;
+                try {
+                    task.run();
+                } catch (Throwable failure) {
+                    report(failure);
+                }
             }
         } finally {
             drainingAlarms = false;
@@ -503,7 +580,8 @@ public final class Win32EventLoop implements HostEventLoop, AutoCloseable {
     /// Enqueues one task with one wakeup.
     @Override
     public synchronized void post(Runnable task) {
-        if (closed) throw new IllegalStateException("Closed host");
+        if (closed)
+            throw new IllegalStateException("Closed host");
         tasks.add(Objects.requireNonNull(task));
         wakeUp();
     }
@@ -511,7 +589,8 @@ public final class Win32EventLoop implements HostEventLoop, AutoCloseable {
     /// Interrupts GetMessageW from any thread, bounding queued WAKEUP messages to avoid queue overflow.
     @Override
     public synchronized void wakeUp() {
-        if (closed) return;
+        if (closed)
+            return;
         if (queuedWakeups.incrementAndGet() > MAX_QUEUED_WAKEUPS) {
             queuedWakeups.decrementAndGet();
             return;
@@ -531,8 +610,10 @@ public final class Win32EventLoop implements HostEventLoop, AutoCloseable {
     /// Post the initial wakeup, but never keep the posted-message queue permanently nonempty
     /// just because a surface has an active ticker.
     void requestFrame(Win32Surface surface) {
-        if (isPlatformThread() && running && rendering == surface) frames.addLast(surface);
-        else post(() -> renderFrame(surface));
+        if (isPlatformThread() && running && rendering == surface)
+            frames.addLast(surface);
+        else
+            post(() -> renderFrame(surface));
     }
 
     /// Matches the callback barrier for both the initial wakeup and subsequent frames.
@@ -551,7 +632,8 @@ public final class Win32EventLoop implements HostEventLoop, AutoCloseable {
     /// A bounded burst gives both queued input and animation an opportunity to progress.
     private void serviceMessages(MemorySegment msg, int last) {
         for (int n = 0; n < SYSTEM_BURST && !exitRequested; n++) {
-            if (PeekMessageW.exactInt(msg, NULL, 0, last, 1) == 0) return;
+            if (PeekMessageW.exactInt(msg, NULL, 0, last, 1) == 0)
+                return;
             if (msg.get(JAVA_INT, CURRENT.ptrSize) == 0x0012) { // WM_QUIT bypasses the filter.
                 exitRequested = true;
                 return;
@@ -565,14 +647,16 @@ public final class Win32EventLoop implements HostEventLoop, AutoCloseable {
     @Override
     public void runLoop() {
         checkOwner();
-        if (running || closed) throw new IllegalStateException("Cannot enter message pump");
+        if (running || closed)
+            throw new IllegalStateException("Cannot enter message pump");
         running = true;
         try {
             runNestedLoop(() -> true);
         } finally {
             running = false;
             exitRequested = false;
-            if (closeRequested) close();
+            if (closeRequested)
+                close();
         }
     }
 
@@ -590,16 +674,23 @@ public final class Win32EventLoop implements HostEventLoop, AutoCloseable {
                 if (!frames.isEmpty()) {
                     // Let user32 dispatch pending input and activation work without a message range filter.
                     serviceMessages(msg, 0);
-                    if (!exitRequested && !frames.isEmpty() && active.getAsBoolean()) renderFrame(frames.removeFirst());
+                    if (!exitRequested && !frames.isEmpty() && active.getAsBoolean())
+                        renderFrame(frames.removeFirst());
                     continue;
                 }
                 int status = GetMessageW.exactInt(msg, NULL, 0, 0);
-                if (status < 0) throw new IllegalStateException("GetMessageW failed");
-                if (status == 0) { exitRequested = true; break; }
-                boolean task = msg.get(JAVA_INT, CURRENT.ptrSize) == WAKEUP && msg.get(ADDRESS, 0).address() == mailbox.address();
+                if (status < 0)
+                    throw new IllegalStateException("GetMessageW failed");
+                if (status == 0) {
+                    exitRequested = true;
+                    break;
+                }
+                boolean task = msg.get(JAVA_INT, CURRENT.ptrSize) == WAKEUP
+                        && msg.get(ADDRESS, 0).address() == mailbox.address();
                 TranslateMessage.exactInt(msg);
                 DispatchMessageW.exactLong(msg);
-                if (task && frames.isEmpty() && active.getAsBoolean()) serviceMessages(msg, SYSTEM_LAST);
+                if (task && frames.isEmpty() && active.getAsBoolean())
+                    serviceMessages(msg, SYSTEM_LAST);
             }
         } finally {
             drainingAlarms = resumeAlarms;
@@ -610,9 +701,11 @@ public final class Win32EventLoop implements HostEventLoop, AutoCloseable {
     @Override
     public void close() {
         checkOwner();
-        if (closed) return;
+        if (closed)
+            return;
         if (callbackDepth != 0 || rendering != null) {
-            if (!running) throw new IllegalStateException("Close the host outside a native callback");
+            if (!running)
+                throw new IllegalStateException("Close the host outside a native callback");
             closeRequested = true;
             requestExit();
             return;
@@ -621,27 +714,36 @@ public final class Win32EventLoop implements HostEventLoop, AutoCloseable {
             closed = true;
             queuedWakeups.set(0);
         }
-        for (@Nullable Runnable pending; (pending = tasks.poll()) != null; ) {
-            if (pending instanceof RunnableFuture<?> future) future.cancel(false);
+        for (@Nullable
+        Runnable pending; (pending = tasks.poll()) != null;) {
+            if (pending instanceof RunnableFuture<?> future)
+                future.cancel(false);
         }
         disarmDeadlineTimer();
         alarms.clear();
         frames.clear();
-        if (clipboard != null) clipboard.setChangeListener(null);
+        if (clipboard != null)
+            clipboard.setChangeListener(null);
         displays.setListener(null);
-        if (appearance != null) appearance.setListener(null);
-        for (var window : windows.values().toArray(Win32Surface[]::new)) window.close();
+        if (appearance != null)
+            appearance.setListener(null);
+        for (var window : windows.values().toArray(Win32Surface[]::new))
+            window.close();
         try (var temp = Arena.ofConfined()) {
             var msg = temp.allocate(CURRENT.msg);
             while (PeekMessageW.exactInt(msg, mailbox, 0, 0, 1) != 0) {
                 DispatchMessageW.exactLong(msg);
             }
         }
-        if (oleReady) OleUninitialize.invoke();
-        if (monitorWindow.address() != 0) DestroyWindow.check(monitorWindow);
+        if (oleReady)
+            OleUninitialize.invoke();
+        if (monitorWindow.address() != 0)
+            DestroyWindow.check(monitorWindow);
         DestroyWindow.check(mailbox);
-        if (clipboard != null) clipboard.close();
-        if (opaqueSlotClass != null) UnregisterClassW.check(opaqueSlotClass, instance);
+        if (clipboard != null)
+            clipboard.close();
+        if (opaqueSlotClass != null)
+            UnregisterClassW.check(opaqueSlotClass, instance);
         UnregisterClassW.check(className, instance);
         arena.close();
     }
@@ -649,11 +751,13 @@ public final class Win32EventLoop implements HostEventLoop, AutoCloseable {
     /// Reads the actual client extent of an owned presentation target.
     public org.glavo.purefx.internal.glass.base.geometry.IntSize presentationSize(long handle) {
         checkOwner();
-        if (!renderChildren.containsKey(handle)) throw new IllegalArgumentException("Unknown presentation child");
+        if (!renderChildren.containsKey(handle))
+            throw new IllegalArgumentException("Unknown presentation child");
         try (var arena = Arena.ofConfined()) {
             var rect = arena.allocate(16, 4);
             GetClientRect.exactCheck(MemorySegment.ofAddress(handle), rect);
-            return new org.glavo.purefx.internal.glass.base.geometry.IntSize(rect.get(java.lang.foreign.ValueLayout.JAVA_INT, 8),
+            return new org.glavo.purefx.internal.glass.base.geometry.IntSize(
+                    rect.get(java.lang.foreign.ValueLayout.JAVA_INT, 8),
                     rect.get(java.lang.foreign.ValueLayout.JAVA_INT, 12));
         }
     }
@@ -661,7 +765,8 @@ public final class Win32EventLoop implements HostEventLoop, AutoCloseable {
     /// Returns direct child HWNDs of an owned window in top-to-bottom Z-order.
     public @Unmodifiable List<Long> childOrder(long parentHWND) {
         checkOwner();
-        if (!windows.containsKey(parentHWND)) throw new IllegalArgumentException("Unknown window");
+        if (!windows.containsKey(parentHWND))
+            throw new IllegalArgumentException("Unknown window");
         var order = new ArrayList<Long>();
         var current = GetWindow.pointer(MemorySegment.ofAddress(parentHWND), 5); // GW_CHILD
         while (current.address() != 0) {

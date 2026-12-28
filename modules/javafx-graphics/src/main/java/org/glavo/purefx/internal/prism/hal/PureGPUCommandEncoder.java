@@ -27,20 +27,32 @@ import org.glavo.purefx.internal.prism.hal.PureGPUPipelineState.Cull;
 /// Pixel coordinates start at the top left. Offscreen row zero corresponds to NDC y = -1.
 public interface PureGPUCommandEncoder {
     void beginRenderPass(PureGPUTexture target, boolean depth);
+
     void endRenderPass();
+
     void viewport(int x, int y, int width, int height);
+
     void scissor(int x, int y, int width, int height);
+
     void disableScissor();
+
     void clear(float red, float green, float blue, float alpha, boolean depth);
+
     void bindPipeline(PureGPUPipelineState pipeline, Blend blend, boolean depthTest, Cull cull, boolean wireframe);
+
     void bindTexture(int unit, PureGPUTexture texture, boolean linear, boolean repeat);
+
     void bindUniform(int slot, PureGPUBuffer buffer);
+
     /// Index offsets are bytes. Use unsigned 16-bit or 32-bit indices.
     void drawIndexed(PureGPUBuffer vertices, PureGPUBuffer indices, int offset, int count, boolean index32);
+
     /// Both rectangles are expressed as endpoint pairs.
     void blit(PureGPUTexture source, PureGPUTexture destination, int sx0, int sy0, int sx1, int sy1,
-              int dx0, int dy0, int dx1, int dy1);
+            int dx0, int dy0, int dx1, int dy1);
+
     /// Writes BGRA rows at the current position without advancing it.
     void readback(PureGPUTexture source, int x, int y, int width, int height, ByteBuffer data, int stride);
+
     void sync();
 }

@@ -37,22 +37,31 @@ import static org.glavo.purefx.internal.text.ShapingPlan.*;
 final class GlyphPositioner implements GPOSTable.MarkBaseSink, ContextMatcher.Action {
     /// Positioning rule scratch.
     private final ContextMatcher matcher = new ContextMatcher();
+
     /// Current positioning pass.
     private @Nullable GPOSTable directory;
+
     /// Glyph classes in the active font.
     private @Nullable GDEFTable classes;
+
     /// Active lookup selection.
     private @Nullable ShapingPlan selection;
+
     /// Active input buffer.
     private @Nullable ShapingBuffer buffer;
+
     /// Logical progression for cursive attachment.
     private boolean rightToLeft;
+
     /// Reusable ValueRecord accumulators.
     private final GlyphPositionAdjustment first = new GlyphPositionAdjustment(), second = new GlyphPositionAdjustment();
+
     /// Last anchor displacement in design units.
     private int anchorX, anchorY;
+
     /// Design unit to local unit conversion.
     private float scale;
+
     /// Inline axis of the paragraph.
     private boolean vertical;
 
@@ -65,21 +74,24 @@ final class GlyphPositioner implements GPOSTable.MarkBaseSink, ContextMatcher.Ac
 
     /// Computes nonnegative inline advances and physical placement deltas in local units.
     void position(ShapingBuffer b, FontEntry font, TextStyle style, TableTag script, ShapingPlan plan,
-                  boolean isVertical, boolean rtl) {
+            boolean isVertical, boolean rtl) {
         var face = font.face();
         scale = style.fontSize() / face.unitsPerEm();
         vertical = isVertical;
-        @Nullable GDEFTable gdef = face.gdef();
+        @Nullable
+        GDEFTable gdef = face.gdef();
         for (int i = 0; i < b.size; i++) {
             b.cursiveParent[i] = b.attachment[i] = -1;
             b.xOffset[i] = b.yOffset[i] = b.crossAdvance[i] = 0;
             int id = b.glyphIDs[i];
-            if (id >= face.glyphCount()) throw new CorruptFontException("Invalid substituted glyph");
+            if (id >= face.glyphCount())
+                throw new CorruptFontException("Invalid substituted glyph");
             boolean upright = vertical && b.orientations[i] == GlyphOrientation.HORIZONTAL_0;
             int advance = upright ? face.verticalAdvance(id) : face.horizontalAdvance(id);
             b.advances[i] = glyphClass(b, i, gdef) == 3 ? 0 : advance * scale;
         }
-        @Nullable GPOSTable gpos = face.gpos();
+        @Nullable
+        GPOSTable gpos = face.gpos();
         if (gpos != null) {
             plan.select(gpos.layout(), script, style, vertical);
             matcher.reset(b.size);
@@ -89,9 +101,11 @@ final class GlyphPositioner implements GPOSTable.MarkBaseSink, ContextMatcher.Ac
             buffer = b;
             rightToLeft = rtl;
             for (int lookup = 0; lookup < gpos.lookupCount(); lookup++) {
-                if (plan.masks[lookup] == 0) continue;
+                if (plan.masks[lookup] == 0)
+                    continue;
                 plan.begin(gpos.layout(), lookup);
-                for (int i = 0; i < b.size;) i = Math.max(i + 1, applyAt(lookup, i, 0));
+                for (int i = 0; i < b.size;)
+                    i = Math.max(i + 1, applyAt(lookup, i, 0));
             }
             directory = null;
             classes = null;
@@ -110,10 +124,12 @@ final class GlyphPositioner implements GPOSTable.MarkBaseSink, ContextMatcher.Ac
                 int target = i;
                 int end = i + 1;
                 while (end < b.size && b.clusters[end] == b.clusters[i]) {
-                    if (b.advances[end] > 0) target = end;
+                    if (b.advances[end] > 0)
+                        target = end;
                     end++;
                 }
-                if (b.advances[target] <= 0) target = i;
+                if (b.advances[target] <= 0)
+                    target = i;
                 clusterEnd = end;
                 spacingTarget = target;
             }
@@ -141,12 +157,16 @@ final class GlyphPositioner implements GPOSTable.MarkBaseSink, ContextMatcher.Ac
     private void legacyKern(ShapingBuffer b, FontFace face, boolean rtl) {
         int previous = -1;
         for (int i = 0; i < b.size; i++) {
-            if ((b.featureMasks[i] & BARRIER) != 0) previous = -1;
-            if (glyphClass(b, i, face.gdef()) == 3) continue;
+            if ((b.featureMasks[i] & BARRIER) != 0)
+                previous = -1;
+            if (glyphClass(b, i, face.gdef()) == 3)
+                continue;
             if (previous >= 0 && (!vertical || b.orientations[i] == GlyphOrientation.ROTATED_90_CW)
                     && b.orientations[i] == b.orientations[previous]) {
-                if (rtl) b.advances[i] += face.kerning(b.glyphIDs[i], b.glyphIDs[previous]) * scale;
-                else b.advances[previous] += face.kerning(b.glyphIDs[previous], b.glyphIDs[i]) * scale;
+                if (rtl)
+                    b.advances[i] += face.kerning(b.glyphIDs[i], b.glyphIDs[previous]) * scale;
+                else
+                    b.advances[previous] += face.kerning(b.glyphIDs[previous], b.glyphIDs[i]) * scale;
             }
             previous = i;
         }
@@ -158,8 +178,10 @@ final class GlyphPositioner implements GPOSTable.MarkBaseSink, ContextMatcher.Ac
         var b = java.util.Objects.requireNonNull(buffer);
         var table = java.util.Objects.requireNonNull(directory);
         var plan = java.util.Objects.requireNonNull(selection);
-        if (depth != 0) plan.begin(table.layout(), lookup);
-        if ((depth == 0 && (plan.masks[lookup] & b.featureMasks[i]) == 0) || plan.ignored(b, i, classes)) return -1;
+        if (depth != 0)
+            plan.begin(table.layout(), lookup);
+        if ((depth == 0 && (plan.masks[lookup] & b.featureMasks[i]) == 0) || plan.ignored(b, i, classes))
+            return -1;
         int type = plan.type, id = b.glyphIDs[i];
         int next = type == 2 || type == 3 ? plan.next(b, i, classes) : -1;
         first.clear();
@@ -178,12 +200,16 @@ final class GlyphPositioner implements GPOSTable.MarkBaseSink, ContextMatcher.Ac
             }
             if (type == 3 && next >= 0 && table.cursive(sub, id, b.glyphIDs[next], this)) {
                 float dx = anchorX * scale, dy = -anchorY * scale;
-                if (rightToLeft) b.advances[next] = -dx + b.xOffset[next] - b.xOffset[i];
-                else b.advances[i] = dx + b.xOffset[i] - b.xOffset[next];
-                if ((plan.flags & 1) == 0) b.yOffset[next] = b.yOffset[i] + dy;
+                if (rightToLeft)
+                    b.advances[next] = -dx + b.xOffset[next] - b.xOffset[i];
+                else
+                    b.advances[i] = dx + b.xOffset[i] - b.xOffset[next];
+                if ((plan.flags & 1) == 0)
+                    b.yOffset[next] = b.yOffset[i] + dy;
                 else {
                     float shift = b.yOffset[next] - dy - b.yOffset[i];
-                    for (int k = i; k >= 0; k = b.cursiveParent[k]) b.yOffset[k] += shift;
+                    for (int k = i; k >= 0; k = b.cursiveParent[k])
+                        b.yOffset[k] += shift;
                 }
                 b.cursiveParent[next] = i;
                 return i + 1;
@@ -201,7 +227,8 @@ final class GlyphPositioner implements GPOSTable.MarkBaseSink, ContextMatcher.Ac
             }
             if (type == 7 || type == 8) {
                 int end = matcher.match(table.layout(), sub, type == 8, false, b, i, plan, classes, depth, this);
-                if (end >= 0) return end;
+                if (end >= 0)
+                    return end;
             }
         }
         return -1;

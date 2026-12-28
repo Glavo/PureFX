@@ -29,5 +29,6 @@ import org.jetbrains.annotations.Nullable;
 @NotNullByDefault
 public interface DynamicFontFallback {
     /// Returns a covering font, or null when none is available.
-    @Nullable FontEntry resolve(int codepoint, boolean preferColorEmoji);
+    @Nullable
+    FontEntry resolve(int codepoint, boolean preferColorEmoji);
 }

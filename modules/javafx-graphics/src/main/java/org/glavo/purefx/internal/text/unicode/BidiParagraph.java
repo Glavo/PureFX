@@ -34,10 +34,13 @@ import org.jetbrains.annotations.Unmodifiable;
 public final class BidiParagraph {
     /// Direction of the first paragraph.
     private final TextDirection direction;
+
     /// Source length in UTF-16 units.
     private final int length;
+
     /// Resolved levels, empty for the unidirectional LTR fast path.
     private final byte @Unmodifiable [] levels;
+
     /// Paragraph level in bit one and line-end L1 reset eligibility in bit zero.
     private final byte @Unmodifiable [] reset;
 
@@ -75,21 +78,26 @@ public final class BidiParagraph {
     /// Whitespace at the new line end uses the paragraph level even on a soft wrap.
     public @Unmodifiable List<BidiRun> visualRuns(int start, int end) {
         Objects.checkFromToIndex(start, end, length);
-        if (start == end) return List.of();
-        if (isPureLTR()) return List.of(new BidiRun(start, end, (byte) 0));
+        if (start == end)
+            return List.of();
+        if (isPureLTR())
+            return List.of(new BidiRun(start, end, (byte) 0));
 
         int tail = end;
-        while (tail > start && (reset[tail - 1] & 1) != 0) tail--;
+        while (tail > start && (reset[tail - 1] & 1) != 0)
+            tail--;
         var runs = new ArrayList<BidiRun>();
         int maximum = 0;
         int minimumOdd = 127;
         for (int i = start; i < end;) {
             byte level = lineLevel(i, tail);
             int first = i++;
-            while (i < end && lineLevel(i, tail) == level) i++;
+            while (i < end && lineLevel(i, tail) == level)
+                i++;
             runs.add(new BidiRun(first, i, level));
             maximum = Math.max(maximum, level);
-            if ((level & 1) != 0) minimumOdd = Math.min(minimumOdd, level);
+            if ((level & 1) != 0)
+                minimumOdd = Math.min(minimumOdd, level);
         }
         // L2 reverses the order of runs. Odd runs are read backwards by the caller.
         for (int level = maximum; level >= minimumOdd; level--) {
@@ -99,8 +107,10 @@ public final class BidiParagraph {
                     continue;
                 }
                 int first = i++;
-                while (i < runs.size() && runs.get(i).level() >= level) i++;
-                for (int a = first, b = i - 1; a < b; a++, b--) Collections.swap(runs, a, b);
+                while (i < runs.size() && runs.get(i).level() >= level)
+                    i++;
+                for (int a = first, b = i - 1; a < b; a++, b--)
+                    Collections.swap(runs, a, b);
             }
         }
         return List.copyOf(runs);

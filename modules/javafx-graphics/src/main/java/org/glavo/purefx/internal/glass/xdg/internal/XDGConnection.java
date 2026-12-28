@@ -58,7 +58,8 @@ public final class XDGConnection implements NativeHandleCapability, AutoCloseabl
                     api = XDGCall.loadAny(arena, List.of("libwayland-client.so.0", "libwayland-client.so"),
                             Map.of("wl_display_connect", "pp", "wl_display_disconnect", "vp"));
                     pointer = api.p("wl_display_connect", NULL);
-                    if (pointer.address() == 0) throw new IllegalStateException("Cannot connect to Wayland");
+                    if (pointer.address() == 0)
+                        throw new IllegalStateException("Cannot connect to Wayland");
                     screen = 0;
                 } else if (kind == XCB_WINDOW) {
                     protocol = null;
@@ -66,7 +67,8 @@ public final class XDGConnection implements NativeHandleCapability, AutoCloseabl
                             Map.of("xcb_connect", "ppp", "xcb_disconnect", "vp", "xcb_connection_has_error", "ip"));
                     var index = arena.allocate(JAVA_INT);
                     pointer = api.p("xcb_connect", NULL, index);
-                    if (pointer.address() == 0) throw new IllegalStateException("Cannot connect to DISPLAY");
+                    if (pointer.address() == 0)
+                        throw new IllegalStateException("Cannot connect to DISPLAY");
                     try {
                         if (api.i("xcb_connection_has_error", pointer) != 0)
                             throw new IllegalStateException("Cannot connect to DISPLAY");
@@ -75,7 +77,8 @@ public final class XDGConnection implements NativeHandleCapability, AutoCloseabl
                         api.v("xcb_disconnect", pointer);
                         throw ex;
                     }
-                } else throw new IllegalArgumentException("Unknown display family " + kind);
+                } else
+                    throw new IllegalArgumentException("Unknown display family " + kind);
             } catch (Throwable ex) {
                 arena.close();
                 throw ex;
@@ -96,8 +99,10 @@ public final class XDGConnection implements NativeHandleCapability, AutoCloseabl
     private XDGConnection(Display display, boolean renderer) {
         this.display = display;
         this.renderer = renderer;
-        if (renderer) display.renderer = true;
-        else display.glass = true;
+        if (renderer)
+            display.renderer = true;
+        else
+            display.glass = true;
     }
 
     public static synchronized XDGConnection acquire(NativeSurfaceKind kind, boolean renderer) {
@@ -111,23 +116,47 @@ public final class XDGConnection implements NativeHandleCapability, AutoCloseabl
         return new XDGConnection(display, renderer);
     }
 
-    public MemorySegment pointer() { return display.pointer; }
+    public MemorySegment pointer() {
+        return display.pointer;
+    }
+
     public WaylandProtocolDefs waylandProtocol() {
-        if (display.protocol == null) throw new IllegalStateException("Not a Wayland display");
+        if (display.protocol == null)
+            throw new IllegalStateException("Not a Wayland display");
         return display.protocol;
     }
-    public int screen() { return display.screen; }
-    @Override public long nativeHandle() { return 0; }
-    @Override public long nativeDisplayHandle() { return display.pointer.address(); }
-    @Override public NativeSurfaceKind nativeSurfaceKind() { return display.kind; }
 
-    @Override public void close() {
+    public int screen() {
+        return display.screen;
+    }
+
+    @Override
+    public long nativeHandle() {
+        return 0;
+    }
+
+    @Override
+    public long nativeDisplayHandle() {
+        return display.pointer.address();
+    }
+
+    @Override
+    public NativeSurfaceKind nativeSurfaceKind() {
+        return display.kind;
+    }
+
+    @Override
+    public void close() {
         synchronized (XDGConnection.class) {
-            if (closed) return;
+            if (closed)
+                return;
             closed = true;
-            if (renderer) display.renderer = false;
-            else display.glass = false;
-            if (display.glass || display.renderer) return;
+            if (renderer)
+                display.renderer = false;
+            else
+                display.glass = false;
+            if (display.glass || display.renderer)
+                return;
             displays.remove(display);
         }
         display.disconnect();

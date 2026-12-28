@@ -37,24 +37,35 @@ import static org.glavo.purefx.internal.glass.xdg.internal.xcb.XCBAPI.*;
 abstract class XCBSurface extends XDGSurface {
     /// Display owning this drawable.
     final XCBHost host;
+
     /// Server connection.
     final XCBAPI api;
+
     /// Window resource ID.
     final int id;
+
     /// Drawing context.
     private final int gc;
     private @Nullable XCBSHM shm;
+
     /// Per-window drop transaction.
     final XCBXDND xdnd;
     final @Nullable XCBInputMethod ime;
 
-    @Override public <C> @Nullable C queryCapability(Class<C> type) {
-        if (type == org.glavo.purefx.internal.glass.spi.ime.IMEInputCapability.class) return type.cast(ime);
+    @Override
+    public <C> @Nullable C queryCapability(Class<C> type) {
+        if (type == org.glavo.purefx.internal.glass.spi.ime.IMEInputCapability.class)
+            return type.cast(ime);
         return super.queryCapability(type);
     }
+
     /// Mouse buttons currently held.
     private int buttons;
-    void releaseButtons() { buttons = 0; }
+
+    void releaseButtons() {
+        buttons = 0;
+    }
+
     /// Logical input clipping reapplied after a resize.
     private @Nullable @Unmodifiable List<Rect> regions;
 
@@ -83,21 +94,36 @@ abstract class XCBSurface extends XDGSurface {
     }
 
     /// Unsigned XID used by Vulkan WSI.
-    @Override public long nativeHandle() { return Integer.toUnsignedLong(id); }
+    @Override
+    public long nativeHandle() {
+        return Integer.toUnsignedLong(id);
+    }
+
     /// Borrowed connection pointer.
-    @Override public long nativeDisplayHandle() { return api.connection.address(); }
+    @Override
+    public long nativeDisplayHandle() {
+        return api.connection.address();
+    }
+
     /// Native presentation family.
-    @Override public NativeSurfaceKind nativeSurfaceKind() { return NativeSurfaceKind.XCB_WINDOW; }
+    @Override
+    public NativeSurfaceKind nativeSurfaceKind() {
+        return NativeSurfaceKind.XCB_WINDOW;
+    }
 
     /// Packs damage into ZPixmap stripes bounded by the server's maximum request size.
-    @Override protected long presentPixels(MemorySegment pixels, int width, int height, IntDamageRegion area) {
-        if (area.isEmpty()) return 0;
+    @Override
+    protected long presentPixels(MemorySegment pixels, int width, int height, IntDamageRegion area) {
+        if (area.isEmpty())
+            return 0;
         int depth = u8(api.screen, 38);
-        if (depth != 24 && depth != 32) throw new UnsupportedOperationException("XCB needs a 32-bpp visual");
+        if (depth != 24 && depth != 32)
+            throw new UnsupportedOperationException("XCB needs a 32-bpp visual");
         if (shm != null) {
             try {
-                if (shm.put(id, gc, pixels, width, height, depth, area)) return area.rects().stream()
-                        .mapToLong(r -> 4L * r.width() * r.height()).sum();
+                if (shm.put(id, gc, pixels, width, height, depth, area))
+                    return area.rects().stream()
+                            .mapToLong(r -> 4L * r.width() * r.height()).sum();
             } catch (UnsupportedOperationException missingSymbol) {
                 // Older clients may lack the checked request entry points.
             }
@@ -105,7 +131,8 @@ abstract class XCBSurface extends XDGSurface {
             shm = null;
         }
         int max = Math.min(api.maxBytes, 1 << 20);
-        for (var damage : area.rects()) upload(pixels, width, damage, depth, max);
+        for (var damage : area.rects())
+            upload(pixels, width, damage, depth, max);
         api.request("flush");
         return 0;
     }
@@ -137,27 +164,32 @@ abstract class XCBSurface extends XDGSurface {
     }
 
     /// Selects a display-cached cursor.
-    @Override protected void cursorChanged(CursorShape shape) {
+    @Override
+    protected void cursorChanged(CursorShape shape) {
         try (var a = Arena.ofConfined()) {
             api.request("change_window_attributes", id, 1 << 14, a.allocateFrom(JAVA_INT, host.cursor(shape)));
         }
     }
 
     /// Disables WM decorations for merged titlebars.
-    @Override protected void decorationChanged(TitlebarMode mode) {
+    @Override
+    protected void decorationChanged(TitlebarMode mode) {
         api.words(id, "_MOTIF_WM_HINTS", api.atom("_MOTIF_WM_HINTS"), 2, 0, mode == TitlebarMode.MERGED ? 0 : 1, 0, 0);
     }
 
     /// Requests the above-normal EWMH layer.
-    @Override protected void stackingChanged(boolean top) {
+    @Override
+    protected void stackingChanged(boolean top) {
         api.message(api.root, id, "_NET_WM_STATE", top ? 1 : 0, api.atom("_NET_WM_STATE_ABOVE"), 0, 1);
     }
 
     /// SHAPE Rectangles request sent through libxcb without an extension library.
-    @Override protected void inputChanged(@Nullable @Unmodifiable List<Rect> rectangles) {
+    @Override
+    protected void inputChanged(@Nullable @Unmodifiable List<Rect> rectangles) {
         regions = rectangles;
         var ext = api.x.p("xcb_get_extension_data", api.connection, api.shape);
-        if (ext.equals(MemorySegment.NULL) || u8(ext.reinterpret(32), 8) == 0) return;
+        if (ext.equals(MemorySegment.NULL) || u8(ext.reinterpret(32), 8) == 0)
+            return;
         var size = metrics().logicalSize();
         var bounds = new Rect(0, 0, size.width(), size.height());
         var list = rectangles == null ? List.of(bounds) : rectangles;
@@ -193,12 +225,17 @@ abstract class XCBSurface extends XDGSurface {
         switch (type) {
             case 4, 5, 6, 7, 8 -> pointer(type, e);
             case 9, 10 -> events().onFocusChanged(type == 9);
-            case 12 -> { if (u16(e, 16) == 0) repaint(); }
+            case 12 -> {
+                if (u16(e, 16) == 0)
+                    repaint();
+            }
             case 18 -> visible(false);
             case 19, 21 -> { // MapNotify, ReparentNotify
-                if (type == 19) visible(true);
+                if (type == 19)
+                    visible(true);
                 // The WM may have moved the frame without resizing the client.
-                if (this instanceof XCBWindowSurface) events().onMoved();
+                if (this instanceof XCBWindowSurface)
+                    events().onMoved();
             }
             case 22 -> {
                 // Earlier ConfigureNotify events can arrive after a newer client resize.
@@ -214,7 +251,8 @@ abstract class XCBSurface extends XDGSurface {
                 events().onMoved();
                 if (!metrics().logicalSize().equals(size)) {
                     updateMetrics(size, host.scale);
-                    if (regions != null) inputChanged(regions);
+                    if (regions != null)
+                        inputChanged(regions);
                 }
             }
             case 28 -> {
@@ -235,9 +273,11 @@ abstract class XCBSurface extends XDGSurface {
                 int atom = e.get(JAVA_INT, 8);
                 if (atom == api.atom("WM_PROTOCOLS") && e.get(JAVA_INT, 12) == api.atom("WM_DELETE_WINDOW")) {
                     events().onCloseRequested();
-                } else xdnd.message(atom, e);
+                } else
+                    xdnd.message(atom, e);
             }
-            default -> { /* Unselected events. */ }
+            default -> {
+                /* Unselected events. */ }
         }
     }
 
@@ -246,27 +286,38 @@ abstract class XCBSurface extends XDGSurface {
         float x = e.get(JAVA_SHORT, 24) / host.scale, y = e.get(JAVA_SHORT, 26) / host.scale;
         int detail = u8(e, 1);
         boolean scroll = type <= 5 && detail >= 4 && detail <= 7;
-        if (scroll && type == 5) return;
+        if (scroll && type == 5)
+            return;
         int button = type <= 5 && !scroll ? XDGKeymap.x11Button(detail) : 0;
         if (type == 4 && button == 1 && titlebarMode() == TitlebarMode.MERGED) {
             switch (hit(x, y)) {
-                case CLIENT -> {}
+                case CLIENT -> {
+                }
                 case DRAG_AREA -> {
                     api.request("ungrab_pointer", 0);
-                    api.message(api.root, id, "_NET_WM_MOVERESIZE", e.get(JAVA_SHORT, 20), e.get(JAVA_SHORT, 22), 8, 1, 1);
+                    api.message(api.root, id, "_NET_WM_MOVERESIZE", e.get(JAVA_SHORT, 20), e.get(JAVA_SHORT, 22), 8, 1,
+                            1);
                     return;
                 }
-                case MINIMIZE_BUTTON -> { api.message(api.root, id, "WM_CHANGE_STATE", 3); return; }
+                case MINIMIZE_BUTTON -> {
+                    api.message(api.root, id, "WM_CHANGE_STATE", 3);
+                    return;
+                }
                 case MAXIMIZE_BUTTON -> {
                     api.message(api.root, id, "_NET_WM_STATE", 2, api.atom("_NET_WM_STATE_MAXIMIZED_VERT"),
                             api.atom("_NET_WM_STATE_MAXIMIZED_HORZ"), 1);
                     return;
                 }
-                case CLOSE_BUTTON -> { events().onCloseRequested(); return; }
+                case CLOSE_BUTTON -> {
+                    events().onCloseRequested();
+                    return;
+                }
             }
         }
-        if (type == 4) buttons |= button;
-        if (type == 5) buttons &= ~button;
+        if (type == 4)
+            buttons |= button;
+        if (type == 5)
+            buttons &= ~button;
         var action = switch (type) {
             case 4 -> scroll ? HostPointerAction.SCROLL : HostPointerAction.DOWN;
             case 5 -> HostPointerAction.UP;
@@ -281,15 +332,19 @@ abstract class XCBSurface extends XDGSurface {
                 scroll ? HostScrollSource.WHEEL : HostScrollSource.UNKNOWN, HostScrollPhase.NONE, false, false));
     }
 
-    @Override protected void trim() {
-        if (shm != null) shm.close();
+    @Override
+    protected void trim() {
+        if (shm != null)
+            shm.close();
     }
 
     /// Releases the drawable after the application has retired the swapchain.
-    @Override protected void destroy() {
+    @Override
+    protected void destroy() {
         trim();
         host.windows.remove(id);
-        if (ime != null) ime.close();
+        if (ime != null)
+            ime.close();
         api.request("free_gc", gc);
         api.request("destroy_window", id);
         api.request("flush");

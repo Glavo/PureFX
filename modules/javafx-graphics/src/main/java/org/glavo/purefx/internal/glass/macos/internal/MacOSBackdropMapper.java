@@ -44,7 +44,8 @@ public final class MacOSBackdropMapper {
 
     /// Selects classic materials on Yosemite through High Sierra.
     public static long material(WindowBackdrop value, MacOSVersion version) {
-        if (!version.isAtLeast(10, 10)) return 0;
+        if (!version.isAtLeast(10, 10))
+            return 0;
         boolean modern = version.isAtLeast(10, 14);
         return switch (value) {
             case MICA -> modern ? 12 : 1;

@@ -33,22 +33,31 @@ import static org.glavo.purefx.internal.glass.xdg.internal.wayland.WaylandHost.*
 final class WaylandTextInput implements IMEInputCapability, AutoCloseable {
     /// Protocol transport.
     private final WaylandHost host;
+
     /// Owning surface and text input proxy.
     private final MemorySegment surface, proxy;
+
     /// Editor endpoint.
     private @Nullable Consumer<IMEEvent> listener;
+
     /// Pending inbound transaction.
     private final WaylandTextInputState state;
+
     /// Widget, compositor and protocol focus respectively.
     private boolean active, entered, enabled;
+
     /// Current input purpose.
     private IMEInputMode mode = IMEInputMode.TEXT;
+
     /// Editing hints committed when the seat enters the surface.
     private IMEInputOptions options = IMEInputOptions.of(mode);
+
     /// Last transmitted document state.
     private @Nullable WaylandTextInputState.Context context;
+
     /// Last known caret geometry.
     private @Nullable IMEAnchor anchor;
+
     /// Number of commit requests on this proxy.
     private int serial;
 
@@ -56,7 +65,8 @@ final class WaylandTextInput implements IMEInputCapability, AutoCloseable {
     static @Nullable WaylandTextInput create(WaylandHost host, MemorySegment surface) {
         var manager = host.global("zwp_text_input_manager_v3");
         var seat = host.global("wl_seat");
-        if (manager.address() == 0 || seat.address() == 0) return null;
+        if (manager.address() == 0 || seat.address() == 0)
+            return null;
         return new WaylandTextInput(host, surface, host.create(manager, 1, "zwp_text_input_v3", seat));
     }
 
@@ -66,7 +76,8 @@ final class WaylandTextInput implements IMEInputCapability, AutoCloseable {
         this.surface = surface;
         this.proxy = proxy;
         state = new WaylandTextInputState(event -> {
-            if (listener != null && mode != IMEInputMode.PASSWORD) listener.accept(event);
+            if (listener != null && mode != IMEInputMode.PASSWORD)
+                listener.accept(event);
         });
         host.listen(proxy, this::event);
     }
@@ -74,16 +85,19 @@ final class WaylandTextInput implements IMEInputCapability, AutoCloseable {
     /// Consumes borrowed protocol arguments during dispatch.
     private void event(int op, MemorySegment args) {
         if (op <= 1) {
-            if (object(args, 0).address() != surface.address()) return;
+            if (object(args, 0).address() != surface.address())
+                return;
             entered = op == 0;
-            if (entered) enable();
+            if (entered)
+                enable();
             else {
                 enabled = false;
                 state.leave();
             }
             return;
         }
-        if (!enabled || mode == IMEInputMode.PASSWORD) return;
+        if (!enabled || mode == IMEInputMode.PASSWORD)
+            return;
         switch (op) {
             case 2 -> state.preeditString(object(args, 0).address() == 0 ? null : string(args, 0),
                     number(args, 1), number(args, 2));
@@ -109,7 +123,8 @@ final class WaylandTextInput implements IMEInputCapability, AutoCloseable {
 
     /// Replays state invalidated by a focus change.
     private void enable() {
-        if (!entered || !active || enabled) return;
+        if (!entered || !active || enabled)
+            return;
         enabled = true;
         host.request(proxy, 1);
         host.request(proxy, 5, WaylandTextInputState.hints(options), WaylandTextInputState.purpose(mode));
@@ -129,13 +144,16 @@ final class WaylandTextInput implements IMEInputCapability, AutoCloseable {
     }
 
     /// Clears previous editor context before negotiating a new purpose.
-    @Override public void setActive(boolean value, IMEInputMode next) {
+    @Override
+    public void setActive(boolean value, IMEInputMode next) {
         setActive(value, IMEInputOptions.of(next));
     }
 
     /// Reconfigure the seat when hints change without a focus change.
-    @Override public void setActive(boolean value, IMEInputOptions next) {
-        if (active == value && next.equals(options)) return;
+    @Override
+    public void setActive(boolean value, IMEInputOptions next) {
+        if (active == value && next.equals(options))
+            return;
         disable();
         context = null;
         anchor = null;
@@ -146,13 +164,19 @@ final class WaylandTextInput implements IMEInputCapability, AutoCloseable {
     }
 
     /// Password fields never supply text.
-    @Override public boolean needsSurroundingText() { return active && mode != IMEInputMode.PASSWORD; }
+    @Override
+    public boolean needsSurroundingText() {
+        return active && mode != IMEInputMode.PASSWORD;
+    }
 
     /// Sends changed document slices only.
-    @Override public void updateSurroundingText(String text, int base, int start, int end) {
-        if (!needsSurroundingText()) return;
+    @Override
+    public void updateSurroundingText(String text, int base, int start, int end) {
+        if (!needsSurroundingText())
+            return;
         var next = WaylandTextInputState.Context.slice(text, base, start, end);
-        if (next.equals(context)) return;
+        if (next.equals(context))
+            return;
         context = next;
         if (enabled) {
             sendContext();
@@ -162,22 +186,27 @@ final class WaylandTextInput implements IMEInputCapability, AutoCloseable {
 
     /// Context offsets are byte positions relative to the transmitted string.
     private void sendContext() {
-        if (context == null || !needsSurroundingText()) return;
+        if (context == null || !needsSurroundingText())
+            return;
         state.context(context);
         host.request(proxy, 3, context.text(), context.cursorBytes(), context.anchorBytes());
     }
 
     /// Sends the surface-local logical caret rectangle.
     private void sendAnchor() {
-        if (anchor == null) return;
+        if (anchor == null)
+            return;
         var r = anchor.caretLogical();
-        host.request(proxy, 6, Math.round(r.x()), Math.round(r.y()) + host.surfaces.get(surface.address()).decorationHeight(),
+        host.request(proxy, 6, Math.round(r.x()),
+                Math.round(r.y()) + host.surfaces.get(surface.address()).decorationHeight(),
                 Math.max(1, Math.round(r.width())), Math.max(1, Math.round(r.height())));
     }
 
     /// Updates candidate geometry after layout.
-    @Override public void updateAnchor(IMEAnchor next) {
-        if (next.equals(anchor)) return;
+    @Override
+    public void updateAnchor(IMEAnchor next) {
+        if (next.equals(anchor))
+            return;
         anchor = next;
         if (enabled) {
             sendAnchor();
@@ -186,9 +215,22 @@ final class WaylandTextInput implements IMEInputCapability, AutoCloseable {
     }
 
     /// Resets native composition while retaining the current editor.
-    @Override public void cancelComposition() { disable(); enable(); }
+    @Override
+    public void cancelComposition() {
+        disable();
+        enable();
+    }
+
     /// Replaces the current editor callback.
-    @Override public void setListener(@Nullable Consumer<IMEEvent> next) { listener = next; }
+    @Override
+    public void setListener(@Nullable Consumer<IMEEvent> next) {
+        listener = next;
+    }
+
     /// Destroys the proxy before the corresponding wl_surface.
-    @Override public void close() { disable(); host.destroy(proxy, 0); }
+    @Override
+    public void close() {
+        disable();
+        host.destroy(proxy, 0);
+    }
 }

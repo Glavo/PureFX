@@ -35,36 +35,42 @@ import static org.glavo.purefx.internal.font.TableTag.*;
 final class TestFontBuilder {
     /// Sorted table directory.
     final Map<String, byte[]> tables = new TreeMap<>();
+
     /// TrueType, true or OTTO signature.
     int version = 0x10000;
 
     /// Packs bytes in wire order.
     static byte[] bytes(int... values) {
         byte[] result = new byte[values.length];
-        for (int i = 0; i < values.length; i++) result[i] = (byte) values[i];
+        for (int i = 0; i < values.length; i++)
+            result[i] = (byte) values[i];
         return result;
     }
 
     /// Packs signed and unsigned shorts.
     static byte[] words(int... values) {
         var b = ByteBuffer.allocate(2 * values.length);
-        for (int v : values) b.putShort((short) v);
+        for (int v : values)
+            b.putShort((short) v);
         return b.array();
     }
 
     /// Packs full-width offsets.
     static byte[] ints(int... values) {
         var b = ByteBuffer.allocate(4 * values.length);
-        for (int v : values) b.putInt(v);
+        for (int v : values)
+            b.putInt(v);
         return b.array();
     }
 
     /// Concatenates records.
     static byte[] cat(byte[]... chunks) {
         int n = 0;
-        for (var chunk : chunks) n += chunk.length;
+        for (var chunk : chunks)
+            n += chunk.length;
         var result = ByteBuffer.allocate(n);
-        for (var chunk : chunks) result.put(chunk);
+        for (var chunk : chunks)
+            result.put(chunk);
         return result.array();
     }
 
@@ -131,14 +137,18 @@ final class TestFontBuilder {
         int n = glyphs.length;
         var loca = ByteBuffer.allocate((n + 1) * (wide ? 4 : 2));
         int size = 0;
-        for (var glyph : glyphs) size += (glyph.length + 1) & ~1;
+        for (var glyph : glyphs)
+            size += (glyph.length + 1) & ~1;
         var glyf = ByteBuffer.allocate(size);
         for (int i = 0; i <= n; i++) {
-            if (wide) loca.putInt(glyf.position());
-            else loca.putShort((short) (glyf.position() / 2));
+            if (wide)
+                loca.putInt(glyf.position());
+            else
+                loca.putShort((short) (glyf.position() / 2));
             if (i < n) {
                 glyf.put(glyphs[i]);
-                if (glyf.position() % 2 != 0) glyf.put((byte) 0);
+                if (glyf.position() % 2 != 0)
+                    glyf.put((byte) 0);
             }
         }
         table(HEAD)[51] = (byte) (wide ? 1 : 0);
@@ -151,8 +161,8 @@ final class TestFontBuilder {
 
     /// Windows Unicode takes precedence over Unicode platform and non-English records.
     private static byte[] names() {
-        String[] labels = {"Unicode", "Other", "Family", "Legacy", "Regular", "Full Name", "Family-Regular", "Book"};
-        int[] ids = {16, 16, 16, 1, 2, 4, 6, 17};
+        String[] labels = { "Unicode", "Other", "Family", "Legacy", "Regular", "Full Name", "Family-Regular", "Book" };
+        int[] ids = { 16, 16, 16, 1, 2, 4, 6, 17 };
         int base = 6 + labels.length * 12;
         var b = ByteBuffer.allocate(512).put(words(0, labels.length, base));
         int pos = 0;
@@ -178,14 +188,16 @@ final class TestFontBuilder {
     /// Bytes occupied by a directory and its aligned payloads.
     private int size() {
         int size = 12 + tables.size() * 16;
-        for (var table : tables.values()) size += (table.length + 3) & ~3;
+        for (var table : tables.values())
+            size += (table.length + 3) & ~3;
         return size;
     }
 
     /// Sum of padded big-endian words.
     private static int checksum(ByteBuffer b, int start, int end) {
         int sum = 0;
-        for (int p = start; p < end; p += 4) sum += b.getInt(p);
+        for (int p = start; p < end; p += 4)
+            sum += b.getInt(p);
         return sum;
     }
 
@@ -197,13 +209,15 @@ final class TestFontBuilder {
         for (var entry : tables.entrySet()) {
             int tag = TableTag.of(entry.getKey()).value();
             byte[] payload = entry.getValue();
-            if (tag == HEAD.value()) head = pos;
+            if (tag == HEAD.value())
+                head = pos;
             b.put(pos, payload);
             b.putInt(tag).putInt(checksum(b, pos, pos + payload.length)).putInt(pos).putInt(payload.length);
             pos += (payload.length + 3) & ~3;
         }
         b.position(pos);
-        if (standalone && head != 0) b.putInt(head + 8, 0xb1b0afba - checksum(b, 0, pos));
+        if (standalone && head != 0)
+            b.putInt(head + 8, 0xb1b0afba - checksum(b, 0, pos));
     }
 
     /// Returns fresh standalone storage.
@@ -217,7 +231,8 @@ final class TestFontBuilder {
     static MemorySegment collection(boolean v2, TestFontBuilder... faces) {
         int start = 12 + 4 * faces.length + (v2 ? 12 : 0);
         int size = start;
-        for (var face : faces) size += face.size();
+        for (var face : faces)
+            size += face.size();
         var b = ByteBuffer.allocate(size).putInt(0x74746366).putInt(v2 ? 0x20000 : 0x10000)
                 .putInt(faces.length).position(start);
         for (int i = 0; i < faces.length; i++) {

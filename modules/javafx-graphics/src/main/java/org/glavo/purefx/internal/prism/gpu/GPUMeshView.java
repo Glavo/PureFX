@@ -46,26 +46,41 @@ final class GPUMeshView implements MeshView {
         this.mesh = mesh;
     }
 
-    @Override public void setCullingMode(int mode) {
+    @Override
+    public void setCullingMode(int mode) {
         cull = mode == CULL_BACK ? Cull.BACK : mode == CULL_FRONT ? Cull.FRONT : Cull.NONE;
     }
 
-    @Override public void setWireframe(boolean value) { wireframe = value; }
-    @Override public void setMaterial(Material material) { this.material = (GPUPhongMaterial) material; }
+    @Override
+    public void setWireframe(boolean value) {
+        wireframe = value;
+    }
+
+    @Override
+    public void setMaterial(Material material) {
+        this.material = (GPUPhongMaterial) material;
+    }
 
     private void vector(int index, float x, float y, float z, float w) {
         int offset = index * 16;
         fragment.putFloat(offset, x).putFloat(offset + 4, y).putFloat(offset + 8, z).putFloat(offset + 12, w);
     }
 
-    @Override public void setAmbientLight(float r, float g, float b) { vector(2, r, g, b, 1); }
+    @Override
+    public void setAmbientLight(float r, float g, float b) {
+        vector(2, r, g, b, 1);
+    }
 
-    @Override public void setLight(int index, float x, float y, float z, float r, float g, float b, float w,
-                                   float ca, float la, float qa, float attenuated, float range,
-                                   float dirX, float dirY, float dirZ, float inner, float outer, float falloff) {
-        if (index < 0 || index >= 3) return;
-        if (w == 0) enabled &= ~(1 << index);
-        else enabled |= 1 << index;
+    @Override
+    public void setLight(int index, float x, float y, float z, float r, float g, float b, float w,
+            float ca, float la, float qa, float attenuated, float range,
+            float dirX, float dirY, float dirZ, float inner, float outer, float falloff) {
+        if (index < 0 || index >= 3)
+            return;
+        if (w == 0)
+            enabled &= ~(1 << index);
+        else
+            enabled |= 1 << index;
         int base = 4 + index * 5;
         vector(base, x, y, z, attenuated);
         vector(base + 1, r, g, b, w);
@@ -74,7 +89,8 @@ final class GPUMeshView implements MeshView {
         vector(base + 4, (float) Math.cos(Math.toRadians(inner)), (float) Math.cos(Math.toRadians(outer)), falloff, 0);
     }
 
-    @Override public void render(Graphics graphics) {
+    @Override
+    public void render(Graphics graphics) {
         context.flushVertexBuffer();
         context.updateClipRect(graphics.getClipRectNoClone());
         var transform = graphics.getTransformNoClone();
@@ -82,7 +98,8 @@ final class GPUMeshView implements MeshView {
                 .mul(transform);
         PureGPUContext.matrix(vertex, 0, matrix.set(context.projection).mul(transform), false);
         PureGPUContext.matrix(vertex, 64, context.world, false);
-        if (context.world.determinant() == 0) return;
+        if (context.world.determinant() == 0)
+            return;
         PureGPUContext.matrix(vertex, 128, matrix.set(context.world).invert(), true);
         var eye = context.eye;
         vector(3, (float) eye.x, (float) eye.y, (float) eye.z, 1);
@@ -90,8 +107,10 @@ final class GPUMeshView implements MeshView {
             material.lockTextureMaps();
             var data = fragment.asFloatBuffer();
             data.put(0, material.diffuse);
-            if (material.specularSet || (material.mask & 2) != 0) data.put(4, material.specular);
-            else vector(1, 0, 0, 0, 1);
+            if (material.specularSet || (material.mask & 2) != 0)
+                data.put(4, material.specular);
+            else
+                vector(1, 0, 0, 0, 1);
             int count = Integer.SIZE - Integer.numberOfLeadingZeros(enabled);
             var shader = PureShaderCatalog.get("Phong" + count + "_" + material.mask);
             context.bind(shader, Layout.MESH, vertex, fragment, material.textures, cull, wireframe);
@@ -101,6 +120,13 @@ final class GPUMeshView implements MeshView {
         }
     }
 
-    @Override public boolean isValid() { return !disposed && mesh.isValid(); }
-    @Override public void dispose() { disposed = true; }
+    @Override
+    public boolean isValid() {
+        return !disposed && mesh.isValid();
+    }
+
+    @Override
+    public void dispose() {
+        disposed = true;
+    }
 }

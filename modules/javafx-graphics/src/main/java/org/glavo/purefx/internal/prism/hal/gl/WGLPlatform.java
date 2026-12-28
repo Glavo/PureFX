@@ -60,12 +60,16 @@ final class WGLPlatform implements GLPlatform {
 
     /// Native WNDCLASSEXW layout and pointer sentinel policy.
     private static final WGLClassLayout LAYOUT = WGLClassLayout.forPointerSize((int) ADDRESS.byteSize());
+
     /// Hidden helper window class registered once per process.
     private static final String HELPER_CLASS = "PureFXWglHelperWindow";
+
     /// Shared native linker.
     private static final Linker LINKER = Linker.nativeLinker();
+
     /// Guards one-time helper class registration.
     private static final Object CLASS_LOCK = new Object();
+
     /// True once `HELPER_CLASS` has been registered successfully.
     private static volatile boolean classRegistered;
 
@@ -89,12 +93,16 @@ final class WGLPlatform implements GLPlatform {
 
     /// Persistent hidden helper window owning the device's default HDC.
     private MemorySegment dummyHWND;
+
     /// Persistent device HDC paired with `hglrc`.
     private MemorySegment dummyHDC;
+
     /// OpenGL 3.3 Core context handle shared across the device and its window swapchains.
     private MemorySegment hglrc;
+
     /// Currently bound HDC to skip redundant `wglMakeCurrent` calls.
     private long currentHDC;
+
     /// Whether this platform instance has been disposed.
     private boolean closed;
 
@@ -139,15 +147,20 @@ final class WGLPlatform implements GLPlatform {
         MemorySegment tempHWND = createHelperWindow(hInstance);
         MemorySegment tempHDC = MemorySegment.NULL;
         MemorySegment tempCtx = MemorySegment.NULL;
-        @Nullable MethodHandle chooseARB;
-        @Nullable MethodHandle createAttribsARB;
-        @Nullable MethodHandle swapExt;
+        @Nullable
+        MethodHandle chooseARB;
+        @Nullable
+        MethodHandle createAttribsARB;
+        @Nullable
+        MethodHandle swapExt;
         try {
             tempHDC = invokeGetDC(tempHWND);
-            if (tempHDC.address() == 0) throw new IllegalStateException("GetDC failed for WGL bootstrap window");
+            if (tempHDC.address() == 0)
+                throw new IllegalStateException("GetDC failed for WGL bootstrap window");
             applyLegacyPixelFormat(tempHDC);
             tempCtx = invokeWGLCreateContext(tempHDC);
-            if (tempCtx.address() == 0) throw new IllegalStateException("wglCreateContext failed");
+            if (tempCtx.address() == 0)
+                throw new IllegalStateException("wglCreateContext failed");
             if (!invokeWGLMakeCurrent(tempHDC, tempCtx)) {
                 throw new IllegalStateException("wglMakeCurrent failed during WGL bootstrap");
             }
@@ -158,8 +171,10 @@ final class WGLPlatform implements GLPlatform {
             swapExt = bindWGLExt("wglSwapIntervalEXT", FunctionDescriptor.of(JAVA_INT, JAVA_INT));
         } finally {
             invokeWGLMakeCurrent(MemorySegment.NULL, MemorySegment.NULL);
-            if (tempCtx.address() != 0) invokeWGLDeleteContext(tempCtx);
-            if (tempHDC.address() != 0) invokeReleaseDC(tempHWND, tempHDC);
+            if (tempCtx.address() != 0)
+                invokeWGLDeleteContext(tempCtx);
+            if (tempHDC.address() != 0)
+                invokeReleaseDC(tempHWND, tempHDC);
             invokeDestroyWindow(tempHWND);
         }
         if (createAttribsARB == null) {
@@ -174,7 +189,8 @@ final class WGLPlatform implements GLPlatform {
         hglrc = MemorySegment.NULL;
         try {
             dummyHDC = invokeGetDC(dummyHWND);
-            if (dummyHDC.address() == 0) throw new IllegalStateException("GetDC failed for WGL device window");
+            if (dummyHDC.address() == 0)
+                throw new IllegalStateException("GetDC failed for WGL device window");
             applyBestPixelFormat(dummyHDC);
             try (var local = Arena.ofConfined()) {
                 var attribs = local.allocateFrom(JAVA_INT,
@@ -199,9 +215,11 @@ final class WGLPlatform implements GLPlatform {
 
     /// Registers the hidden `CS_OWNDC` helper window class once per process.
     private void registerHelperClass(MemorySegment hInstance, MemorySegment defWindowProcW) {
-        if (classRegistered) return;
+        if (classRegistered)
+            return;
         synchronized (CLASS_LOCK) {
-            if (classRegistered) return;
+            if (classRegistered)
+                return;
             try (var local = Arena.ofConfined()) {
                 var className = local.allocateFrom(HELPER_CLASS, StandardCharsets.UTF_16LE);
                 var wc = local.allocate(LAYOUT.size(), LAYOUT.align());
@@ -238,7 +256,8 @@ final class WGLPlatform implements GLPlatform {
                     0, className, title, WS_OVERLAPPED,
                     0, 0, 1, 1,
                     MemorySegment.NULL, MemorySegment.NULL, hInstance, MemorySegment.NULL);
-            if (hwnd.address() == 0) throw new IllegalStateException("CreateWindowExW failed for WGL helper");
+            if (hwnd.address() == 0)
+                throw new IllegalStateException("CreateWindowExW failed for WGL helper");
             return hwnd;
         } catch (RuntimeException | Error e) {
             throw e;
@@ -252,9 +271,11 @@ final class WGLPlatform implements GLPlatform {
         try (var local = Arena.ofConfined()) {
             var pfd = fillPFD(local);
             int format = (int) choosePixelFormat.invokeExact(hdc, pfd);
-            if (format == 0) throw new IllegalStateException("ChoosePixelFormat failed");
+            if (format == 0)
+                throw new IllegalStateException("ChoosePixelFormat failed");
             int ok = (int) setPixelFormat.invokeExact(hdc, format, pfd);
-            if (ok == 0) throw new IllegalStateException("SetPixelFormat failed");
+            if (ok == 0)
+                throw new IllegalStateException("SetPixelFormat failed");
         } catch (RuntimeException | Error e) {
             throw e;
         } catch (Throwable t) {
@@ -292,7 +313,8 @@ final class WGLPlatform implements GLPlatform {
                 }
                 if (ok != 0 && count.get(JAVA_INT, 0) > 0) {
                     int setOk = (int) setPixelFormat.invokeExact(hdc, pf.get(JAVA_INT, 0), pfd);
-                    if (setOk != 0) return;
+                    if (setOk != 0)
+                        return;
                 }
             } catch (RuntimeException | Error e) {
                 throw e;
@@ -318,7 +340,8 @@ final class WGLPlatform implements GLPlatform {
     }
 
     /// Checks WGL sentinel addresses (`0, 1, 2, 3, -1L`) and falls back to `opengl32.dll`.
-    @Override public MemorySegment procAddress(String name) {
+    @Override
+    public MemorySegment procAddress(String name) {
         try (var local = Arena.ofConfined()) {
             var cname = local.allocateFrom(name);
             var addr = (MemorySegment) wglGetProcAddress.invokeExact(cname);
@@ -339,23 +362,33 @@ final class WGLPlatform implements GLPlatform {
     }
 
     /// Rebinds the OpenGL 3.3 Core context to the device's persistent hidden HDC when needed.
-    @Override public void makeDeviceContextCurrent() {
-        if (closed) return;
+    @Override
+    public void makeDeviceContextCurrent() {
+        if (closed)
+            return;
         long target = dummyHDC.address();
-        if (currentHDC == target) return;
+        if (currentHDC == target)
+            return;
         if (!invokeWGLMakeCurrent(dummyHDC, hglrc)) {
             throw new IllegalStateException("wglMakeCurrent failed restoring device context");
         }
         currentHDC = target;
     }
 
-    @Override public boolean isGLES() { return false; }
+    @Override
+    public boolean isGLES() {
+        return false;
+    }
 
     /// Descriptive platform identifier.
-    @Override public String platformName() { return "WGL"; }
+    @Override
+    public String platformName() {
+        return "WGL";
+    }
 
     /// Attaches a borrowed Win32 `HWND` for presentation via `SwapBuffers`.
-    @Override public NativeSurface createSurface(NativeHandleCapability handles, int width, int height) {
+    @Override
+    public NativeSurface createSurface(NativeHandleCapability handles, int width, int height) {
         if (handles == null || handles.nativeHandle() == 0) {
             throw new IllegalStateException("Window lacks native Win32 HWND");
         }
@@ -365,7 +398,8 @@ final class WGLPlatform implements GLPlatform {
         }
         var hwnd = MemorySegment.ofAddress(handles.nativeHandle());
         var hdc = invokeGetDC(hwnd);
-        if (hdc.address() == 0) throw new IllegalStateException("GetDC failed for swapchain HWND");
+        if (hdc.address() == 0)
+            throw new IllegalStateException("GetDC failed for swapchain HWND");
         try {
             // Win32 forbids calling SetPixelFormat more than once on the same window/HDC.
             if (invokeGetPixelFormat(hdc) == 0) {
@@ -380,18 +414,25 @@ final class WGLPlatform implements GLPlatform {
 
     /// Resolves a system DLL under System32 with a safe fallback if SystemRoot is absent.
     private static Path systemDLL(String name) {
-        @Nullable String root = System.getenv("SystemRoot");
+        @Nullable
+        String root = System.getenv("SystemRoot");
         return Path.of(root == null || root.isBlank() ? "C:\\Windows" : root, "System32", name);
     }
 
     /// Queries the pixel format already selected on an HDC, or 0 if unset.
     private int invokeGetPixelFormat(MemorySegment hdc) {
-        try { return (int) getPixelFormat.invokeExact(hdc); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            return (int) getPixelFormat.invokeExact(hdc);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     /// Releases the OpenGL 3.3 Core context and persistent hidden helper window.
-    @Override public void close() {
-        if (closed) return;
+    @Override
+    public void close() {
+        if (closed)
+            return;
         closed = true;
         currentHDC = 0;
         if (hglrc.address() != 0) {
@@ -422,21 +463,26 @@ final class WGLPlatform implements GLPlatform {
             this.hdc = hdc;
         }
 
-        @Override public void makeCurrent() {
-            if (released || closed) throw new IllegalStateException("WGL surface is closed");
+        @Override
+        public void makeCurrent() {
+            if (released || closed)
+                throw new IllegalStateException("WGL surface is closed");
             long target = hdc.address();
-            if (currentHDC == target) return;
+            if (currentHDC == target)
+                return;
             if (!invokeWGLMakeCurrent(hdc, hglrc)) {
                 throw new IllegalStateException("wglMakeCurrent failed for swapchain HDC");
             }
             currentHDC = target;
         }
 
-        @Override public void resize(int width, int height) {
+        @Override
+        public void resize(int width, int height) {
             // Win32 WGL default framebuffer follows HWND client size automatically.
         }
 
-        @Override public void swapBuffers(boolean vsync) {
+        @Override
+        public void swapBuffers(boolean vsync) {
             int interval = vsync ? 1 : 0;
             if (wglSwapIntervalEXT != null && currentSwapInterval != interval) {
                 currentSwapInterval = interval;
@@ -447,14 +493,17 @@ final class WGLPlatform implements GLPlatform {
                 }
             }
             try {
-                if ((int) swapBuffers.invokeExact(hdc) == 0) throw new IllegalStateException("SwapBuffers failed");
+                if ((int) swapBuffers.invokeExact(hdc) == 0)
+                    throw new IllegalStateException("SwapBuffers failed");
             } catch (Throwable t) {
                 throw new IllegalStateException("SwapBuffers failed", t);
             }
         }
 
-        @Override public void close() {
-            if (released) return;
+        @Override
+        public void close() {
+            if (released)
+                return;
             released = true;
             if (!closed && currentHDC == hdc.address()) {
                 makeDeviceContextCurrent();
@@ -464,46 +513,81 @@ final class WGLPlatform implements GLPlatform {
     }
 
     private static MethodHandle bind(SymbolLookup lookup, String name, FunctionDescriptor descriptor) {
-        return LINKER.downcallHandle(lookup.find(name).orElseThrow(() ->
-                new UnsupportedOperationException("Missing Win32 symbol: " + name)), descriptor, WindowsABI.options());
+        return LINKER.downcallHandle(
+                lookup.find(name).orElseThrow(() -> new UnsupportedOperationException("Missing Win32 symbol: " + name)),
+                descriptor, WindowsABI.options());
     }
 
     private MemorySegment invokeGetModuleHandle(MemorySegment name) {
-        try { return (MemorySegment) getModuleHandleW.invokeExact(name); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            return (MemorySegment) getModuleHandleW.invokeExact(name);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     private MemorySegment invokeGetDC(MemorySegment hwnd) {
-        try { return (MemorySegment) getDC.invokeExact(hwnd); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            return (MemorySegment) getDC.invokeExact(hwnd);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     private void invokeReleaseDC(MemorySegment hwnd, MemorySegment hdc) {
-        try { int ignored = (int) releaseDC.invokeExact(hwnd, hdc); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            int ignored = (int) releaseDC.invokeExact(hwnd, hdc);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     private void invokeDestroyWindow(MemorySegment hwnd) {
-        try { int ignored = (int) destroyWindow.invokeExact(hwnd); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            int ignored = (int) destroyWindow.invokeExact(hwnd);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     private MemorySegment invokeWGLCreateContext(MemorySegment hdc) {
-        try { return (MemorySegment) wglCreateContext.invokeExact(hdc); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            return (MemorySegment) wglCreateContext.invokeExact(hdc);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     private void invokeWGLDeleteContext(MemorySegment ctx) {
-        try { int ignored = (int) wglDeleteContext.invokeExact(ctx); } catch (Throwable t) { throw rethrow(t); }
+        try {
+            int ignored = (int) wglDeleteContext.invokeExact(ctx);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     private boolean invokeWGLMakeCurrent(MemorySegment hdc, MemorySegment ctx) {
-        try { return ((int) wglMakeCurrent.invokeExact(hdc, ctx)) != 0; } catch (Throwable t) { throw rethrow(t); }
+        try {
+            return ((int) wglMakeCurrent.invokeExact(hdc, ctx)) != 0;
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     private static MemorySegment invokeCreateContextAttribs(MethodHandle handle, MemorySegment hdc,
-                                                            MemorySegment share, MemorySegment attribs) {
-        try { return (MemorySegment) handle.invokeExact(hdc, share, attribs); } catch (Throwable t) { throw rethrow(t); }
+            MemorySegment share, MemorySegment attribs) {
+        try {
+            return (MemorySegment) handle.invokeExact(hdc, share, attribs);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     private static RuntimeException rethrow(Throwable t) {
-        if (t instanceof RuntimeException r) return r;
-        if (t instanceof Error e) throw e;
+        if (t instanceof RuntimeException r)
+            return r;
+        if (t instanceof Error e)
+            throw e;
         return new IllegalStateException("WGL call failed", t);
     }
 }

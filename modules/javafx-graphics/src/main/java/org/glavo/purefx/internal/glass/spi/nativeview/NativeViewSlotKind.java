@@ -28,6 +28,7 @@ import org.jetbrains.annotations.NotNullByDefault;
 public enum NativeViewSlotKind {
     /// Embedded web document.
     IFRAME,
+
     /// Browser-managed video presentation.
     VIDEO
 }

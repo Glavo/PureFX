@@ -28,6 +28,7 @@ import org.jetbrains.annotations.NotNullByDefault;
 public enum GlyphOrientation {
     /// Upright in the horizontal writing direction.
     HORIZONTAL_0,
+
     /// Rotated clockwise by a quarter turn.
     ROTATED_90_CW
 }

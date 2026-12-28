@@ -28,10 +28,13 @@ import org.jetbrains.annotations.NotNullByDefault;
 public enum IndicConjunctBreak {
     /// Consonant.
     CONSONANT,
+
     /// Extend.
     EXTEND,
+
     /// Linker.
     LINKER,
+
     /// None.
     NONE
 }

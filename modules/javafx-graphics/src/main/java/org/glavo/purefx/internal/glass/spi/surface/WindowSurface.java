@@ -44,18 +44,36 @@ public interface WindowSurface extends Surface {
     PopupSurface createPopup(PopupAnchor anchor, Size logicalSize);
 
     default void setEnabled(boolean enabled) {}
+
     default void setAlwaysOnTop(boolean top) {}
+
     default void setResizable(boolean value) {}
+
     default void setAlpha(float alpha) {}
+
     default void toFront() {}
+
     default void toBack() {}
+
     default void setFullscreen(boolean value) {}
+
     default void setMaximized(boolean value) {}
+
     default void setMinimized(boolean value) {}
+
     default void requestFocus() {}
+
     default void setSizeLimits(int minW, int minH, int maxW, int maxH) {}
+
     default void setOwner(long handle) {}
+
     default void setFocusable(boolean value) {}
-    default int clientX() { return 0; }
-    default int clientY() { return 0; }
+
+    default int clientX() {
+        return 0;
+    }
+
+    default int clientY() {
+        return 0;
+    }
 }

@@ -28,5 +28,6 @@ import org.jetbrains.annotations.NotNullByDefault;
 @NotNullByDefault
 public interface SoftwarePresentCapability {
     /// Returns null for empty extents or when presentation is unavailable.
-    @Nullable SoftwareFrame acquireFrame(int physicalWidth, int physicalHeight);
+    @Nullable
+    SoftwareFrame acquireFrame(int physicalWidth, int physicalHeight);
 }

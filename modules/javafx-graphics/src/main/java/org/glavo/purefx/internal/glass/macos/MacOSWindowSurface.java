@@ -37,29 +37,35 @@ import static org.glavo.purefx.internal.glass.macos.internal.MacOSObjC.*;
 /// AppKit top-level window.
 @NotNullByDefault
 @SuppressWarnings("try")
-final class MacOSWindowSurface extends MacOSSurface implements WindowSurface, WindowBackdropCapability, WindowPlacementCapability, NativeViewHostCapability {
+final class MacOSWindowSurface extends MacOSSurface
+        implements WindowSurface, WindowBackdropCapability, WindowPlacementCapability, NativeViewHostCapability {
     /// NSWindowStyleMaskTitled.
     private static final long TITLED = 1L;
+
     /// NSWindowStyleMaskClosable.
     private static final long CLOSABLE = 1L << 1;
+
     /// NSWindowStyleMaskMiniaturizable.
     private static final long MINIATURIZABLE = 1L << 2;
+
     /// NSWindowStyleMaskResizable.
     private static final long RESIZABLE = 1L << 3;
 
     /// Outer window frame in desktop points.
-    @Override public Rect screenBounds() {
+    @Override
+    public Rect screenBounds() {
         try (var scope = pool(); var a = java.lang.foreign.Arena.ofConfined()) {
-            return host.displays.mapper().flip(MacOSDisplays.rect(window,"frame",a));
+            return host.displays.mapper().flip(MacOSDisplays.rect(window, "frame", a));
         }
     }
 
     /// Positions without activation.
-    @Override public void setScreenBounds(Rect bounds) {
+    @Override
+    public void setScreenBounds(Rect bounds) {
         var r = host.displays.mapper().flip(bounds);
         try (var scope = pool(); var a = java.lang.foreign.Arena.ofConfined()) {
-            msg("vRb",window,"setFrame:display:",org.glavo.purefx.internal.glass.macos.internal.MacOSStructs.box(
-                    a,r.x(),r.y(),r.width(),r.height()),(byte)1);
+            msg("vRb", window, "setFrame:display:", org.glavo.purefx.internal.glass.macos.internal.MacOSStructs.box(
+                    a, r.x(), r.y(), r.width(), r.height()), (byte) 1);
         }
     }
 
@@ -67,28 +73,38 @@ final class MacOSWindowSurface extends MacOSSurface implements WindowSurface, Wi
     private WindowBackdrop material = WindowBackdrop.NONE;
 
     /// AppKit visual effect fallback is available on all supported systems.
-    @Override public boolean isBackdropSupported(WindowBackdrop value) {
+    @Override
+    public boolean isBackdropSupported(WindowBackdrop value) {
         return value == WindowBackdrop.NONE || MacOSBackdropMapper.isBackdropSupported(value, MacOSVersion.current())
                 && cls("NSVisualEffectView").address() != 0;
     }
 
     /// Current material.
-    @Override public WindowBackdrop backdrop() { return material; }
+    @Override
+    public WindowBackdrop backdrop() {
+        return material;
+    }
 
     /// The window retains the wrapper while the surface keeps ownership of its original view.
-    @Override public boolean setBackdrop(WindowBackdrop value) {
-        if (!isBackdropSupported(value)) return false;
-        if (material == value) return true;
+    @Override
+    public boolean setBackdrop(WindowBackdrop value) {
+        if (!isBackdropSupported(value))
+            return false;
+        if (material == value)
+            return true;
         try (var scope = pool(); var arena = java.lang.foreign.Arena.ofConfined()) {
             var frame = msg("R", view, "bounds", arena);
             boolean clear = value == WindowBackdrop.NONE;
-            if (material != WindowBackdrop.NONE) send(view, "removeFromSuperview");
-            if (clear) send(window, "setContentView:", view);
+            if (material != WindowBackdrop.NONE)
+                send(view, "removeFromSuperview");
+            if (clear)
+                send(window, "setContentView:", view);
             else {
                 var glass = value == WindowBackdrop.LIQUID_GLASS ? cls("NSGlassEffectView") : NULL;
                 var type = glass.address() == 0 ? cls("NSVisualEffectView") : glass;
-                var wrapper = (java.lang.foreign.MemorySegment)msg("pR", ptr(cls("NSView"), "alloc"), "initWithFrame:", frame);
-                var effect = (java.lang.foreign.MemorySegment)msg("pR", ptr(type, "alloc"), "initWithFrame:", frame);
+                var wrapper = (java.lang.foreign.MemorySegment) msg("pR", ptr(cls("NSView"), "alloc"), "initWithFrame:",
+                        frame);
+                var effect = (java.lang.foreign.MemorySegment) msg("pR", ptr(type, "alloc"), "initWithFrame:", frame);
                 if (glass.address() == 0) {
                     msg("vl", effect, "setBlendingMode:", 0L);
                     msg("vl", effect, "setMaterial:", MacOSBackdropMapper.material(value, MacOSVersion.current()));
@@ -113,7 +129,8 @@ final class MacOSWindowSurface extends MacOSSurface implements WindowSurface, Wi
     /// Creates a hidden window positioned according to the descriptor's initial placement policy.
     MacOSWindowSurface(MacOSPlatformHost host, WindowDescriptor d) {
         super(host, d.initialLogicalSize(), d.decorated()
-                ? TITLED | CLOSABLE | MINIATURIZABLE | (d.resizable() ? RESIZABLE : 0L) : 0L, false);
+                ? TITLED | CLOSABLE | MINIATURIZABLE | (d.resizable() ? RESIZABLE : 0L)
+                : 0L, false);
         setTitle(d.title());
         applyInitialPlacement(d.initialPlacement());
     }
@@ -171,14 +188,19 @@ final class MacOSWindowSurface extends MacOSSurface implements WindowSurface, Wi
             }
         }
     }
+
     /// The Dock displays one icon shared by the application.
-    @Override public void setWindowIcon(TrayIconImage image) {
+    @Override
+    public void setWindowIcon(TrayIconImage image) {
         MacOSPixels.setIcon(host.loop.app, "setApplicationIconImage:", image);
     }
 
     /// Changes the native window title.
-    @Override public void setTitle(String title) {
-        try (var scope = pool()) { send(window,"setTitle:",str(title)); }
+    @Override
+    public void setTitle(String title) {
+        try (var scope = pool()) {
+            send(window, "setTitle:", str(title));
+        }
     }
 
     private int clientInset(boolean vertical) {
@@ -190,28 +212,43 @@ final class MacOSWindowSurface extends MacOSSurface implements WindowSurface, Wi
         }
     }
 
-    @Override public int clientX() { return clientInset(false); }
-    @Override public int clientY() { return clientInset(true); }
-
-    @Override public void setFocusable(boolean value) {
-        focusable = value;
-        if (!value && flag(window, "isKeyWindow")) send(window, "resignKeyWindow");
+    @Override
+    public int clientX() {
+        return clientInset(false);
     }
 
-    @Override public void setEnabled(boolean value) {
-        if (enabled == value) return;
+    @Override
+    public int clientY() {
+        return clientInset(true);
+    }
+
+    @Override
+    public void setFocusable(boolean value) {
+        focusable = value;
+        if (!value && flag(window, "isKeyWindow"))
+            send(window, "resignKeyWindow");
+    }
+
+    @Override
+    public void setEnabled(boolean value) {
+        if (enabled == value)
+            return;
         enabled = value;
         setClickThrough(false);
         if (!value) {
             input.ime.cancelComposition();
-            if (flag(window, "isKeyWindow")) send(window, "resignKeyWindow");
+            if (flag(window, "isKeyWindow"))
+                send(window, "resignKeyWindow");
         }
     }
 
-    @Override public void setOwner(long handle) {
+    @Override
+    public void setOwner(long handle) {
         var old = ptr(window, "parentWindow");
-        if (old.address() == handle) return;
-        if (old.address() != 0) send(old, "removeChildWindow:", window);
+        if (old.address() == handle)
+            return;
+        if (old.address() != 0)
+            send(old, "removeChildWindow:", window);
         if (handle != 0) {
             for (var owner : host.surfaces) {
                 if (owner != this && owner.window.address() == handle) {
@@ -222,42 +259,58 @@ final class MacOSWindowSurface extends MacOSSurface implements WindowSurface, Wi
         }
     }
 
-    @Override public void setResizable(boolean value) {
+    @Override
+    public void setResizable(boolean value) {
         long current = number(window, "styleMask");
-        if (((current & RESIZABLE) != 0) == value) return;
+        if (((current & RESIZABLE) != 0) == value)
+            return;
         style = value ? style | RESIZABLE : style & ~RESIZABLE;
         msg("vl", window, "setStyleMask:", value ? current | RESIZABLE : current & ~RESIZABLE);
     }
 
-    @Override public void setAlpha(float alpha) {
+    @Override
+    public void setAlpha(float alpha) {
         msg("vd", window, "setAlphaValue:", (double) Math.clamp(alpha, 0f, 1f));
     }
 
-    @Override public void toFront() { send(window, "orderFront:", NULL); }
-    @Override public void toBack() { send(window, "orderBack:", NULL); }
+    @Override
+    public void toFront() {
+        send(window, "orderFront:", NULL);
+    }
 
-    @Override public void requestFocus() {
+    @Override
+    public void toBack() {
+        send(window, "orderBack:", NULL);
+    }
+
+    @Override
+    public void requestFocus() {
         if (enabled && focusable) {
             send(window, "makeKeyWindow");
             msg("bp", window, "makeFirstResponder:", view);
         }
     }
 
-    @Override public void setFullscreen(boolean value) {
+    @Override
+    public void setFullscreen(boolean value) {
         if (responds(window, "toggleFullScreen:") && ((number(window, "styleMask") & (1L << 14)) != 0) != value)
             send(window, "toggleFullScreen:", NULL);
     }
 
-    @Override public void setMaximized(boolean value) {
-        if (flag(window, "isZoomed") != value) send(window, "zoom:", NULL);
+    @Override
+    public void setMaximized(boolean value) {
+        if (flag(window, "isZoomed") != value)
+            send(window, "zoom:", NULL);
     }
 
-    @Override public void setMinimized(boolean value) {
+    @Override
+    public void setMinimized(boolean value) {
         if (flag(window, "isMiniaturized") != value)
             send(window, value ? "miniaturize:" : "deminiaturize:", NULL);
     }
 
-    @Override public void setSizeLimits(int minW, int minH, int maxW, int maxH) {
+    @Override
+    public void setSizeLimits(int minW, int minH, int maxW, int maxH) {
         try (var arena = Arena.ofConfined()) {
             msg("vP", window, "setMinSize:", box(arena, Math.max(0, minW), Math.max(0, minH)));
             msg("vP", window, "setMaxSize:", box(arena, maxW <= 0 ? Integer.MAX_VALUE : maxW,
@@ -266,49 +319,63 @@ final class MacOSWindowSurface extends MacOSSurface implements WindowSurface, Wi
     }
 
     /// Handles client-drawn caption commands without intercepting the widget's pointer events.
-    @Override public void activateCaptionButton(NonClientHitRegion button) {
-        if (lifecycleState() == SurfaceLifecycleState.CLOSED) throw new IllegalStateException("Surface closed");
+    @Override
+    public void activateCaptionButton(NonClientHitRegion button) {
+        if (lifecycleState() == SurfaceLifecycleState.CLOSED)
+            throw new IllegalStateException("Surface closed");
         switch (button) {
             case MINIMIZE_BUTTON -> {
-                if ((number(window, "styleMask") & MINIATURIZABLE) != 0) send(window, "miniaturize:", NULL);
+                if ((number(window, "styleMask") & MINIATURIZABLE) != 0)
+                    send(window, "miniaturize:", NULL);
             }
             case MAXIMIZE_BUTTON -> {
-                if ((number(window, "styleMask") & RESIZABLE) != 0) send(window, "zoom:", NULL);
+                if ((number(window, "styleMask") & RESIZABLE) != 0)
+                    send(window, "zoom:", NULL);
             }
             case CLOSE_BUTTON -> host.loop.post(listener::onCloseRequested);
-            case CLIENT, DRAG_AREA -> {}
+            case CLIENT, DRAG_AREA -> {
+            }
         }
     }
 
     /// Shows or hides the window without destroying its contents.
-    @Override public void setVisible(boolean visible) {
+    @Override
+    public void setVisible(boolean visible) {
         if (visible) {
             if (enabled && focusable) {
-                send(window,"makeKeyAndOrderFront:",NULL);
-                set(host.loop.app,"activateIgnoringOtherApps:",true);
-            } else toFront();
+                send(window, "makeKeyAndOrderFront:", NULL);
+                set(host.loop.app, "activateIgnoringOtherApps:", true);
+            } else
+                toFront();
             if (lifecycleState() != SurfaceLifecycleState.HIBERNATED) {
                 transition(SurfaceLifecycleState.ACTIVE);
                 requestWakeup();
             }
         } else {
-            send(window,"orderOut:",NULL);
+            send(window, "orderOut:", NULL);
             if (lifecycleState() != SurfaceLifecycleState.HIBERNATED) {
                 transition(SurfaceLifecycleState.OCCLUDED);
             }
         }
     }
+
     /// Adds a nonactivating child panel.
-    @Override public PopupSurface createPopup(PopupAnchor anchor, Size size) {
-        return new MacOSPopupSurface(this,anchor,size);
+    @Override
+    public PopupSurface createPopup(PopupAnchor anchor, Size size) {
+        return new MacOSPopupSurface(this, anchor, size);
     }
+
     /// Detaches children before closing their owner.
-    @Override public void close() {
-        if (lifecycleState() == SurfaceLifecycleState.CLOSED) return;
+    @Override
+    public void close() {
+        if (lifecycleState() == SurfaceLifecycleState.CLOSED)
+            return;
         setOwner(0);
-        for (var slot : java.util.List.copyOf(slots)) slot.close();
+        for (var slot : java.util.List.copyOf(slots))
+            slot.close();
         for (var child : List.copyOf(host.surfaces))
-            if (child instanceof MacOSPopupSurface panel && panel.owner==this) panel.close();
+            if (child instanceof MacOSPopupSurface panel && panel.owner == this)
+                panel.close();
         super.close();
     }
 
@@ -316,11 +383,20 @@ final class MacOSWindowSurface extends MacOSSurface implements WindowSurface, Wi
     private final java.util.Set<NativeChildSlot> slots = new java.util.HashSet<>();
 
     /// Platform container type.
-    @Override public NativeViewContainerKind containerKind() { return NativeViewContainerKind.MACOS_NSVIEW; }
+    @Override
+    public NativeViewContainerKind containerKind() {
+        return NativeViewContainerKind.MACOS_NSVIEW;
+    }
+
     /// Borrowed parent identifier.
-    @Override public long parentNativeHandle() { return view.address(); }
+    @Override
+    public long parentNativeHandle() {
+        return view.address();
+    }
+
     /// Creates a hidden child.
-    @Override public NativeViewHandle createNativeViewSlot(NativeViewSlotConfig config) {
+    @Override
+    public NativeViewHandle createNativeViewSlot(NativeViewSlotConfig config) {
         var slot = new MacOSNativeViewSlot(config);
         slots.add(slot);
         return slot;
@@ -330,9 +406,14 @@ final class MacOSWindowSurface extends MacOSSurface implements WindowSurface, Wi
     @NotNullByDefault
     private final class MacOSNativeViewSlot extends NativeChildSlot {
         /// Handle family.
-        @Override public NativeSurfaceKind nativeSurfaceKind() { return NativeSurfaceKind.MACOS_NSVIEW; }
+        @Override
+        public NativeSurfaceKind nativeSurfaceKind() {
+            return NativeSurfaceKind.MACOS_NSVIEW;
+        }
+
         /// Outer clip and unscaled inner content.
         private final MemorySegment clip, child;
+
         /// The PureFX content view is flipped, the two children are not.
         MacOSNativeViewSlot(NativeViewSlotConfig config) {
             super(slots::remove);
@@ -349,25 +430,38 @@ final class MacOSWindowSurface extends MacOSSurface implements WindowSurface, Wi
                 send(view, "addSubview:", clip);
             }
         }
+
         /// Borrowed NSView.
-        @Override public long nativeHandle() { return child.address(); }
+        @Override
+        public long nativeHandle() {
+            return child.address();
+        }
+
         /// Expresses the inner origin in the clip's bottom-left coordinates.
-        @Override protected void place(NativeViewPlacement p) {
+        @Override
+        protected void place(NativeViewPlacement p) {
             var b = p.physicalBounds();
             var c = b.intersect(p.physicalClip());
             float s = p.scaleFactor();
             boolean hide = !p.visible() || p.occludedByModal() || c.isEmpty();
-            if (!hide) try (var a = Arena.ofConfined()) {
-                msg("vR", clip, "setFrame:", box(a, c.x()/s, c.y()/s, c.width()/s, c.height()/s));
-                msg("vR", child, "setFrame:", box(a, (b.x()-c.x())/s, (c.bottom()-b.bottom())/s,
-                        b.width()/s, b.height()/s));
-            }
+            if (!hide)
+                try (var a = Arena.ofConfined()) {
+                    msg("vR", clip, "setFrame:", box(a, c.x() / s, c.y() / s, c.width() / s, c.height() / s));
+                    msg("vR", child, "setFrame:", box(a, (b.x() - c.x()) / s, (c.bottom() - b.bottom()) / s,
+                            b.width() / s, b.height() / s));
+                }
             set(clip, "setHidden:", hide);
         }
+
         /// Requests first responder status.
-        @Override protected void focus() { msg("bp", window, "makeFirstResponder:", child); }
+        @Override
+        protected void focus() {
+            msg("bp", window, "makeFirstResponder:", child);
+        }
+
         /// Releases both owned views.
-        @Override protected void destroySlot() {
+        @Override
+        protected void destroySlot() {
             send(clip, "removeFromSuperview");
             send(child, "release");
             send(clip, "release");

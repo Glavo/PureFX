@@ -29,7 +29,8 @@ import org.jetbrains.annotations.NotNullByDefault;
 public record TextPosition(int utf16Offset, CaretAffinity affinity) {
     /// Rejects negative offsets.
     public TextPosition {
-        if (utf16Offset < 0) throw new IllegalArgumentException("Negative offset");
+        if (utf16Offset < 0)
+            throw new IllegalArgumentException("Negative offset");
         Objects.requireNonNull(affinity);
     }
 }

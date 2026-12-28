@@ -44,7 +44,8 @@ public final class WOFF2Decoder {
         final boolean transformed;
         ByteBuffer input = EMPTY;
         byte @Nullable [] result;
-        @Nullable Table pair;
+        @Nullable
+        Table pair;
         int @Nullable [] positions;
         int locationFormat;
 
@@ -56,7 +57,8 @@ public final class WOFF2Decoder {
             transformed = version != (glyphs ? 3 : 0);
             require(!transformed || (glyphs ? version == 0 : tag == HMTX.value() && version == 1));
             length = transformed ? base128(b) : size;
-            if (transformed && tag == LOCA.value()) require(length == 0);
+            if (transformed && tag == LOCA.value())
+                require(length == 0);
         }
 
         byte[] bytes() {
@@ -106,7 +108,8 @@ public final class WOFF2Decoder {
                     int flags = octet(h.input);
                     require(flags > 0 && flags <= 3);
                     var output = ByteBuffer.allocate(h.size);
-                    for (int i = 0; i < metrics; i++) output.putShort(i * 4, h.input.getShort());
+                    for (int i = 0; i < metrics; i++)
+                        output.putShort(i * 4, h.input.getShort());
                     for (int i = 0; i < count; i++) {
                         short bearing = (flags & (i < metrics ? 1 : 2)) == 0 ? h.input.getShort()
                                 : positions[i] == positions[i + 1] ? 0 : glyphs.getShort(positions[i] + 2);
@@ -131,8 +134,13 @@ public final class WOFF2Decoder {
         return result;
     }
 
-    static int octet(ByteBuffer b) { return Byte.toUnsignedInt(b.get()); }
-    static int ushort(ByteBuffer b) { return Short.toUnsignedInt(b.getShort()); }
+    static int octet(ByteBuffer b) {
+        return Byte.toUnsignedInt(b.get());
+    }
+
+    static int ushort(ByteBuffer b) {
+        return Short.toUnsignedInt(b.getShort());
+    }
 
     /// Decodes a 255UInt16 with all three extended forms.
     static int uint255(ByteBuffer b) {
@@ -152,7 +160,8 @@ public final class WOFF2Decoder {
             int next = octet(b);
             require((i != 0 || next != 128) && n <= SFNT.LIMIT >> 7);
             n = (n << 7) | (next & 127);
-            if (next < 128) return n;
+            if (next < 128)
+                return n;
         }
         throw new CorruptFontException("Overlong UIntBase128");
     }
@@ -202,7 +211,7 @@ public final class WOFF2Decoder {
         }
         int compressed = word(source, 20);
         require(compressed > 0 && compressed <= SFNT.LIMIT && compressed <= b.remaining());
-        SFNT.validateTrailer(source, 28, (long)b.position() + compressed, length);
+        SFNT.validateTrailer(source, 28, (long) b.position() + compressed, length);
         byte[] input = new byte[compressed];
         b.get(input);
         var payload = ByteBuffer.wrap(BrotliDecoder.decode(input, total));
@@ -219,7 +228,8 @@ public final class WOFF2Decoder {
         for (var dir : directories) {
             var face = dir.reconstruct(budget);
             for (var table : face.tables().values()) {
-                if (seen.add(table)) budget -= SFNT.padded(table.length);
+                if (seen.add(table))
+                    budget -= SFNT.padded(table.length);
                 require(budget >= 0);
             }
             output.add(face);

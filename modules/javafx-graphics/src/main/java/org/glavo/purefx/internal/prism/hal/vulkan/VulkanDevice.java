@@ -66,7 +66,8 @@ final class VulkanDevice implements PureGPUDevice {
         vk.call(FEATURES, physical, features);
         wireframe = features.get(JAVA_INT, 52) != 0;
         features.fill((byte) 0);
-        if (wireframe) i(features, 52, 1);
+        if (wireframe)
+            i(features, 52, 1);
         var familyInfo = struct(a, 40, 2);
         i(familyInfo, 20, family);
         i(familyInfo, 24, 1);
@@ -84,7 +85,8 @@ final class VulkanDevice implements PureGPUDevice {
 
         depthFormat = sampleMask(129, 0x22) != 0 ? 129 : 130;
         sampleCounts = sampleMask(depthFormat, 0x22) & sampleMask(44, 0x13) & 7;
-        if ((sampleCounts & 1) == 0) throw new UnsupportedOperationException("Missing Vulkan color or depth attachment");
+        if ((sampleCounts & 1) == 0)
+            throw new UnsupportedOperationException("Missing Vulkan color or depth attachment");
         int version = properties.get(JAVA_INT, 0);
         info = new GPUAdapterInfo("0x" + Integer.toHexString(properties.get(JAVA_INT, 8)), properties.getString(20),
                 (version >>> 22) + "." + ((version >>> 12) & 1023) + "." + (version & 4095),
@@ -94,7 +96,8 @@ final class VulkanDevice implements PureGPUDevice {
             frame = new VulkanFrameSlot(this);
             previous = new VulkanFrameSlot(this);
         } catch (RuntimeException | Error failure) {
-            if (frame != null) frame.close();
+            if (frame != null)
+                frame.close();
             pipelines.close();
             throw failure;
         }
@@ -109,22 +112,28 @@ final class VulkanDevice implements PureGPUDevice {
 
     int memoryType(int bits, int flags) {
         for (int k = 0; k < memory.get(JAVA_INT, 0); k++) {
-            if ((bits & (1 << k)) != 0 && (memory.get(JAVA_INT, 4 + 8L * k) & flags) == flags) return k;
+            if ((bits & (1 << k)) != 0 && (memory.get(JAVA_INT, 4 + 8L * k) & flags) == flags)
+                return k;
         }
-        if (flags == 1) return memoryType(bits, 0);
+        if (flags == 1)
+            return memoryType(bits, 0);
         throw new UnsupportedOperationException("No compatible Vulkan memory type");
     }
 
     void check(long result) {
-        if (result == -4) lost = true;
+        if (result == -4)
+            lost = true;
         VkLoader.success(result);
     }
 
-    boolean isLost() { return lost; }
+    boolean isLost() {
+        return lost;
+    }
 
     long command() {
         resources.checkOpen();
-        if (lost) throw new IllegalStateException("Vulkan device lost");
+        if (lost)
+            throw new IllegalStateException("Vulkan device lost");
         if (!recording) {
             frame.begin();
             recording = true;
@@ -134,7 +143,8 @@ final class VulkanDevice implements PureGPUDevice {
 
     // Keep compatible clears and draws in one pass, including across shader changes.
     void beginPass(VulkanTexture target, boolean depth, Arena arena) {
-        if (attachment == target && depthAttachment == depth) return;
+        if (attachment == target && depthAttachment == depth)
+            return;
         endPass();
         target.begin(depth, arena);
         attachment = target;
@@ -149,9 +159,12 @@ final class VulkanDevice implements PureGPUDevice {
     }
 
     void dispose(Runnable release) {
-        if (recording) frame.defer(release::run);
-        else if (previous.isPending()) previous.defer(release::run);
-        else release.run();
+        if (recording)
+            frame.defer(release::run);
+        else if (previous.isPending())
+            previous.defer(release::run);
+        else
+            release.run();
     }
 
     // Only the render thread changes device state. A worker may own the queue until the next submit.
@@ -172,7 +185,8 @@ final class VulkanDevice implements PureGPUDevice {
 
     void submit(long wait, long signal) {
         finishPresentation();
-        if (!recording) return;
+        if (!recording)
+            return;
         // Some drivers serialize image view destruction with unrelated work on the queue.
         previous.retireIfReady();
         try (var a = Arena.ofConfined()) {
@@ -204,27 +218,35 @@ final class VulkanDevice implements PureGPUDevice {
         previous.await();
     }
 
-    @Override public GPUAdapterInfo info() { return info; }
+    @Override
+    public GPUAdapterInfo info() {
+        return info;
+    }
 
-    @Override public PureGPUTexture createTexture(PureGPUTexture.Format format, int w, int h, boolean target, int samples) {
+    @Override
+    public PureGPUTexture createTexture(PureGPUTexture.Format format, int w, int h, boolean target, int samples) {
         resources.checkOpen();
         if (w <= 0 || h <= 0 || Math.max(w, h) > info.maxTextureSize()
                 || samples > info.maxSamples() || samples < 0 || Integer.bitCount(samples) > 1
-                || samples > 1 && (!target || (sampleCounts & samples) == 0)) throw new IllegalArgumentException("Invalid Vulkan image");
+                || samples > 1 && (!target || (sampleCounts & samples) == 0))
+            throw new IllegalArgumentException("Invalid Vulkan image");
         return resources.track(new VulkanTexture(this, format, w, h, target, Math.max(1, samples)));
     }
 
-    @Override public PureGPUBuffer createBuffer(PureGPUBuffer.Kind kind, int capacity) {
+    @Override
+    public PureGPUBuffer createBuffer(PureGPUBuffer.Kind kind, int capacity) {
         resources.checkOpen();
         return resources.track(new VulkanBuffer(this, kind, capacity));
     }
 
-    @Override public PureGPUSurface createSurface(NativeHandleCapability target, int width, int height) {
+    @Override
+    public PureGPUSurface createSurface(NativeHandleCapability target, int width, int height) {
         resources.checkOpen();
         var kind = target.nativeSurfaceKind();
         if (kind == NativeSurfaceKind.WAYLAND_SURFACE || kind == NativeSurfaceKind.XCB_WINDOW) {
             // Glass may shut down while swapchain disposal is queued on the render thread.
-            if (display == null) display = XDGConnection.acquire(kind, true);
+            if (display == null)
+                display = XDGConnection.acquire(kind, true);
             if (display.nativeDisplayHandle() != target.nativeDisplayHandle()) {
                 throw new IllegalStateException("Vulkan surface belongs to a different display");
             }
@@ -232,25 +254,33 @@ final class VulkanDevice implements PureGPUDevice {
         return resources.track(new VulkanSwapchain(this, target, width, height));
     }
 
-    @Override public PureGPUPipelineState createPipeline(String vertex, String fragment, PureGPUPipelineState.Layout layout) {
+    @Override
+    public PureGPUPipelineState createPipeline(String vertex, String fragment, PureGPUPipelineState.Layout layout) {
         resources.checkOpen();
         var shader = PureShaderCatalog.get(fragment);
         return resources.track(new VulkanProgram(this, layout, pipelines.module(vertex), pipelines.module(fragment),
                 shader.samplers(), shader.byteSize()));
     }
 
-    @Override public PureGPUCommandEncoder encoder() { return encoder; }
+    @Override
+    public PureGPUCommandEncoder encoder() {
+        return encoder;
+    }
 
-    @Override public void close() {
-        if (closed) return;
+    @Override
+    public void close() {
+        if (closed)
+            return;
         resources.checkOpen();
         closed = true;
         try (var lease = display; vk; pipelines; var first = frame; var second = previous; resources) {
             try {
                 finishPresentation();
-                if (!lost) submit(0, 0);
+                if (!lost)
+                    submit(0, 0);
             } finally {
-                if (!lost) check(vk.call(DEVICE_IDLE, handle));
+                if (!lost)
+                    check(vk.call(DEVICE_IDLE, handle));
             }
         }
     }

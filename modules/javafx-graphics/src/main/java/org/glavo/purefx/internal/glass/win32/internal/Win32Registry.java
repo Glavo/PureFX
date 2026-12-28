@@ -45,7 +45,8 @@ final class Win32Registry implements AutoCloseable {
     static @Nullable Win32Registry open(int root, String path, Arena arena) {
         var out = arena.allocate(ADDRESS);
         if (RegOpenKeyExW.number(MemorySegment.ofAddress(root), arena.allocateFrom(path, UTF_16LE),
-                0, 1, out) != 0) return null;
+                0, 1, out) != 0)
+            return null;
         return new Win32Registry(out.get(ADDRESS, 0));
     }
 
@@ -59,7 +60,8 @@ final class Win32Registry implements AutoCloseable {
     }
 
     /// Releases the key.
-    @Override public void close() {
+    @Override
+    public void close() {
         RegCloseKey.number(handle);
     }
 }

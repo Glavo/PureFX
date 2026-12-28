@@ -41,13 +41,18 @@ import static java.lang.foreign.ValueLayout.*;
 public final class XDGEventLoop implements HostEventLoop, AutoCloseable {
     /// One-shot callbacks sharing the platform wait.
     private final PlatformAlarms alarms = new PlatformAlarms();
+
     /// Schedules a cancellable platform-thread deadline.
-    @Override public Runnable scheduleAt(long deadlineNanos, Runnable task) {
+    @Override
+    public Runnable scheduleAt(long deadlineNanos, Runnable task) {
         check();
-        if (closed || exiting) return () -> {};
+        if (closed || exiting)
+            return () -> {
+            };
         boolean earlier = deadlineNanos < alarms.first();
         var cancel = alarms.add(deadlineNanos, task);
-        if (earlier && running) wakeUp();
+        if (earlier && running)
+            wakeUp();
         return cancel;
     }
 
@@ -56,26 +61,37 @@ public final class XDGEventLoop implements HostEventLoop, AutoCloseable {
             "read", "lipl", "write", "lipl", "close", "ii", "getuid", "i");
     /// Writer affinity.
     private final Thread owner = Thread.currentThread();
+
     /// Cross-thread wakeup storage.
     private final Arena arena = Arena.ofShared();
+
     /// POSIX calls scoped to this loop.
     private final XDGCall libc;
+
     /// Poll descriptor and cross-thread signaling descriptor.
     private final int wakeRead, wakeWrite;
+
     /// At most one byte may be outstanding.
     private final AtomicBoolean signaled = new AtomicBoolean();
+
     /// Constant payload distinct from the reader's scratch byte.
     private final MemorySegment one = arena.allocateFrom(JAVA_BYTE, (byte) 1);
+
     /// Pending work in publication order.
     private final ConcurrentLinkedQueue<Runnable> tasks = new ConcurrentLinkedQueue<>();
+
     /// Whether native dispatch may have a wait in progress.
     private boolean running;
+
     /// Connected protocol.
     private @Nullable XDGDisplay display;
+
     /// Failure observer.
     private @Nullable Consumer<Throwable> handler;
+
     /// Exit latch.
     private volatile boolean exiting;
+
     /// Prevents writes after descriptor retirement.
     private boolean closed;
 
@@ -84,7 +100,8 @@ public final class XDGEventLoop implements HostEventLoop, AutoCloseable {
         try {
             libc = XDGCall.libc(CALLS);
             var pair = arena.allocate(8, 4);
-            if (!libc.pipe(pair)) throw new IllegalStateException("Cannot create wake pipe");
+            if (!libc.pipe(pair))
+                throw new IllegalStateException("Cannot create wake pipe");
             wakeRead = pair.get(JAVA_INT, 0);
             wakeWrite = pair.get(JAVA_INT, 4);
         } catch (RuntimeException | Error failure) {
@@ -94,38 +111,53 @@ public final class XDGEventLoop implements HostEventLoop, AutoCloseable {
     }
 
     /// Attaches the successful protocol after automatic selection.
-    public void attach(XDGDisplay display) { this.display = display; }
+    public void attach(XDGDisplay display) {
+        this.display = display;
+    }
+
     /// Replaces the native exception observer.
-    public void handler(@Nullable Consumer<Throwable> value) { handler = value; }
+    public void handler(@Nullable Consumer<Throwable> value) {
+        handler = value;
+    }
 
     /// Even a failing observer must not unwind into a C callback.
     public void report(Throwable failure) {
         try {
-            if (handler != null) handler.accept(failure);
-            else owner.getUncaughtExceptionHandler().uncaughtException(owner, failure);
+            if (handler != null)
+                handler.accept(failure);
+            else
+                owner.getUncaughtExceptionHandler().uncaughtException(owner, failure);
         } catch (Throwable ignored) {
             // Last barrier at the native boundary.
         }
     }
 
     /// Checks the current writer.
-    @Override public boolean isPlatformThread() { return Thread.currentThread() == owner; }
+    @Override
+    public boolean isPlatformThread() {
+        return Thread.currentThread() == owner;
+    }
 
     /// Rejects foreign platform operations.
     public void check() {
-        if (!isPlatformThread()) throw new IllegalStateException("Not on the XDG platform thread");
+        if (!isPlatformThread())
+            throw new IllegalStateException("Not on the XDG platform thread");
     }
 
     /// Publishes work before signaling the pipe.
-    @Override public synchronized void post(Runnable task) {
-        if (exiting || closed) return;
+    @Override
+    public synchronized void post(Runnable task) {
+        if (exiting || closed)
+            return;
         tasks.add(task);
         wakeUp();
     }
 
     /// Coalesces concurrent wakeups until the reader drains the pipe.
-    @Override public synchronized void wakeUp() {
-        if (closed || !signaled.compareAndSet(false, true)) return;
+    @Override
+    public synchronized void wakeUp() {
+        if (closed || !signaled.compareAndSet(false, true))
+            return;
         while (libc.transfer("write", wakeWrite, one, 1) < 0) {
             if (XDGCall.errno() != 4) {
                 signaled.set(false);
@@ -140,23 +172,27 @@ public final class XDGEventLoop implements HostEventLoop, AutoCloseable {
     }
 
     /// Dispatches work queued before termination.
-    @Override public synchronized void requestExit() {
+    @Override
+    public synchronized void requestExit() {
         exiting = true;
         wakeUp();
     }
 
     /// Waits indefinitely unless a presentation is due.
     private int timeout() {
-        if (exiting || !tasks.isEmpty()) return 0;
+        if (exiting || !tasks.isEmpty())
+            return 0;
         return alarms.limitTimeout(-1, System.nanoTime());
     }
 
     /// Pairs every successful prepare with dispatch, even on interruption or a task wakeup.
-    @Override public void runLoop() {
+    @Override
+    public void runLoop() {
         runNestedLoop(() -> true);
     }
 
-    @Override public void runNestedLoop(java.util.function.BooleanSupplier active) {
+    @Override
+    public void runNestedLoop(java.util.function.BooleanSupplier active) {
         dispatch(active, false);
     }
 
@@ -178,43 +214,62 @@ public final class XDGEventLoop implements HostEventLoop, AutoCloseable {
             fds.set(JAVA_SHORT, 12, (short) 1);
             while (active.getAsBoolean()) {
                 for (int n = 0; n < 256 && active.getAsBoolean(); n++) {
-                    @Nullable var task = tasks.poll();
-                    if (task == null) break;
-                    try { task.run(); }
-                    catch (Throwable failure) { report(failure); }
+                    @Nullable
+                    var task = tasks.poll();
+                    if (task == null)
+                        break;
+                    try {
+                        task.run();
+                    } catch (Throwable failure) {
+                        report(failure);
+                    }
                 }
                 if (exiting) {
-                    if (tasks.isEmpty()) return;
+                    if (tasks.isEmpty())
+                        return;
                     continue;
                 }
                 for (int n = 0; n < 256 && active.getAsBoolean() && !exiting; n++) {
-                    @Nullable var callback = alarms.pollDue(System.nanoTime());
-                    if (callback == null) break;
-                    try { callback.run(); }
-                    catch (Throwable failure) { report(failure); }
+                    @Nullable
+                    var callback = alarms.pollDue(System.nanoTime());
+                    if (callback == null)
+                        break;
+                    try {
+                        callback.run();
+                    } catch (Throwable failure) {
+                        report(failure);
+                    }
                 }
-                if (exiting) continue;
-                if (!active.getAsBoolean()) break;
+                if (exiting)
+                    continue;
+                if (!active.getAsBoolean())
+                    break;
                 boolean write = driver.prepare();
                 int ready = -1, error = 0, events = 0;
                 try {
                     fds.set(JAVA_SHORT, 4, (short) (write ? 5 : 1));
                     ready = libc.poll(fds, 2, !singlePass && active.getAsBoolean() ? timeout() : 0);
-                    if (ready < 0) error = XDGCall.errno();
-                    else events = fds.get(JAVA_SHORT, 6);
+                    if (ready < 0)
+                        error = XDGCall.errno();
+                    else
+                        events = fds.get(JAVA_SHORT, 6);
                     // A callback may start another loop and consume the same wake byte.
                     if (ready > 0 && (fds.get(JAVA_SHORT, 14) & 1) != 0) {
                         while (libc.transfer("read", wakeRead, scratch, 1) < 0) {
-                            if (XDGCall.errno() != 4) throw new IllegalStateException("Wake pipe read failed");
+                            if (XDGCall.errno() != 4)
+                                throw new IllegalStateException("Wake pipe read failed");
                         }
                         signaled.set(false);
                     }
                 } finally {
                     driver.dispatch((events & 1) != 0, (events & 4) != 0);
                 }
-                if (ready < 0 && error != 4) throw new IllegalStateException("poll failed: " + error);
-                if ((events & 56) != 0) throw new IllegalStateException("XDG display disconnected");
-                if (singlePass) break;
+                if (ready < 0 && error != 4)
+                    throw new IllegalStateException("poll failed: " + error);
+                if ((events & 56) != 0)
+                    throw new IllegalStateException("XDG display disconnected");
+                if (singlePass)
+                    break;
             }
         } finally {
             running = previous;
@@ -222,9 +277,11 @@ public final class XDGEventLoop implements HostEventLoop, AutoCloseable {
     }
 
     /// Closes both descriptors after excluding concurrent writers.
-    @Override public synchronized void close() {
+    @Override
+    public synchronized void close() {
         check();
-        if (closed) return;
+        if (closed)
+            return;
         closed = exiting = true;
         tasks.clear();
         alarms.clear();

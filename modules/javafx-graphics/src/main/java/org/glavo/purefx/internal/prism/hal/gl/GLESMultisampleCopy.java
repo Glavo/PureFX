@@ -64,15 +64,17 @@ final class GLESMultisampleCopy {
         this.device = device;
         var names = new ArrayList<>(Collections.nCopies(GLTexture.TRANSFER_UNIT, ""));
         names.add("sourceImage");
-        program = (GLPipelineState) device.createPipeline(VERTEX_SOURCE, FRAGMENT, PureGPUPipelineState.Layout.QUAD, names);
+        program = (GLPipelineState) device.createPipeline(VERTEX_SOURCE, FRAGMENT, PureGPUPipelineState.Layout.QUAD,
+                names);
         vertices = (GLBuffer) device.createBuffer(VERTEX, data.capacity());
         indices = (GLBuffer) device.createBuffer(INDEX, 12);
-        for (int index : new int[]{0, 1, 2, 1, 3, 2}) data.putShort((short) index);
+        for (int index : new int[] { 0, 1, 2, 1, 3, 2 })
+            data.putShort((short) index);
         indices.upload(data.flip());
     }
 
     void copy(GLTexture src, GLTexture dst, int sx0, int sy0, int sx1, int sy1,
-              int dx0, int dy0, int dx1, int dy1) {
+            int dx0, int dy0, int dx1, int dy1) {
         data.clear();
         for (int i = 0; i < 4; i++) {
             boolean left = (i & 1) == 0;

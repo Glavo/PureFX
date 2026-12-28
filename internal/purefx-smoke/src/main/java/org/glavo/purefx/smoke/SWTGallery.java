@@ -49,12 +49,14 @@ public final class SWTGallery {
                     if (!Platform.isFxApplicationThread() || button.getWidth() <= 0 || canvas.getScene() == null)
                         throw new AssertionError("Embedded Scene did not receive layout on the display thread");
                     button.fire();
-                    if (!"Clicked".equals(button.getText())) throw new AssertionError("Button action was lost");
+                    if (!"Clicked".equals(button.getText()))
+                        throw new AssertionError("Button action was lost");
                     shell.close();
                 });
             }
             while (!shell.isDisposed()) {
-                if (!display.readAndDispatch()) display.sleep();
+                if (!display.readAndDispatch())
+                    display.sleep();
             }
         } finally {
             Platform.exit();

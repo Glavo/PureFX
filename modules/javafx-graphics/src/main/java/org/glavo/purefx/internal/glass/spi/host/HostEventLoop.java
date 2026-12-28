@@ -39,7 +39,8 @@ public interface HostEventLoop {
     /// Hosts without alarm support ignore the request. Idle loops must not poll periodically.
     default Runnable scheduleAt(long deadlineNanos, Runnable task) {
         Objects.requireNonNull(task);
-        return () -> {};
+        return () -> {
+        };
     }
 
     /// Interrupts the current idle wait.

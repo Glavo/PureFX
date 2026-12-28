@@ -43,7 +43,10 @@ final class RasterPaint {
         ramp = null;
     }
 
-    boolean solid() { return type == SOLID; }
+    boolean solid() {
+        return type == SOLID;
+    }
+
     int copyAlpha() {
         return type == IMAGE && texture.aligned && opacity == 1 && delta == 0 ? alpha : -1;
     }
@@ -55,7 +58,8 @@ final class RasterPaint {
 
     private boolean invert(BaseTransform tx, BaseTransform extra) {
         inverse.setTransform(tx.getMxx(), tx.getMyx(), tx.getMxy(), tx.getMyy(), tx.getMxt(), tx.getMyt());
-        if (extra != null) inverse.concatenate(extra);
+        if (extra != null)
+            inverse.concatenate(extra);
         try {
             inverse.invert();
             return true;
@@ -75,8 +79,9 @@ final class RasterPaint {
     }
 
     void gradient(Gradient gradient, GradientCache cache, BaseTransform tx, double x, double y,
-                  double w, double h, int alpha) {
-        if (!invert(tx, gradient.getGradientTransformNoClone())) return;
+            double w, double h, int alpha) {
+        if (!invert(tx, gradient.getGradientTransformNoClone()))
+            return;
         this.alpha = alpha;
         spread = gradient.getSpreadMethod();
         ramp = cache.get(gradient);
@@ -104,13 +109,15 @@ final class RasterPaint {
             fx = distance * Math.cos(angle);
             fy = distance * Math.sin(angle);
             denominator = 1 - distance * distance;
-            map(x + w * radial.getCenterX(), y + h * radial.getCenterY(), w * radial.getRadius(), h * radial.getRadius());
+            map(x + w * radial.getCenterX(), y + h * radial.getCenterY(), w * radial.getRadius(),
+                    h * radial.getRadius());
         }
     }
 
     void pattern(ImagePattern pattern, PureSWTexture source, BaseTransform tx,
-                 double x, double y, double w, double h, int alpha) {
-        if (!invert(tx, pattern.getPatternTransformNoClone())) return;
+            double x, double y, double w, double h, int alpha) {
+        if (!invert(tx, pattern.getPatternTransformNoClone()))
+            return;
         if (!pattern.isProportional()) {
             x = y = 0;
             w = h = 1;
@@ -127,17 +134,18 @@ final class RasterPaint {
         opacity = 1;
         delta = 0;
         texture.set(source, data, Math.hypot(ux, uy), Math.hypot(vx, vy));
-        if (ux == 1 && vy == 1 && vx == 0 && uy == 0 && u0 == (int)u0 && v0 == (int)v0 && texture.pixels != null) {
+        if (ux == 1 && vy == 1 && vx == 0 && uy == 0 && u0 == (int) u0 && v0 == (int) v0 && texture.pixels != null) {
             texture.aligned = true;
-            texture.offsetX = (int)u0;
-            texture.offsetY = (int)v0;
+            texture.offsetX = (int) u0;
+            texture.offsetY = (int) v0;
         }
     }
 
     void image(PureSWTexture source, Object data, BaseTransform tx, int alpha,
-               double x, double y, double w, double h, double sx, double sy, double sw, double sh,
-               double top, double bottom) {
-        if (!invert(tx, null)) return;
+            double x, double y, double w, double h, double sx, double sy, double sw, double sh,
+            double top, double bottom) {
+        if (!invert(tx, null))
+            return;
         map(x, y, w, h);
         ux *= sw;
         uy *= sw;
@@ -151,39 +159,48 @@ final class RasterPaint {
     }
 
     void mapped(PureSWTexture source, Object data, BaseTransform tx, int alpha,
-                double x, double y, double w, double h, double x0, double y0, double x1, double y1,
-                double x2, double y2, double x3, double y3) {
-        if (!invert(tx, null)) return;
+            double x, double y, double w, double h, double x0, double y0, double x1, double y1,
+            double x2, double y2, double x3, double y3) {
+        if (!invert(tx, null))
+            return;
         type = MAPPED;
         this.alpha = alpha;
         map(x, y, w, h);
         int tw = source.getPhysicalWidth(), th = source.getPhysicalHeight();
-        ax = x0 * tw; ay = y0 * th;
-        bx = (x1 - x0) * tw; by = (y1 - y0) * th;
-        cx = (x2 - x0) * tw; cy = (y2 - y0) * th;
-        dx = (x3 - x2 - x1 + x0) * tw; dy = (y3 - y2 - y1 + y0) * th;
+        ax = x0 * tw;
+        ay = y0 * th;
+        bx = (x1 - x0) * tw;
+        by = (y1 - y0) * th;
+        cx = (x2 - x0) * tw;
+        cy = (y2 - y0) * th;
+        dx = (x3 - x2 - x1 + x0) * tw;
+        dy = (y3 - y2 - y1 + y0) * th;
         texture.set(source, data, Math.hypot(bx * ux + cx * vx, bx * uy + cx * vy),
                 Math.hypot(by * ux + cy * vx, by * uy + cy * vy));
     }
 
     int sample(double x, double y) {
-        if (type == SOLID) return color;
+        if (type == SOLID)
+            return color;
         double u = ux * x + uy * y + u0;
         double v = vx * x + vy * y + v0;
         if (type == IMAGE) {
-            int a = delta == 0 && opacity == 1 ? alpha : Math.clamp((int)((opacity + v * delta) * alpha + .5), 0, 255);
+            int a = delta == 0 && opacity == 1 ? alpha : Math.clamp((int) ((opacity + v * delta) * alpha + .5), 0, 255);
             return ARGB.scale(texture.sample(u, v), a);
         }
         if (type == MAPPED) {
-            return ARGB.scale(texture.sample(ax + bx*u + cx*v + dx*u*v, ay + by*u + cy*v + dy*u*v), alpha);
+            return ARGB.scale(texture.sample(ax + bx * u + cx * v + dx * u * v, ay + by * u + cy * v + dy * u * v),
+                    alpha);
         }
         double t = u;
         if (type == RADIAL) {
             double a = u - fx, b = v - fy, dot = fx * a + fy * b;
             t = (dot + Math.sqrt(dot * dot + denominator * (a * a + b * b))) / denominator;
         }
-        if (spread == Gradient.REPEAT) t -= Math.floor(t);
-        else if (spread == Gradient.REFLECT) t = 1 - Math.abs(1 - (t - 2 * Math.floor(t / 2)));
-        return ARGB.scale(ramp[Math.clamp((int)(t * 1024 + .5), 0, 1024)], alpha);
+        if (spread == Gradient.REPEAT)
+            t -= Math.floor(t);
+        else if (spread == Gradient.REFLECT)
+            t = 1 - Math.abs(1 - (t - 2 * Math.floor(t / 2)));
+        return ARGB.scale(ramp[Math.clamp((int) (t * 1024 + .5), 0, 1024)], alpha);
     }
 }

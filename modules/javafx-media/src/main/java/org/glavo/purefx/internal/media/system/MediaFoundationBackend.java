@@ -74,7 +74,8 @@ public final class MediaFoundationBackend implements PureMediaBackend {
     private static final short VT_UI4 = 19;
 
     private static final MemorySegment GUID_NULL = guid("00000000-0000-0000-0000-000000000000");
-    private static final MemorySegment MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING = guid("fb394f3d-ccf1-42ee-bbb3-f9b845d5681d");
+    private static final MemorySegment MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING = guid(
+            "fb394f3d-ccf1-42ee-bbb3-f9b845d5681d");
     private static final MemorySegment MF_PD_DURATION = guid("6c990d33-bb8e-477a-8598-0d5d96fcd88a");
     private static final MemorySegment MF_MT_MAJOR_TYPE = guid("48eba18e-f8c9-4687-bf11-0a74c9f96a8f");
     private static final MemorySegment MF_MT_SUBTYPE = guid("f7e34c9a-42e8-4714-b74b-cb29d72c35e5");
@@ -101,8 +102,7 @@ public final class MediaFoundationBackend implements PureMediaBackend {
             PureMediaUtils.CONTENT_TYPE_M4V,
             PureMediaUtils.CONTENT_TYPE_MPA,
             PureMediaUtils.CONTENT_TYPE_MP3,
-            PureMediaUtils.CONTENT_TYPE_WAV
-    );
+            PureMediaUtils.CONTENT_TYPE_WAV);
 
     private static final AtomicInteger MF_REFS = new AtomicInteger();
 
@@ -174,8 +174,7 @@ public final class MediaFoundationBackend implements PureMediaBackend {
         return Optional.of(new MediaFoundationBackend(new Symbols(
                 coInit.get(), coUninit.get(), pvClear.get(), mfStartup.get(), mfShutdown.get(),
                 mfCreateAttrs.get(), mfCreateMediaType.get(), mfFromUrl.get(),
-                mfFromStream.orElse(NULL), mfByteStreamOnStream.orElse(NULL), shMemStream.orElse(NULL)
-        )));
+                mfFromStream.orElse(NULL), mfByteStreamOnStream.orElse(NULL), shMemStream.orElse(NULL))));
     }
 
     private static MemorySegment propertyKey(String fmtid, int pid) {
@@ -186,8 +185,15 @@ public final class MediaFoundationBackend implements PureMediaBackend {
         return key;
     }
 
-    @Override public String id() { return "mf"; }
-    @Override public List<String> supportedContentTypes() { return CONTENT_TYPES; }
+    @Override
+    public String id() {
+        return "mf";
+    }
+
+    @Override
+    public List<String> supportedContentTypes() {
+        return CONTENT_TYPES;
+    }
 
     @Override
     public boolean supportsContentType(String contentType) {
@@ -296,7 +302,8 @@ public final class MediaFoundationBackend implements PureMediaBackend {
                     byte[] bytes = source.readAllBytes();
                     localMemData = arena.allocate(bytes.length, 8);
                     MemorySegment.copy(bytes, 0, localMemData, JAVA_BYTE, 0, bytes.length);
-                    localIStream = (MemorySegment) callStdcall("ppi", sym.shCreateMemStream, localMemData, bytes.length);
+                    localIStream = (MemorySegment) callStdcall("ppi", sym.shCreateMemStream, localMemData,
+                            bytes.length);
                     if (localIStream.address() == 0) {
                         throw new IOException("SHCreateMemStream failed for " + source.uri());
                     }
@@ -308,7 +315,8 @@ public final class MediaFoundationBackend implements PureMediaBackend {
                     localByteStream = bsPtr.get(ADDRESS, 0);
                     hr = (int) callStdcall("ippp", sym.mfCreateReaderFromByteStream, localByteStream, attrs, outPtr);
                 } else {
-                    String url = source.isLocalFile() ? source.toPath().toAbsolutePath().toString() : source.uri().toString();
+                    String url = source.isLocalFile() ? source.toPath().toAbsolutePath().toString()
+                            : source.uri().toString();
                     MemorySegment wideUrl = allocateUtf16(arena, url);
                     hr = (int) callStdcall("ippp", sym.mfCreateReaderFromUrl, wideUrl, attrs, outPtr);
                 }
@@ -337,7 +345,8 @@ public final class MediaFoundationBackend implements PureMediaBackend {
                     callStdcall("i", sym.mfShutdown);
                 }
                 arena.close();
-                if (needCoUninit) callStdcall("v", sym.coUninit);
+                if (needCoUninit)
+                    callStdcall("v", sym.coUninit);
                 throw e;
             } finally {
                 releaseCom(attrs);
@@ -357,7 +366,8 @@ public final class MediaFoundationBackend implements PureMediaBackend {
             }
             if (configureAudio()) {
                 hasAudio = true;
-                int mask = audioChannels == 1 ? AudioTrack.FRONT_CENTER : (AudioTrack.FRONT_LEFT | AudioTrack.FRONT_RIGHT);
+                int mask = audioChannels == 1 ? AudioTrack.FRONT_CENTER
+                        : (AudioTrack.FRONT_LEFT | AudioTrack.FRONT_RIGHT);
                 tracks.add(new AudioTrack(true, 2, "Audio Track", Locale.ROOT,
                         Track.Encoding.AAC, audioChannels, mask, audioSampleRate));
             }
@@ -371,21 +381,26 @@ public final class MediaFoundationBackend implements PureMediaBackend {
             MemorySegment currentType = NULL;
             try {
                 MemorySegment ptr = arena.allocate(ADDRESS);
-                if ((int) callStdcall("ip", sym.mfCreateMediaType, ptr) < 0) return false;
+                if ((int) callStdcall("ip", sym.mfCreateMediaType, ptr) < 0)
+                    return false;
                 type = ptr.get(ADDRESS, 0);
                 // IMFAttributes::SetGUID (vtable index 24)
                 callStdcall("ippp", comVtable(type, 24), type, MF_MT_MAJOR_TYPE, MF_MEDIA_TYPE_VIDEO);
                 callStdcall("ippp", comVtable(type, 24), type, MF_MT_SUBTYPE, MF_VIDEO_FORMAT_RGB32);
-                int hr = (int) callStdcall("ipipp", comVtable(reader, 7), reader, MF_SOURCE_READER_FIRST_VIDEO_STREAM, NULL, type);
+                int hr = (int) callStdcall("ipipp", comVtable(reader, 7), reader, MF_SOURCE_READER_FIRST_VIDEO_STREAM,
+                        NULL, type);
                 if (hr < 0) {
                     callStdcall("ippp", comVtable(type, 24), type, MF_MT_SUBTYPE, MF_VIDEO_FORMAT_NV12);
-                    hr = (int) callStdcall("ipipp", comVtable(reader, 7), reader, MF_SOURCE_READER_FIRST_VIDEO_STREAM, NULL, type);
-                    if (hr < 0) return false;
+                    hr = (int) callStdcall("ipipp", comVtable(reader, 7), reader, MF_SOURCE_READER_FIRST_VIDEO_STREAM,
+                            NULL, type);
+                    if (hr < 0)
+                        return false;
                     videoIsNv12 = true;
                 }
                 ptr.set(ADDRESS, 0, NULL);
                 // IMFSourceReader::GetCurrentMediaType (vtable index 6)
-                if ((int) callStdcall("ipip", comVtable(reader, 6), reader, MF_SOURCE_READER_FIRST_VIDEO_STREAM, ptr) < 0) {
+                if ((int) callStdcall("ipip", comVtable(reader, 6), reader, MF_SOURCE_READER_FIRST_VIDEO_STREAM,
+                        ptr) < 0) {
                     return false;
                 }
                 currentType = ptr.get(ADDRESS, 0);
@@ -432,22 +447,28 @@ public final class MediaFoundationBackend implements PureMediaBackend {
             MemorySegment currentType = NULL;
             try {
                 MemorySegment ptr = arena.allocate(ADDRESS);
-                if ((int) callStdcall("ip", sym.mfCreateMediaType, ptr) < 0) return false;
+                if ((int) callStdcall("ip", sym.mfCreateMediaType, ptr) < 0)
+                    return false;
                 type = ptr.get(ADDRESS, 0);
                 callStdcall("ippp", comVtable(type, 24), type, MF_MT_MAJOR_TYPE, MF_MEDIA_TYPE_AUDIO);
                 callStdcall("ippp", comVtable(type, 24), type, MF_MT_SUBTYPE, MF_AUDIO_FORMAT_FLOAT);
-                int hr = (int) callStdcall("ipipp", comVtable(reader, 7), reader, MF_SOURCE_READER_FIRST_AUDIO_STREAM, NULL, type);
-                if (hr < 0) return false;
+                int hr = (int) callStdcall("ipipp", comVtable(reader, 7), reader, MF_SOURCE_READER_FIRST_AUDIO_STREAM,
+                        NULL, type);
+                if (hr < 0)
+                    return false;
                 ptr.set(ADDRESS, 0, NULL);
-                if ((int) callStdcall("ipip", comVtable(reader, 6), reader, MF_SOURCE_READER_FIRST_AUDIO_STREAM, ptr) < 0) {
+                if ((int) callStdcall("ipip", comVtable(reader, 6), reader, MF_SOURCE_READER_FIRST_AUDIO_STREAM,
+                        ptr) < 0) {
                     return false;
                 }
                 currentType = ptr.get(ADDRESS, 0);
                 MemorySegment intVal = arena.allocate(JAVA_INT);
-                if ((int) callStdcall("ippp", comVtable(currentType, 7), currentType, MF_MT_AUDIO_SAMPLES_PER_SECOND, intVal) >= 0) {
+                if ((int) callStdcall("ippp", comVtable(currentType, 7), currentType, MF_MT_AUDIO_SAMPLES_PER_SECOND,
+                        intVal) >= 0) {
                     audioSampleRate = intVal.get(JAVA_INT, 0);
                 }
-                if ((int) callStdcall("ippp", comVtable(currentType, 7), currentType, MF_MT_AUDIO_NUM_CHANNELS, intVal) >= 0) {
+                if ((int) callStdcall("ippp", comVtable(currentType, 7), currentType, MF_MT_AUDIO_NUM_CHANNELS,
+                        intVal) >= 0) {
                     audioChannels = intVal.get(JAVA_INT, 0);
                 }
                 return audioSampleRate > 0 && audioChannels > 0;
@@ -461,7 +482,8 @@ public final class MediaFoundationBackend implements PureMediaBackend {
             try (Arena callArena = Arena.ofConfined()) {
                 MemorySegment pv = callArena.allocate(24, 8);
                 // IMFSourceReader::GetPresentationAttribute (vtable index 12)
-                if ((int) callStdcall("ipipp", comVtable(reader, 12), reader, MF_SOURCE_READER_MEDIASOURCE, MF_PD_DURATION, pv) >= 0) {
+                if ((int) callStdcall("ipipp", comVtable(reader, 12), reader, MF_SOURCE_READER_MEDIASOURCE,
+                        MF_PD_DURATION, pv) >= 0) {
                     try {
                         short vt = pv.get(JAVA_SHORT, 0);
                         if (vt == VT_UI8 || vt == VT_I8) {
@@ -505,7 +527,8 @@ public final class MediaFoundationBackend implements PureMediaBackend {
                 try {
                     if (pv.get(JAVA_SHORT, 0) == VT_LPWSTR) {
                         String val = readUtf16(pv.get(ADDRESS, 8));
-                        if (!val.isEmpty()) metadata.put(name, val);
+                        if (!val.isEmpty())
+                            metadata.put(name, val);
                     }
                 } finally {
                     callStdcall("ip", sym.propVariantClear, pv);
@@ -526,16 +549,55 @@ public final class MediaFoundationBackend implements PureMediaBackend {
             }
         }
 
-        @Override public double durationSeconds() { return durationSeconds; }
-        @Override public List<Track> tracks() { return List.copyOf(tracks); }
-        @Override public Map<String, Object> metadata() { return Map.copyOf(metadata); }
-        @Override public boolean hasVideo() { return hasVideo; }
-        @Override public boolean hasAudio() { return hasAudio; }
-        @Override public int videoWidth() { return videoWidth; }
-        @Override public int videoHeight() { return videoHeight; }
-        @Override public float videoFrameRate() { return videoFrameRate; }
-        @Override public int audioSampleRate() { return audioSampleRate; }
-        @Override public int audioChannels() { return audioChannels; }
+        @Override
+        public double durationSeconds() {
+            return durationSeconds;
+        }
+
+        @Override
+        public List<Track> tracks() {
+            return List.copyOf(tracks);
+        }
+
+        @Override
+        public Map<String, Object> metadata() {
+            return Map.copyOf(metadata);
+        }
+
+        @Override
+        public boolean hasVideo() {
+            return hasVideo;
+        }
+
+        @Override
+        public boolean hasAudio() {
+            return hasAudio;
+        }
+
+        @Override
+        public int videoWidth() {
+            return videoWidth;
+        }
+
+        @Override
+        public int videoHeight() {
+            return videoHeight;
+        }
+
+        @Override
+        public float videoFrameRate() {
+            return videoFrameRate;
+        }
+
+        @Override
+        public int audioSampleRate() {
+            return audioSampleRate;
+        }
+
+        @Override
+        public int audioChannels() {
+            return audioChannels;
+        }
 
         @Override
         public PureVideoBuffer nextVideoFrame() throws IOException {
@@ -583,13 +645,16 @@ public final class MediaFoundationBackend implements PureMediaBackend {
                 if ((flags & MF_SOURCE_READERF_CURRENTMEDIATYPECHANGED) != 0
                         && requestedStream == MF_SOURCE_READER_FIRST_VIDEO_STREAM) {
                     MemorySegment ptr = callArena.allocate(ADDRESS);
-                    if ((int) callStdcall("ipip", comVtable(reader, 6), reader, MF_SOURCE_READER_FIRST_VIDEO_STREAM, ptr) >= 0) {
+                    if ((int) callStdcall("ipip", comVtable(reader, 6), reader, MF_SOURCE_READER_FIRST_VIDEO_STREAM,
+                            ptr) >= 0) {
                         MemorySegment mt = ptr.get(ADDRESS, 0);
                         try {
                             readVideoType(mt);
                             if (videoWidth > 0 && videoHeight > 0
-                                    && (videoPool == null || videoPool.width() != videoWidth || videoPool.height() != videoHeight)) {
-                                if (videoPool != null) videoPool.close();
+                                    && (videoPool == null || videoPool.width() != videoWidth
+                                            || videoPool.height() != videoHeight)) {
+                                if (videoPool != null)
+                                    videoPool.close();
                                 videoPool = new PureVideoBuffer.Pool(videoWidth, videoHeight, 4);
                             }
                         } finally {
@@ -603,17 +668,20 @@ public final class MediaFoundationBackend implements PureMediaBackend {
                     return false;
                 }
                 if (sample.address() == 0 || (flags & MF_SOURCE_READERF_STREAMTICK) != 0) {
-                    if (sample.address() != 0) releaseCom(sample);
+                    if (sample.address() != 0)
+                        releaseCom(sample);
                     return true;
                 }
                 double pts = Math.max(0.0, timestampPtr.get(JAVA_LONG, 0) / 10_000_000.0);
                 try {
                     if (requestedStream == MF_SOURCE_READER_FIRST_VIDEO_STREAM) {
                         PureVideoBuffer frame = decodeVideoSample(callArena, sample, pts);
-                        if (frame != null) videoQueue.addLast(frame);
+                        if (frame != null)
+                            videoQueue.addLast(frame);
                     } else {
                         AudioChunk chunk = decodeAudioSample(callArena, sample, pts);
-                        if (chunk != null) audioQueue.addLast(chunk);
+                        if (chunk != null)
+                            audioQueue.addLast(chunk);
                     }
                 } finally {
                     releaseCom(sample);
@@ -640,7 +708,8 @@ public final class MediaFoundationBackend implements PureMediaBackend {
                 return null;
             }
             MemorySegment mediaBuf = bufPtr.get(ADDRESS, 0);
-            if (mediaBuf.address() == 0) return null;
+            if (mediaBuf.address() == 0)
+                return null;
             boolean locked = false;
             try {
                 MemorySegment dataPtr = callArena.allocate(ADDRESS);
@@ -652,7 +721,8 @@ public final class MediaFoundationBackend implements PureMediaBackend {
                 }
                 locked = true;
                 int curLen = curLenPtr.get(JAVA_INT, 0);
-                if (curLen <= 0 || videoWidth <= 0 || videoHeight <= 0) return null;
+                if (curLen <= 0 || videoWidth <= 0 || videoHeight <= 0)
+                    return null;
                 MemorySegment src = dataPtr.get(ADDRESS, 0).reinterpret(curLen);
                 PureVideoBuffer frame = videoPool.acquire(pts);
                 java.nio.ByteBuffer dst = frame.writableBuffer();
@@ -674,7 +744,8 @@ public final class MediaFoundationBackend implements PureMediaBackend {
                         int dstRow = y * dstStride;
                         for (int x = 0; x < copyW; x++) {
                             int sp = srcRow + x * 4;
-                            if (sp + 3 >= curLen) break;
+                            if (sp + 3 >= curLen)
+                                break;
                             int dp = dstRow + x * 4;
                             dst.put(dp, src.get(JAVA_BYTE, sp));
                             dst.put(dp + 1, src.get(JAVA_BYTE, sp + 1));
@@ -686,7 +757,8 @@ public final class MediaFoundationBackend implements PureMediaBackend {
                 }
                 return frame;
             } finally {
-                if (locked) callStdcall("ip", comVtable(mediaBuf, 4), mediaBuf);
+                if (locked)
+                    callStdcall("ip", comVtable(mediaBuf, 4), mediaBuf);
                 releaseCom(mediaBuf);
             }
         }
@@ -698,7 +770,8 @@ public final class MediaFoundationBackend implements PureMediaBackend {
                 return null;
             }
             MemorySegment mediaBuf = bufPtr.get(ADDRESS, 0);
-            if (mediaBuf.address() == 0) return null;
+            if (mediaBuf.address() == 0)
+                return null;
             boolean locked = false;
             try {
                 MemorySegment dataPtr = callArena.allocate(ADDRESS);
@@ -711,13 +784,15 @@ public final class MediaFoundationBackend implements PureMediaBackend {
                 int curLen = curLenPtr.get(JAVA_INT, 0);
                 int floatCount = curLen / 4;
                 int frames = audioChannels > 0 ? floatCount / audioChannels : 0;
-                if (frames <= 0) return null;
+                if (frames <= 0)
+                    return null;
                 float[] samples = new float[frames * audioChannels];
                 MemorySegment src = dataPtr.get(ADDRESS, 0).reinterpret((long) samples.length * 4L);
                 MemorySegment.copy(src, JAVA_FLOAT, 0, samples, 0, samples.length);
                 return new AudioChunk(samples, frames, audioChannels, audioSampleRate, pts);
             } finally {
-                if (locked) callStdcall("ip", comVtable(mediaBuf, 4), mediaBuf);
+                if (locked)
+                    callStdcall("ip", comVtable(mediaBuf, 4), mediaBuf);
                 releaseCom(mediaBuf);
             }
         }
@@ -725,7 +800,8 @@ public final class MediaFoundationBackend implements PureMediaBackend {
         @Override
         public void seek(double seconds) throws IOException {
             synchronized (lock) {
-                if (closed) return;
+                if (closed)
+                    return;
                 while (!videoQueue.isEmpty()) {
                     videoQueue.pollFirst().releaseFrame();
                 }
@@ -748,7 +824,8 @@ public final class MediaFoundationBackend implements PureMediaBackend {
         @Override
         public void close() {
             synchronized (lock) {
-                if (closed) return;
+                if (closed)
+                    return;
                 closed = true;
                 while (!videoQueue.isEmpty()) {
                     videoQueue.pollFirst().releaseFrame();

@@ -34,15 +34,18 @@ final class PureSWTexturePool extends BaseResourcePool<Object> implements Textur
         super(Math.min(limit / 2, PrismSettings.targetVram), limit);
     }
 
-    @Override public long size(Object array) {
+    @Override
+    public long size(Object array) {
         return array instanceof int[] pixels ? pixels.length * 4L : ((byte[]) array).length;
     }
 
-    @Override public long estimateTextureSize(int width, int height, PixelFormat format) {
+    @Override
+    public long estimateTextureSize(int width, int height, PixelFormat format) {
         return (long) width * height * (format == PixelFormat.BYTE_ALPHA ? 1 : 4);
     }
 
-    @Override public long estimateRTTextureSize(int width, int height, boolean depth) {
+    @Override
+    public long estimateRTTextureSize(int width, int height, boolean depth) {
         return (long) width * height * 4;
     }
 }

@@ -42,8 +42,7 @@ public final class WavAiffBackendProvider implements PureMediaBackendProvider {
             PureMediaUtils.CONTENT_TYPE_WAV,
             "audio/wav",
             PureMediaUtils.CONTENT_TYPE_AIFF,
-            "audio/aiff"
-    );
+            "audio/aiff");
 
     @Override
     public String id() {
@@ -117,7 +116,8 @@ public final class WavAiffBackendProvider implements PureMediaBackendProvider {
                         || source.contentType().toLowerCase(Locale.ROOT).contains("mp3")) {
                     return Id3MetadataParser.parse(bytes);
                 }
-            } catch (IOException ignored) {}
+            } catch (IOException ignored) {
+            }
             return Map.of();
         }
     }
@@ -131,23 +131,67 @@ public final class WavAiffBackendProvider implements PureMediaBackendProvider {
 
         WavSession(WavDecoder decoder) {
             this.decoder = decoder;
-            int mask = decoder.channels() == 1 ? AudioTrack.FRONT_CENTER : (AudioTrack.FRONT_LEFT | AudioTrack.FRONT_RIGHT);
+            int mask = decoder.channels() == 1 ? AudioTrack.FRONT_CENTER
+                    : (AudioTrack.FRONT_LEFT | AudioTrack.FRONT_RIGHT);
             this.track = new AudioTrack(true, 1, "Audio Track", Locale.getDefault(),
                     Track.Encoding.PCM, decoder.channels(), mask, decoder.sampleRate());
             this.scratch = new float[CHUNK_FRAMES * decoder.channels()];
         }
 
-        @Override public double durationSeconds() { return decoder.durationSeconds(); }
-        @Override public List<Track> tracks() { return List.of(track); }
-        @Override public Map<String, Object> metadata() { return decoder.metadata(); }
-        @Override public boolean hasVideo() { return false; }
-        @Override public boolean hasAudio() { return true; }
-        @Override public int videoWidth() { return 0; }
-        @Override public int videoHeight() { return 0; }
-        @Override public float videoFrameRate() { return 0; }
-        @Override public int audioSampleRate() { return decoder.sampleRate(); }
-        @Override public int audioChannels() { return decoder.channels(); }
-        @Override public PureVideoBuffer nextVideoFrame() { return null; }
+        @Override
+        public double durationSeconds() {
+            return decoder.durationSeconds();
+        }
+
+        @Override
+        public List<Track> tracks() {
+            return List.of(track);
+        }
+
+        @Override
+        public Map<String, Object> metadata() {
+            return decoder.metadata();
+        }
+
+        @Override
+        public boolean hasVideo() {
+            return false;
+        }
+
+        @Override
+        public boolean hasAudio() {
+            return true;
+        }
+
+        @Override
+        public int videoWidth() {
+            return 0;
+        }
+
+        @Override
+        public int videoHeight() {
+            return 0;
+        }
+
+        @Override
+        public float videoFrameRate() {
+            return 0;
+        }
+
+        @Override
+        public int audioSampleRate() {
+            return decoder.sampleRate();
+        }
+
+        @Override
+        public int audioChannels() {
+            return decoder.channels();
+        }
+
+        @Override
+        public PureVideoBuffer nextVideoFrame() {
+            return null;
+        }
 
         @Override
         public synchronized AudioChunk nextAudioPcm() {
@@ -182,23 +226,67 @@ public final class WavAiffBackendProvider implements PureMediaBackendProvider {
 
         AiffSession(AiffDecoder decoder) {
             this.decoder = decoder;
-            int mask = decoder.channels() == 1 ? AudioTrack.FRONT_CENTER : (AudioTrack.FRONT_LEFT | AudioTrack.FRONT_RIGHT);
+            int mask = decoder.channels() == 1 ? AudioTrack.FRONT_CENTER
+                    : (AudioTrack.FRONT_LEFT | AudioTrack.FRONT_RIGHT);
             this.track = new AudioTrack(true, 1, "Audio Track", Locale.getDefault(),
                     Track.Encoding.PCM, decoder.channels(), mask, decoder.sampleRate());
             this.scratch = new float[CHUNK_FRAMES * decoder.channels()];
         }
 
-        @Override public double durationSeconds() { return decoder.durationSeconds(); }
-        @Override public List<Track> tracks() { return List.of(track); }
-        @Override public Map<String, Object> metadata() { return decoder.metadata(); }
-        @Override public boolean hasVideo() { return false; }
-        @Override public boolean hasAudio() { return true; }
-        @Override public int videoWidth() { return 0; }
-        @Override public int videoHeight() { return 0; }
-        @Override public float videoFrameRate() { return 0; }
-        @Override public int audioSampleRate() { return decoder.sampleRate(); }
-        @Override public int audioChannels() { return decoder.channels(); }
-        @Override public PureVideoBuffer nextVideoFrame() { return null; }
+        @Override
+        public double durationSeconds() {
+            return decoder.durationSeconds();
+        }
+
+        @Override
+        public List<Track> tracks() {
+            return List.of(track);
+        }
+
+        @Override
+        public Map<String, Object> metadata() {
+            return decoder.metadata();
+        }
+
+        @Override
+        public boolean hasVideo() {
+            return false;
+        }
+
+        @Override
+        public boolean hasAudio() {
+            return true;
+        }
+
+        @Override
+        public int videoWidth() {
+            return 0;
+        }
+
+        @Override
+        public int videoHeight() {
+            return 0;
+        }
+
+        @Override
+        public float videoFrameRate() {
+            return 0;
+        }
+
+        @Override
+        public int audioSampleRate() {
+            return decoder.sampleRate();
+        }
+
+        @Override
+        public int audioChannels() {
+            return decoder.channels();
+        }
+
+        @Override
+        public PureVideoBuffer nextVideoFrame() {
+            return null;
+        }
 
         @Override
         public synchronized AudioChunk nextAudioPcm() {

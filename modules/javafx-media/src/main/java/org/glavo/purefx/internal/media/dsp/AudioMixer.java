@@ -48,8 +48,8 @@ public final class AudioMixer {
     }
 
     public synchronized void play(Object owner, float[] pcm, int frames, int channels, int sampleRate,
-                                  double volume, double balance, double rate, double pan,
-                                  int loopCount, int priority) {
+            double volume, double balance, double rate, double pan,
+            int loopCount, int priority) {
         if (frames <= 0 || channels <= 0 || sampleRate <= 0) {
             return;
         }
@@ -62,7 +62,8 @@ public final class AudioMixer {
             }
         }
         // Wait briefly only if an active mixer exists; otherwise caller can verify immediately.
-        Voice voice = new Voice(owner, pcm, frames, channels, sampleRate, volume, balance, rate, pan, loopCount, priority);
+        Voice voice = new Voice(owner, pcm, frames, channels, sampleRate, volume, balance, rate, pan, loopCount,
+                priority);
         voices.add(voice);
         ensureThread();
     }
@@ -105,8 +106,10 @@ public final class AudioMixer {
         }
         for (int i = 0; i < frameCount * CHANNELS; i++) {
             float s = output[i];
-            if (s > 1.0f) output[i] = 1.0f;
-            else if (s < -1.0f) output[i] = -1.0f;
+            if (s > 1.0f)
+                output[i] = 1.0f;
+            else if (s < -1.0f)
+                output[i] = -1.0f;
         }
         return mixed;
     }
@@ -160,7 +163,7 @@ public final class AudioMixer {
         double position;
 
         Voice(Object owner, float[] pcm, int frames, int channels, int sampleRate,
-              double volume, double balance, double rate, double pan, int loopCount, int priority) {
+                double volume, double balance, double rate, double pan, int loopCount, int priority) {
             this.owner = owner;
             this.pcm = pcm;
             this.frames = frames;

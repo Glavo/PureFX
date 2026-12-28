@@ -47,20 +47,25 @@ public final class SPIRVEmitter {
 
         /// Encodes a complete instruction including its word count.
         void op(int opcode, int... operands) {
-            if (operands.length >= 65535) throw new IllegalArgumentException("Instruction too large");
+            if (operands.length >= 65535)
+                throw new IllegalArgumentException("Instruction too large");
             word((operands.length + 1) << 16 | opcode);
-            for (int operand : operands) word(operand);
+            for (int operand : operands)
+                word(operand);
         }
 
         /// Appends a completed section.
-        void append(Section section) { write(section.buf, 0, section.count); }
+        void append(Section section) {
+            write(section.buf, 0, section.count);
+        }
     }
 
     /// Encodes a null-terminated literal string with word padding.
     private static int[] literal(String s) {
         byte[] bytes = s.getBytes(StandardCharsets.UTF_8);
         int[] result = new int[bytes.length / 4 + 1];
-        for (int i = 0; i < bytes.length; i++) result[i / 4] |= (bytes[i] & 255) << (8 * (i % 4));
+        for (int i = 0; i < bytes.length; i++)
+            result[i / 4] |= (bytes[i] & 255) << (8 * (i % 4));
         return result;
     }
 
@@ -73,36 +78,52 @@ public final class SPIRVEmitter {
 
     /// First available result ID.
     private int next = 1;
+
     /// Imported GLSL.std.450 instruction set.
     private final int glsl = next++;
+
     /// Debug records.
     private final Section names = new Section();
+
     /// Resource and stage decorations.
     private final Section annotations = new Section();
+
     /// Dependency-ordered global declarations.
     private final Section globals = new Section();
+
     /// Completed functions.
     private final Section functions = new Section();
+
     /// Structural intern table for types and constants.
     private final Map<String, Integer> interned = new HashMap<>();
+
     /// IDs for entries and reachable helper functions in first-use order.
     private final Map<String, Integer> ids = new LinkedHashMap<>();
+
     /// Storage-class Input pointers.
     private final Map<String, Integer> inputs = new LinkedHashMap<>();
+
     /// Storage-class Output pointers.
     private final Map<String, Integer> outputs = new LinkedHashMap<>();
+
     /// Descriptor variables, indexed by resource name.
     private final Map<String, Integer> resources = new HashMap<>();
+
     /// Loaded image and sampler types.
     private final Map<String, Integer> opaqueTypes = new HashMap<>();
+
     /// ImageQuery capability is only needed for dimension queries.
     private boolean imageQuery;
+
     /// Active local variable bindings.
     private Map<String, Integer> locals = new HashMap<>();
+
     /// Value types of mutable variables.
     private Map<String, ShaderType> localTypes = new HashMap<>();
+
     /// Hoisted function-scope variables.
     private final Section declarations = new Section();
+
     /// Executable body of the active function.
     private final Section code = new Section();
 
@@ -113,7 +134,7 @@ public final class SPIRVEmitter {
     private int declare(int opcode, int... args) {
         return interned.computeIfAbsent(opcode + Arrays.toString(args), _ -> {
             int id = next++;
-            globals.op(opcode, concat(new int[]{id}, args));
+            globals.op(opcode, concat(new int[] { id }, args));
             return id;
         });
     }
@@ -137,8 +158,10 @@ public final class SPIRVEmitter {
         int type = type(t);
         return interned.computeIfAbsent("constant:" + type + ":" + bits, _ -> {
             int id = next++;
-            if (t == BOOL) globals.op(bits == 0 ? 42 : 41, type, id);
-            else globals.op(43, type, id, bits);
+            if (t == BOOL)
+                globals.op(bits == 0 ? 42 : 41, type, id);
+            else
+                globals.op(43, type, id, bits);
             return id;
         });
     }
@@ -147,7 +170,7 @@ public final class SPIRVEmitter {
     private int variable(String name, int storage, int valueType) {
         int id = next++;
         globals.op(59, declare(32, storage, valueType), id, storage);
-        names.op(5, concat(new int[]{id}, literal(name)));
+        names.op(5, concat(new int[] { id }, literal(name)));
         return id;
     }
 
@@ -155,13 +178,15 @@ public final class SPIRVEmitter {
     private void resource(String name, int set, int binding, int storage, int valueType) {
         int id = variable(name, storage, valueType);
         resources.put(name, id);
-        if (storage == 0) opaqueTypes.put(name, valueType);
+        if (storage == 0)
+            opaqueTypes.put(name, valueType);
         annotations.op(71, id, 34, set);
         annotations.op(71, id, 33, binding);
     }
 
     /// Defines an interface variable.
-    private void io(int storage, String name, ShaderType t, @Nullable ShaderBuiltIn builtin, int location, boolean flat, int blendIndex) {
+    private void io(int storage, String name, ShaderType t, @Nullable ShaderBuiltIn builtin, int location, boolean flat,
+            int blendIndex) {
         int id = variable(name, storage, type(t));
         (storage == 1 ? inputs : outputs).put(name, id);
         switch (builtin) {
@@ -170,11 +195,13 @@ public final class SPIRVEmitter {
             case FRAG_COORD -> annotations.op(71, id, 11, 15);
             case FRAG_COLOR -> {
                 annotations.op(71, id, 30, 0);
-                if (blendIndex != 0) annotations.op(71, id, 32, blendIndex);
+                if (blendIndex != 0)
+                    annotations.op(71, id, 32, blendIndex);
             }
             case null -> {
                 annotations.op(71, id, 30, location);
-                if (flat) annotations.op(71, id, 14);
+                if (flat)
+                    annotations.op(71, id, 14);
             }
         }
     }
@@ -183,7 +210,7 @@ public final class SPIRVEmitter {
     private int functionID(String name) {
         return ids.computeIfAbsent(name, _ -> {
             int id = next++;
-            names.op(5, concat(new int[]{id}, literal(name)));
+            names.op(5, concat(new int[] { id }, literal(name)));
             return id;
         });
     }
@@ -191,7 +218,7 @@ public final class SPIRVEmitter {
     /// Emits an instruction yielding a typed SSA result.
     private int result(int opcode, int resultType, int... args) {
         int id = next++;
-        code.op(opcode, concat(new int[]{resultType, id}, args));
+        code.op(opcode, concat(new int[] { resultType, id }, args));
         return id;
     }
 
@@ -206,7 +233,8 @@ public final class SPIRVEmitter {
 
     /// Emits a vector splat when a scalar is used as a component-wise operand.
     private int splat(int scalar, ShaderType vector) {
-        if (!vector.isVector()) return scalar;
+        if (!vector.isVector())
+            return scalar;
         int[] components = new int[vector.componentCount()];
         Arrays.fill(components, scalar);
         return result(80, type(vector), components);
@@ -242,7 +270,7 @@ public final class SPIRVEmitter {
                 annotations.op(72, id, i, 7, 16);
             }
         }
-        globals.op(30, concat(new int[]{id}, fields));
+        globals.op(30, concat(new int[] { id }, fields));
         resource(block.name(), block.set(), block.binding(), 2, id);
     }
 
@@ -250,14 +278,19 @@ public final class SPIRVEmitter {
     private byte[] build(ShaderModule module, List<ShaderFunction> reachable) {
         var entry = reachable.getLast();
         boolean fragment = entry.stage() == ShaderStage.FRAGMENT;
-        for (var b : module.uniforms()) uniform(b);
+        for (var b : module.uniforms())
+            uniform(b);
         for (var b : module.textures()) {
             resource(b.name(), b.set(), b.binding(), 0, declare(25, type(b.componentType()), 1, 0, 0, 0, 1, 0));
         }
-        for (var b : module.samplers()) resource(b.name(), b.set(), b.binding(), 0, declare(26));
-        for (var a : entry.inputs()) io(1, a.name(), a.type(), a.builtIn(), a.location(), fragment && a.flat(), 0);
-        for (var a : entry.outputs()) io(3, a.name(), a.type(), a.builtIn(), a.location(), !fragment && a.flat(), a.blendIndex());
-        for (var f : reachable) function(f);
+        for (var b : module.samplers())
+            resource(b.name(), b.set(), b.binding(), 0, declare(26));
+        for (var a : entry.inputs())
+            io(1, a.name(), a.type(), a.builtIn(), a.location(), fragment && a.flat(), 0);
+        for (var a : entry.outputs())
+            io(3, a.name(), a.type(), a.builtIn(), a.location(), !fragment && a.flat(), a.blendIndex());
+        for (var f : reachable)
+            function(f);
         int main = functionID(entry.name());
         var binary = new Section();
         binary.word(0x07230203);
@@ -266,14 +299,18 @@ public final class SPIRVEmitter {
         binary.word(next);
         binary.word(0);
         binary.op(17, 1);
-        if (imageQuery) binary.op(17, 50);
-        binary.op(11, concat(new int[]{glsl}, literal("GLSL.std.450")));
+        if (imageQuery)
+            binary.op(17, 50);
+        binary.op(11, concat(new int[] { glsl }, literal("GLSL.std.450")));
         binary.op(14, 0, 1);
-        int[] args = concat(new int[]{fragment ? 4 : 0, main}, literal(entry.name()));
-        for (int id : inputs.values()) args = concat(args, id);
-        for (int id : outputs.values()) args = concat(args, id);
+        int[] args = concat(new int[] { fragment ? 4 : 0, main }, literal(entry.name()));
+        for (int id : inputs.values())
+            args = concat(args, id);
+        for (int id : outputs.values())
+            args = concat(args, id);
         binary.op(15, args);
-        if (fragment) binary.op(16, main, 7);
+        if (fragment)
+            binary.op(16, main, 7);
         binary.append(names);
         binary.append(annotations);
         binary.append(globals);
@@ -289,14 +326,15 @@ public final class SPIRVEmitter {
         localTypes.clear();
         int ret = type(f.returnType());
         int[] params = f.parameters().stream().mapToInt(p -> type(p.type())).toArray();
-        functions.op(54, ret, functionID(f.name()), 0, declare(33, concat(new int[]{ret}, params)));
+        functions.op(54, ret, functionID(f.name()), 0, declare(33, concat(new int[] { ret }, params)));
         for (var p : f.parameters()) {
             int value = next++;
             functions.op(55, type(p.type()), value);
             code.op(62, local(p.name(), p.type()), value);
         }
         functions.op(248, next++);
-        if (!block(f.body())) code.op(f.returnType() == null ? 253 : 255);
+        if (!block(f.body()))
+            code.op(f.returnType() == null ? 253 : 255);
         functions.append(declarations);
         functions.append(code);
         functions.op(56);
@@ -318,7 +356,8 @@ public final class SPIRVEmitter {
                     case Assign s -> assign(s);
                     case StageOutputWrite s -> code.op(62, outputs.get(s.output().name()), expr(s.value()));
                     case If s -> {
-                        if (selection(s)) return true;
+                        if (selection(s))
+                            return true;
                     }
                     case ForRange s -> loop(s);
                     case Discard _ -> {
@@ -326,8 +365,10 @@ public final class SPIRVEmitter {
                         return true;
                     }
                     case Return s -> {
-                        if (s.value() == null) code.op(253);
-                        else code.op(254, expr(s.value()));
+                        if (s.value() == null)
+                            code.op(253);
+                        else
+                            code.op(254, expr(s.value()));
                         return true;
                     }
                 }
@@ -347,12 +388,15 @@ public final class SPIRVEmitter {
         code.op(250, cond, yes, no);
         code.op(248, yes);
         boolean left = block(s.thenBody());
-        if (!left) code.op(249, merge);
+        if (!left)
+            code.op(249, merge);
         code.op(248, no);
         boolean right = block(s.elseBody());
-        if (!right) code.op(249, merge);
+        if (!right)
+            code.op(249, merge);
         code.op(248, merge);
-        if (left && right) code.op(255);
+        if (left && right)
+            code.op(255);
         return left && right;
     }
 
@@ -371,7 +415,8 @@ public final class SPIRVEmitter {
         code.op(246, merge, cont, 0);
         code.op(250, cond, body, merge);
         code.op(248, body);
-        if (!block(s.body())) code.op(249, cont);
+        if (!block(s.body()))
+            code.op(249, cont);
         code.op(248, cont);
         code.op(62, ptr, result(128, type(INT), result(61, type(INT), ptr), constant(INT, 1)));
         code.op(249, header);
@@ -391,13 +436,16 @@ public final class SPIRVEmitter {
     }
 
     /// Resolves either color or Cartesian component notation.
-    private static int index(char lane) { return "xyzwrgba".indexOf(lane) % 4; }
+    private static int index(char lane) {
+        return "xyzwrgba".indexOf(lane) % 4;
+    }
 
     /// Evaluates the entire RHS before replacing destination components.
     private void assign(Assign s) {
         int ptr = locals.get(s.targetName());
         int value = expr(s.value());
-        @Nullable String mask = s.swizzle();
+        @Nullable
+        String mask = s.swizzle();
         if (mask != null) {
             ShaderType t = localTypes.get(s.targetName());
             int composite = result(61, type(t), ptr);
@@ -420,7 +468,9 @@ public final class SPIRVEmitter {
     }
 
     /// Loads an opaque descriptor.
-    private int opaque(String name) { return result(61, opaqueTypes.get(name), resources.get(name)); }
+    private int opaque(String name) {
+        return result(61, opaqueTypes.get(name), resources.get(name));
+    }
 
     /// Lowers typed expressions to SSA results.
     private int expr(Expr e) {
@@ -444,12 +494,13 @@ public final class SPIRVEmitter {
                 int source = expr(a.value());
                 int[] lanes = a.mask().chars().map(c -> index((char) c)).toArray();
                 yield lanes.length == 1 ? result(81, t, source, lanes[0])
-                        : result(79, t, concat(new int[]{source, source}, lanes));
+                        : result(79, t, concat(new int[] { source, source }, lanes));
             }
             case Bitcast a -> result(124, t, expr(a.value()));
             case Cast a -> {
                 ShaderType from = a.value().type();
-                if (from == a.type()) yield expr(a.value());
+                if (from == a.type())
+                    yield expr(a.value());
                 int opcode = from.isFloat() ? (a.type().isSignedInt() ? 110 : 109)
                         : a.type().isFloat() ? (from.isSignedInt() ? 111 : 112) : 124;
                 yield result(opcode, t, expr(a.value()));
@@ -462,11 +513,12 @@ public final class SPIRVEmitter {
             case Binary a -> binary(a);
             case Select a -> {
                 int cond = expr(a.condition());
-                if (a.condition().type().isScalar()) cond = splat(cond, vector(BOOL, a.type().componentCount()));
+                if (a.condition().type().isScalar())
+                    cond = splat(cond, vector(BOOL, a.type().componentCount()));
                 yield result(169, t, cond, widen(a.whenTrue(), a.type()), widen(a.whenFalse(), a.type()));
             }
             case IntrinsicCall a -> intrinsic(a);
-            case Call a -> result(57, t, concat(new int[]{functionID(a.functionName())},
+            case Call a -> result(57, t, concat(new int[] { functionID(a.functionName()) },
                     a.args().stream().mapToInt(this::expr).toArray()));
             case TexDimensions a -> {
                 imageQuery = true;
@@ -485,17 +537,21 @@ public final class SPIRVEmitter {
     /// Composes column vectors explicitly for matrix values.
     private int construct(Construct c) {
         ShaderType t = c.type();
-        if (c.args().size() == 1 && t == c.args().getFirst().type()) return expr(c.args().getFirst());
+        if (c.args().size() == 1 && t == c.args().getFirst().type())
+            return expr(c.args().getFirst());
         int[] components = new int[t.componentCount()];
         int i = 0;
         for (Expr arg : c.args()) {
             int value = expr(arg);
-            if (arg.type().isScalar()) components[i++] = value;
-            else for (int k = 0; k < arg.type().componentCount(); k++) {
-                components[i++] = result(81, type(t.componentType()), value, k);
-            }
+            if (arg.type().isScalar())
+                components[i++] = value;
+            else
+                for (int k = 0; k < arg.type().componentCount(); k++) {
+                    components[i++] = result(81, type(t.componentType()), value, k);
+                }
         }
-        if (i == 1) Arrays.fill(components, components[0]);
+        if (i == 1)
+            Arrays.fill(components, components[0]);
         if (t.isMatrix()) {
             int n = (int) Math.sqrt(t.componentCount());
             int[] columns = new int[n];
@@ -547,9 +603,15 @@ public final class SPIRVEmitter {
         int bias = t.isFloat() ? 0 : t.isSignedInt() ? 2 : 1;
         int operation;
         switch (call.op()) {
-            case DOT -> { return result(148, type(t), args); }
-            case ANY -> { return result(154, type(t), args); }
-            case ALL -> { return result(155, type(t), args); }
+            case DOT -> {
+                return result(148, type(t), args);
+            }
+            case ANY -> {
+                return result(154, type(t), args);
+            }
+            case ALL -> {
+                return result(155, type(t), args);
+            }
             case ABS -> operation = t.isFloat() ? 4 : 5;
             case FLOOR -> operation = 8;
             case CEIL -> operation = 9;
@@ -568,6 +630,6 @@ public final class SPIRVEmitter {
             case LENGTH -> operation = 66;
             default -> throw new IllegalArgumentException("Unknown intrinsic " + call.op());
         }
-        return result(12, type(t), concat(new int[]{glsl, operation}, args));
+        return result(12, type(t), concat(new int[] { glsl, operation }, args));
     }
 }

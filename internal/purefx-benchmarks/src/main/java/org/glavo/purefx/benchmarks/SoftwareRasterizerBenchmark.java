@@ -199,7 +199,7 @@ public class SoftwareRasterizerBenchmark {
     public static class Paths extends Frame {
         final Path2D[] traces = new Path2D[12];
         final BasicStroke stroke = new BasicStroke(2, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND,
-                10, new float[]{12, 6, 3, 4}, 0);
+                10, new float[] { 12, 6, 3, 4 }, 0);
 
         public Paths() {
             for (int row = 0; row < traces.length; row++) {
@@ -219,7 +219,8 @@ public class SoftwareRasterizerBenchmark {
         g.clear(Color.WHITE);
         g.setStroke(state.stroke);
         g.setPaint(ACCENT);
-        for (var trace : state.traces) g.draw(trace);
+        for (var trace : state.traces)
+            g.draw(trace);
         return state.finish(45 * 1920 + 12);
     }
 

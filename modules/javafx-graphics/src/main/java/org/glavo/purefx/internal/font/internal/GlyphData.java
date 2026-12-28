@@ -51,10 +51,12 @@ public final class GlyphData {
         do {
             flags = Short.toUnsignedInt(glyph.getShort());
             int id = visit.applyAsInt(Short.toUnsignedInt(glyph.getShort()));
-            if (rewrite) glyph.putShort(glyph.position() - 2, (short)id);
+            if (rewrite)
+                glyph.putShort(glyph.position() - 2, (short) id);
             int transform = flags & 0xc8;
             require(Integer.bitCount(transform) <= 1);
-            int length = ((flags & 1) != 0 ? 4 : 2) + (transform == 8 ? 2 : transform == 64 ? 4 : transform == 128 ? 8 : 0);
+            int length = ((flags & 1) != 0 ? 4 : 2)
+                    + (transform == 8 ? 2 : transform == 64 ? 4 : transform == 128 ? 8 : 0);
             require(glyph.remaining() >= length);
             glyph.position(glyph.position() + length);
             instructions |= (flags & 256) != 0;
@@ -64,12 +66,15 @@ public final class GlyphData {
 
     /// Walks a single glyph without following references outside its own slice.
     public static void visit(ByteBuffer glyph, IntUnaryOperator visitor, boolean rewrite) {
-        if (glyph.remaining() == 0) return;
+        if (glyph.remaining() == 0)
+            return;
         require(glyph.remaining() >= 10);
-        if (glyph.getShort() >= 0) return;
+        if (glyph.getShort() >= 0)
+            return;
         glyph.position(10);
         try {
-            if (components(glyph, visitor, rewrite)) require(Short.toUnsignedInt(glyph.getShort()) <= glyph.remaining());
+            if (components(glyph, visitor, rewrite))
+                require(Short.toUnsignedInt(glyph.getShort()) <= glyph.remaining());
         } catch (java.nio.BufferUnderflowException ex) {
             require(false);
         }
@@ -79,7 +84,8 @@ public final class GlyphData {
     static int[] validate(ByteBuffer glyf, ByteBuffer loca, int format, int count) {
         int[] offsets = locations(loca, format, count, glyf.remaining());
         var depths = new int[count];
-        for (int id = 0; id < count; id++) include(glyf, offsets, depths, id, 0);
+        for (int id = 0; id < count; id++)
+            include(glyf, offsets, depths, id, 0);
         return offsets;
     }
 
@@ -89,7 +95,7 @@ public final class GlyphData {
         if (depths[id] == 0) {
             depths[id] = -1;
             var glyph = glyf.slice(positions[id], positions[id + 1] - positions[id]);
-            int[] height = {1};
+            int[] height = { 1 };
             visit(glyph, child -> {
                 height[0] = Math.max(height[0], 1 + include(glyf, positions, depths, child, level + 1));
                 return child;

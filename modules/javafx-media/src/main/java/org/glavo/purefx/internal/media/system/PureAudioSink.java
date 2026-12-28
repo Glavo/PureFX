@@ -41,7 +41,9 @@ public interface PureAudioSink extends AutoCloseable {
     default void flush() {}
 
     /// True if this sink discards samples without hardware output.
-    default boolean isNullSink() { return false; }
+    default boolean isNullSink() {
+        return false;
+    }
 
     @Override
     void close();
@@ -56,21 +58,26 @@ public interface PureAudioSink extends AutoCloseable {
             if (MediaSystemABI.isWindows()) {
                 if ("auto".equals(requested) || "wasapi".equals(requested)) {
                     Optional<PureAudioSink> wasapi = Win32AudioSink.openWasapi(sampleRate, channels);
-                    if (wasapi.isPresent()) return wasapi.get();
-                    if ("wasapi".equals(requested)) return new NullAudioSink(sampleRate, channels);
+                    if (wasapi.isPresent())
+                        return wasapi.get();
+                    if ("wasapi".equals(requested))
+                        return new NullAudioSink(sampleRate, channels);
                 }
                 if ("auto".equals(requested) || "waveout".equals(requested)) {
                     Optional<PureAudioSink> waveOut = Win32AudioSink.openWaveOut(sampleRate, channels);
-                    if (waveOut.isPresent()) return waveOut.get();
+                    if (waveOut.isPresent())
+                        return waveOut.get();
                 }
             } else if (MediaSystemABI.isMacOS()) {
                 if ("auto".equals(requested) || "audioqueue".equals(requested)) {
                     Optional<PureAudioSink> aq = MacOSAudioSink.open(sampleRate, channels);
-                    if (aq.isPresent()) return aq.get();
+                    if (aq.isPresent())
+                        return aq.get();
                 }
             } else {
                 Optional<PureAudioSink> xdg = XDGAudioSink.open(requested, sampleRate, channels);
-                if (xdg.isPresent()) return xdg.get();
+                if (xdg.isPresent())
+                    return xdg.get();
             }
         } catch (RuntimeException | LinkageError unavailable) {
             System.getLogger("javafx.media").log(System.Logger.Level.DEBUG,
@@ -103,8 +110,17 @@ public interface PureAudioSink extends AutoCloseable {
             }
         }
 
-        @Override public double latencySeconds() { return 0.0; }
-        @Override public boolean isNullSink() { return true; }
-        @Override public void close() {}
+        @Override
+        public double latencySeconds() {
+            return 0.0;
+        }
+
+        @Override
+        public boolean isNullSink() {
+            return true;
+        }
+
+        @Override
+        public void close() {}
     }
 }

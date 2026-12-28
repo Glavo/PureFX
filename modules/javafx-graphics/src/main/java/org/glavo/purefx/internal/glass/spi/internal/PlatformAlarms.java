@@ -31,6 +31,7 @@ import java.util.PriorityQueue;
 public final class PlatformAlarms {
     /// Queue ordered by absolute monotonic time.
     private final PriorityQueue<Alarm> queue = new PriorityQueue<>();
+
     /// Number of cancelled entries awaiting removal.
     private int dead;
 
@@ -39,6 +40,7 @@ public final class PlatformAlarms {
     private final class Alarm implements Comparable<Alarm>, Runnable {
         /// Host timestamp.
         private final long due;
+
         /// Null after dispatch or cancellation.
         private @Nullable Runnable task;
 
@@ -49,11 +51,16 @@ public final class PlatformAlarms {
         }
 
         /// Earlier alarms are delivered first.
-        @Override public int compareTo(Alarm other) { return Long.compare(due, other.due); }
+        @Override
+        public int compareTo(Alarm other) {
+            return Long.compare(due, other.due);
+        }
 
         /// Cancels without searching for the entry.
-        @Override public void run() {
-            if (task == null) return;
+        @Override
+        public void run() {
+            if (task == null)
+                return;
             task = null;
             if (++dead > 16 && dead >= queue.size() - dead) {
                 queue.removeIf(alarm -> alarm.task == null);
@@ -83,7 +90,8 @@ public final class PlatformAlarms {
 
     /// Removes one due task, allowing the caller to check exit between callbacks.
     public @Nullable Runnable pollDue(long now) {
-        if (first() > now || queue.isEmpty()) return null;
+        if (first() > now || queue.isEmpty())
+            return null;
         var alarm = queue.remove();
         var task = alarm.task;
         alarm.task = null;
@@ -93,8 +101,10 @@ public final class PlatformAlarms {
     /// Remaining nanoseconds, saturating on subtraction overflow. Negative means indefinite.
     public long waitNanos(long now) {
         long due = first();
-        if (due == Long.MAX_VALUE) return -1;
-        if (due <= now) return 0;
+        if (due == Long.MAX_VALUE)
+            return -1;
+        if (due <= now)
+            return 0;
         long wait = due - now;
         return wait < 0 ? Long.MAX_VALUE : wait;
     }
@@ -102,14 +112,16 @@ public final class PlatformAlarms {
     /// Restricts a millisecond timeout to the next alarm, rounding fractional waits up.
     public int limitTimeout(int timeout, long now) {
         long wait = waitNanos(now);
-        if (wait < 0) return timeout;
+        if (wait < 0)
+            return timeout;
         int millis = (int) Math.min(Integer.MAX_VALUE, Math.ceilDiv(wait, 1_000_000L));
         return timeout < 0 ? millis : Math.min(timeout, millis);
     }
 
     /// Drops outstanding callbacks on host shutdown.
     public void clear() {
-        for (var alarm : queue) alarm.task = null;
+        for (var alarm : queue)
+            alarm.task = null;
         queue.clear();
         dead = 0;
     }

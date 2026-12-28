@@ -24,7 +24,7 @@ package org.glavo.purefx.smoke;
 public final class NativeProbe {
     public static void main(String[] args) throws Exception {
         if (args.length == 1 && args[0].equals("--desktop")) {
-            DesktopGallery.main(new String[]{"--verify"});
+            DesktopGallery.main(new String[] { "--verify" });
         } else if (args.length > 0 && args[0].equals("--gpu")) {
             GPUProbe.main(java.util.Arrays.copyOfRange(args, 1, args.length));
         } else {

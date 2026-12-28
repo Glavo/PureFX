@@ -161,7 +161,9 @@ public final class JPEGDecoder {
                 case 0xc4 -> readHuffman(segment);
                 case 0xdb -> readQuantization(segment);
                 case 0xdd -> restartInterval = segment.readUnsignedShort();
-                case 0xfe -> { continue; } // COM
+                case 0xfe -> {
+                    continue;
+                } // COM
                 default -> throw new IOException("Unsupported JPEG marker: " + Integer.toHexString(marker));
             }
             requireEnd(segment);

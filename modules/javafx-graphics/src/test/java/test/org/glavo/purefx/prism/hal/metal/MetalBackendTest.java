@@ -55,9 +55,9 @@ class MetalBackendTest {
     @EnabledIfEnvironmentVariable(named = "PUREFX_TEST_METAL", matches = "true")
     void clearsAndCopiesSubregions() {
         try (var device = new MetalGPUHALProvider().createDevice("mtl", null);
-             var program = device.createPipeline("PrismVertex", "Solid_Color", PureGPUPipelineState.Layout.QUAD);
-             var first = device.createTexture(PureGPUTexture.Format.BGRA8, 8, 8, true, device.info().maxSamples());
-             var second = device.createTexture(PureGPUTexture.Format.BGRA8, 4, 4, true, 1)) {
+                var program = device.createPipeline("PrismVertex", "Solid_Color", PureGPUPipelineState.Layout.QUAD);
+                var first = device.createTexture(PureGPUTexture.Format.BGRA8, 8, 8, true, device.info().maxSamples());
+                var second = device.createTexture(PureGPUTexture.Format.BGRA8, 4, 4, true, 1)) {
             assertEquals(PureGPUPipelineState.Layout.QUAD, program.layout());
             var encoder = device.encoder();
             encoder.beginRenderPass(first, true);
@@ -68,7 +68,8 @@ class MetalBackendTest {
             encoder.blit(first, second, 0, 0, 8, 8, 0, 0, 4, 4);
             var pixels = ByteBuffer.allocate(64).order(ByteOrder.LITTLE_ENDIAN);
             encoder.readback(second, 0, 0, 4, 4, pixels, 16);
-            for (int i = 0; i < 16; i++) assertEquals(i < 8 ? 0xffff0000 : 0xff00ff00, pixels.getInt(i * 4));
+            for (int i = 0; i < 16; i++)
+                assertEquals(i < 8 ? 0xffff0000 : 0xff00ff00, pixels.getInt(i * 4));
         }
     }
 }

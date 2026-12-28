@@ -36,22 +36,31 @@ import static org.glavo.purefx.shader.ir.ShaderType.*;
 public final class ShaderValidator {
     /// Identifier syntax common to both targets.
     private static final Pattern IDENTIFIER = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*");
+
     /// Component aliases cannot be mixed in a single mask.
     private static final Pattern MASK = Pattern.compile("[xyzw]{1,4}|[rgba]{1,4}");
+
     /// Tracks dependency order by name to avoid repeatedly hashing entire function bodies.
     private final Set<String> checked = new LinkedHashSet<>();
+
     /// Resource declarations shared by all stages.
     private final ShaderModule module;
+
     /// Unique names of helpers and entry points.
     private final Map<String, ShaderFunction> functions = new LinkedHashMap<>();
+
     /// Direct dependencies in first-use order.
     private final Map<String, Set<String>> calls = new HashMap<>();
+
     /// Functions containing a fragment-only action.
     private final Set<String> discards = new HashSet<>();
+
     /// Resource names in the global namespace.
     private final Set<String> names = new HashSet<>();
+
     /// Descriptor slots in the unified Vulkan namespace.
     private final Set<Long> slots = new HashSet<>();
+
     /// Register numbers in each SM 5.0 register file.
     private final Set<String> registers = new HashSet<>();
 
@@ -85,12 +94,15 @@ public final class ShaderValidator {
             functions.put(function.name(), function);
             calls.put(function.name(), new LinkedHashSet<>());
         }
-        for (var f : functions.values()) checkFunction(f);
-        for (var f : functions.values()) visit(f, new HashSet<>(), checked);
+        for (var f : functions.values())
+            checkFunction(f);
+        for (var f : functions.values())
+            visit(f, new HashSet<>(), checked);
         var fragmentOnly = new HashSet<>(discards);
         for (var name : checked) {
             var f = functions.get(name);
-            if (!Collections.disjoint(fragmentOnly, calls.get(f.name()))) fragmentOnly.add(f.name());
+            if (!Collections.disjoint(fragmentOnly, calls.get(f.name())))
+                fragmentOnly.add(f.name());
             require(f.stage() != ShaderStage.VERTEX || !fragmentOnly.contains(f.name()), "Discard in vertex stage");
         }
     }
@@ -109,7 +121,8 @@ public final class ShaderValidator {
     /// Returns transitive callees before their callers, with the selected entry last.
     public static @Unmodifiable List<ShaderFunction> reachable(ShaderModule module, String entry) {
         var validator = new ShaderValidator(module);
-        @Nullable var function = validator.functions.get(entry);
+        @Nullable
+        var function = validator.functions.get(entry);
         require(function != null && function.stage() != null, "Unknown entry: " + entry);
         var result = new LinkedHashSet<String>();
         validator.visit(function, new HashSet<>(), result);
@@ -118,9 +131,11 @@ public final class ShaderValidator {
 
     /// Rejects cycles even among otherwise unused helpers.
     private void visit(ShaderFunction f, Set<String> stack, Set<String> result) {
-        if (result.contains(f.name())) return;
+        if (result.contains(f.name()))
+            return;
         require(stack.add(f.name()), "Recursive call: " + f.name());
-        for (String callee : calls.get(f.name())) visit(functions.get(callee), stack, result);
+        for (String callee : calls.get(f.name()))
+            visit(functions.get(callee), stack, result);
         stack.remove(f.name());
         result.add(f.name());
     }
@@ -157,22 +172,24 @@ public final class ShaderValidator {
         for (var output : f.outputs()) {
             unique(outputs, output.name());
             port(slots, f.stage(), false, output.type(), output.builtIn(), output.location(),
-                    output.semanticName(), output.semanticIndex(), output.flat(), output.perInstance(), output.blendIndex());
+                    output.semanticName(), output.semanticIndex(), output.flat(), output.perInstance(),
+                    output.blendIndex());
         }
         if (slots.contains("@0.1")) {
             require(slots.contains("FRAG_COLOR0") && outputs.size() == 2,
                     "Dual-source blending requires a primary and secondary fragment color");
         }
         var variables = new HashMap<String, ShaderType>();
-        for (var parameter : f.parameters()) declare(variables, parameter.name(), parameter.type());
+        for (var parameter : f.parameters())
+            declare(variables, parameter.name(), parameter.type());
         boolean terminates = block(f, variables, f.body());
         require(terminates || f.returnType() == null, "Missing return in " + f.name());
     }
 
     /// Verifies direction, location and interpolation contracts.
     private static void port(Set<String> used, @Nullable ShaderStage stage, boolean input, ShaderType type,
-                             @Nullable ShaderBuiltIn builtin, int location, String semantic, int index,
-                             boolean flat, boolean instance, int blendIndex) {
+            @Nullable ShaderBuiltIn builtin, int location, String semantic, int index,
+            boolean flat, boolean instance, int blendIndex) {
         boolean vertex = stage == ShaderStage.VERTEX;
         require(!type.isMatrix() && !type.isBool(), "Invalid interface type");
         require(!instance || vertex && input, "Only vertex inputs can be per-instance");
@@ -205,11 +222,13 @@ public final class ShaderValidator {
             require(!done, "Unreachable statement");
             switch (statement) {
                 case VarDecl d -> {
-                    if (d.init() != null) require(check(f, vars, d.init()) == d.type(), "Initializer type mismatch");
+                    if (d.init() != null)
+                        require(check(f, vars, d.init()) == d.type(), "Initializer type mismatch");
                     declare(vars, d.name(), d.type());
                 }
                 case Assign a -> {
-                    @Nullable ShaderType type = vars.get(a.targetName());
+                    @Nullable
+                    ShaderType type = vars.get(a.targetName());
                     require(type != null, "Unknown variable " + a.targetName());
                     if (a.swizzle() != null) {
                         require(a.swizzle().chars().distinct().count() == a.swizzle().length(), "Repeated component");
@@ -256,7 +275,8 @@ public final class ShaderValidator {
     private ShaderType check(ShaderFunction f, Map<String, ShaderType> vars, Expr e) {
         switch (e) {
             case FloatLit lit -> require(Float.isFinite(lit.value()), "Nonfinite literal");
-            case BoolLit _, IntLit _, UintLit _ -> {}
+            case BoolLit _,IntLit _,UintLit _ -> {
+            }
             case VarRef ref -> require(vars.get(ref.name()) == ref.type(), "Invalid reference: " + ref.name());
             case ArrayElement a -> {
                 var u = a.array();
@@ -304,7 +324,8 @@ public final class ShaderValidator {
                         && (c == BOOL || c.componentCount() == t.componentCount()), "Invalid selection");
             }
             case IntrinsicCall call -> {
-                for (var arg : call.args()) check(f, vars, arg);
+                for (var arg : call.args())
+                    check(f, vars, arg);
                 intrinsic(call);
             }
             case TexLoad tex -> require(module.textures().contains(tex.texture())
@@ -312,9 +333,11 @@ public final class ShaderValidator {
             case TexDimensions query -> require(module.textures().contains(query.texture()), "Unknown texture");
             case TexSampleLOD tex -> require(module.textures().contains(tex.texture())
                     && tex.texture().componentType() == FLOAT && module.samplers().contains(tex.sampler())
-                    && check(f, vars, tex.uv()) == VEC2 && check(f, vars, tex.lod()) == FLOAT, "Invalid texture sample");
+                    && check(f, vars, tex.uv()) == VEC2 && check(f, vars, tex.lod()) == FLOAT,
+                    "Invalid texture sample");
             case Call call -> {
-                @Nullable var callee = functions.get(call.functionName());
+                @Nullable
+                var callee = functions.get(call.functionName());
                 require(callee != null && callee.stage() == null && callee.returnType() == call.type()
                         && callee.parameters().size() == call.args().size(), "Invalid call to " + call.functionName());
                 calls.get(f.name()).add(callee.name());
@@ -334,7 +357,9 @@ public final class ShaderValidator {
     }
 
     /// Checks a signed or unsigned shape.
-    private static boolean integer(ShaderType t) { return t.isSignedInt() || t.isUnsignedInt(); }
+    private static boolean integer(ShaderType t) {
+        return t.isSignedInt() || t.isUnsignedInt();
+    }
 
     /// Permits scalar expansion but not narrowing or implicit component conversion.
     private static ShaderType broadcast(ShaderType a, ShaderType b) {
@@ -353,7 +378,8 @@ public final class ShaderValidator {
         };
         require(count == args.size(), "Invalid arity for " + call.op());
         ShaderType t = args.getFirst().type();
-        for (var arg : args) t = broadcast(t, arg.type());
+        for (var arg : args)
+            t = broadcast(t, arg.type());
         require(switch (call.op()) {
             case ANY, ALL -> t.isVector() && t.isBool();
             case ABS -> t.isFloat() || t.isSignedInt();
@@ -365,6 +391,7 @@ public final class ShaderValidator {
 
     /// Rejects malformed IR before any code is written.
     private static void require(boolean valid, String reason) {
-        if (!valid) throw new IllegalArgumentException(reason);
+        if (!valid)
+            throw new IllegalArgumentException(reason);
     }
 }

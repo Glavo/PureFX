@@ -62,10 +62,12 @@ public final class GDEFTable {
 
     /// Returns false for missing sets or uncovered glyphs.
     public boolean isInMarkGlyphSet(int setIndex, int glyphID) {
-        if (!hasMarkGlyphSets()) return false;
+        if (!hasMarkGlyphSets())
+            return false;
         int p = u16(data, 12);
         require(u16(data, p) == 1);
-        if (setIndex < 0 || setIndex >= u16(data, p + 2)) return false;
+        if (setIndex < 0 || setIndex >= u16(data, p + 2))
+            return false;
         int coverage = offset(data, p, u32(data, p + 4 + setIndex * 4));
         return OpenTypeLayout.coverageIndex(data, coverage, glyphID) >= 0;
     }

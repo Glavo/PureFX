@@ -22,10 +22,20 @@ package org.glavo.purefx.internal.prism.hal;
 
 public interface PureGPUPipelineState extends AutoCloseable {
     /// QUAD uses XYZ, normalized RGBA bytes and two UV pairs. MESH uses XYZ, UV and a tangent quaternion.
-    enum Layout { QUAD, MESH }
-    enum Blend { CLEAR, SRC, SRC_OVER, DST_OUT, ADD, SRC_IN, DST_IN }
-    enum Cull { NONE, FRONT, BACK }
+    enum Layout {
+        QUAD, MESH
+    }
+
+    enum Blend {
+        CLEAR, SRC, SRC_OVER, DST_OUT, ADD, SRC_IN, DST_IN
+    }
+
+    enum Cull {
+        NONE, FRONT, BACK
+    }
 
     Layout layout();
-    @Override void close();
+
+    @Override
+    void close();
 }

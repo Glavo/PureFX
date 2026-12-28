@@ -32,24 +32,33 @@ import static java.lang.foreign.ValueLayout.*;
 final class VulkanFrameSlot implements AutoCloseable {
     /// Maximum draw count in one descriptor pool.
     private static final int SETS = 256;
+
     /// Owner.
     private final VulkanDevice d;
+
     /// Per-slot command allocator.
     private long pool;
+
     /// Primary recording buffer.
     final long cmd;
+
     /// Completion signal for this slot.
     long fence;
     private long acquire;
     private boolean pending;
+
     /// Descriptor pools retained at the high-water mark.
     private final ArrayList<Long> pools = new ArrayList<>();
+
     /// Draw sets consumed in this recording.
     private int draws;
+
     /// Resources still in use by the submitted commands.
     private final ArrayList<AutoCloseable> deferred = new ArrayList<>();
+
     /// Dynamic uniform storage.
     final Ring uniforms;
+
     /// Vertex input storage.
     final Ring instances;
 
@@ -88,12 +97,17 @@ final class VulkanFrameSlot implements AutoCloseable {
         return acquire;
     }
 
-    void submitted() { pending = true; }
+    void submitted() {
+        pending = true;
+    }
 
-    boolean isPending() { return pending; }
+    boolean isPending() {
+        return pending;
+    }
 
     void retireIfReady() {
-        if (!deferred.isEmpty()) await(0L);
+        if (!deferred.isEmpty())
+            await(0L);
     }
 
     void await() {
@@ -101,11 +115,13 @@ final class VulkanFrameSlot implements AutoCloseable {
     }
 
     private void await(long timeout) {
-        if (!pending) return;
+        if (!pending)
+            return;
         try (var a = Arena.ofConfined()) {
             var signal = a.allocateFrom(JAVA_LONG, fence);
             long status = d.vk.call(WAIT_FENCES, d.handle, 1, signal, 1, timeout);
-            if (timeout == 0 && status == 2) return; // VK_TIMEOUT
+            if (timeout == 0 && status == 2)
+                return; // VK_TIMEOUT
             d.check(status);
             d.check(d.vk.call(RESET_FENCES, d.handle, 1, signal));
         }
@@ -117,7 +133,8 @@ final class VulkanFrameSlot implements AutoCloseable {
     void begin() {
         await();
         d.check(d.vk.call(RESET_COMMAND_POOL, d.handle, pool, 0));
-        for (long p : pools) d.check(d.vk.call(RESET_DESCRIPTOR_POOL, d.handle, p, 0));
+        for (long p : pools)
+            d.check(d.vk.call(RESET_DESCRIPTOR_POOL, d.handle, p, 0));
         draws = 0;
         uniforms.cursor = instances.cursor = 0;
         try (var a = Arena.ofConfined()) {
@@ -150,7 +167,9 @@ final class VulkanFrameSlot implements AutoCloseable {
     }
 
     /// Keeps a resource alive through the current submission.
-    void defer(AutoCloseable resource) { deferred.add(resource); }
+    void defer(AutoCloseable resource) {
+        deferred.add(resource);
+    }
 
     /// Releases transient resources after completion or cancellation.
     private void retire() {
@@ -159,20 +178,28 @@ final class VulkanFrameSlot implements AutoCloseable {
             try {
                 deferred.removeLast().close();
             } catch (Exception e) {
-                if (failure == null) failure = new IllegalStateException("Failed to retire frame", e);
-                else failure.addSuppressed(e);
+                if (failure == null)
+                    failure = new IllegalStateException("Failed to retire frame", e);
+                else
+                    failure.addSuppressed(e);
             }
         }
-        if (failure != null) throw failure;
+        if (failure != null)
+            throw failure;
     }
 
     /// Destroys idle command and descriptor storage.
-    @Override public void close() {
-        if (pool != 0) d.vk.call(DESTROY_COMMAND_POOL, d.handle, pool, 0L);
-        if (fence != 0) d.vk.call(DESTROY_FENCE, d.handle, fence, 0L);
-        if (acquire != 0) d.vk.call(DESTROY_SEMAPHORE, d.handle, acquire, 0L);
+    @Override
+    public void close() {
+        if (pool != 0)
+            d.vk.call(DESTROY_COMMAND_POOL, d.handle, pool, 0L);
+        if (fence != 0)
+            d.vk.call(DESTROY_FENCE, d.handle, fence, 0L);
+        if (acquire != 0)
+            d.vk.call(DESTROY_SEMAPHORE, d.handle, acquire, 0L);
         pool = fence = acquire = 0;
-        for (long p : pools) d.vk.call(DESTROY_DESCRIPTOR_POOL, d.handle, p, 0L);
+        for (long p : pools)
+            d.vk.call(DESTROY_DESCRIPTOR_POOL, d.handle, p, 0L);
         pools.clear();
         instances.close();
         uniforms.close();
@@ -183,12 +210,16 @@ final class VulkanFrameSlot implements AutoCloseable {
     final class Ring implements AutoCloseable {
         /// Native usage mask.
         private final int usage;
+
         /// Required slice alignment.
         private final int alignment;
+
         /// Current storage, allocated lazily.
         private MappedBuffer buffer;
+
         /// End of the last slice.
         private long cursor;
+
         /// Byte offset of the current slice.
         long offset;
 
@@ -204,7 +235,8 @@ final class VulkanFrameSlot implements AutoCloseable {
             if (buffer == null || offset + bytes > buffer.pixels.byteSize() || offset > Integer.MAX_VALUE) {
                 long capacity = buffer == null ? 65536 : buffer.pixels.byteSize() * 2;
                 var next = new MappedBuffer(d, Math.max(capacity, bytes), usage);
-                if (buffer != null) defer(buffer);
+                if (buffer != null)
+                    defer(buffer);
                 buffer = next;
                 offset = 0;
             }
@@ -213,8 +245,10 @@ final class VulkanFrameSlot implements AutoCloseable {
         }
 
         /// Releases the retained allocation.
-        @Override public void close() {
-            if (buffer != null) buffer.close();
+        @Override
+        public void close() {
+            if (buffer != null)
+                buffer.close();
             buffer = null;
         }
     }

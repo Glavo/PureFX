@@ -37,13 +37,22 @@ public final class Win32DesktopLaunch implements DesktopLaunchCapability {
     public Win32DesktopLaunch() {}
 
     /// Validates before dispatching.
-    @Override public CompletableFuture<Boolean> openURI(URI uri) {
+    @Override
+    public CompletableFuture<Boolean> openURI(URI uri) {
         return launch(DesktopLaunchCapability.validateExternalURI(uri).toASCIIString(), false);
     }
+
     /// Opens an existing filesystem item.
-    @Override public CompletableFuture<Boolean> openPath(Path path) { return local(path, false); }
+    @Override
+    public CompletableFuture<Boolean> openPath(Path path) {
+        return local(path, false);
+    }
+
     /// Selects a shell item by PIDL.
-    @Override public CompletableFuture<Boolean> revealInFileManager(Path path) { return local(path, true); }
+    @Override
+    public CompletableFuture<Boolean> revealInFileManager(Path path) {
+        return local(path, true);
+    }
 
     /// Avoid invoking handlers for missing items.
     private static CompletableFuture<Boolean> local(Path path, boolean reveal) {
@@ -54,15 +63,18 @@ public final class Win32DesktopLaunch implements DesktopLaunchCapability {
     /// A dedicated OS thread keeps the COM apartment stable across shell extension calls.
     private static CompletableFuture<Boolean> launch(String target, boolean reveal) {
         return CompletableFuture.supplyAsync(() -> {
-            if (CoInitializeEx.number(NULL, 2) < 0) return false;
+            if (CoInitializeEx.number(NULL, 2) < 0)
+                return false;
             try (var arena = Arena.ofConfined()) {
                 var item = arena.allocateFrom(target, UTF_16LE);
-                if (!reveal) return ShellExecuteW.pointer(NULL, arena.allocateFrom("open", UTF_16LE),
-                        item, NULL, NULL, 1).address() > 32;
+                if (!reveal)
+                    return ShellExecuteW.pointer(NULL, arena.allocateFrom("open", UTF_16LE),
+                            item, NULL, NULL, 1).address() > 32;
                 if (!ILCreateFromPathW.available() || !ILFree.available() || !SHOpenFolderAndSelectItems.available())
                     return false;
                 var id = ILCreateFromPathW.pointer(item);
-                if (id.address() == 0) return false;
+                if (id.address() == 0)
+                    return false;
                 try {
                     return SHOpenFolderAndSelectItems.number(id, 0, NULL, 0) >= 0;
                 } finally {

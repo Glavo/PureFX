@@ -29,24 +29,35 @@ import java.util.*;
 public final class XDGDisplays implements DisplayTopologyCapability {
     /// Most recent complete output set.
     private @Unmodifiable List<DisplayInfo> snapshot = List.of();
+
     /// Platform-thread observer.
     private @Nullable Runnable listener;
 
     /// Replaces the complete snapshot, designating the output containing the origin as primary.
     public void update(Collection<DisplayInfo> outputs) {
-        @Nullable var main = outputs.stream().filter(DisplayInfo::primary).findFirst()
+        @Nullable
+        var main = outputs.stream().filter(DisplayInfo::primary).findFirst()
                 .or(() -> outputs.stream().filter(d -> d.logicalBounds().contains(0, 0)).findFirst())
                 .orElseGet(() -> outputs.isEmpty() ? null : outputs.iterator().next());
-        @Unmodifiable List<DisplayInfo> next = outputs.stream().map(d -> new DisplayInfo(d.displayID(),d.name(),d == main,
-                d.logicalBounds(),d.logicalWorkArea(),d.physicalBounds(),d.scaleFactor())).toList();
-        if (snapshot.equals(next)) return;
+        @Unmodifiable
+        List<DisplayInfo> next = outputs.stream().map(d -> new DisplayInfo(d.displayID(), d.name(), d == main,
+                d.logicalBounds(), d.logicalWorkArea(), d.physicalBounds(), d.scaleFactor())).toList();
+        if (snapshot.equals(next))
+            return;
         snapshot = next;
-        if (listener != null) listener.run();
+        if (listener != null)
+            listener.run();
     }
 
     /// Attached monitors.
-    @Override public @Unmodifiable List<DisplayInfo> displays() { return snapshot; }
+    @Override
+    public @Unmodifiable List<DisplayInfo> displays() {
+        return snapshot;
+    }
 
     /// Replaces the observer.
-    @Override public void setListener(@Nullable Runnable listener) { this.listener = listener; }
+    @Override
+    public void setListener(@Nullable Runnable listener) {
+        this.listener = listener;
+    }
 }

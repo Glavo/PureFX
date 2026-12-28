@@ -38,6 +38,7 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 final class Win32PopupSurface extends Win32Surface implements PopupSurface {
     /// Reference coordinate system.
     private final Win32WindowSurface owner;
+
     /// Current logical placement request.
     private PopupAnchor anchor;
 
@@ -48,7 +49,8 @@ final class Win32PopupSurface extends Win32Surface implements PopupSurface {
         this.anchor = anchor;
         owner.popups.add(this);
         try {
-            if (IsWindowVisible.number(owner.hwnd) != 0) ShowWindow.number(hwnd, 4);
+            if (IsWindowVisible.number(owner.hwnd) != 0)
+                ShowWindow.number(hwnd, 4);
         } catch (Throwable failure) {
             close();
             throw failure;
@@ -56,10 +58,12 @@ final class Win32PopupSurface extends Win32Surface implements PopupSurface {
     }
 
     /// Computes initial physical monitor bounds before HWND creation to avoid secondary-monitor DPI jumps.
-    private static java.lang.foreign.MemorySegment createPopupHandle(Win32WindowSurface owner, PopupAnchor anchor, Size size) {
+    private static java.lang.foreign.MemorySegment createPopupHandle(Win32WindowSurface owner, PopupAnchor anchor,
+            Size size) {
         var rect = computeBounds(owner, anchor, size);
         int extended = WS_EX_NOACTIVATE | WS_EX_LAYERED | 0x80; // WS_EX_TOOLWINDOW
-        return owner.loop.createHandle(extended, 0x80000000, "", rect.x(), rect.y(), rect.width(), rect.height(), owner.hwnd);
+        return owner.loop.createHandle(extended, 0x80000000, "", rect.x(), rect.y(), rect.width(), rect.height(),
+                owner.hwnd);
     }
 
     /// Computes physical popup bounds clamped to the owner's monitor work area.

@@ -34,15 +34,19 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 final class XCBXDND {
     /// Target client window.
     private final XCBSurface surface;
+
     /// Native channel.
     private final XCBAPI api;
+
     /// Negotiated atoms.
     private final int uri, text, copy, property;
+
     /// Current source window, format and accepted action.
     private int source, format, action;
     private DataTransfer preview = DataTransfer.empty();
     private boolean entered;
     private int modifiers;
+
     /// Last logical position.
     private float x, y;
 
@@ -86,7 +90,8 @@ final class XCBXDND {
                     uris = true;
                 } else if (offered == text || offered == api.atom("UTF8_STRING")
                         || offered == api.atom("text/plain;charset=utf-8")) {
-                    if (format == 0) format = offered;
+                    if (format == 0)
+                        format = offered;
                     plain = true;
                 }
             }
@@ -106,32 +111,39 @@ final class XCBXDND {
                 api.message(source, source, "XdndStatus", surface.id, action == 0 ? 2 : 3, 0, 0, action);
             } else if (type == api.atom("XdndLeave")) {
                 source = 0;
-                if (entered) notify(DropAction.LEAVE, DataTransfer.empty());
+                if (entered)
+                    notify(DropAction.LEAVE, DataTransfer.empty());
             } else if (type == api.atom("XdndDrop")) {
-                if (action == 0) finish(0);
-                else api.request("convert_selection", surface.id, api.atom("XdndSelection"), format,
-                        property, event.get(JAVA_INT, 20));
+                if (action == 0)
+                    finish(0);
+                else
+                    api.request("convert_selection", surface.id, api.atom("XdndSelection"), format,
+                            property, event.get(JAVA_INT, 20));
             }
         }
     }
 
     /// Completes the drop after a successful asynchronous conversion.
     void finish(int prop) {
-        if (source == 0) return;
+        if (source == 0)
+            return;
         int result = 0;
         try {
             if (prop != property || format == 0) {
-                if (entered) notify(DropAction.LEAVE, DataTransfer.empty());
+                if (entered)
+                    notify(DropAction.LEAVE, DataTransfer.empty());
                 return;
             }
             byte[] bytes = api.property(surface.id, prop, format, true);
             if (bytes.length == 0) {
-                if (entered) notify(DropAction.LEAVE, DataTransfer.empty());
+                if (entered)
+                    notify(DropAction.LEAVE, DataTransfer.empty());
                 return;
             }
             String content = new String(bytes, UTF_8);
             var data = format == uri ? DataTransfer.builder().putBytes(DataTransfer.TEXT_URI_LIST, bytes)
-                    .putText(String.join("\n", XDGURIList.parse(content).stream().map(Object::toString).toList())).build()
+                    .putText(String.join("\n", XDGURIList.parse(content).stream().map(Object::toString).toList()))
+                    .build()
                     : DataTransfer.ofText(content);
             result = notify(DropAction.DROP, data);
         } finally {

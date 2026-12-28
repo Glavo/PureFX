@@ -45,8 +45,7 @@ public final class FFmpegBackend implements PureMediaBackend {
             PureMediaUtils.CONTENT_TYPE_MPA,
             PureMediaUtils.CONTENT_TYPE_MP3,
             PureMediaUtils.CONTENT_TYPE_WAV,
-            PureMediaUtils.CONTENT_TYPE_AIFF
-    );
+            PureMediaUtils.CONTENT_TYPE_AIFF);
 
     private final SymbolLookup avFormat;
     private final SymbolLookup avCodec;
@@ -101,11 +100,23 @@ public final class FFmpegBackend implements PureMediaBackend {
         return Optional.of(new FFmpegBackend(fmt.get(), cod.get(), fMajor, cMajor));
     }
 
-    public int formatMajorVersion() { return formatMajor; }
-    public int codecMajorVersion() { return codecMajor; }
+    public int formatMajorVersion() {
+        return formatMajor;
+    }
 
-    @Override public String id() { return "ffmpeg"; }
-    @Override public List<String> supportedContentTypes() { return CONTENT_TYPES; }
+    public int codecMajorVersion() {
+        return codecMajor;
+    }
+
+    @Override
+    public String id() {
+        return "ffmpeg";
+    }
+
+    @Override
+    public List<String> supportedContentTypes() {
+        return CONTENT_TYPES;
+    }
 
     @Override
     public boolean supportsContentType(String contentType) {
@@ -114,7 +125,8 @@ public final class FFmpegBackend implements PureMediaBackend {
 
     @Override
     public boolean supportsProtocol(String protocol) {
-        return "file".equalsIgnoreCase(protocol) || "http".equalsIgnoreCase(protocol) || "https".equalsIgnoreCase(protocol);
+        return "file".equalsIgnoreCase(protocol) || "http".equalsIgnoreCase(protocol)
+                || "https".equalsIgnoreCase(protocol);
     }
 
     @Override

@@ -56,7 +56,9 @@ public final class XCBInputMethod implements IMEInputCapability, AutoCloseable {
         this.screen = screen;
     }
 
-    private String iface() { return fcitx ? FCITX_CONTEXT : IBUS_CONTEXT; }
+    private String iface() {
+        return fcitx ? FCITX_CONTEXT : IBUS_CONTEXT;
+    }
 
     private CompletableFuture<DBusMessage> request(String member, DBusValue... args) {
         return bus.call(peer, path, iface(), member, args).orTimeout(3, TimeUnit.SECONDS);
@@ -75,7 +77,8 @@ public final class XCBInputMethod implements IMEInputCapability, AutoCloseable {
             opening = false;
             if (error != null || reply.type() != 2 || reply.body().isEmpty()
                     || !reply.body().getFirst().signature().equals("o")) {
-                if (retry && active && !closed) open(!preferFcitx, false);
+                if (retry && active && !closed)
+                    open(!preferFcitx, false);
                 return;
             }
             peer = reply.sender();
@@ -92,36 +95,46 @@ public final class XCBInputMethod implements IMEInputCapability, AutoCloseable {
                             return;
                         }
                         unsubscribe = remove;
-                        if (fcitx) request("SetCapability", t(2 | 16));
-                        else request("SetCapabilities", u(1 | 8));
-                        if (active) focus();
+                        if (fcitx)
+                            request("SetCapability", t(2 | 16));
+                        else
+                            request("SetCapabilities", u(1 | 8));
+                        if (active)
+                            focus();
                     }, executor);
         }, executor);
     }
 
     private void focus() {
         request("FocusIn");
-        if (anchor != null) updateAnchor(anchor);
+        if (anchor != null)
+            updateAnchor(anchor);
     }
 
-    @Override public void setActive(boolean enabled, IMEInputMode mode) {
+    @Override
+    public void setActive(boolean enabled, IMEInputMode mode) {
         boolean next = enabled && mode != IMEInputMode.PASSWORD;
-        if (next == active || closed) return;
+        if (next == active || closed)
+            return;
         active = next;
         if (active) {
-            if (unsubscribe != null) focus();
+            if (unsubscribe != null)
+                focus();
             else if (!opening && peer == null)
                 open(!System.getenv().getOrDefault("XMODIFIERS", "").contains("ibus"), true);
         } else {
-            if (unsubscribe != null) request("FocusOut");
+            if (unsubscribe != null)
+                request("FocusOut");
             cancelComposition();
             anchor = null;
         }
     }
 
-    @Override public void updateAnchor(IMEAnchor anchor) {
+    @Override
+    public void updateAnchor(IMEAnchor anchor) {
         this.anchor = anchor;
-        if (!active || unsubscribe == null) return;
+        if (!active || unsubscribe == null)
+            return;
         var r = screen.apply(anchor.caretLogical());
         request(fcitx ? "SetCursorRect" : "SetCursorLocation", i(Math.round(r.x())), i(Math.round(r.y())),
                 i(Math.max(1, Math.round(r.width()))), i(Math.max(1, Math.round(r.height()))));
@@ -137,37 +150,44 @@ public final class XCBInputMethod implements IMEInputCapability, AutoCloseable {
                 : request("ProcessKeyEvent", u(key), u(code - 8), u(release ? state | (1 << 30) : state));
         reply.whenCompleteAsync((result, error) -> {
             if (!closed && active && (error != null || result.type() != 2 || result.body().isEmpty()
-                    || !result.body().getFirst().equals(b(true)))) unhandled.run();
+                    || !result.body().getFirst().equals(b(true))))
+                unhandled.run();
         }, executor);
     }
 
     private void signal(DBusMessage message) {
         if (!active || closed || !message.sender().equals(peer) || !message.path().equals(path)
-                || !message.iface().equals(iface())) return;
+                || !message.iface().equals(iface()))
+            return;
         var body = message.body();
         switch (message.member()) {
             case "CommitString", "CommitText" -> {
-                if (body.isEmpty()) return;
+                if (body.isEmpty())
+                    return;
                 String text = fcitx ? body.getFirst().text() : ibusText(body.getFirst());
                 composing = false;
                 emit(IMEEventKind.COMMIT, text, text.length());
             }
             case "UpdateFormattedPreedit" -> {
-                if (body.size() != 2 || !body.getFirst().signature().equals("a(si)")) return;
+                if (body.size() != 2 || !body.getFirst().signature().equals("a(si)"))
+                    return;
                 var builder = new StringBuilder();
-                for (var run : body.getFirst().items()) builder.append(run.items().getFirst().text());
+                for (var run : body.getFirst().items())
+                    builder.append(run.items().getFirst().text());
                 String text = builder.toString();
                 int cursor = body.get(1).number().intValue();
                 int pos = 0;
                 while (pos < text.length() && cursor > 0) {
                     int cp = text.codePointAt(pos);
                     cursor -= cp < 128 ? 1 : cp < 2048 ? 2 : cp < 65536 ? 3 : 4;
-                    if (cursor >= 0) pos += Character.charCount(cp);
+                    if (cursor >= 0)
+                        pos += Character.charCount(cp);
                 }
                 preedit(text, pos);
             }
             case "UpdatePreeditText", "UpdatePreeditTextWithMode" -> {
-                if (body.size() < 3) return;
+                if (body.size() < 3)
+                    return;
                 String text = body.get(2).bool() ? ibusText(body.getFirst()) : "";
                 int count = Math.clamp(body.get(1).number().intValue(), 0, text.codePointCount(0, text.length()));
                 preedit(text, text.offsetByCodePoints(0, count));
@@ -182,32 +202,47 @@ public final class XCBInputMethod implements IMEInputCapability, AutoCloseable {
     }
 
     private void preedit(String text, int caret) {
-        if (!composing && !text.isEmpty()) emit(IMEEventKind.START_COMPOSITION, "", 0);
-        if (composing && text.isEmpty()) emit(IMEEventKind.CANCEL, "", 0);
+        if (!composing && !text.isEmpty())
+            emit(IMEEventKind.START_COMPOSITION, "", 0);
+        if (composing && text.isEmpty())
+            emit(IMEEventKind.CANCEL, "", 0);
         composing = !text.isEmpty();
-        if (composing) emit(IMEEventKind.UPDATE_PREEDIT, text, caret);
+        if (composing)
+            emit(IMEEventKind.UPDATE_PREEDIT, text, caret);
     }
 
     private void emit(IMEEventKind kind, String text, int caret) {
-        if (listener != null) listener.accept(new IMEEvent(kind, text, -1, -1, List.of(), caret, caret));
+        if (listener != null)
+            listener.accept(new IMEEvent(kind, text, -1, -1, List.of(), caret, caret));
     }
 
-    @Override public void cancelComposition() {
-        if (unsubscribe != null) request("Reset");
+    @Override
+    public void cancelComposition() {
+        if (unsubscribe != null)
+            request("Reset");
         preedit("", 0);
     }
 
-    @Override public void setListener(Consumer<IMEEvent> listener) { this.listener = listener; }
-
-    private void destroy() {
-        if (fcitx) request("DestroyIC");
-        else bus.call(peer, path, "org.freedesktop.IBus.Service", "Destroy");
+    @Override
+    public void setListener(Consumer<IMEEvent> listener) {
+        this.listener = listener;
     }
 
-    @Override public void close() {
-        if (closed) return;
+    private void destroy() {
+        if (fcitx)
+            request("DestroyIC");
+        else
+            bus.call(peer, path, "org.freedesktop.IBus.Service", "Destroy");
+    }
+
+    @Override
+    public void close() {
+        if (closed)
+            return;
         closed = true;
-        if (unsubscribe != null) unsubscribe.run();
-        if (peer != null) destroy();
+        if (unsubscribe != null)
+            unsubscribe.run();
+        if (peer != null)
+            destroy();
     }
 }

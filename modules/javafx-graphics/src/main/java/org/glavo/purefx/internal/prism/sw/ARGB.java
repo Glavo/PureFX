@@ -27,7 +27,8 @@ final class ARGB {
     private ARGB() {}
 
     static int scale(int color, int alpha) {
-        if (alpha == 255) return color;
+        if (alpha == 255)
+            return color;
         int rb = (color & 0xff00ff) * alpha + 0x800080;
         int ag = (color >>> 8 & 0xff00ff) * alpha + 0x800080;
         rb = (rb + (rb >>> 8 & 0xff00ff)) >>> 8 & 0xff00ff;

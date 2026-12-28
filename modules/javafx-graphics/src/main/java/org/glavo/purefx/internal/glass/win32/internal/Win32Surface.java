@@ -47,54 +47,78 @@ abstract class Win32Surface implements Surface, NativeHandleCapability, Hibernat
     static final int GWL_EXSTYLE = -20;
 
     /// Software blits complete without platform message dispatch.
-    @Override public boolean supportsIndependentSoftwarePresentation() { return true; }
+    @Override
+    public boolean supportsIndependentSoftwarePresentation() {
+        return true;
+    }
 
     /// Sampling period for independent animation ticks.
-    @Override public long compositionIntervalNanos() {
+    @Override
+    public long compositionIntervalNanos() {
         return pacing.mode() == FramePacingMode.CAPPED ? Math.max(1, 1_000_000_000L / pacing.maxFPS())
                 : 16_666_667L;
     }
 
     /// Current client cursor and shell drop registration.
     private final WindowDesktop desktop = new WindowDesktop(this);
+
     /// Stable identity independent of HWND reuse.
     private static final AtomicLong IDS = new AtomicLong();
+
     /// Globally unique instance number.
     private final long id = IDS.incrementAndGet();
+
     /// Owning message pump.
     final Win32EventLoop loop;
+
     /// Native handle for the life of this surface.
     final MemorySegment hwnd;
+
     /// Sole owner of GDI resources.
     final DIBPresenter presenter = new DIBPresenter(this);
+
     /// Coalesces wakeups posted concurrently.
     private final AtomicBoolean wakeup = new AtomicBoolean();
+
     /// Input tracking state, including in-flight character pairs.
     final WindowInput input = new WindowInput(this);
+
     /// Custom caption and overlay policy.
     private final WindowFrame frame = new WindowFrame(this);
+
     /// Native composition state.
     private final Win32IME ime = new Win32IME(this);
+
     /// Accessibility callbacks are activated by WM_GETOBJECT.
     private final Win32UIA uia;
+
     /// Current client extent and DPI.
     private volatile SurfaceMetrics metrics;
+
     /// Published availability for the optional worker thread.
     private volatile SurfaceLifecycleState state = SurfaceLifecycleState.ACTIVE;
+
     /// Protects owner teardown against reentry from a popup's close callback.
     private boolean closing;
+
     /// Platform-thread listener.
     private @Nullable SurfaceEventListener listener;
+
     /// Preferred presentation pacing.
     private FramePacingConfig pacing = FramePacingConfig.DEFAULT;
+
     /// Earliest time for the next capped wakeup.
     private long nextFrameNanos = System.nanoTime();
+
     /// Whether the per-window wakeup timer is armed.
     private boolean timerPending;
+
     /// Non-client caption button hit region currently pressed (8/9/20), or 0.
     private int pressedNcButton;
+
     /// Whether non-client leave tracking is armed.
     private boolean ncTracking;
+
     /// Private HWND-local timer identifier.
     private static final long TIMER = 0x4F52;
 
@@ -133,7 +157,8 @@ abstract class Win32Surface implements Surface, NativeHandleCapability, Hibernat
         var next = readMetrics();
         if (!next.equals(metrics)) {
             metrics = next;
-            if (listener != null) listener.onMetricsChanged(next);
+            if (listener != null)
+                listener.onMetricsChanged(next);
         }
     }
 
@@ -155,7 +180,8 @@ abstract class Win32Surface implements Surface, NativeHandleCapability, Hibernat
     /// Adopts the system-suggested physical RECT exactly once per DPI transition.
     @SuppressWarnings("restricted")
     private void resizeForDPI(long suggested) {
-        if (placing) return;
+        if (placing)
+            return;
         var rect = MemorySegment.ofAddress(suggested).reinterpret(16);
         int x = rect.get(JAVA_INT, 0);
         int y = rect.get(JAVA_INT, 4);
@@ -165,12 +191,14 @@ abstract class Win32Surface implements Surface, NativeHandleCapability, Hibernat
 
     /// Routes messages with an explicit LRESULT before ordinary event dispatch.
     final long intercept(int message, long wParam, long lParam) {
-        if (closing) return Long.MIN_VALUE;
+        if (closing)
+            return Long.MIN_VALUE;
         return switch (message) {
             case 0x0020 -> desktop.setCursorMessage(lParam);
             // WM_MOUSEACTIVATE: preserve the owner's focus and deliver the button press.
             case 0x0021 -> (GetWindowLongW.number(hwnd, GWL_EXSTYLE) & WS_EX_NOACTIVATE) != 0
-                    ? 3 /* MA_NOACTIVATE */ : Long.MIN_VALUE;
+                    ? 3
+                    /* MA_NOACTIVATE */ : Long.MIN_VALUE;
             case 0x003D -> (int) lParam == -25 && UiaReturnRawElementProvider.available()
                     && UiaHostProviderFromHwnd.available() ? uia.getObject(wParam, lParam) : Long.MIN_VALUE;
             case 0x0083 -> wParam != 0 ? frame.calculate(lParam) : Long.MIN_VALUE;
@@ -181,39 +209,50 @@ abstract class Win32Surface implements Surface, NativeHandleCapability, Hibernat
 
     /// Handles native messages that need no additional DefWindowProcW processing.
     final boolean dispatch(int message, long wParam, long lParam) {
-        if (state == SurfaceLifecycleState.CLOSED) return false;
+        if (state == SurfaceLifecycleState.CLOSED)
+            return false;
         switch (message) {
             case 0x0003 -> { // WM_MOVE
                 // A minimized HWND reports the icon rectangle, not the restored window bounds.
-                if ((GetWindowLongW.number(hwnd, -16) & 0x20000000) != 0) return false;
+                if ((GetWindowLongW.number(hwnd, -16) & 0x20000000) != 0)
+                    return false;
                 onMoved();
-                if (listener != null) listener.onMoved();
+                if (listener != null)
+                    listener.onMoved();
                 return false;
             }
             case 0x0024 -> { // WM_GETMINMAXINFO
-                if (this instanceof Win32WindowSurface window) window.applySizeLimits(lParam);
-                else return false;
+                if (this instanceof Win32WindowSurface window)
+                    window.applySizeLimits(lParam);
+                else
+                    return false;
             }
             case 0x0005 -> { // WM_SIZE
-                if (listener != null && wParam <= 2) listener.onWindowStateChanged(wParam == 1, wParam == 2);
-                if (closing || state == SurfaceLifecycleState.CLOSED) return true;
+                if (listener != null && wParam <= 2)
+                    listener.onWindowStateChanged(wParam == 1, wParam == 2);
+                if (closing || state == SurfaceLifecycleState.CLOSED)
+                    return true;
                 if (wParam == 1) {
-                    if (state != SurfaceLifecycleState.HIBERNATED) transition(SurfaceLifecycleState.OCCLUDED);
+                    if (state != SurfaceLifecycleState.HIBERNATED)
+                        transition(SurfaceLifecycleState.OCCLUDED);
                 } else {
                     boolean wasOccluded = state == SurfaceLifecycleState.OCCLUDED;
                     refreshMetrics();
                     if (this instanceof Win32WindowSurface window) {
                         window.resizeChild();
-                        if (wasOccluded) window.notifySlots();
+                        if (wasOccluded)
+                            window.notifySlots();
                     }
                     if (state != SurfaceLifecycleState.HIBERNATED) {
                         transition(SurfaceLifecycleState.ACTIVE);
-                        if (listener != null) listener.onPaintRequested();
+                        if (listener != null)
+                            listener.onPaintRequested();
                     }
                 }
             }
             case 0x001A, 0x031A, 0x0320 -> {
-                if (closing) return false;
+                if (closing)
+                    return false;
                 loop.refreshAppearance();
                 frame.refreshAppearance();
                 return false;
@@ -222,15 +261,18 @@ abstract class Win32Surface implements Surface, NativeHandleCapability, Hibernat
             case 0x02E0 -> resizeForDPI(lParam);
             case 0x000F -> paint(hwnd);
             case 0x0113 -> { // WM_TIMER
-                if (wParam != TIMER) return false;
+                if (wParam != TIMER)
+                    return false;
                 if (timerPending) {
                     cancelTimer();
                     deliverWakeup();
                 }
             }
             case 0x0010 -> {
-                if (listener == null) close();
-                else listener.onCloseRequested();
+                if (listener == null)
+                    close();
+                else
+                    listener.onCloseRequested();
             }
             case 0x00A0, 0x00A1, 0x00A2, 0x00A3, 0x02A2 -> {
                 return frame.titlebarMode() == TitlebarMode.MERGED && nonClientPointer(message, wParam, lParam);
@@ -245,11 +287,14 @@ abstract class Win32Surface implements Surface, NativeHandleCapability, Hibernat
                     input.cancel(listener);
                     cancelNcButton();
                 }
-                if (listener != null) listener.onFocusChanged(message == 7);
+                if (listener != null)
+                    listener.onFocusChanged(message == 7);
             }
             default -> {
-                if (message == 0x0215) cancelNcButton();
-                if (ime.dispatch(message, lParam)) return true;
+                if (message == 0x0215)
+                    cancelNcButton();
+                if (ime.dispatch(message, lParam))
+                    return true;
                 return listener != null && input.dispatch(message, wParam, lParam, listener);
             }
         }
@@ -261,7 +306,8 @@ abstract class Win32Surface implements Surface, NativeHandleCapability, Hibernat
 
     /// Releases any active merged-titlebar caption button press without invoking its window command.
     private void cancelNcButton() {
-        if (pressedNcButton == 0) return;
+        if (pressedNcButton == 0)
+            return;
         pressedNcButton = 0;
         if (listener != null) {
             listener.onPointerEvent(new HostPointerEvent(1, HostPointerKind.MOUSE, HostPointerAction.CANCEL,
@@ -272,7 +318,8 @@ abstract class Win32Surface implements Surface, NativeHandleCapability, Hibernat
     /// Forwards merged-titlebar caption button pointer transitions and executes standard window commands.
     private boolean nonClientPointer(int message, long wParam, long lParam) {
         if (message == 0x02A2) { // WM_NCMOUSELEAVE
-            if (!ncTracking && pressedNcButton == 0) return false;
+            if (!ncTracking && pressedNcButton == 0)
+                return false;
             ncTracking = false;
             cancelNcButton();
             if (listener != null) {
@@ -285,16 +332,20 @@ abstract class Win32Surface implements Surface, NativeHandleCapability, Hibernat
         if (message == 0x00A2) { // WM_NCLBUTTONUP
             int down = pressedNcButton;
             cancelNcButton();
-            if (hit != 8 && hit != 9 && hit != 20) return false;
+            if (hit != 8 && hit != 9 && hit != 20)
+                return false;
             if (down == hit && state != SurfaceLifecycleState.CLOSED) {
-                if (hit == 8) ShowWindow.number(hwnd, 6);
+                if (hit == 8)
+                    ShowWindow.number(hwnd, 6);
                 else if (hit == 9 && (GetWindowLongW.number(hwnd, -16) & 0x10000) != 0) {
                     ShowWindow.number(hwnd, IsZoomed.number(hwnd) != 0 ? 9 : 3);
-                } else if (hit == 20) PostMessageW.exactCheck(hwnd, 0x0010, 0, 0);
+                } else if (hit == 20)
+                    PostMessageW.exactCheck(hwnd, 0x0010, 0, 0);
             }
             return true;
         }
-        if (hit != 8 && hit != 9 && hit != 20) return false;
+        if (hit != 8 && hit != 9 && hit != 20)
+            return false;
         int px = (short) lParam;
         int py = (short) (lParam >>> 16);
         try (var temp = Arena.ofConfined()) {
@@ -320,15 +371,19 @@ abstract class Win32Surface implements Surface, NativeHandleCapability, Hibernat
                         ncTracking = TrackMouseEvent.number(req) != 0;
                     }
                 }
-                if (listener != null) listener.onPointerEvent(new HostPointerEvent(1, HostPointerKind.MOUSE,
-                        HostPointerAction.MOVE, lx, ly, 0, 0, 0, pressedNcButton != 0 ? 1 : 0, mods, now));
+                if (listener != null)
+                    listener.onPointerEvent(new HostPointerEvent(1, HostPointerKind.MOUSE,
+                            HostPointerAction.MOVE, lx, ly, 0, 0, 0, pressedNcButton != 0 ? 1 : 0, mods, now));
             }
             case 0x00A1, 0x00A3 -> { // WM_NCLBUTTONDOWN / WM_NCLBUTTONDBLCLK
                 pressedNcButton = hit;
-                if (listener != null) listener.onPointerEvent(new HostPointerEvent(1, HostPointerKind.MOUSE,
-                        HostPointerAction.DOWN, lx, ly, 0, 0, 1, 1, mods, now));
+                if (listener != null)
+                    listener.onPointerEvent(new HostPointerEvent(1, HostPointerKind.MOUSE,
+                            HostPointerAction.DOWN, lx, ly, 0, 0, 1, 1, mods, now));
             }
-            default -> { return false; }
+            default -> {
+                return false;
+            }
         }
         return true;
     }
@@ -339,10 +394,13 @@ abstract class Win32Surface implements Surface, NativeHandleCapability, Hibernat
             var paint = temp.allocate(Win32ABI.CURRENT.paint);
             var dc = BeginPaint.handle(target, paint);
             try {
-                if (target.address() != presentationHandle().address()) return;
+                if (target.address() != presentationHandle().address())
+                    return;
                 long before = presenter.sequence();
-                if (state == SurfaceLifecycleState.ACTIVE && listener != null) listener.onPaintRequested();
-                if (presenter.sequence() == before || !presenter.lastPresentFull()) presenter.repaint(dc);
+                if (state == SurfaceLifecycleState.ACTIVE && listener != null)
+                    listener.onPaintRequested();
+                if (presenter.sequence() == before || !presenter.lastPresentFull())
+                    presenter.repaint(dc);
             } finally {
                 EndPaint.number(target, paint);
             }
@@ -352,7 +410,8 @@ abstract class Win32Surface implements Surface, NativeHandleCapability, Hibernat
     /// Checks native thread and window lifetime.
     final void requireLive() {
         loop.checkOwner();
-        if (closing || state == SurfaceLifecycleState.CLOSED) throw new IllegalStateException("Closed surface");
+        if (closing || state == SurfaceLifecycleState.CLOSED)
+            throw new IllegalStateException("Closed surface");
     }
 
     /// Notifies once per lifecycle change.
@@ -366,7 +425,8 @@ abstract class Win32Surface implements Surface, NativeHandleCapability, Hibernat
                 }
                 input.cancel(listener);
             }
-            if (listener != null) listener.onLifecycleChanged(next);
+            if (listener != null)
+                listener.onLifecycleChanged(next);
         }
     }
 
@@ -395,7 +455,8 @@ abstract class Win32Surface implements Surface, NativeHandleCapability, Hibernat
     @Override
     public final void setEventListener(@Nullable SurfaceEventListener listener) {
         requireLive();
-        if (this.listener != listener) input.cancel(this.listener);
+        if (this.listener != listener)
+            input.cancel(this.listener);
         this.listener = listener;
     }
 
@@ -473,7 +534,8 @@ abstract class Win32Surface implements Surface, NativeHandleCapability, Hibernat
             nextFrameNanos = now + 1_000_000_000L / pacing.maxFPS();
         }
         wakeup.set(false);
-        if (state == SurfaceLifecycleState.ACTIVE && listener != null) listener.onPaintRequested();
+        if (state == SurfaceLifecycleState.ACTIVE && listener != null)
+            listener.onPaintRequested();
     }
 
     /// Coalesces explicit requests; idle windows have no timer.
@@ -491,23 +553,29 @@ abstract class Win32Surface implements Surface, NativeHandleCapability, Hibernat
             loop.displays();
             return capabilityType.cast(this);
         }
-        if (capabilityType == HibernationCapability.class) return capabilityType.cast(this);
+        if (capabilityType == HibernationCapability.class)
+            return capabilityType.cast(this);
         if (capabilityType == DropTargetCapability.class || capabilityType == CursorCapability.class) {
             return capabilityType.cast(desktop);
         }
-        if (capabilityType == IMEInputCapability.class) return capabilityType.cast(ime);
-        if (capabilityType == AccessibilityCapability.class) return capabilityType.cast(uia);
+        if (capabilityType == IMEInputCapability.class)
+            return capabilityType.cast(ime);
+        if (capabilityType == AccessibilityCapability.class)
+            return capabilityType.cast(uia);
         if (capabilityType == WindowBackdropCapability.class && this instanceof WindowSurface
                 || capabilityType == OverlayCapability.class
                 || (capabilityType == TitlebarCapability.class && this instanceof WindowSurface)) {
             return capabilityType.cast(frame);
         }
-        if (capabilityType == org.glavo.purefx.internal.glass.spi.nativeview.NativeViewHostCapability.class && this instanceof WindowSurface)
+        if (capabilityType == org.glavo.purefx.internal.glass.spi.nativeview.NativeViewHostCapability.class
+                && this instanceof WindowSurface)
             return capabilityType.cast(this);
         if (capabilityType == PresentationSurfaceResetCapability.class && this instanceof Win32WindowSurface)
             return capabilityType.cast(this);
-        if (capabilityType == NativeHandleCapability.class) return capabilityType.cast(this);
-        if (capabilityType == SoftwarePresentCapability.class) return capabilityType.cast(presenter);
+        if (capabilityType == NativeHandleCapability.class)
+            return capabilityType.cast(this);
+        if (capabilityType == SoftwarePresentCapability.class)
+            return capabilityType.cast(presenter);
         return null;
     }
 
@@ -518,10 +586,12 @@ abstract class Win32Surface implements Surface, NativeHandleCapability, Hibernat
     @Override
     public final void close() {
         loop.checkOwner();
-        if (closing || state == SurfaceLifecycleState.CLOSED) return;
+        if (closing || state == SurfaceLifecycleState.CLOSED)
+            return;
         closing = true;
         input.cancel(listener);
-        if (timerPending) cancelTimer();
+        if (timerPending)
+            cancelTimer();
         detachOwned();
         try {
             uia.close();
@@ -533,7 +603,8 @@ abstract class Win32Surface implements Surface, NativeHandleCapability, Hibernat
         loop.detach(this);
         state = SurfaceLifecycleState.CLOSED;
         DestroyWindow.check(hwnd);
-        @Nullable SurfaceEventListener previous = listener;
+        @Nullable
+        SurfaceEventListener previous = listener;
         listener = null;
         if (previous != null) {
             try {
@@ -546,5 +617,7 @@ abstract class Win32Surface implements Surface, NativeHandleCapability, Hibernat
     }
 
     /// Destination for both swapchains and software blits.
-    MemorySegment presentationHandle() { return hwnd; }
+    MemorySegment presentationHandle() {
+        return hwnd;
+    }
 }

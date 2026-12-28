@@ -41,25 +41,30 @@ import static java.lang.foreign.ValueLayout.*;
 
 /// Top-level client surface with explicitly owned popup lifetimes.
 @NotNullByDefault
-final class Win32WindowSurface extends Win32Surface implements WindowSurface, WindowPlacementCapability, NativeViewHostCapability, PresentationSurfaceResetCapability {
+final class Win32WindowSurface extends Win32Surface implements WindowSurface, WindowPlacementCapability,
+        NativeViewHostCapability, PresentationSurfaceResetCapability {
     /// Outer frame relative to the owning monitor.
-    @Override public Rect screenBounds() {
+    @Override
+    public Rect screenBounds() {
         requireLive();
         try (var a = Arena.ofConfined()) {
-            var r = a.allocate(16,4);
-            GetWindowRect.check(hwnd,r);
-            long id = MonitorFromWindow.pointer(hwnd,2).address();
+            var r = a.allocate(16, 4);
+            GetWindowRect.check(hwnd, r);
+            long id = MonitorFromWindow.pointer(hwnd, 2).address();
             for (int attempt = 0; attempt < 2; attempt++) {
-                for (var d : loop.displays.displays()) if (d.displayID() == id)
-                    return d.logical(Win32Displays.rect(r,0));
-                if (attempt == 0) loop.displays.refresh();
+                for (var d : loop.displays.displays())
+                    if (d.displayID() == id)
+                        return d.logical(Win32Displays.rect(r, 0));
+                if (attempt == 0)
+                    loop.displays.refresh();
             }
             throw new IllegalStateException("Monitor disconnected");
         }
     }
 
     /// Moves without changing activation or stacking order.
-    @Override public void setScreenBounds(Rect bounds) {
+    @Override
+    public void setScreenBounds(Rect bounds) {
         requireLive();
         var r = loop.displays.target(bounds).physical(bounds);
         placeWindow(r);
@@ -76,7 +81,8 @@ final class Win32WindowSurface extends Win32Surface implements WindowSurface, Wi
     /// Converts the requested logical client size into the decorated outer size and applies initial placement.
     private static MemorySegment create(Win32EventLoop loop, WindowDescriptor descriptor) {
         int style = descriptor.decorated() ? 0x00CA0000 : 0x80000000;
-        if (descriptor.resizable()) style |= 0x00050000;
+        if (descriptor.resizable())
+            style |= 0x00050000;
         style |= 0x02000000; // WS_CLIPCHILDREN keeps parent painting from overdrawing native child slots.
         try (var temp = Arena.ofConfined()) {
             var placement = descriptor.initialPlacement();
@@ -84,14 +90,16 @@ final class Win32WindowSurface extends Win32Surface implements WindowSurface, Wi
             MemorySegment monitor = NULL;
             int dpi = systemDPI;
             switch (placement) {
-                case WindowInitialPlacement.Standard s when s.kind() == WindowInitialPlacement.Kind.SYSTEM_DEFAULT -> {}
+                case WindowInitialPlacement.Standard s when s.kind() == WindowInitialPlacement.Kind.SYSTEM_DEFAULT -> {
+                }
                 case WindowInitialPlacement.Standard s when s.kind() == WindowInitialPlacement.Kind.CENTER_PRIMARY -> {
                     monitor = MonitorFromPoint.exactPointer(temp.allocate(Win32ABI.POINT_LAYOUT), 1);
                     dpi = Win32DPI.monitor(monitor, temp, systemDPI);
                 }
                 case WindowInitialPlacement.Standard _ -> {
                     var cursor = temp.allocate(Win32ABI.POINT_LAYOUT);
-                    if (GetCursorPos.exactInt(cursor) == 0) cursor.fill((byte) 0);
+                    if (GetCursorPos.exactInt(cursor) == 0)
+                        cursor.fill((byte) 0);
                     monitor = MonitorFromPoint.exactPointer(cursor, 1);
                     dpi = Win32DPI.monitor(monitor, temp, systemDPI);
                 }
@@ -173,7 +181,8 @@ final class Win32WindowSurface extends Win32Surface implements WindowSurface, Wi
                 spec.set(ADDRESS, Win32ABI.offset(layout, "hbmColor"), bitmap);
                 return CreateIconIndirect.handle(spec);
             } finally {
-                if (mask.address() != 0) DeleteObject.number(mask);
+                if (mask.address() != 0)
+                    DeleteObject.number(mask);
                 DeleteObject.number(bitmap);
             }
         }
@@ -183,7 +192,8 @@ final class Win32WindowSurface extends Win32Surface implements WindowSurface, Wi
     private MemorySegment icon = NULL;
 
     /// Updates both WM_SETICON slots before releasing the previously installed icon.
-    @Override public void setWindowIcon(TrayIconImage image) {
+    @Override
+    public void setWindowIcon(TrayIconImage image) {
         requireLive();
         installIcon(createIcon(image, true, 0, 0));
     }
@@ -194,7 +204,8 @@ final class Win32WindowSurface extends Win32Surface implements WindowSurface, Wi
         SendMessageW.result(hwnd, 0x80, 0L, next.address());
         var previous = icon;
         icon = next;
-        if (previous.address() != 0) DestroyIcon.number(previous);
+        if (previous.address() != 0)
+            DestroyIcon.number(previous);
     }
 
     private static final int WS_THICKFRAME = 0x40000;
@@ -207,15 +218,23 @@ final class Win32WindowSurface extends Win32Surface implements WindowSurface, Wi
     private @Nullable Win32WindowSurface owner;
     private final HashSet<Win32WindowSurface> owned = new HashSet<>();
 
-    @Override public void setFocusable(boolean value) {
+    @Override
+    public void setFocusable(boolean value) {
         requireLive();
         focusable = value;
         int style = GetWindowLongW.number(hwnd, GWL_EXSTYLE);
         SetWindowLongW.number(hwnd, GWL_EXSTYLE, value ? style & ~WS_EX_NOACTIVATE : style | WS_EX_NOACTIVATE);
     }
 
-    @Override public int clientX() { return clientOffset(0); }
-    @Override public int clientY() { return clientOffset(4); }
+    @Override
+    public int clientX() {
+        return clientOffset(0);
+    }
+
+    @Override
+    public int clientY() {
+        return clientOffset(4);
+    }
 
     private int clientOffset(int axis) {
         requireLive();
@@ -228,80 +247,99 @@ final class Win32WindowSurface extends Win32Surface implements WindowSurface, Wi
         }
     }
 
-    @Override public void setOwner(long handle) {
+    @Override
+    public void setOwner(long handle) {
         requireLive();
         var next = loop.owner(handle);
         for (var parent = next; parent != null; parent = parent.owner) {
-            if (parent == this) throw new IllegalArgumentException("Cyclic window ownership");
+            if (parent == this)
+                throw new IllegalArgumentException("Cyclic window ownership");
         }
-        if (owner != null) owner.owned.remove(this);
+        if (owner != null)
+            owner.owned.remove(this);
         owner = next;
-        if (owner != null) owner.owned.add(this);
-        if (Win32ABI.CURRENT.ptrSize == 8) SetWindowLongPtrW.result(hwnd, -8, handle);
-        else SetWindowLongW.number(hwnd, -8, (int) handle);
+        if (owner != null)
+            owner.owned.add(this);
+        if (Win32ABI.CURRENT.ptrSize == 8)
+            SetWindowLongPtrW.result(hwnd, -8, handle);
+        else
+            SetWindowLongW.number(hwnd, -8, (int) handle);
     }
 
-    @Override public void setEnabled(boolean enabled) {
+    @Override
+    public void setEnabled(boolean enabled) {
         requireLive();
         EnableWindow.number(hwnd, enabled ? 1 : 0);
     }
 
-    @Override public void setAlwaysOnTop(boolean top) {
+    @Override
+    public void setAlwaysOnTop(boolean top) {
         requireLive();
         SetWindowPos.check(hwnd, MemorySegment.ofAddress(top ? -1 : -2), 0, 0, 0, 0, 0x13);
     }
 
-    @Override public void setResizable(boolean value) {
+    @Override
+    public void setResizable(boolean value) {
         requireLive();
         int old = restoredBounds == null ? GetWindowLongW.number(hwnd, GWL_STYLE) : restoredStyle;
         int bits = WS_THICKFRAME | WS_MAXIMIZEBOX;
         int style = value ? old | bits : old & ~bits;
-        if (restoredBounds != null) restoredStyle = style;
+        if (restoredBounds != null)
+            restoredStyle = style;
         else if (style != old) {
             SetWindowLongW.number(hwnd, GWL_STYLE, style);
             SetWindowPos.check(hwnd, NULL, 0, 0, 0, 0, 0x37);
         }
     }
 
-    @Override public void setAlpha(float alpha) {
+    @Override
+    public void setAlpha(float alpha) {
         requireLive();
         int style = GetWindowLongW.number(hwnd, GWL_EXSTYLE);
         if (alpha >= 1) {
-            if ((style & WS_EX_LAYERED) != 0) SetWindowLongW.number(hwnd, GWL_EXSTYLE, style & ~WS_EX_LAYERED);
+            if ((style & WS_EX_LAYERED) != 0)
+                SetWindowLongW.number(hwnd, GWL_EXSTYLE, style & ~WS_EX_LAYERED);
         } else {
             SetWindowLongW.number(hwnd, GWL_EXSTYLE, style | WS_EX_LAYERED);
             SetLayeredWindowAttributes.check(hwnd, 0, (byte) Math.round(alpha * 255), 2);
         }
     }
 
-    @Override public void toFront() {
+    @Override
+    public void toFront() {
         requireLive();
         SetWindowPos.check(hwnd, NULL, 0, 0, 0, 0, 0x13);
     }
 
-    @Override public void toBack() {
+    @Override
+    public void toBack() {
         requireLive();
         SetWindowPos.check(hwnd, MemorySegment.ofAddress(1), 0, 0, 0, 0, 0x13);
     }
 
-    @Override public void requestFocus() {
+    @Override
+    public void requestFocus() {
         requireLive();
-        if (!focusable) return;
+        if (!focusable)
+            return;
         SetForegroundWindow.number(hwnd);
         SetFocus.pointer(hwnd);
     }
 
-    @Override public void setMinimized(boolean value) {
+    @Override
+    public void setMinimized(boolean value) {
         requireLive();
         ShowWindow.number(hwnd, value ? 6 : 9);
     }
 
-    @Override public void setMaximized(boolean value) {
+    @Override
+    public void setMaximized(boolean value) {
         requireLive();
         ShowWindow.number(hwnd, value ? 3 : 9);
     }
 
-    @Override public void setSizeLimits(int minW, int minH, int maxW, int maxH) {
+    @Override
+    public void setSizeLimits(int minW, int minH, int maxW, int maxH) {
         requireLive();
         minWidth = minW;
         minHeight = minH;
@@ -311,17 +349,24 @@ final class Win32WindowSurface extends Win32Surface implements WindowSurface, Wi
 
     @SuppressWarnings("restricted")
     void applySizeLimits(long pointer) {
-        if (pointer == 0 || restoredBounds != null) return;
+        if (pointer == 0 || restoredBounds != null)
+            return;
         var limits = MemorySegment.ofAddress(pointer).reinterpret(40);
-        if (minWidth > 0) limits.set(JAVA_INT, 24, Math.max(minWidth, limits.get(JAVA_INT, 24)));
-        if (minHeight > 0) limits.set(JAVA_INT, 28, Math.max(minHeight, limits.get(JAVA_INT, 28)));
-        if (maxWidth > 0 && maxWidth < Integer.MAX_VALUE) limits.set(JAVA_INT, 32, maxWidth);
-        if (maxHeight > 0 && maxHeight < Integer.MAX_VALUE) limits.set(JAVA_INT, 36, maxHeight);
+        if (minWidth > 0)
+            limits.set(JAVA_INT, 24, Math.max(minWidth, limits.get(JAVA_INT, 24)));
+        if (minHeight > 0)
+            limits.set(JAVA_INT, 28, Math.max(minHeight, limits.get(JAVA_INT, 28)));
+        if (maxWidth > 0 && maxWidth < Integer.MAX_VALUE)
+            limits.set(JAVA_INT, 32, maxWidth);
+        if (maxHeight > 0 && maxHeight < Integer.MAX_VALUE)
+            limits.set(JAVA_INT, 36, maxHeight);
     }
 
-    @Override public void setFullscreen(boolean value) {
+    @Override
+    public void setFullscreen(boolean value) {
         requireLive();
-        if (value == (restoredBounds != null)) return;
+        if (value == (restoredBounds != null))
+            return;
         IntRect bounds;
         int style;
         if (value) {
@@ -362,7 +407,8 @@ final class Win32WindowSurface extends Win32Surface implements WindowSurface, Wi
         if (lifecycleState() != SurfaceLifecycleState.HIBERNATED) {
             transition(visible ? SurfaceLifecycleState.ACTIVE : SurfaceLifecycleState.OCCLUDED);
         }
-        if (visible) notifySlots();
+        if (visible)
+            notifySlots();
         for (var popup : popups.toArray(Win32PopupSurface[]::new)) {
             ShowWindow.number(popup.hwnd, visible ? 4 : 0);
             if (popup.lifecycleState() != SurfaceLifecycleState.HIBERNATED) {
@@ -374,7 +420,8 @@ final class Win32WindowSurface extends Win32Surface implements WindowSurface, Wi
     /// Closes owned popups whenever the top-level window moves so screen-space anchors never drift.
     @Override
     void onMoved() {
-        for (var popup : popups.toArray(Win32PopupSurface[]::new)) popup.close();
+        for (var popup : popups.toArray(Win32PopupSurface[]::new))
+            popup.close();
         notifySlots();
     }
 
@@ -389,13 +436,18 @@ final class Win32WindowSurface extends Win32Surface implements WindowSurface, Wi
     @Override
     void detachOwned() {
         // user32 destroys owned HWNDs implicitly. Revoke COM targets while their handles are still valid.
-        if (owner != null) owner.owned.remove(this);
+        if (owner != null)
+            owner.owned.remove(this);
         owner = null;
-        for (var child : owned.toArray(Win32WindowSurface[]::new)) child.close();
-        if (icon.address() != 0) installIcon(NULL);
+        for (var child : owned.toArray(Win32WindowSurface[]::new))
+            child.close();
+        if (icon.address() != 0)
+            installIcon(NULL);
         destroyChild();
-        for (var slot : java.util.List.copyOf(slots)) slot.close();
-        for (var popup : popups.toArray(Win32PopupSurface[]::new)) popup.close();
+        for (var slot : java.util.List.copyOf(slots))
+            slot.close();
+        for (var popup : popups.toArray(Win32PopupSurface[]::new))
+            popup.close();
     }
 
     /// Children owned by this top-level window.
@@ -404,26 +456,38 @@ final class Win32WindowSurface extends Win32Surface implements WindowSurface, Wi
     /// Ensures the top-level window clips child HWNDs when painting.
     private void ensureClipChildren() {
         int style = GetWindowLongW.number(hwnd, -16);
-        if ((style & 0x02000000) == 0) SetWindowLongW.number(hwnd, -16, style | 0x02000000);
+        if ((style & 0x02000000) == 0)
+            SetWindowLongW.number(hwnd, -16, style | 0x02000000);
     }
 
     /// Keeps the swapchain presentation child behind all native view slots.
     private void keepRenderChildBehind() {
         var target = renderHWND;
-        if (target != null) SetWindowPos.check(target, MemorySegment.ofAddress(1), 0, 0, 0, 0, 0x13);
+        if (target != null)
+            SetWindowPos.check(target, MemorySegment.ofAddress(1), 0, 0, 0, 0, 0x13);
     }
 
     /// Notifies live native view slots that host window position or visibility changed.
     void notifySlots() {
-        for (var slot : java.util.List.copyOf(slots)) slot.notifyParentChanged();
+        for (var slot : java.util.List.copyOf(slots))
+            slot.notifyParentChanged();
     }
 
     /// Platform container type.
-    @Override public NativeViewContainerKind containerKind() { return NativeViewContainerKind.WIN32_HWND; }
+    @Override
+    public NativeViewContainerKind containerKind() {
+        return NativeViewContainerKind.WIN32_HWND;
+    }
+
     /// Borrowed parent identifier.
-    @Override public long parentNativeHandle() { return hwnd.address(); }
+    @Override
+    public long parentNativeHandle() {
+        return hwnd.address();
+    }
+
     /// Creates a hidden child.
-    @Override public NativeViewHandle createNativeViewSlot(NativeViewSlotConfig config) {
+    @Override
+    public NativeViewHandle createNativeViewSlot(NativeViewSlotConfig config) {
         loop.checkOwner();
         var slot = new Win32NativeViewSlot(config);
         slots.add(slot);
@@ -434,9 +498,14 @@ final class Win32WindowSurface extends Win32Surface implements WindowSurface, Wi
     @NotNullByDefault
     private final class Win32NativeViewSlot extends NativeChildSlot {
         /// Handle family.
-        @Override public NativeSurfaceKind nativeSurfaceKind() { return NativeSurfaceKind.WIN32_HWND; }
+        @Override
+        public NativeSurfaceKind nativeSurfaceKind() {
+            return NativeSurfaceKind.WIN32_HWND;
+        }
+
         /// Child window.
         private final MemorySegment child;
+
         /// Creates the initially hidden child above any presentation surface.
         Win32NativeViewSlot(NativeViewSlotConfig config) {
             super(slot -> slots.remove((Win32NativeViewSlot) slot));
@@ -446,12 +515,21 @@ final class Win32WindowSurface extends Win32Surface implements WindowSurface, Wi
             SetWindowPos.check(child, NULL, 0, 0, 0, 0, 0x13);
             keepRenderChildBehind();
         }
+
         /// Replays committed placement when host position or visibility changes.
-        void notifyParentChanged() { replayPlacement(); }
+        void notifyParentChanged() {
+            replayPlacement();
+        }
+
         /// Borrowed HWND.
-        @Override public long nativeHandle() { return child.address(); }
+        @Override
+        public long nativeHandle() {
+            return child.address();
+        }
+
         /// Applies a client-relative region before exposing the child.
-        @Override protected void place(NativeViewPlacement p) {
+        @Override
+        protected void place(NativeViewPlacement p) {
             var b = p.physicalBounds();
             var c = b.intersect(p.physicalClip());
             if (!p.visible() || p.occludedByModal() || c.isEmpty()) {
@@ -459,48 +537,67 @@ final class Win32WindowSurface extends Win32Surface implements WindowSurface, Wi
                 return;
             }
             SetWindowPos.check(child, NULL, b.x(), b.y(), b.width(), b.height(), 0x14);
-            var region = c.equals(b) ? NULL : CreateRectRgn.pointer(c.x() - b.x(), c.y() - b.y(),
-                    c.right() - b.x(), c.bottom() - b.y());
+            var region = c.equals(b) ? NULL
+                    : CreateRectRgn.pointer(c.x() - b.x(), c.y() - b.y(),
+                            c.right() - b.x(), c.bottom() - b.y());
             if ((!c.equals(b) && region.address() == 0) || SetWindowRgn.number(child, region, 1) == 0) {
-                if (region.address() != 0) DeleteObject.number(region);
+                if (region.address() != 0)
+                    DeleteObject.number(region);
                 ShowWindow.number(child, 0);
                 throw new IllegalStateException("Cannot clip native view");
             }
             ShowWindow.number(child, 8);
         }
+
         /// Adds the same modifier snapshot used for ordinary host keyboard events.
-        @Override public boolean preempt(HostKeyEvent event) {
-            return super.preempt(new HostKeyEvent(event.action(), event.virtualKeyCode(), event.scanCode(), event.text(),
-                    event.modifiersMask() | input.modifiers(), event.timestampNanos()));
+        @Override
+        public boolean preempt(HostKeyEvent event) {
+            return super.preempt(
+                    new HostKeyEvent(event.action(), event.virtualKeyCode(), event.scanCode(), event.text(),
+                            event.modifiersMask() | input.modifiers(), event.timestampNanos()));
         }
+
         /// Gives the child focus.
-        @Override protected void focus() { SetFocus.pointer(child); }
+        @Override
+        protected void focus() {
+            SetFocus.pointer(child);
+        }
+
         /// Destroys the child HWND.
-        @Override protected void destroySlot() { DestroyWindow.number(child); }
+        @Override
+        protected void destroySlot() {
+            DestroyWindow.number(child);
+        }
     }
 
     /// Optional presentation child, requested before the first flip-model frame for switchable windows.
     private volatile @Nullable MemorySegment renderHWND;
+
     /// A render worker may need the waiting platform thread to replace its child.
     private volatile @Nullable FutureTask<Boolean> pendingReset;
 
-    @Override MemorySegment presentationHandle() {
+    @Override
+    MemorySegment presentationHandle() {
         var child = renderHWND;
         return child == null ? hwnd : child;
     }
 
     /// Dispatches sent messages required by DXGI without consuming posted input or paint.
-    @Override public void servicePresentationRequests() {
+    @Override
+    public void servicePresentationRequests() {
         loop.checkOwner();
         var request = pendingReset;
-        if (request != null) request.run();
+        if (request != null)
+            request.run();
         try (var arena = Arena.ofConfined()) {
             PeekMessageW.exactInt(arena.allocate(Win32ABI.CURRENT.msg), NULL, 0, 0, 0);
         }
     }
 
-    @Override public boolean resetPresentationSurface() {
-        if (loop.isPlatformThread()) return replaceChild();
+    @Override
+    public boolean resetPresentationSurface() {
+        if (loop.isPlatformThread())
+            return replaceChild();
         var task = new FutureTask<>(this::replaceChild);
         pendingReset = task;
         boolean interrupted = false;
@@ -518,11 +615,13 @@ final class Win32WindowSurface extends Win32Surface implements WindowSurface, Wi
                 }
             }
         } catch (IllegalStateException closedHost) {
-            if (loop.isClosed()) return false;
+            if (loop.isClosed())
+                return false;
             throw closedHost;
         } finally {
             pendingReset = null;
-            if (interrupted) Thread.currentThread().interrupt();
+            if (interrupted)
+                Thread.currentThread().interrupt();
         }
     }
 
@@ -548,7 +647,8 @@ final class Win32WindowSurface extends Win32Surface implements WindowSurface, Wi
     /// Tracks the actual client extent after DPI and size changes while staying behind native slots.
     void resizeChild() {
         var child = renderHWND;
-        if (child == null) return;
+        if (child == null)
+            return;
         var size = metrics().physicalSize();
         SetWindowPos.check(child, MemorySegment.ofAddress(1), 0, 0, size.width(), size.height(), 0x10);
     }
@@ -556,7 +656,8 @@ final class Win32WindowSurface extends Win32Surface implements WindowSurface, Wi
     /// Detaches the child before releasing the owning HWND.
     private void destroyChild() {
         var child = renderHWND;
-        if (child == null) return;
+        if (child == null)
+            return;
         loop.renderChildren.remove(child.address());
         renderHWND = null;
         DestroyWindow.check(child);

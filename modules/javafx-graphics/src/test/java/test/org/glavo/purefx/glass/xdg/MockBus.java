@@ -44,18 +44,25 @@ import static java.nio.charset.StandardCharsets.US_ASCII;
 final class MockBus implements AutoCloseable {
     /// Socket path kept short for Windows sockaddr_un.
     private final Path path;
+
     /// Listening endpoint.
     private final ServerSocketChannel server;
+
     /// Accepted socket.
     private final CompletableFuture<SocketChannel> peer = new CompletableFuture<>();
+
     /// Application messages in arrival order.
     private final BlockingQueue<DBusMessage> messages = new LinkedBlockingQueue<>();
+
     /// Server serial allocator.
     private final AtomicInteger serial = new AtomicInteger();
+
     /// Reader task, joined on teardown.
     private final Thread worker;
+
     /// Unexpected protocol failures.
     private volatile @Nullable Throwable failure;
+
     /// Distinguishes local cancellation from authentication failures.
     private volatile boolean closing;
 
@@ -80,8 +87,11 @@ final class MockBus implements AutoCloseable {
     /// Reads a fixed authentication command.
     private static void expect(SocketChannel socket, String text) throws IOException {
         var data = ByteBuffer.allocate(text.length());
-        while (data.hasRemaining()) if (socket.read(data) < 0) throw new IOException("Missing command");
-        if (!text.equals(new String(data.array(), US_ASCII))) throw new AssertionError("Unexpected command");
+        while (data.hasRemaining())
+            if (socket.read(data) < 0)
+                throw new IOException("Missing command");
+        if (!text.equals(new String(data.array(), US_ASCII)))
+            throw new AssertionError("Unexpected command");
     }
 
     /// Authenticates and handles management traffic independently of the test.
@@ -92,14 +102,16 @@ final class MockBus implements AutoCloseable {
             write(socket, "OK 0123456789abcdef0123456789abcdef\r\n".getBytes(US_ASCII));
             expect(socket, "BEGIN\r\n");
             var hello = DBusCodec.read(socket);
-            if (!hello.member().equals("Hello")) throw new AssertionError(hello);
+            if (!hello.member().equals("Hello"))
+                throw new AssertionError(hello);
             reply(hello, DBusValue.s(":1.42"));
             try {
                 while (socket.isOpen()) {
                     var request = DBusCodec.read(socket);
                     switch (request.member()) {
                         case "AddMatch", "RemoveMatch" -> {
-                            if ((request.flags() & DBusMessage.NO_REPLY_EXPECTED) == 0) reply(request);
+                            if ((request.flags() & DBusMessage.NO_REPLY_EXPECTED) == 0)
+                                reply(request);
                         }
                         default -> messages.add(request);
                     }
@@ -108,7 +120,8 @@ final class MockBus implements AutoCloseable {
                 // The client closed the connection.
             }
         } catch (Throwable e) {
-            if (!closing) failure = e;
+            if (!closing)
+                failure = e;
             peer.completeExceptionally(e);
         }
     }
@@ -116,7 +129,8 @@ final class MockBus implements AutoCloseable {
     /// Waits for a single non-management message.
     DBusMessage take() throws InterruptedException {
         var result = messages.poll(5, TimeUnit.SECONDS);
-        if (result == null) throw new AssertionError("No D-Bus message", failure);
+        if (result == null)
+            throw new AssertionError("No D-Bus message", failure);
         return result;
     }
 
@@ -147,7 +161,8 @@ final class MockBus implements AutoCloseable {
         try {
             write(peer.join(), DBusCodec.encode(message, ByteOrder.BIG_ENDIAN));
         } catch (IOException e) {
-            if (!closing) throw new AssertionError(e);
+            if (!closing)
+                throw new AssertionError(e);
         }
         return message.serial();
     }
@@ -155,7 +170,8 @@ final class MockBus implements AutoCloseable {
     /// Prevents interleaving between test and broker writers.
     private synchronized void write(SocketChannel socket, byte[] data) throws IOException {
         var bytes = ByteBuffer.wrap(data);
-        while (bytes.hasRemaining()) socket.write(bytes);
+        while (bytes.hasRemaining())
+            socket.write(bytes);
     }
 
     /// Stops both endpoints and removes the socket file.
@@ -167,7 +183,8 @@ final class MockBus implements AutoCloseable {
             worker.interrupt();
             worker.join(5000);
             Files.deleteIfExists(path);
-            if (worker.isAlive() || failure != null) throw new AssertionError("Broker failed", failure);
+            if (worker.isAlive() || failure != null)
+                throw new AssertionError("Broker failed", failure);
         } catch (IOException | InterruptedException e) {
             throw new AssertionError(e);
         }

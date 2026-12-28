@@ -34,54 +34,78 @@ import static org.glavo.purefx.internal.web.system.WebViewSystemMetadata.*;
 public final class WebView2Capture implements AutoCloseable {
     /// Windows Runtime activation and HSTRING functions.
     private static final SymbolLookup WINRT = library("combase.dll");
+
     /// Creates a dispatcher on a platform thread that does not have one.
-    private static final MemorySegment CREATE_QUEUE = symbol(library("CoreMessaging.dll"), "CreateDispatcherQueueController");
+    private static final MemorySegment CREATE_QUEUE = symbol(library("CoreMessaging.dll"),
+            "CreateDispatcherQueueController");
     /// Direct3D device creation and WinRT interop.
     private static final SymbolLookup D3D = library("d3d11.dll");
+
     /// Graphics capture runtime classes.
     private static final String CAPTURE = "Windows.Graphics.Capture.";
+
     /// IGraphicsCaptureItemStatics with CreateFromVisual.
     private static final String ITEM = "a87ebea5-457c-5788-ab47-0cf1d3637e74";
+
     /// Direct3D surface access used by each arriving frame.
     private static final MemorySegment ACCESS = WebView2Com.guid("a9b3d012-3df2-4ee3-b8d1-8695f457d3c1");
+
     /// ID3D11Texture2D returned by the WinRT surface.
     private static final MemorySegment TEXTURE = WebView2Com.guid("6f15aaf2-d208-4e89-9ab4-489535d34f9c");
+
     /// IClosable implemented by capture frames and sessions.
     private static final MemorySegment CLOSABLE = WebView2Com.guid("30d5a829-7fa4-4026-83bb-d75bae4ea99e");
+
     /// DXGI_FORMAT_B8G8R8A8_UNORM.
     private static final int BGRA = 87;
+
     /// Dispatcher shared by simultaneously mounted browsers on one STA.
     private static final ThreadLocal<Dispatcher> DISPATCHER = ThreadLocal.withInitial(Dispatcher::new);
+
     /// Frame destination owned by the widget.
     private final WebViewHostCallbacks channel;
+
     /// Native composition objects.
     private MemorySegment compositor = NULL, visual = NULL, item = NULL;
+
     /// Direct3D objects and WinRT wrapper.
     private MemorySegment device = NULL, context = NULL, wrapper = NULL;
+
     /// Size-specific D3D11 targets retained independently of the capture pool.
     private WebView2Textures textures;
+
     /// Capture objects, released before their underlying device.
     private MemorySegment pool = NULL, session = NULL;
+
     /// FrameArrived revocation token.
     private long token;
+
     /// Whether the event token is valid.
     private boolean listening;
+
     /// Current physical texture size.
     private int width, height;
+
     /// Whether resources have been released.
     private boolean closed;
 
     /// Checks both capture support and the visual factory on this Windows version.
     public static boolean supported() {
-        if ((int) call("ii", symbol(WINRT, "RoInitialize"), 0) < 0) return false;
+        if ((int) call("ii", symbol(WINRT, "RoInitialize"), 0) < 0)
+            return false;
         try {
             release(factory(CAPTURE + "GraphicsCaptureItem", ITEM));
             var statics = factory(CAPTURE + "GraphicsCaptureSession", "2224a540-5974-49aa-b232-0882536f4cb5");
-            try { return number(statics, 6) != 0; }
-            finally { release(statics); }
+            try {
+                return number(statics, 6) != 0;
+            } finally {
+                release(statics);
+            }
         } catch (IllegalStateException unsupported) {
             return false;
-        } finally { call("v", symbol(WINRT, "RoUninitialize")); }
+        } finally {
+            call("v", symbol(WINRT, "RoUninitialize"));
+        }
     }
 
     /// Activates a class or obtains one of its static interfaces.
@@ -92,10 +116,15 @@ public final class WebView2Capture implements AutoCloseable {
                     name.length(), out));
             var hstring = out.get(ADDRESS, 0);
             try {
-                if (iid == null) check((int) call("ipp", symbol(WINRT, "RoActivateInstance"), hstring, out));
-                else check((int) call("ippp", symbol(WINRT, "RoGetActivationFactory"), hstring, WebView2Com.guid(iid), out));
+                if (iid == null)
+                    check((int) call("ipp", symbol(WINRT, "RoActivateInstance"), hstring, out));
+                else
+                    check((int) call("ippp", symbol(WINRT, "RoGetActivationFactory"), hstring, WebView2Com.guid(iid),
+                            out));
                 return out.get(ADDRESS, 0);
-            } finally { call("ip", symbol(WINRT, "WindowsDeleteString"), hstring); }
+            } finally {
+                call("ip", symbol(WINRT, "WindowsDeleteString"), hstring);
+            }
         }
     }
 
@@ -103,6 +132,7 @@ public final class WebView2Capture implements AutoCloseable {
     private static final class Dispatcher {
         /// Owned queue controller, absent for a host-managed dispatcher.
         private final MemorySegment controller;
+
         /// Number of active visuals sharing this dispatcher.
         private int users;
 
@@ -120,18 +150,24 @@ public final class WebView2Capture implements AutoCloseable {
                             a.allocateFrom(JAVA_INT, 12, 2, 0), out));
                     controller = out.get(ADDRESS, 0);
                 }
-            } finally { release(statics); }
+            } finally {
+                release(statics);
+            }
         }
 
         /// Leaves a dispatcher owned by the embedding application intact.
         void detach() {
-            if (--users != 0) return;
+            if (--users != 0)
+                return;
             DISPATCHER.remove();
             if (controller.address() != 0) {
                 try (var a = Arena.ofConfined()) {
                     var action = a.allocate(ADDRESS);
-                    if (com("ipp", controller, 7, action) >= 0) release(action.get(ADDRESS, 0));
-                } finally { release(controller); }
+                    if (com("ipp", controller, 7, action) >= 0)
+                        release(action.get(ADDRESS, 0));
+                } finally {
+                    release(controller);
+                }
             }
         }
     }
@@ -148,11 +184,17 @@ public final class WebView2Capture implements AutoCloseable {
         }
         try {
             var instance = factory("Windows.UI.Composition.Compositor", null);
-            try { compositor = query(instance, "b403ca50-7f8c-4e83-985f-cc45060036d8"); }
-            finally { release(instance); }
+            try {
+                compositor = query(instance, "b403ca50-7f8c-4e83-985f-cc45060036d8");
+            } finally {
+                release(instance);
+            }
             var container = get(compositor, 9);
-            try { visual = query(container, "117e202d-a859-4c89-873b-c2aa566788e3"); }
-            finally { release(container); }
+            try {
+                visual = query(container, "117e202d-a859-4c89-873b-c2aa566788e3");
+            } finally {
+                release(container);
+            }
             createDevice();
         } catch (RuntimeException | Error failure) {
             close();
@@ -161,7 +203,9 @@ public final class WebView2Capture implements AutoCloseable {
     }
 
     /// Borrows the visual for RootVisualTarget.
-    MemorySegment visual() { return visual; }
+    MemorySegment visual() {
+        return visual;
+    }
 
     /// Uses hardware where available and WARP on software-only desktops.
     private void createDevice() {
@@ -170,27 +214,34 @@ public final class WebView2Capture implements AutoCloseable {
             var immediate = a.allocate(ADDRESS);
             var create = symbol(D3D, "D3D11CreateDevice");
             int status = (int) call("ipipipiippp", create, NULL, 1, NULL, 32, NULL, 0, 7, out, NULL, immediate);
-            if (status < 0) check((int) call("ipipipiippp", create, NULL, 5, NULL, 32, NULL, 0, 7, out, NULL, immediate));
+            if (status < 0)
+                check((int) call("ipipipiippp", create, NULL, 5, NULL, 32, NULL, 0, 7, out, NULL, immediate));
             device = out.get(ADDRESS, 0);
             context = immediate.get(ADDRESS, 0);
             var dxgi = query(device, "54ec77fa-1377-44e6-8c32-88fd5f44c84c");
             try {
                 check((int) call("ipp", symbol(D3D, "CreateDirect3D11DeviceFromDXGIDevice"), dxgi, out));
                 wrapper = out.get(ADDRESS, 0);
-            } finally { release(dxgi); }
+            } finally {
+                release(dxgi);
+            }
         }
     }
 
     /// Packs a pair of 32-bit coordinates passed by value on Win64.
-    static long pair(int x, int y) { return Integer.toUnsignedLong(x) | ((long) y << 32); }
+    static long pair(int x, int y) {
+        return Integer.toUnsignedLong(x) | ((long) y << 32);
+    }
 
     /// Resizes the visual and discards frames of the previous extent.
     void resize(int w, int h) {
-        if (width == w && height == h) return;
+        if (width == w && height == h)
+            return;
         check(com("ipl", visual, 36, pair(Float.floatToRawIntBits(w), Float.floatToRawIntBits(h))));
         try (var a = Arena.ofConfined()) {
             var out = a.allocate(ADDRESS);
-            if (textures != null) textures.close();
+            if (textures != null)
+                textures.close();
             textures = new WebView2Textures(device, context, w, h);
             width = w;
             height = h;
@@ -199,14 +250,21 @@ public final class WebView2Capture implements AutoCloseable {
                 return;
             }
             var items = factory(CAPTURE + "GraphicsCaptureItem", ITEM);
-            try { check(com("ippp", items, 6, visual, out)); }
-            finally { release(items); }
+            try {
+                check(com("ippp", items, 6, visual, out));
+            } finally {
+                release(items);
+            }
             item = out.get(ADDRESS, 0);
             var pools = factory(CAPTURE + "Direct3D11CaptureFramePool", "7784056a-67aa-4d53-ae54-1088d5a8ca21");
-            try { check(com("ippiilp", pools, 6, wrapper, BGRA, 2, pair(w, h), out)); }
-            finally { release(pools); }
+            try {
+                check(com("ippiilp", pools, 6, wrapper, BGRA, 2, pair(w, h), out));
+            } finally {
+                release(pools);
+            }
             pool = out.get(ADDRESS, 0);
-            try (var handler = new WebView2Com("51a947f7-79cf-5a3e-a3a5-1289cfa6dfe8", false, (sender, args) -> frame())) {
+            try (var handler = new WebView2Com("51a947f7-79cf-5a3e-a3a5-1289cfa6dfe8", false,
+                    (sender, args) -> frame())) {
                 var registration = a.allocate(JAVA_LONG);
                 check(com("ippp", pool, 8, handler.self, registration));
                 token = registration.get(JAVA_LONG, 0);
@@ -220,13 +278,16 @@ public final class WebView2Capture implements AutoCloseable {
 
     /// Dequeues a single frame on the platform dispatcher and returns it to the pool.
     private void frame() {
-        if (closed) return;
+        if (closed)
+            return;
         var frame = get(pool, 7);
-        if (frame.address() == 0) return;
+        if (frame.address() == 0)
+            return;
         try (var a = Arena.ofConfined()) {
             var extent = a.allocate(JAVA_LONG);
             check(com("ipp", frame, 8, extent));
-            if (extent.get(JAVA_LONG, 0) != pair(width, height)) return;
+            if (extent.get(JAVA_LONG, 0) != pair(width, height))
+                return;
             var surface = get(frame, 6);
             try {
                 var access = query(surface, ACCESS);
@@ -234,16 +295,26 @@ public final class WebView2Capture implements AutoCloseable {
                     var out = a.allocate(ADDRESS);
                     check(com("ippp", access, 3, TEXTURE, out));
                     var texture = out.get(ADDRESS, 0);
-                    try { Objects.requireNonNull(textures).publish(channel, texture); }
-                    finally { release(texture); }
-                } finally { release(access); }
-            } finally { release(surface); }
-        } finally { dispose(frame); }
+                    try {
+                        Objects.requireNonNull(textures).publish(channel, texture);
+                    } finally {
+                        release(texture);
+                    }
+                } finally {
+                    release(access);
+                }
+            } finally {
+                release(surface);
+            }
+        } finally {
+            dispose(frame);
+        }
     }
 
     /// Closes an owned WinRT object before releasing its final reference.
     private static void dispose(MemorySegment obj) {
-        if (obj.address() == 0) return;
+        if (obj.address() == 0)
+            return;
         var closeable = query(obj, CLOSABLE);
         if (closeable.address() != 0) {
             com("ip", closeable, 6);
@@ -253,20 +324,27 @@ public final class WebView2Capture implements AutoCloseable {
     }
 
     /// Stops delivery before releasing the controller's visual tree and device.
-    @Override public void close() {
-        if (closed) return;
+    @Override
+    public void close() {
+        if (closed)
+            return;
         closed = true;
-        if (listening) com("ipl", pool, 9, token);
+        if (listening)
+            com("ipl", pool, 9, token);
         dispose(session);
         dispose(pool);
         release(item);
-        if (textures != null) textures.close();
+        if (textures != null)
+            textures.close();
         dispose(wrapper);
         release(context);
         release(device);
         release(visual);
         dispose(compositor);
-        try { DISPATCHER.get().detach(); }
-        finally { call("v", symbol(WINRT, "RoUninitialize")); }
+        try {
+            DISPATCHER.get().detach();
+        } finally {
+            call("v", symbol(WINRT, "RoUninitialize"));
+        }
     }
 }

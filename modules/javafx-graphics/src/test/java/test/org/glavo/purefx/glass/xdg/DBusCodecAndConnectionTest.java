@@ -49,10 +49,12 @@ final class DBusCodecAndConnectionTest {
     /// Empty arrays still align their payload, even when followed by a byte.
     @Test
     void wireValues() {
-        var filters = array("(sa(us))", List.of(struct(s("Source"), array("(us)", List.of(struct(u(0), s("*.java")))))));
+        var filters = array("(sa(us))",
+                List.of(struct(s("Source"), array("(us)", List.of(struct(u(0), s("*.java")))))));
         var options = array("{sv}", List.of(entry(s("filters"), v(filters)), entry(s("multiple"), v(b(true)))));
         var message = new DBusMessage(1, 0, 10, 0, ":1.2", "org.example", "/test", "org.example", "Test", "",
-                List.of(array("t", List.of()), y(255), b(false), n((short) -12345), q(54321), i(-42), u(-1), x(-1L), t(Long.MIN_VALUE),
+                List.of(array("t", List.of()), y(255), b(false), n((short) -12345), q(54321), i(-42), u(-1), x(-1L),
+                        t(Long.MIN_VALUE),
                         d(3.14159), s("\u4e2d\ud83d\ude00"), o("/test"), g("a{sv}"), options, s("a".repeat(2000))));
         for (var order : List.of(ByteOrder.LITTLE_ENDIAN, ByteOrder.BIG_ENDIAN)) {
             var bytes = DBusCodec.encode(message, order);

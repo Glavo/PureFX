@@ -67,8 +67,7 @@ public final class GStreamerBackend implements PureMediaBackend {
             PureMediaUtils.CONTENT_TYPE_WAV,
             PureMediaUtils.CONTENT_TYPE_AIFF,
             PureMediaUtils.CONTENT_TYPE_M3U8,
-            PureMediaUtils.CONTENT_TYPE_M3U
-    );
+            PureMediaUtils.CONTENT_TYPE_M3U);
 
     private static final AtomicBoolean GST_INITIALIZED = new AtomicBoolean();
 
@@ -173,8 +172,15 @@ public final class GStreamerBackend implements PureMediaBackend {
         return Optional.of(new GStreamerBackend(sym));
     }
 
-    @Override public String id() { return "gstreamer"; }
-    @Override public List<String> supportedContentTypes() { return CONTENT_TYPES; }
+    @Override
+    public String id() {
+        return "gstreamer";
+    }
+
+    @Override
+    public List<String> supportedContentTypes() {
+        return CONTENT_TYPES;
+    }
 
     @Override
     public boolean supportsContentType(String contentType) {
@@ -227,14 +233,18 @@ public final class GStreamerBackend implements PureMediaBackend {
                     throw new IOException("GStreamer playbin plugin unavailable");
                 }
                 MemorySegment vBin = (MemorySegment) call("ppip", sym.parseBin,
-                        a.allocateFrom("videoconvert ! video/x-raw,format=BGRA ! appsink name=vsink sync=false max-buffers=4 drop=false"),
+                        a.allocateFrom(
+                                "videoconvert ! video/x-raw,format=BGRA ! appsink name=vsink sync=false max-buffers=4 drop=false"),
                         1, NULL);
                 MemorySegment aBin = (MemorySegment) call("ppip", sym.parseBin,
-                        a.allocateFrom("audioconvert ! audioresample ! audio/x-raw,format=F32LE ! appsink name=asink sync=false max-buffers=8 drop=false"),
+                        a.allocateFrom(
+                                "audioconvert ! audioresample ! audio/x-raw,format=F32LE ! appsink name=asink sync=false max-buffers=8 drop=false"),
                         1, NULL);
                 if (vBin.address() == 0 || aBin.address() == 0) {
-                    if (vBin.address() != 0) call("vp", sym.objectUnref, vBin);
-                    if (aBin.address() != 0) call("vp", sym.objectUnref, aBin);
+                    if (vBin.address() != 0)
+                        call("vp", sym.objectUnref, vBin);
+                    if (aBin.address() != 0)
+                        call("vp", sym.objectUnref, aBin);
                     call("vp", sym.objectUnref, pipeline);
                     throw new IOException("GStreamer base plugins (videoconvert/audioconvert/appsink) unavailable");
                 }
@@ -243,7 +253,8 @@ public final class GStreamerBackend implements PureMediaBackend {
 
                 callVariadic("vpppp", 2, sym.gObjectSet, pipeline, a.allocateFrom("video-sink"), vBin, NULL);
                 callVariadic("vpppp", 2, sym.gObjectSet, pipeline, a.allocateFrom("audio-sink"), aBin, NULL);
-                callVariadic("vpppp", 2, sym.gObjectSet, pipeline, a.allocateFrom("uri"), a.allocateFrom(source.uri().toString()), NULL);
+                callVariadic("vpppp", 2, sym.gObjectSet, pipeline, a.allocateFrom("uri"),
+                        a.allocateFrom(source.uri().toString()), NULL);
 
                 this.bus = sym.getBus.address() != 0 ? (MemorySegment) call("pp", sym.getBus, pipeline) : NULL;
                 call("ipi", sym.setState, pipeline, GST_STATE_PAUSED);
@@ -273,15 +284,19 @@ public final class GStreamerBackend implements PureMediaBackend {
                     if (hasAudio) {
                         tracks.add(new AudioTrack(true, 2, "Audio Track", Locale.ROOT,
                                 Track.Encoding.AAC, audioChannels,
-                                audioChannels == 1 ? AudioTrack.FRONT_CENTER : (AudioTrack.FRONT_LEFT | AudioTrack.FRONT_RIGHT),
+                                audioChannels == 1 ? AudioTrack.FRONT_CENTER
+                                        : (AudioTrack.FRONT_LEFT | AudioTrack.FRONT_RIGHT),
                                 audioSampleRate));
                     }
                 }
                 if (!hasVideo && !hasAudio) {
                     call("ipi", sym.setState, pipeline, GST_STATE_NULL);
-                    if (videoSink.address() != 0) call("vp", sym.objectUnref, videoSink);
-                    if (audioSink.address() != 0) call("vp", sym.objectUnref, audioSink);
-                    if (bus.address() != 0) call("vp", sym.objectUnref, bus);
+                    if (videoSink.address() != 0)
+                        call("vp", sym.objectUnref, videoSink);
+                    if (audioSink.address() != 0)
+                        call("vp", sym.objectUnref, audioSink);
+                    if (bus.address() != 0)
+                        call("vp", sym.objectUnref, bus);
                     call("vp", sym.objectUnref, pipeline);
                     throw new IOException("GStreamer could not preroll any audio or video streams");
                 }
@@ -289,33 +304,77 @@ public final class GStreamerBackend implements PureMediaBackend {
         }
 
         private MemorySegment pullPreroll(MemorySegment sink) {
-            if (sink.address() == 0) return NULL;
+            if (sink.address() == 0)
+                return NULL;
             MemorySegment fn = sym.tryPullPreroll.address() != 0 ? sym.tryPullPreroll : sym.tryPullSample;
             return (MemorySegment) call("ppl", fn, sink, 250_000_000L);
         }
 
         private boolean pollBusError() {
-            if (bus.address() == 0 || sym.busPopFiltered.address() == 0) return false;
-            MemorySegment msg = (MemorySegment) call("ppi", sym.busPopFiltered, bus, GST_MESSAGE_ERROR | GST_MESSAGE_EOS);
-            if (msg.address() == 0) return false;
+            if (bus.address() == 0 || sym.busPopFiltered.address() == 0)
+                return false;
+            MemorySegment msg = (MemorySegment) call("ppi", sym.busPopFiltered, bus,
+                    GST_MESSAGE_ERROR | GST_MESSAGE_EOS);
+            if (msg.address() == 0)
+                return false;
             call("vp", sym.messageUnref, msg);
             return true;
         }
 
-        @Override public double durationSeconds() { return durationSeconds; }
-        @Override public List<Track> tracks() { return List.copyOf(tracks); }
-        @Override public Map<String, Object> metadata() { return Map.of(); }
-        @Override public boolean hasVideo() { return hasVideo; }
-        @Override public boolean hasAudio() { return hasAudio; }
-        @Override public int videoWidth() { return videoWidth; }
-        @Override public int videoHeight() { return videoHeight; }
-        @Override public float videoFrameRate() { return 0.0f; }
-        @Override public int audioSampleRate() { return audioSampleRate; }
-        @Override public int audioChannels() { return audioChannels; }
+        @Override
+        public double durationSeconds() {
+            return durationSeconds;
+        }
+
+        @Override
+        public List<Track> tracks() {
+            return List.copyOf(tracks);
+        }
+
+        @Override
+        public Map<String, Object> metadata() {
+            return Map.of();
+        }
+
+        @Override
+        public boolean hasVideo() {
+            return hasVideo;
+        }
+
+        @Override
+        public boolean hasAudio() {
+            return hasAudio;
+        }
+
+        @Override
+        public int videoWidth() {
+            return videoWidth;
+        }
+
+        @Override
+        public int videoHeight() {
+            return videoHeight;
+        }
+
+        @Override
+        public float videoFrameRate() {
+            return 0.0f;
+        }
+
+        @Override
+        public int audioSampleRate() {
+            return audioSampleRate;
+        }
+
+        @Override
+        public int audioChannels() {
+            return audioChannels;
+        }
 
         @Override
         public synchronized PureVideoBuffer nextVideoFrame() {
-            if (closed || !hasVideo || videoSink.address() == 0) return null;
+            if (closed || !hasVideo || videoSink.address() == 0)
+                return null;
             if (prerollVideo != null) {
                 PureVideoBuffer first = prerollVideo;
                 prerollVideo = null;
@@ -347,9 +406,11 @@ public final class GStreamerBackend implements PureMediaBackend {
                                 Track.Encoding.H264, new VideoResolution(videoWidth, videoHeight), 0.0f, false));
                     }
                 }
-                if (videoPool == null) return null;
+                if (videoPool == null)
+                    return null;
                 MemorySegment buffer = (MemorySegment) call("pp", sym.sampleGetBuffer, sample);
-                if (buffer.address() == 0) return null;
+                if (buffer.address() == 0)
+                    return null;
                 // GstMiniObject (64 bytes) + GstBuffer.pool (8 bytes) => GstBuffer.pts at offset 72 on LP64.
                 long ptsNs = buffer.reinterpret(96).get(JAVA_LONG, 72);
                 double pts = ptsNs >= 0 ? ptsNs / 1_000_000_000.0 : 0.0;
@@ -361,7 +422,8 @@ public final class GStreamerBackend implements PureMediaBackend {
                     MemorySegment data = mapInfo.get(ADDRESS, 16); // GstMapInfo.data
                     long size = mapInfo.get(JAVA_LONG, 24); // GstMapInfo.size
                     int expected = videoWidth * videoHeight * 4;
-                    if (data.address() == 0 || size < expected) return null;
+                    if (data.address() == 0 || size < expected)
+                        return null;
                     PureVideoBuffer frame = videoPool.acquire(pts);
                     MemorySegment.ofBuffer(frame.writableBuffer()).asSlice(0, expected)
                             .copyFrom(data.reinterpret(size).asSlice(0, expected));
@@ -376,7 +438,8 @@ public final class GStreamerBackend implements PureMediaBackend {
 
         @Override
         public synchronized AudioChunk nextAudioPcm() {
-            if (closed || !hasAudio || audioSink.address() == 0) return null;
+            if (closed || !hasAudio || audioSink.address() == 0)
+                return null;
             if (prerollAudio != null) {
                 AudioChunk first = prerollAudio;
                 prerollAudio = null;
@@ -404,7 +467,8 @@ public final class GStreamerBackend implements PureMediaBackend {
                     }
                 }
                 MemorySegment buffer = (MemorySegment) call("pp", sym.sampleGetBuffer, sample);
-                if (buffer.address() == 0) return null;
+                if (buffer.address() == 0)
+                    return null;
                 long ptsNs = buffer.reinterpret(96).get(JAVA_LONG, 72);
                 double pts = ptsNs >= 0 ? ptsNs / 1_000_000_000.0 : 0.0;
                 MemorySegment mapInfo = a.allocate(128, 8);
@@ -416,7 +480,8 @@ public final class GStreamerBackend implements PureMediaBackend {
                     long size = mapInfo.get(JAVA_LONG, 24);
                     int floatCount = (int) (size / 4);
                     int frames = floatCount / audioChannels;
-                    if (frames <= 0) return null;
+                    if (frames <= 0)
+                        return null;
                     float[] pcm = new float[frames * audioChannels];
                     MemorySegment.copy(data.reinterpret(size), JAVA_FLOAT, 0, pcm, 0, pcm.length);
                     return new AudioChunk(pcm, frames, audioChannels, audioSampleRate, pts);
@@ -430,7 +495,8 @@ public final class GStreamerBackend implements PureMediaBackend {
 
         @Override
         public synchronized void seek(double seconds) {
-            if (closed) return;
+            if (closed)
+                return;
             if (prerollVideo != null) {
                 prerollVideo.releaseFrame();
                 prerollVideo = null;
@@ -442,7 +508,8 @@ public final class GStreamerBackend implements PureMediaBackend {
 
         @Override
         public synchronized void close() {
-            if (closed) return;
+            if (closed)
+                return;
             closed = true;
             if (prerollVideo != null) {
                 prerollVideo.releaseFrame();
@@ -454,9 +521,12 @@ public final class GStreamerBackend implements PureMediaBackend {
                 videoPool.close();
                 videoPool = null;
             }
-            if (videoSink.address() != 0) call("vp", sym.objectUnref, videoSink);
-            if (audioSink.address() != 0) call("vp", sym.objectUnref, audioSink);
-            if (bus.address() != 0) call("vp", sym.objectUnref, bus);
+            if (videoSink.address() != 0)
+                call("vp", sym.objectUnref, videoSink);
+            if (audioSink.address() != 0)
+                call("vp", sym.objectUnref, audioSink);
+            if (bus.address() != 0)
+                call("vp", sym.objectUnref, bus);
             call("vp", sym.objectUnref, pipeline);
         }
     }

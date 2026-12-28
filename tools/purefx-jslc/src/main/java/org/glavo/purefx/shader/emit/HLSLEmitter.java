@@ -34,6 +34,7 @@ import org.jetbrains.annotations.Nullable;
 public final class HLSLEmitter {
     /// Output of a single emission.
     private final StringBuilder source = new StringBuilder();
+
     /// Current nesting depth in the function body.
     private int depth;
 
@@ -64,7 +65,8 @@ public final class HLSLEmitter {
             line("    return uint2(w, h);");
             line("}");
         }
-        for (var f : functions) function(f);
+        for (var f : functions)
+            function(f);
     }
 
     /// Emits all helpers and entries.
@@ -89,10 +91,13 @@ public final class HLSLEmitter {
 
     /// Spells a scalar, vector, matrix or void type.
     private static String type(@Nullable ShaderType t) {
-        if (t == null) return "void";
+        if (t == null)
+            return "void";
         String scalar = t.componentType().name().toLowerCase(Locale.ROOT);
-        if (t.isScalar()) return scalar;
-        if (t.isVector()) return scalar + t.componentCount();
+        if (t.isScalar())
+            return scalar;
+        if (t.isVector())
+            return scalar + t.componentCount();
         int n = t.std140Size() / 16;
         return scalar + n + "x" + n;
     }
@@ -132,18 +137,22 @@ public final class HLSLEmitter {
             for (var output : fields) {
                 line("    " + (output.flat() ? "nointerpolation " : "") + type(output.type()) + " a_" + output.name()
                         + " : " + (output.builtIn() == ShaderBuiltIn.FRAG_COLOR && f.outputs().size() > 1
-                        ? "SV_Target" + output.blendIndex()
-                        : semantic(output.builtIn(), output.semanticName(), output.semanticIndex())) + ";");
+                                ? "SV_Target" + output.blendIndex()
+                                : semantic(output.builtIn(), output.semanticName(), output.semanticIndex()))
+                        + ";");
             }
             line("};");
         }
         line(result + " " + f.name() + "(" + args + ") {");
         depth++;
-        if (outputs) line(result + " stageOut = (" + result + ")0;");
+        if (outputs)
+            line(result + " stageOut = (" + result + ")0;");
         if (!body(f.body(), outputs)) {
-            if (outputs) line("return stageOut;");
+            if (outputs)
+                line("return stageOut;");
             // HLSL still requires a syntactic return on discarded helper paths.
-            else if (f.returnType() != null) line("return (" + result + ")0;");
+            else if (f.returnType() != null)
+                line("return (" + result + ")0;");
         }
         depth--;
         line("}");
@@ -224,7 +233,8 @@ public final class HLSLEmitter {
                 case NOT -> "!";
                 case BIT_NOT -> "~";
             } + "(" + expr(u.value()) + "))";
-            case Binary b -> "(" + expr(b.left()) + " " + TextEmitterSupport.symbol(b.op()) + " " + expr(b.right()) + ")";
+            case Binary b ->
+                "(" + expr(b.left()) + " " + TextEmitterSupport.symbol(b.op()) + " " + expr(b.right()) + ")";
             case Select s -> "(" + expr(s.condition()) + " ? " + expr(s.whenTrue()) + " : " + expr(s.whenFalse()) + ")";
             case IntrinsicCall i -> switch (i.op()) {
                 case FRACT -> "frac";

@@ -40,8 +40,8 @@ final class D3D11Device implements PureGPUDevice {
     private final GPUAdapterInfo info;
     final Encoder commands;
     private final ArrayList<COM> states = new ArrayList<>();
-    private final EnumMap<PureGPUPipelineState.Layout, D3D11Program.Vertex> vertices =
-            new EnumMap<>(PureGPUPipelineState.Layout.class);
+    private final EnumMap<PureGPUPipelineState.Layout, D3D11Program.Vertex> vertices = new EnumMap<>(
+            PureGPUPipelineState.Layout.class);
     final MemorySegment[] samplers = new MemorySegment[4];
     final MemorySegment[] blends = new MemorySegment[PureGPUPipelineState.Blend.values().length];
     final MemorySegment[] rasters = new MemorySegment[6];
@@ -74,7 +74,7 @@ final class D3D11Device implements PureGPUDevice {
     private GPUAdapterInfo describe(Arena arena, boolean warp) {
         int samples = 1;
         var quality = arena.allocate(JAVA_INT);
-        for (int n : new int[]{4, 2}) {
+        for (int n : new int[] { 4, 2 }) {
             if (supportsSamples(87, n, quality) && supportsSamples(45, n, quality)) {
                 samples = n;
                 break;
@@ -140,31 +140,49 @@ final class D3D11Device implements PureGPUDevice {
         }
     }
 
-    MemorySegment ptr() { return device.ptr(); }
-    MemorySegment context() { return immediate.ptr(); }
+    MemorySegment ptr() {
+        return device.ptr();
+    }
 
-    @Override public GPUAdapterInfo info() { return info; }
-    @Override public PureGPUCommandEncoder encoder() { return commands; }
+    MemorySegment context() {
+        return immediate.ptr();
+    }
 
-    @Override public PureGPUTexture importDXGI(long handle, int width, int height) {
+    @Override
+    public GPUAdapterInfo info() {
+        return info;
+    }
+
+    @Override
+    public PureGPUCommandEncoder encoder() {
+        return commands;
+    }
+
+    @Override
+    public PureGPUTexture importDXGI(long handle, int width, int height) {
         return new D3D11Texture(this, handle, width, height);
     }
 
-    @Override public PureGPUBuffer createBuffer(PureGPUBuffer.Kind kind, int capacity) {
+    @Override
+    public PureGPUBuffer createBuffer(PureGPUBuffer.Kind kind, int capacity) {
         return resources.track(new D3D11Buffer(this, kind, capacity));
     }
 
-    @Override public PureGPUTexture createTexture(PureGPUTexture.Format format, int w, int h, boolean target, int samples) {
-        if (samples < 0) throw new IllegalArgumentException("Negative sample count");
+    @Override
+    public PureGPUTexture createTexture(PureGPUTexture.Format format, int w, int h, boolean target, int samples) {
+        if (samples < 0)
+            throw new IllegalArgumentException("Negative sample count");
         return resources.track(new D3D11Texture(this, format, w, h, target, Math.max(1, samples)));
     }
 
-    @Override public PureGPUSurface createSurface(NativeHandleCapability handle, int width, int height) {
+    @Override
+    public PureGPUSurface createSurface(NativeHandleCapability handle, int width, int height) {
         resources.checkOpen();
         try {
             return resources.track(new D3D11Surface(this, handle, width, height));
         } catch (IllegalStateException hardware) {
-            if (warp) throw hardware;
+            if (warp)
+                throw hardware;
             try {
                 return resources.track(new WARPSurface(this, handle, width, height));
             } catch (RuntimeException software) {
@@ -174,23 +192,28 @@ final class D3D11Device implements PureGPUDevice {
         }
     }
 
-    @Override public PureGPUPipelineState createPipeline(String vertex, String fragment, PureGPUPipelineState.Layout layout) {
+    @Override
+    public PureGPUPipelineState createPipeline(String vertex, String fragment, PureGPUPipelineState.Layout layout) {
         resources.checkOpen();
         String expected = layout == PureGPUPipelineState.Layout.QUAD ? "PrismVertex" : "PhongVertex";
-        if (!expected.equals(vertex)) throw new IllegalArgumentException("Unexpected vertex shader " + vertex);
+        if (!expected.equals(vertex))
+            throw new IllegalArgumentException("Unexpected vertex shader " + vertex);
         var vs = vertices.computeIfAbsent(layout, key -> new D3D11Program.Vertex(this, vertex, key));
         return resources.track(new D3D11Program(this, vs, fragment, layout));
     }
 
-    @Override public void close() {
-        if (closed) return;
+    @Override
+    public void close() {
+        if (closed)
+            return;
         resources.checkOpen();
         closed = true;
         try {
             ClearState.run(context());
             resources.close();
         } finally {
-            for (var state : states.reversed()) state.close();
+            for (var state : states.reversed())
+                state.close();
             immediate.close();
             device.close();
         }

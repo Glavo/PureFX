@@ -41,48 +41,57 @@ public class PureSWRTTexture extends PureSWARGBPreTexture implements RTTexture {
     }
 
     RasterCommands commands() {
-        if (commands == null) commands = new RasterCommands(this);
+        if (commands == null)
+            commands = new RasterCommands(this);
         return commands;
     }
 
     Software3DRasterizer scene() {
-        if (scene == null) scene = new Software3DRasterizer(this);
+        if (scene == null)
+            scene = new Software3DRasterizer(this);
         factory.context.activate(scene);
         return scene;
     }
 
     void clearDepth(Rectangle clip) {
-        if (scene != null) scene.clearDepth(clip);
+        if (scene != null)
+            scene.clearDepth(clip);
     }
 
     public void flush() {
-        if (scene != null) scene.flush();
-        if (commands != null) commands.flush();
+        if (scene != null)
+            scene.flush();
+        if (commands != null)
+            commands.flush();
     }
 
-    @Override public int[] getPixels() {
+    @Override
+    public int[] getPixels() {
         factory.context.flush();
         return (int[]) data();
     }
 
-    @Override public boolean readPixels(Buffer buffer) {
+    @Override
+    public boolean readPixels(Buffer buffer) {
         return readPixels(buffer, 0, 0, getContentWidth(), getContentHeight());
     }
 
-    @Override public boolean readPixels(Buffer buffer, int x, int y, int width, int height) {
+    @Override
+    public boolean readPixels(Buffer buffer, int x, int y, int width, int height) {
         Objects.checkFromIndexSize(x, width, getContentWidth());
         Objects.checkFromIndexSize(y, height, getContentHeight());
         int[] pixels = getPixels();
         int stride = getPhysicalWidth();
         buffer.clear();
         if (buffer instanceof IntBuffer ints) {
-            for (int row = y; row < y + height; row++) ints.put(pixels, row * stride + x, width);
+            for (int row = y; row < y + height; row++)
+                ints.put(pixels, row * stride + x, width);
         } else if (buffer instanceof ByteBuffer bytes) {
             for (int row = y; row < y + height; row++) {
                 int start = row * stride + x;
                 for (int pos = start; pos < start + width; pos++) {
                     int c = pixels[pos];
-                    bytes.put((byte)c).put((byte)(c >> 8)).put((byte)(c >> 16)).put((byte)(c >> 24));
+                    bytes.put((byte) c).put((byte) (c >> 8)).put((byte) (c >> 16)).put((byte) (c >> 24));
                 }
             }
         } else {
@@ -92,10 +101,33 @@ public class PureSWRTTexture extends PureSWARGBPreTexture implements RTTexture {
         return true;
     }
 
-    @Override public PureSWGraphics createGraphics() { return new PureSWGraphics(this); }
-    @Override public Screen getAssociatedScreen() { return factory.getScreen(); }
-    @Override public boolean isOpaque() { return opaque; }
-    @Override public void setOpaque(boolean opaque) { this.opaque = opaque; }
-    @Override public boolean isVolatile() { return false; }
-    @Override public boolean isMSAA() { return false; }
+    @Override
+    public PureSWGraphics createGraphics() {
+        return new PureSWGraphics(this);
+    }
+
+    @Override
+    public Screen getAssociatedScreen() {
+        return factory.getScreen();
+    }
+
+    @Override
+    public boolean isOpaque() {
+        return opaque;
+    }
+
+    @Override
+    public void setOpaque(boolean opaque) {
+        this.opaque = opaque;
+    }
+
+    @Override
+    public boolean isVolatile() {
+        return false;
+    }
+
+    @Override
+    public boolean isMSAA() {
+        return false;
+    }
 }

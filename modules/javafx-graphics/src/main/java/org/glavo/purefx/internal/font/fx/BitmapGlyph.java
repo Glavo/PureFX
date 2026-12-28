@@ -66,16 +66,20 @@ final class BitmapGlyph {
     private static byte[] decode(GlyphBitmap bitmap) throws IOException {
         int w = bitmap.width(), h = bitmap.height();
         if (bitmap.format() != GlyphBitmapFormat.PNG || w <= 0 || h <= 0 || (long) w * h > 4_194_304
-                || bitmap.data().byteSize() < 24 || bitmap.data().byteSize() > 16_777_216) return null;
+                || bitmap.data().byteSize() < 24 || bitmap.data().byteSize() > 16_777_216)
+            return null;
         ByteBuffer header = bitmap.data().asByteBuffer();
-        if (header.getInt(16) != w || header.getInt(20) != h) return null;
+        if (header.getInt(16) != w || header.getInt(20) != h)
+            return null;
         byte[] png = bitmap.data().toArray(ValueLayout.JAVA_BYTE);
         var loader = new PNGImageLoader2(new ByteArrayInputStream(png));
         try {
             var frame = loader.load(0, 0, 0, false, false, 1, 1);
-            if (frame == null || frame.getWidth() != w || frame.getHeight() != h) return null;
+            if (frame == null || frame.getWidth() != w || frame.getHeight() != h)
+                return null;
             byte[] pixels = new byte[w * h * 4];
-            Image.convertImageFrame(frame).getPixels(0, 0, w, h, PixelFormat.getByteBgraPreInstance(), pixels, 0, w * 4);
+            Image.convertImageFrame(frame).getPixels(0, 0, w, h, PixelFormat.getByteBgraPreInstance(), pixels, 0,
+                    w * 4);
             return pixels;
         } finally {
             loader.dispose();
@@ -84,15 +88,18 @@ final class BitmapGlyph {
 
     static GlyphMask render(FontFace face, int code, float size, Affine transform) {
         float ppem = (float) Math.hypot(transform.m01(), transform.m11()) * size;
-        if (!(ppem > 0)) return GlyphMask.EMPTY;
+        if (!(ppem > 0))
+            return GlyphMask.EMPTY;
         GlyphBitmap bitmap = face.findBitmapGlyph(code, ppem);
-        if (bitmap == null) return GlyphMask.EMPTY;
+        if (bitmap == null)
+            return GlyphMask.EMPTY;
         Rect position = placement(face, bitmap, size);
         Path2D path = rectangle(position);
         path.transform(GlyphMask.transform(transform));
         var box = path.getBounds();
         Affine inverse = transform.invert();
-        if (inverse == null || !GlyphMask.fits(box)) return GlyphMask.EMPTY;
+        if (inverse == null || !GlyphMask.fits(box))
+            return GlyphMask.EMPTY;
 
         byte[] source;
         try {
@@ -100,7 +107,8 @@ final class BitmapGlyph {
         } catch (IOException | IndexOutOfBoundsException e) {
             return GlyphMask.EMPTY;
         }
-        if (source == null) return GlyphMask.EMPTY;
+        if (source == null)
+            return GlyphMask.EMPTY;
         int left = (int) Math.floor(box.getMinX()), top = (int) Math.floor(box.getMinY());
         int width = (int) Math.ceil(box.getMaxX()) - left, height = (int) Math.ceil(box.getMaxY()) - top;
         byte[] pixels = new byte[width * height * 4];
@@ -110,7 +118,8 @@ final class BitmapGlyph {
                 float u = left + x + .5f, v = top + y + .5f;
                 float sx = (inverse.m00() * u + inverse.m01() * v + inverse.m02() - position.x()) * scale;
                 float sy = (inverse.m10() * u + inverse.m11() * v + inverse.m12() - position.y()) * scale;
-                if (sx < 0 || sy < 0 || sx >= bitmap.width() || sy >= bitmap.height()) continue;
+                if (sx < 0 || sy < 0 || sx >= bitmap.width() || sy >= bitmap.height())
+                    continue;
                 sx = Math.max(0, sx - .5f);
                 sy = Math.max(0, sy - .5f);
                 int a = 4 * ((int) sy * bitmap.width() + (int) sx);

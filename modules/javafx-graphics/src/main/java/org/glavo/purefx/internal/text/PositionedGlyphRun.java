@@ -31,10 +31,13 @@ import org.jetbrains.annotations.Unmodifiable;
 public final class PositionedGlyphRun {
     /// Absolute paragraph coordinates, in visual order.
     private final GlyphRun run;
+
     /// Physical pen origin before positioning.
     private final float x, y;
+
     /// Associated source style.
     private final TextStyle style;
+
     /// UTF-16 source ranges and original component counts.
     private final int @Unmodifiable [] clusters, ends, components;
 
@@ -46,10 +49,12 @@ public final class PositionedGlyphRun {
     private final float horizontalScale;
 
     /// Inline compression about x for horizontal digits in vertical text.
-    public float horizontalScale() { return horizontalScale; }
+    public float horizontalScale() {
+        return horizontalScale;
+    }
 
     PositionedGlyphRun(GlyphRun run, float x, float y, TextStyle style, int[] clusters, int[] ends,
-                       int[] components, float horizontalScale) {
+            int[] components, float horizontalScale) {
         this.horizontalScale = horizontalScale;
         this.run = run;
         this.x = x;

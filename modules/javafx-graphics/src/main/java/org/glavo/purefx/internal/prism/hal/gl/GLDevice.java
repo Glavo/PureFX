@@ -79,7 +79,8 @@ final class GLDevice implements PureGPUDevice {
                 gl.genVertexArrays(1, scratch);
                 vaos[i] = scratch.get(JAVA_INT, 0);
                 gl.bindVertexArray(vaos[i]);
-                for (int j = 0; j < (i == 0 ? 4 : 3); j++) gl.enableVertexAttribArray(j);
+                for (int j = 0; j < (i == 0 ? 4 : 3); j++)
+                    gl.enableVertexAttribArray(j);
             }
             checkError("Initialize device");
             encoder = new GLCommandEncoder(this);
@@ -104,7 +105,8 @@ final class GLDevice implements PureGPUDevice {
         int count = integer(GL_NUM_EXTENSIONS);
         for (int i = 0; i < count; i++) {
             var address = gl.getStringi(GL_EXTENSIONS, i);
-            if (address.address() != 0 && name.equals(address.reinterpret(1024).getString(0))) return true;
+            if (address.address() != 0 && name.equals(address.reinterpret(1024).getString(0)))
+                return true;
         }
         return false;
     }
@@ -124,7 +126,8 @@ final class GLDevice implements PureGPUDevice {
                 next.close();
                 throw failure;
             }
-            if (stagingArena != null) stagingArena.close();
+            if (stagingArena != null)
+                stagingArena.close();
             stagingArena = next;
         }
         return staging.asSlice(0, bytes);
@@ -135,11 +138,19 @@ final class GLDevice implements PureGPUDevice {
         return scratch;
     }
 
-    @Override public GPUAdapterInfo info() { return info; }
-    @Override public PureGPUCommandEncoder encoder() { return encoder; }
+    @Override
+    public GPUAdapterInfo info() {
+        return info;
+    }
 
-    @Override public PureGPUTexture createTexture(PureGPUTexture.Format format, int width, int height,
-                                                 boolean renderTarget, int samples) {
+    @Override
+    public PureGPUCommandEncoder encoder() {
+        return encoder;
+    }
+
+    @Override
+    public PureGPUTexture createTexture(PureGPUTexture.Format format, int width, int height,
+            boolean renderTarget, int samples) {
         resources.checkOpen();
         if (width <= 0 || height <= 0 || width > info.maxTextureSize() || height > info.maxTextureSize())
             throw new IllegalArgumentException("Invalid texture size " + width + "x" + height);
@@ -148,24 +159,29 @@ final class GLDevice implements PureGPUDevice {
         return resources.track(new GLTexture(this, format, width, height, renderTarget, Math.max(1, samples)));
     }
 
-    @Override public PureGPUSurface createSurface(NativeHandleCapability handle, int width, int height) {
+    @Override
+    public PureGPUSurface createSurface(NativeHandleCapability handle, int width, int height) {
         resources.checkOpen();
         return resources.track(new GLSurface(this, handle, width, height));
     }
 
-    @Override public PureGPUBuffer createBuffer(PureGPUBuffer.Kind kind, int capacity) {
+    @Override
+    public PureGPUBuffer createBuffer(PureGPUBuffer.Kind kind, int capacity) {
         resources.checkOpen();
         return resources.track(new GLBuffer(this, kind, capacity));
     }
 
-    @Override public PureGPUPipelineState createPipeline(String vertex, String fragment,
-                                                         PureGPUPipelineState.Layout layout, List<String> samplers) {
+    @Override
+    public PureGPUPipelineState createPipeline(String vertex, String fragment,
+            PureGPUPipelineState.Layout layout, List<String> samplers) {
         resources.checkOpen();
         return resources.track(new GLPipelineState(this, vertex, fragment, layout, samplers));
     }
 
-    @Override public void close() {
-        if (closed) return;
+    @Override
+    public void close() {
+        if (closed)
+            return;
         resources.checkOpen();
         closed = true;
         try {
@@ -174,10 +190,13 @@ final class GLDevice implements PureGPUDevice {
             gl.bindVertexArray(0);
             gl.bindFramebuffer(GL_FRAMEBUFFER, 0);
             resources.close();
-            for (int vao : vaos) gl.deleteVertexArrays(1, id(vao));
-            for (int sampler : samplers) gl.deleteSamplers(1, id(sampler));
+            for (int vao : vaos)
+                gl.deleteVertexArrays(1, id(vao));
+            for (int sampler : samplers)
+                gl.deleteSamplers(1, id(sampler));
         } finally {
-            if (stagingArena != null) stagingArena.close();
+            if (stagingArena != null)
+                stagingArena.close();
             arena.close();
             platform.close();
         }

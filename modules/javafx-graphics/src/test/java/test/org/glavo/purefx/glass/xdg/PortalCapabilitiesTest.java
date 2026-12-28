@@ -46,6 +46,7 @@ import static org.junit.jupiter.api.Assertions.*;
 final class PortalCapabilitiesTest {
     /// Portal object path.
     private static final String DESKTOP = "/org/freedesktop/portal/desktop";
+
     /// Response interface.
     private static final String REQUEST = "org.freedesktop.portal.Request";
 
@@ -61,7 +62,8 @@ final class PortalCapabilitiesTest {
     }
 
     /// All four operations preserve UTF-8 paths, glob types and immediate responses.
-    @Test void fileChooser() throws Exception {
+    @Test
+    void fileChooser() throws Exception {
         try (var bus = new MockBus(); var connection = bus.connect()) {
             var chooser = new PortalFileDialog(connection);
             var file = Path.of("sample \u03c0.txt").toAbsolutePath();
@@ -82,7 +84,8 @@ final class PortalCapabilitiesTest {
                     case OPEN_MULTIPLE -> assertEquals(b(true), option(call, "multiple"));
                     case SELECT_DIRECTORY -> assertEquals(b(true), option(call, "directory"));
                     case SAVE_FILE -> assertEquals(s("draft.txt"), option(call, "current_name"));
-                    case OPEN_FILE -> {}
+                    case OPEN_FILE -> {
+                    }
                 }
                 var expected = mode == FileDialogMode.OPEN_MULTIPLE ? List.of(file, other) : List.of(file);
                 var uris = array("s", expected.stream().map(path -> s(path.toUri().toASCIIString())).toList());
@@ -95,7 +98,8 @@ final class PortalCapabilitiesTest {
     }
 
     /// A cancelled request and an accepted request interrupted by disconnect both resolve empty.
-    @Test void cancellation() throws Exception {
+    @Test
+    void cancellation() throws Exception {
         CompletableFuture<@Unmodifiable List<Path>> remaining;
         try (var bus = new MockBus(); var connection = bus.connect()) {
             var chooser = new PortalFileDialog(connection);
@@ -116,7 +120,8 @@ final class PortalCapabilitiesTest {
     }
 
     /// Legacy Read and live updates run on the event loop, with unchanged snapshots suppressed.
-    @Test void appearance() throws Exception {
+    @Test
+    void appearance() throws Exception {
         try (var bus = new MockBus(); var connection = bus.connect()) {
             var tasks = new LinkedBlockingQueue<Runnable>();
             var appearance = new PortalAppearance(connection, tasks::add);
@@ -151,7 +156,8 @@ final class PortalCapabilitiesTest {
                 }
             }
             drain(tasks, 4);
-            assertEquals(new SystemAppearance(ColorScheme.DARK, true, true, 0xff4080ff), appearance.currentAppearance());
+            assertEquals(new SystemAppearance(ColorScheme.DARK, true, true, 0xff4080ff),
+                    appearance.currentAppearance());
             assertEquals(4, changes.size());
             changes.clear();
             for (int scheme : List.of(1, 2)) {
@@ -159,21 +165,24 @@ final class PortalCapabilitiesTest {
                         s("org.freedesktop.appearance"), s("color-scheme"), v(u(scheme)));
             }
             drain(tasks, 2);
-            assertEquals(List.of(new SystemAppearance(ColorScheme.LIGHT, true, true, 0xff4080ff)), List.copyOf(changes));
+            assertEquals(List.of(new SystemAppearance(ColorScheme.LIGHT, true, true, 0xff4080ff)),
+                    List.copyOf(changes));
         }
     }
 
     /// Runs a bounded number of queued platform callbacks.
     private static void drain(LinkedBlockingQueue<Runnable> queue, int count) throws InterruptedException {
         for (int index = 0; index < count; index++) {
-            @Nullable Runnable task = queue.poll(5, TimeUnit.SECONDS);
+            @Nullable
+            Runnable task = queue.poll(5, TimeUnit.SECONDS);
             assertNotNull(task);
             task.run();
         }
     }
 
     /// Headless and bus-less environments keep the public capabilities usable.
-    @Test void noSession() {
+    @Test
+    void noSession() {
         assertEquals(SystemAppearance.DEFAULT, new PortalAppearance(null, Runnable::run).currentAppearance());
         assertEquals(List.of(), new PortalFileDialog(null).showFileDialog(null, FileDialogRequest.open("Open")).join());
     }

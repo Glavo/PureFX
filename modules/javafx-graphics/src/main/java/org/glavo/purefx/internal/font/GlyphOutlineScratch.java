@@ -30,32 +30,43 @@ import static org.glavo.purefx.internal.font.internal.Bytes.*;
 @NotNullByDefault
 public final class GlyphOutlineScratch {
     /// Allocated on first use of compact outlines.
-    @Nullable CFF cff;
+    @Nullable
+    CFF cff;
+
     /// Unscaled X coordinates in component order.
     float[] xs = new float[64];
+
     /// Unscaled Y coordinates in component order.
     float[] ys = new float[64];
+
     /// Point flags, including the on-curve bit.
     byte[] flags = new byte[64];
+
     /// Inclusive contour ends.
     int[] endPts = new int[16];
+
     /// Active component chain including the top-level glyph.
     final int[] stack = new int[17];
+
     /// Live points, contours and component visits.
     int points, contours, visits;
+
     /// Parent component offsets survive recursive child decoding.
     private GVAR.@Nullable Work @Nullable [] variation;
+
     /// Lazily allocates only the depths used by variable glyphs.
     GVAR.Work work(int depth) {
-        if (variation == null) variation = new GVAR.Work[stack.length];
-        @Nullable var level = variation[depth];
-        if (level == null) variation[depth] = level = new GVAR.Work();
+        if (variation == null)
+            variation = new GVAR.Work[stack.length];
+        @Nullable
+        var level = variation[depth];
+        if (level == null)
+            variation[depth] = level = new GVAR.Work();
         return level;
     }
 
     /// Starts with space for a small outline.
-    public GlyphOutlineScratch() {
-    }
+    public GlyphOutlineScratch() {}
 
     /// Reserves validated point and contour counts before decoding a component.
     void reserve(int n, int paths) {
@@ -95,7 +106,8 @@ public final class GlyphOutlineScratch {
             for (int i = start; i <= end; i++) {
                 float px = xs[i], py = ys[i];
                 if ((flags[i] & 1) == 0) {
-                    if (pending) sink.quadTo(cx * sx, cy * sy, (cx + px) / 2 * sx, (cy + py) / 2 * sy);
+                    if (pending)
+                        sink.quadTo(cx * sx, cy * sy, (cx + px) / 2 * sx, (cy + py) / 2 * sy);
                     cx = px;
                     cy = py;
                     pending = true;
@@ -106,7 +118,8 @@ public final class GlyphOutlineScratch {
                     sink.lineTo(px * sx, py * sy);
                 }
             }
-            if (pending) sink.quadTo(cx * sx, cy * sy, x * sx, y * sy);
+            if (pending)
+                sink.quadTo(cx * sx, cy * sy, x * sx, y * sy);
             sink.closePath();
             first = last + 1;
         }

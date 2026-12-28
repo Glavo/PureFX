@@ -46,22 +46,22 @@ public final class Decode {
 
     private static final int CODE_LENGTH_CODES = 18;
     private static final int @Unmodifiable [] CODE_LENGTH_CODE_ORDER = {
-            1, 2, 3, 4, 0, 5, 17, 6, 16, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+        1, 2, 3, 4, 0, 5, 17, 6, 16, 7, 8, 9, 10, 11, 12, 13, 14, 15,
     };
 
     private static final int NUM_DISTANCE_SHORT_CODES = 16;
     private static final int @Unmodifiable [] DISTANCE_SHORT_CODE_INDEX_OFFSET = {
-            3, 2, 1, 0, 3, 3, 3, 3, 3, 3, 2, 2, 2, 2, 2, 2
+        3, 2, 1, 0, 3, 3, 3, 3, 3, 3, 2, 2, 2, 2, 2, 2
     };
 
     private static final int @Unmodifiable [] DISTANCE_SHORT_CODE_VALUE_OFFSET = {
-            0, 0, 0, 0, -1, 1, -2, 2, -3, 3, -1, 1, -2, 2, -3, 3
+        0, 0, 0, 0, -1, 1, -2, 2, -3, 3, -1, 1, -2, 2, -3, 3
     };
 
     /// Static Huffman code for the code length code lengths.
     private static final int @Unmodifiable [] FIXED_TABLE = {
-            0x020000, 0x020004, 0x020003, 0x030002, 0x020000, 0x020004, 0x020003, 0x040001,
-            0x020000, 0x020004, 0x020003, 0x030002, 0x020000, 0x020004, 0x020003, 0x040005
+        0x020000, 0x020004, 0x020003, 0x030002, 0x020000, 0x020004, 0x020003, 0x040001,
+        0x020000, 0x020004, 0x020003, 0x030002, 0x020000, 0x020004, 0x020003, 0x040005
     };
 
     /// Decodes a number in the range [0..255], by reading 1 - 11 bits.
@@ -245,7 +245,8 @@ public final class Decode {
 
             for (int i = 0; i < numSymbols; i++) {
                 symbols[i] = BitReader.readBits(br, maxBits);
-                if (symbols[i] >= alphabetSize) throw new BrotliRuntimeException("Invalid symbol");
+                if (symbols[i] >= alphabetSize)
+                    throw new BrotliRuntimeException("Invalid symbol");
                 codeLengths[symbols[i]] = 2;
             }
             codeLengths[symbols[0]] = 1;
@@ -287,7 +288,8 @@ public final class Decode {
                     numCodes++;
                 }
             }
-            if (numCodes != 1 && space != 0) throw new BrotliRuntimeException("Invalid code lengths");
+            if (numCodes != 1 && space != 0)
+                throw new BrotliRuntimeException("Invalid code lengths");
             readHuffmanCodeLengths(codeLengthCodeLengths, alphabetSize, codeLengths, br);
         }
         if (!ok) {
@@ -310,7 +312,7 @@ public final class Decode {
         }
         int[] table = new int[Huffman.HUFFMAN_MAX_TABLE_SIZE];
         readHuffmanCode(numTrees + maxRunLengthPrefix, table, 0, br);
-        for (int i = 0; i < contextMapSize; ) {
+        for (int i = 0; i < contextMapSize;) {
             int code = readSymbol(table, 0, br);
             if (code == 0) {
                 contextMap[i] = 0;
@@ -395,8 +397,8 @@ public final class Decode {
         }
 
         state.distancePostfixBits = BitReader.readBits(br, 2);
-        state.numDirectDistanceCodes =
-                NUM_DISTANCE_SHORT_CODES + (BitReader.readBits(br, 4) << state.distancePostfixBits);
+        state.numDirectDistanceCodes = NUM_DISTANCE_SHORT_CODES
+                + (BitReader.readBits(br, 4) << state.distancePostfixBits);
         state.distancePostfixMask = (1 << state.distancePostfixBits) - 1;
         int numDistanceCodes = state.numDirectDistanceCodes + (48 << state.distancePostfixBits);
 
@@ -444,8 +446,10 @@ public final class Decode {
                 br.skip(state.metaBlockLength);
                 continue;
             }
-            if (state.metaBlockLength == 0) continue;
-            if (state.metaBlockLength > size - pos) throw new BrotliRuntimeException("Output overflow");
+            if (state.metaBlockLength == 0)
+                continue;
+            if (state.metaBlockLength > size - pos)
+                throw new BrotliRuntimeException("Output overflow");
             int end = pos + state.metaBlockLength;
             if (state.isUncompressed) {
                 br.align();
@@ -455,28 +459,35 @@ public final class Decode {
             }
             readMetablockHuffmanCodesAndContextMaps(state);
             while (pos < end) {
-                if (state.blockLength[1] == 0) decodeCommandBlockSwitch(state);
+                if (state.blockLength[1] == 0)
+                    decodeCommandBlockSwitch(state);
                 state.blockLength[1]--;
                 int cmd = readSymbol(state.hGroup1.codes, state.treeCommandOffset, br);
                 int range = cmd < 128 ? cmd >>> 6 : (cmd >>> 6) - 2;
                 int insert = Prefix.INSERT_RANGE_LUT[range] + ((cmd >>> 3) & 7);
                 int copy = Prefix.COPY_RANGE_LUT[range] + (cmd & 7);
-                int literals = Prefix.INSERT_LENGTH_OFFSET[insert] + BitReader.readBits(br, Prefix.INSERT_LENGTH_N_BITS[insert]);
+                int literals = Prefix.INSERT_LENGTH_OFFSET[insert]
+                        + BitReader.readBits(br, Prefix.INSERT_LENGTH_N_BITS[insert]);
                 int length = Prefix.COPY_LENGTH_OFFSET[copy] + BitReader.readBits(br, Prefix.COPY_LENGTH_N_BITS[copy]);
-                if (literals > end - pos) throw new BrotliRuntimeException("Literal overflow");
+                if (literals > end - pos)
+                    throw new BrotliRuntimeException("Literal overflow");
                 for (int i = 0; i < literals; i++) {
-                    if (state.blockLength[0] == 0) decodeLiteralBlockSwitch(state);
+                    if (state.blockLength[0] == 0)
+                        decodeLiteralBlockSwitch(state);
                     state.blockLength[0]--;
                     int a = pos == 0 ? 0 : output[pos - 1] & 255;
                     int b = pos < 2 ? 0 : output[pos - 2] & 255;
-                    int context = Context.LOOKUP[state.contextLookupOffset1 + a] | Context.LOOKUP[state.contextLookupOffset2 + b];
+                    int context = Context.LOOKUP[state.contextLookupOffset1 + a]
+                            | Context.LOOKUP[state.contextLookupOffset2 + b];
                     int tree = state.contextMap[state.contextMapSlice + context] & 255;
-                    output[pos++] = (byte)readSymbol(state.hGroup0.codes, state.hGroup0.trees[tree], br);
+                    output[pos++] = (byte) readSymbol(state.hGroup0.codes, state.hGroup0.trees[tree], br);
                 }
-                if (pos == end) break;
+                if (pos == end)
+                    break;
                 int code = cmd < 128 ? 0 : distanceCode(state, length);
                 int distance = translateShortCodes(code, state.distRb, state.distRbIdx);
-                if (distance <= 0) throw new BrotliRuntimeException("Invalid distance");
+                if (distance <= 0)
+                    throw new BrotliRuntimeException("Invalid distance");
                 int limit = Math.min(pos, state.maxBackwardDistance);
                 if (distance > limit) {
                     if (length < Dictionary.MIN_WORD_LENGTH || length > Dictionary.MAX_WORD_LENGTH)
@@ -485,31 +496,39 @@ public final class Decode {
                     int shift = Dictionary.SIZE_BITS_BY_LENGTH[length];
                     int offset = Dictionary.OFFSETS_BY_LENGTH[length] + (id & ((1 << shift) - 1)) * length;
                     int transform = id >>> shift;
-                    if (transform >= Transform.TRANSFORMS.length) throw new BrotliRuntimeException("Invalid transform");
+                    if (transform >= Transform.TRANSFORMS.length)
+                        throw new BrotliRuntimeException("Invalid transform");
                     int actual = Transform.transformDictionaryWord(word, 0, Dictionary.getData(), offset, length,
                             Transform.TRANSFORMS[transform]);
-                    if (actual > end - pos) throw new BrotliRuntimeException("Dictionary overflow");
+                    if (actual > end - pos)
+                        throw new BrotliRuntimeException("Dictionary overflow");
                     System.arraycopy(word, 0, output, pos, actual);
                     pos += actual;
                 } else {
-                    if (length > end - pos) throw new BrotliRuntimeException("Copy overflow");
-                    if (code != 0) state.distRb[state.distRbIdx++ & 3] = distance;
-                    for (int i = 0; i < length; i++, pos++) output[pos] = output[pos - distance];
+                    if (length > end - pos)
+                        throw new BrotliRuntimeException("Copy overflow");
+                    if (code != 0)
+                        state.distRb[state.distRbIdx++ & 3] = distance;
+                    for (int i = 0; i < length; i++, pos++)
+                        output[pos] = output[pos - distance];
                 }
             }
         }
         br.align();
-        if (pos != size || !br.finished()) throw new BrotliRuntimeException("Unexpected stream length");
+        if (pos != size || !br.finished())
+            throw new BrotliRuntimeException("Unexpected stream length");
         return output;
     }
 
     /// Restores postfix and extra bits before consulting the short-distance ring.
     private static int distanceCode(State s, int length) {
-        if (s.blockLength[2] == 0) decodeDistanceBlockSwitch(s);
+        if (s.blockLength[2] == 0)
+            decodeDistanceBlockSwitch(s);
         s.blockLength[2]--;
         int tree = s.distContextMap[s.distContextMapSlice + Math.min(3, length - 2)] & 255;
         int code = readSymbol(s.hGroup2.codes, s.hGroup2.trees[tree], s.br);
-        if (code < s.numDirectDistanceCodes) return code;
+        if (code < s.numDirectDistanceCodes)
+            return code;
         code -= s.numDirectDistanceCodes;
         int postfix = code & s.distancePostfixMask;
         code >>>= s.distancePostfixBits;

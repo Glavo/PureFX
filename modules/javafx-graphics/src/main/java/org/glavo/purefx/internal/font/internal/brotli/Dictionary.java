@@ -37,9 +37,11 @@ final class Dictionary {
 
         private static byte[] read() {
             try (var stream = Dictionary.class.getResourceAsStream("/org/glavo/purefx/internal/font/brotli-dict.bin")) {
-                if (stream == null) throw new IllegalStateException("Missing Brotli dictionary");
+                if (stream == null)
+                    throw new IllegalStateException("Missing Brotli dictionary");
                 byte[] data = stream.readNBytes(122785);
-                if (data.length != 122784) throw new IllegalStateException("Invalid Brotli dictionary");
+                if (data.length != 122784)
+                    throw new IllegalStateException("Invalid Brotli dictionary");
                 return data;
             } catch (java.io.IOException ex) {
                 throw new java.io.UncheckedIOException(ex);

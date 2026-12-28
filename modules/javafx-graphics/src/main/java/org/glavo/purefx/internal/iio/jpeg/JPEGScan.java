@@ -45,7 +45,7 @@ final class JPEGScan {
     private int remaining;
 
     JPEGScan(DataInputStream input, DataInputStream segment, boolean progressive,
-             JPEGComponent[] frame, int[][] tables, HuffmanTable[][] huffman) throws IOException {
+            JPEGComponent[] frame, int[][] tables, HuffmanTable[][] huffman) throws IOException {
         this.input = input;
         this.progressive = progressive;
         int count = segment.readUnsignedByte();

@@ -31,36 +31,55 @@ final class CEF {
     private CEF() {}
 
     static Class<?> type(String name) {
-        try { return CEF.class.getClassLoader().loadClass("org.cef." + name); }
-        catch (ClassNotFoundException e) { throw new UnsupportedOperationException("Missing JCEF API " + name, e); }
+        try {
+            return CEF.class.getClassLoader().loadClass("org.cef." + name);
+        } catch (ClassNotFoundException e) {
+            throw new UnsupportedOperationException("Missing JCEF API " + name, e);
+        }
     }
 
     static Object create(String type, Class<?>[] signature, Object... args) {
-        try { return type(type).getConstructor(signature).newInstance(args); }
-        catch (ReflectiveOperationException e) { throw new IllegalStateException(type, e); }
+        try {
+            return type(type).getConstructor(signature).newInstance(args);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(type, e);
+        }
     }
 
     static Object call(String type, Object receiver, String name, Class<?>[] signature, Object... args) {
-        try { return type(type).getMethod(name, signature).invoke(receiver, args); }
-        catch (InvocationTargetException e) { throw new IllegalStateException(name, e.getCause()); }
-        catch (ReflectiveOperationException e) { throw new IllegalStateException(name, e); }
+        try {
+            return type(type).getMethod(name, signature).invoke(receiver, args);
+        } catch (InvocationTargetException e) {
+            throw new IllegalStateException(name, e.getCause());
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(name, e);
+        }
     }
 
     static Object handler(String type, InvocationHandler callback) {
         Class<?> api = type("handler." + type);
         Map<String, Long> references = new ConcurrentHashMap<>();
-        return Proxy.newProxyInstance(api.getClassLoader(), new Class<?>[]{api}, (proxy, method, args) -> {
+        return Proxy.newProxyInstance(api.getClassLoader(), new Class<?>[] { api }, (proxy, method, args) -> {
             switch (method.getName()) {
-                case "hashCode": return System.identityHashCode(proxy);
-                case "equals": return proxy == args[0];
-                case "toString": return "PureFX " + type;
-                case "setNativeRef": references.put((String) args[0], (Long) args[1]); return null;
-                case "getNativeRef": return references.getOrDefault((String) args[0], 0L);
+                case "hashCode":
+                    return System.identityHashCode(proxy);
+                case "equals":
+                    return proxy == args[0];
+                case "toString":
+                    return "PureFX " + type;
+                case "setNativeRef":
+                    references.put((String) args[0], (Long) args[1]);
+                    return null;
+                case "getNativeRef":
+                    return references.getOrDefault((String) args[0], 0L);
                 default:
                     Object result = callback.invoke(proxy, method, args);
-                    if (result != null) return result;
-                    if (method.getReturnType() == boolean.class) return false;
-                    if (method.getReturnType() == int.class) return 0;
+                    if (result != null)
+                        return result;
+                    if (method.getReturnType() == boolean.class)
+                        return false;
+                    if (method.getReturnType() == int.class)
+                        return 0;
                     return null;
             }
         });

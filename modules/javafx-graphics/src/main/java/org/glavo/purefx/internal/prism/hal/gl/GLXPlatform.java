@@ -65,7 +65,8 @@ final class GLXPlatform implements GLPlatform {
 
     GLXPlatform() {
         display = x.p("XOpenDisplay", NULL);
-        if (display.address() == 0) throw new UnsupportedOperationException("XOpenDisplay failed");
+        if (display.address() == 0)
+            throw new UnsupportedOperationException("XOpenDisplay failed");
         try (var arena = Arena.ofConfined()) {
             int screen = x.i("XDefaultScreen", display);
             var major = arena.allocate(JAVA_INT);
@@ -78,17 +79,20 @@ final class GLXPlatform implements GLPlatform {
             if (!names.contains("GLX_ARB_create_context_profile"))
                 throw new UnsupportedOperationException("GLX_ARB_create_context_profile unavailable");
             var create = extension("glXCreateContextAttribsARB", "ppppip");
-            if (create == null) throw new UnsupportedOperationException("glXCreateContextAttribsARB unavailable");
+            if (create == null)
+                throw new UnsupportedOperationException("glXCreateContextAttribsARB unavailable");
             interval = names.contains("GLX_EXT_swap_control") ? extension("glXSwapIntervalEXT", "vpli") : null;
             var config = selectConfig(arena, screen);
             pbuffer = glx.l("glXCreatePbuffer", display, config,
                     arena.allocateFrom(JAVA_INT, GLX_PBUFFER_WIDTH, 1, GLX_PBUFFER_HEIGHT, 1, 0));
-            if (pbuffer == 0) throw new UnsupportedOperationException("GLX pbuffer unavailable");
+            if (pbuffer == 0)
+                throw new UnsupportedOperationException("GLX pbuffer unavailable");
             // Reject legacy drivers before requesting an unsupported profile via an asynchronous X request.
             context = glx.p("glXCreateNewContext", display, config, 0x8014, NULL, 1);
             bind(pbuffer);
             var getString = extension("glGetString", "pi");
-            if (getString == null) throw new UnsupportedOperationException("glGetString unavailable");
+            if (getString == null)
+                throw new UnsupportedOperationException("glGetString unavailable");
             var version = (MemorySegment) getString.invokeExact(0x1f02);
             if (version.address() == 0 || !version.reinterpret(512).getString(0).matches("(3\\.[3-9]|[4-9]\\.[0-9]).*"))
                 throw new UnsupportedOperationException("OpenGL 3.3 required");
@@ -100,7 +104,8 @@ final class GLXPlatform implements GLPlatform {
             bind(pbuffer);
         } catch (Throwable failure) {
             close();
-            if (failure instanceof Error error) throw error;
+            if (failure instanceof Error error)
+                throw error;
             throw new UnsupportedOperationException("GLX initialization failed", failure);
         }
     }
@@ -120,7 +125,8 @@ final class GLXPlatform implements GLPlatform {
                 for (int i = 0; i < size; i++) {
                     var config = configs.getAtIndex(ADDRESS, i);
                     if (glx.i("glXGetFBConfigAttrib", display, config, GLX_VISUAL_ID, value) == 0
-                            && value.get(JAVA_INT, 0) == id) return config;
+                            && value.get(JAVA_INT, 0) == id)
+                        return config;
                 }
             } finally {
                 x.i("XFree", list);
@@ -135,66 +141,99 @@ final class GLXPlatform implements GLPlatform {
                 : Linker.nativeLinker().downcallHandle(address, XDGCall.descriptor(signature));
     }
 
-    @Override public MemorySegment procAddress(String name) {
+    @Override
+    public MemorySegment procAddress(String name) {
         try (var arena = Arena.ofConfined()) {
             return glx.p("glXGetProcAddressARB", arena.allocateFrom(name));
         }
     }
 
-    @Override public boolean isGLES() { return false; }
-    @Override public String platformName() { return "GLX"; }
-    @Override public void makeDeviceContextCurrent() { bind(pbuffer); }
+    @Override
+    public boolean isGLES() {
+        return false;
+    }
+
+    @Override
+    public String platformName() {
+        return "GLX";
+    }
+
+    @Override
+    public void makeDeviceContextCurrent() {
+        bind(pbuffer);
+    }
 
     private void bind(long drawable) {
-        if (closed || context.address() == 0) throw new IllegalStateException("No GLX context");
-        if (current == drawable) return;
+        if (closed || context.address() == 0)
+            throw new IllegalStateException("No GLX context");
+        if (current == drawable)
+            return;
         if (glx.i("glXMakeContextCurrent", display, drawable, drawable, context) == 0)
             throw new IllegalStateException("glXMakeContextCurrent failed");
         current = drawable;
     }
 
-    @Override public NativeSurface createSurface(NativeHandleCapability handles, int width, int height) {
+    @Override
+    public NativeSurface createSurface(NativeHandleCapability handles, int width, int height) {
         long window = handles.nativeHandle();
         if (handles.nativeSurfaceKind() != NativeSurfaceKind.XCB_WINDOW || window == 0)
             throw new IllegalArgumentException("Missing X11 window");
         return new NativeSurface() {
             private int last = -1;
             private boolean released;
-            @Override public void makeCurrent() {
-                if (released) throw new IllegalStateException("GLX drawable is closed");
+
+            @Override
+            public void makeCurrent() {
+                if (released)
+                    throw new IllegalStateException("GLX drawable is closed");
                 bind(window);
             }
-            @Override public void resize(int width, int height) {}
-            @Override public void swapBuffers(boolean vsync) {
+
+            @Override
+            public void resize(int width, int height) {}
+
+            @Override
+            public void swapBuffers(boolean vsync) {
                 int requested = vsync ? 1 : 0;
                 if (interval != null && last != requested) {
-                    try { interval.invokeExact(display, window, requested); }
-                    catch (Throwable failure) { throw new IllegalStateException("glXSwapIntervalEXT failed", failure); }
+                    try {
+                        interval.invokeExact(display, window, requested);
+                    } catch (Throwable failure) {
+                        throw new IllegalStateException("glXSwapIntervalEXT failed", failure);
+                    }
                     last = requested;
                 }
                 glx.v("glXSwapBuffers", display, window);
             }
 
-            @Override public void close() {
-                if (released) return;
+            @Override
+            public void close() {
+                if (released)
+                    return;
                 released = true;
-                if (!closed && current == window) makeDeviceContextCurrent();
+                if (!closed && current == window)
+                    makeDeviceContextCurrent();
             }
         };
     }
 
     private void destroyContext() {
-        if (current != 0) glx.i("glXMakeContextCurrent", display, 0L, 0L, NULL);
+        if (current != 0)
+            glx.i("glXMakeContextCurrent", display, 0L, 0L, NULL);
         current = 0;
-        if (context.address() != 0) glx.v("glXDestroyContext", display, context);
+        if (context.address() != 0)
+            glx.v("glXDestroyContext", display, context);
         context = NULL;
     }
 
-    @Override public void close() {
-        if (closed) return;
+    @Override
+    public void close() {
+        if (closed)
+            return;
         closed = true;
         destroyContext();
-        if (pbuffer != 0) glx.v("glXDestroyPbuffer", display, pbuffer);
+        if (pbuffer != 0)
+            glx.v("glXDestroyPbuffer", display, pbuffer);
         x.i("XCloseDisplay", display);
     }
 }

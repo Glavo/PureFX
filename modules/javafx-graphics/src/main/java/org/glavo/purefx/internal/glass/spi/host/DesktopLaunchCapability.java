@@ -40,10 +40,12 @@ public interface DesktopLaunchCapability {
 
     /// Rejects unsafe schemes, missing hosts and literal or percent-encoded controls.
     static URI validateExternalURI(URI uri) {
-        if (uri == null || !uri.isAbsolute()) throw new IllegalArgumentException("Absolute URI required");
+        if (uri == null || !uri.isAbsolute())
+            throw new IllegalArgumentException("Absolute URI required");
         String scheme = uri.getScheme();
         if ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme)) {
-            if (uri.getHost() == null || uri.getHost().isBlank()) throw new IllegalArgumentException("Missing host");
+            if (uri.getHost() == null || uri.getHost().isBlank())
+                throw new IllegalArgumentException("Missing host");
         } else if (!"mailto".equalsIgnoreCase(scheme)) {
             throw new IllegalArgumentException("Unsupported URI scheme");
         }
@@ -54,14 +56,16 @@ public interface DesktopLaunchCapability {
                 c = Integer.parseInt(text, i + 1, i + 3, 16);
                 i += 2;
             }
-            if (c < 32 || c == 127) throw new IllegalArgumentException("Control character in URI");
+            if (c < 32 || c == 127)
+                throw new IllegalArgumentException("Control character in URI");
         }
         return uri;
     }
 
     /// Returns the normalized absolute path without resolving links.
     static Path validateLocalPath(Path path) {
-        if (path == null || path.toString().indexOf(0) >= 0) throw new IllegalArgumentException("Invalid path");
+        if (path == null || path.toString().indexOf(0) >= 0)
+            throw new IllegalArgumentException("Invalid path");
         return path.toAbsolutePath().normalize();
     }
 }

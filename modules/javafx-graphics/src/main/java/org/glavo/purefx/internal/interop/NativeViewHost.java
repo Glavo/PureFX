@@ -37,7 +37,9 @@ public final class NativeViewHost implements AutoCloseable {
     private final NativeViewHandle slot;
     private NativeViewPlacement last;
 
-    public static String platform() { return PureGlassWindow.platformName().toLowerCase(java.util.Locale.ROOT); }
+    public static String platform() {
+        return PureGlassWindow.platformName().toLowerCase(java.util.Locale.ROOT);
+    }
 
     public static boolean isD3D11() {
         return GraphicsPipeline.getPipeline() instanceof D3D11Pipeline;
@@ -51,12 +53,15 @@ public final class NativeViewHost implements AutoCloseable {
         throw new UnsupportedOperationException("No native parent window");
     }
 
-    public static long parentHandle(Node node) { return window(node).nativeSurface().nativeHandle(); }
+    public static long parentHandle(Node node) {
+        return window(node).nativeSurface().nativeHandle();
+    }
 
     public NativeViewHost(Node node, String label, boolean transparent) {
         window = window(node);
         var capability = window.nativeViewHost();
-        if (capability == null) throw new UnsupportedOperationException("Native child views unavailable");
+        if (capability == null)
+            throw new UnsupportedOperationException("Native child views unavailable");
         slot = capability.createNativeViewSlot(new NativeViewSlotConfig(label, transparent));
     }
 
@@ -91,5 +96,8 @@ public final class NativeViewHost implements AutoCloseable {
         }
     }
 
-    @Override public void close() { slot.close(); }
+    @Override
+    public void close() {
+        slot.close();
+    }
 }

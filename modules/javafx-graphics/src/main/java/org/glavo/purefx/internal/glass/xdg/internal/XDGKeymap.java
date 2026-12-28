@@ -31,6 +31,7 @@ import org.jetbrains.annotations.Nullable;
 public final class XDGKeymap {
     /// Evdev positions with US punctuation.
     private static final String PLAIN = "1234567890-=[];'`\\,./";
+
     /// Corresponding shifted glyphs.
     private static final String UPPER = "!@#$%^&*()_+{}:\"~|<>?";
 
@@ -39,12 +40,18 @@ public final class XDGKeymap {
 
     /// Evdev scan code to the host virtual key namespace.
     public static int evdev(int code) {
-        if (code >= 2 && code <= 11) return "1234567890".charAt(code - 2);
-        if (code >= 16 && code <= 25) return "QWERTYUIOP".charAt(code - 16);
-        if (code >= 30 && code <= 38) return "ASDFGHJKL".charAt(code - 30);
-        if (code >= 44 && code <= 50) return "ZXCVBNM".charAt(code - 44);
-        if (code >= 59 && code <= 68) return code + 53;
-        if (code == 87 || code == 88) return code + 35;
+        if (code >= 2 && code <= 11)
+            return "1234567890".charAt(code - 2);
+        if (code >= 16 && code <= 25)
+            return "QWERTYUIOP".charAt(code - 16);
+        if (code >= 30 && code <= 38)
+            return "ASDFGHJKL".charAt(code - 30);
+        if (code >= 44 && code <= 50)
+            return "ZXCVBNM".charAt(code - 44);
+        if (code >= 59 && code <= 68)
+            return code + 53;
+        if (code == 87 || code == 88)
+            return code + 35;
         return switch (code) {
             case 1 -> 27;
             case 14 -> 8;
@@ -72,9 +79,12 @@ public final class XDGKeymap {
 
     /// X keysym to host virtual key. Punctuation must not alias navigation keys.
     public static int keysym(int sym) {
-        if (sym >= 'a' && sym <= 'z') return sym - 32;
-        if (sym >= 'A' && sym <= 'Z' || sym >= '0' && sym <= '9') return sym;
-        if (sym >= 0xffbe && sym <= 0xffc9) return 112 + sym - 0xffbe;
+        if (sym >= 'a' && sym <= 'z')
+            return sym - 32;
+        if (sym >= 'A' && sym <= 'Z' || sym >= '0' && sym <= '9')
+            return sym;
+        if (sym >= 0xffbe && sym <= 0xffc9)
+            return 112 + sym - 0xffbe;
         return switch (sym) {
             case 0xff08 -> 8;
             case 0xff09, 0xfe20 -> 9;
@@ -139,11 +149,14 @@ public final class XDGKeymap {
         int vk = keysym(sym);
         int mask = modifiers(state);
         int cp = (sym >>> 24) == 1 ? sym & 0xffffff : sym <= 255 ? sym : 0;
-        @Nullable String text = null;
+        @Nullable
+        String text = null;
         if (down && (mask & 14) == 0) {
-            if (sym == 0) text = fallback(scan, state);
+            if (sym == 0)
+                text = fallback(scan, state);
             else if (Character.isValidCodePoint(cp) && !Character.isISOControl(cp)
-                    && (cp < 0xd800 || cp > 0xdfff)) text = Character.toString(cp);
+                    && (cp < 0xd800 || cp > 0xdfff))
+                text = Character.toString(cp);
         }
         return new HostKeyEvent(down ? HostKeyAction.DOWN : HostKeyAction.UP,
                 glassKey(vk == 0 ? evdev(scan) : vk), scan, text, mask, System.nanoTime());
@@ -155,7 +168,8 @@ public final class XDGKeymap {
         if (vk >= 'A' && vk <= 'Z') {
             return Character.toString((state & 3) == 1 || (state & 3) == 2 ? vk : vk + 32);
         }
-        if (vk == 32) return " ";
+        if (vk == 32)
+            return " ";
         int index = switch (code) {
             case 26, 27 -> code - 14;
             case 39, 40, 41 -> code - 25;

@@ -32,8 +32,10 @@ import static java.lang.foreign.ValueLayout.*;
 public final class WaylandProtocolDefs {
     /// Addresses are assigned before resolving cyclic protocol references.
     private final Map<String, MemorySegment> interfaces = new LinkedHashMap<>();
+
     /// Request and event lists awaiting relocation.
     private final Map<String, @Unmodifiable List<String>> messages = new HashMap<>();
+
     /// Display lifetime.
     private final Arena arena;
 
@@ -172,10 +174,14 @@ public final class WaylandProtocolDefs {
     }
 
     /// Stable wire names.
-    public @Unmodifiable Set<String> names() { return Set.copyOf(interfaces.keySet()); }
+    public @Unmodifiable Set<String> names() {
+        return Set.copyOf(interfaces.keySet());
+    }
 
     /// Struct pointer for a known protocol.
-    public MemorySegment address(String name) { return Objects.requireNonNull(interfaces.get(name), name); }
+    public MemorySegment address(String name) {
+        return Objects.requireNonNull(interfaces.get(name), name);
+    }
 
     /// Reserves a 40-byte wl_interface.
     private void define(String name, int version, String requests, String events) {
@@ -188,7 +194,8 @@ public final class WaylandProtocolDefs {
 
     /// Links one opcode-ordered wl_message array and its per-argument interface pointers.
     private void table(MemorySegment target, int countOffset, int tableOffset, String specs) {
-        if (specs.isEmpty()) return;
+        if (specs.isEmpty())
+            return;
         var entries = specs.split(" ");
         var array = arena.allocate(24L * entries.length, 8);
         target.set(JAVA_INT, countOffset, entries.length);
@@ -202,10 +209,12 @@ public final class WaylandProtocolDefs {
             array.set(ADDRESS, base + 16, types);
             int arg = 0, type = 2;
             for (char c : parts[1].toCharArray()) {
-                if (!Character.isLetter(c)) continue;
+                if (!Character.isLetter(c))
+                    continue;
                 if (c == 'o' || c == 'n') {
                     String name = parts[type++];
-                    if (!name.equals("-")) types.setAtIndex(ADDRESS, arg, address(name));
+                    if (!name.equals("-"))
+                        types.setAtIndex(ADDRESS, arg, address(name));
                 }
                 arg++;
             }

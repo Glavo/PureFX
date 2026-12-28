@@ -25,18 +25,25 @@ import org.glavo.purefx.internal.prism.hal.PureGPUDevice;
 import org.glavo.purefx.internal.prism.hal.PureGPUHALProvider;
 
 public final class GLGPUHALProvider implements PureGPUHALProvider {
-    @Override public boolean supports(String name) {
+    @Override
+    public boolean supports(String name) {
         return "gl".equals(name) || "gles".equals(name);
     }
 
-    @Override public PureGPUDevice createDevice(String name, NativeHandleCapability target) {
-        if (!supports(name)) throw new UnsupportedOperationException(name);
+    @Override
+    public PureGPUDevice createDevice(String name, NativeHandleCapability target) {
+        if (!supports(name))
+            throw new UnsupportedOperationException(name);
         var platform = GLPlatform.open("gles".equals(name), target);
         try {
             platform.makeDeviceContextCurrent();
             return new GLDevice(platform);
         } catch (RuntimeException | Error failure) {
-            try { platform.close(); } catch (RuntimeException ex) { failure.addSuppressed(ex); }
+            try {
+                platform.close();
+            } catch (RuntimeException ex) {
+                failure.addSuppressed(ex);
+            }
             throw failure;
         }
     }

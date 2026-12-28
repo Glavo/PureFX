@@ -23,10 +23,17 @@ package org.glavo.purefx.internal.prism.hal;
 import java.nio.ByteBuffer;
 
 public interface PureGPUBuffer extends AutoCloseable {
-    enum Kind { VERTEX, INDEX, UNIFORM }
+    enum Kind {
+        VERTEX, INDEX, UNIFORM
+    }
+
     Kind kind();
+
     int capacity();
+
     /// Replaces the active data with the remaining bytes, preserving the source position.
     void upload(ByteBuffer data);
-    @Override void close();
+
+    @Override
+    void close();
 }

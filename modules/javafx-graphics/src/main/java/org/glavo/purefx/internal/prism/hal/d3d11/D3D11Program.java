@@ -38,8 +38,8 @@ final class D3D11Program extends D3D11Resource implements PureGPUPipelineState {
         Vertex(D3D11Device device, String name, Layout layout) {
             boolean quad = layout == Layout.QUAD;
             stride = quad ? 32 : 36;
-            int[] formats = quad ? new int[]{6, 28, 16, 16} : new int[]{6, 16, 2};
-            int[] offsets = quad ? new int[]{0, 12, 16, 24} : new int[]{0, 12, 20};
+            int[] formats = quad ? new int[] { 6, 28, 16, 16 } : new int[] { 6, 16, 2 };
+            int[] offsets = quad ? new int[] { 0, 12, 16, 24 } : new int[] { 0, 12, 20 };
             try (var arena = Arena.ofConfined()) {
                 var dxbc = arena.allocateFrom(JAVA_BYTE, DXBC.shader(name, true));
                 code = device.keep(create(CreateVertexShader, device.ptr(), dxbc, dxbc.byteSize(), NULL));
@@ -51,7 +51,8 @@ final class D3D11Program extends D3D11Resource implements PureGPUPipelineState {
                     MemorySegment.copy(ints(arena, i, formats[i], 0, offsets[i], 0, 0), 0,
                             fields, i * size + ADDRESS.byteSize(), 24);
                 }
-                input = device.keep(create(CreateInputLayout, device.ptr(), fields, formats.length, dxbc, dxbc.byteSize()));
+                input = device
+                        .keep(create(CreateInputLayout, device.ptr(), fields, formats.length, dxbc, dxbc.byteSize()));
             }
         }
     }
@@ -70,6 +71,13 @@ final class D3D11Program extends D3D11Resource implements PureGPUPipelineState {
         }
     }
 
-    @Override public Layout layout() { return layout; }
-    @Override void destroy() { pixel.close(); }
+    @Override
+    public Layout layout() {
+        return layout;
+    }
+
+    @Override
+    void destroy() {
+        pixel.close();
+    }
 }

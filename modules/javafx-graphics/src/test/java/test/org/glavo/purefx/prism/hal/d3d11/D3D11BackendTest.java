@@ -69,12 +69,15 @@ class D3D11BackendTest {
         for (String name : PureShaderCatalog.names()) {
             var source = PureShaderCatalog.get(name).source("hlsl5");
             int position = source.indexOf(": SV_Position;");
-            if (name.endsWith("Vertex")) assertTrue(position > 0, name);
-            if (position < 0) continue;
+            if (name.endsWith("Vertex"))
+                assertTrue(position > 0, name);
+            if (position < 0)
+                continue;
             int start = source.lastIndexOf("struct ", position);
             int end = source.indexOf("};", position);
             assertFalse(source.substring(position, end).contains(": TEXCOORD"), name);
-            if (name.endsWith("Vertex")) assertTrue(source.substring(start, position).contains(": TEXCOORD0;"), name);
+            if (name.endsWith("Vertex"))
+                assertTrue(source.substring(start, position).contains(": TEXCOORD0;"), name);
         }
     }
 
@@ -82,8 +85,8 @@ class D3D11BackendTest {
     @EnabledIfEnvironmentVariable(named = "PUREFX_TEST_D3D11", matches = "true")
     void resolvesScissoredColorAndReadsPaddedBGRARows() {
         try (var device = new D3D11GPUHALProvider().createDevice("d3d11", null);
-             var source = device.createTexture(PureGPUTexture.Format.BGRA8, 8, 8, true, device.info().maxSamples());
-             var dest = device.createTexture(PureGPUTexture.Format.RGBA8, 4, 4, true, 1)) {
+                var source = device.createTexture(PureGPUTexture.Format.BGRA8, 8, 8, true, device.info().maxSamples());
+                var dest = device.createTexture(PureGPUTexture.Format.RGBA8, 4, 4, true, 1)) {
             var encoder = device.encoder();
             encoder.beginRenderPass(source, true);
             encoder.clear(1, 0, 0, 1, true);

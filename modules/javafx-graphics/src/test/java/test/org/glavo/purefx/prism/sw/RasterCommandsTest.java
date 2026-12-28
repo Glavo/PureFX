@@ -101,7 +101,7 @@ class RasterCommandsTest {
         g.setExtraAlpha(1);
         g.setCompositeMode(CompositeMode.SRC);
         g.fillRect(6.5f, 0, .5f, 1);
-        assertArrayEquals(new int[]{0xff80007f, 0x80800000, 0xff8000ff, 0x7f00007f, 0, 0x7f00007f, 0xff80007f},
+        assertArrayEquals(new int[] { 0xff80007f, 0x80800000, 0xff8000ff, 0x7f00007f, 0, 0x7f00007f, 0xff80007f },
                 target.getPixels());
     }
 
@@ -138,7 +138,7 @@ class RasterCommandsTest {
     void gradientsUsePixelCentersAndFoldNegativeAndPositiveOffsets() {
         var target = target(9, 4);
         Graphics g = target.createGraphics();
-        int[] spread = {Gradient.PAD, Gradient.REPEAT, Gradient.REFLECT};
+        int[] spread = { Gradient.PAD, Gradient.REPEAT, Gradient.REFLECT };
         for (int y = 0; y < spread.length; y++) {
             g.setPaint(new LinearGradient(2.5f, 0, 6.5f, 0, null, false, spread[y], STOPS));
             g.fillRect(0, y, 9, 1);
@@ -162,11 +162,11 @@ class RasterCommandsTest {
     void imagePatternRepeatsInLocalCoordinates() {
         var target = target(6, 1);
         Graphics g = target.createGraphics();
-        var image = Image.fromIntArgbPreData(new int[]{RED, BLUE}, 2, 1);
+        var image = Image.fromIntArgbPreData(new int[] { RED, BLUE }, 2, 1);
         g.setPaint(new ImagePattern(image, 0, 0, 2, 1, false, false));
         g.translate(1, 0);
         g.fillRect(-1, 0, 6, 1);
-        assertArrayEquals(new int[]{BLUE, RED, BLUE, RED, BLUE, RED}, target.getPixels());
+        assertArrayEquals(new int[] { BLUE, RED, BLUE, RED, BLUE, RED }, target.getPixels());
     }
 
     @Test
@@ -184,10 +184,10 @@ class RasterCommandsTest {
         src.setLinearFiltering(true);
         g.setCompositeMode(CompositeMode.SRC);
         g.drawTexture(src, 1, 1, 2, 2);
-        assertArrayEquals(new int[]{
-                WHITE, WHITE, WHITE, WHITE,
-                WHITE, RED, GREEN, WHITE,
-                WHITE, 0, 0x80800000, WHITE
+        assertArrayEquals(new int[] {
+            WHITE, WHITE, WHITE, WHITE,
+            WHITE, RED, GREEN, WHITE,
+            WHITE, 0, 0x80800000, WHITE
         }, target.getPixels());
     }
 
@@ -205,8 +205,8 @@ class RasterCommandsTest {
         g.drawTexture(src, 2, 1, 2, 1);
         g.setCompositeMode(CompositeMode.SRC_OVER);
         g.drawTexture(src, 0, 1, 2, 1);
-        assertArrayEquals(new int[]{0xff80007f, 0xff4000bf, 0x80800000, 0x40400000,
-                BLUE, BLUE, 0, 0}, target.getPixels());
+        assertArrayEquals(new int[] { 0xff80007f, 0xff4000bf, 0x80800000, 0x40400000,
+            BLUE, BLUE, 0, 0 }, target.getPixels());
     }
 
     @Test
@@ -222,11 +222,11 @@ class RasterCommandsTest {
         g.drawTexture(edge, 0, 1, 4, 2, 0, 0, 2, 1);
         g.drawTexture(repeat, 0, 2, 4, 3, -1, 0, 3, 1);
         g.drawTexture(zero, 0, 3, 4, 4, -1, 0, 3, 1);
-        assertArrayEquals(new int[]{
-                RED, RED, BLUE, BLUE,
-                RED, 0xffbf0040, 0xff4000bf, BLUE,
-                BLUE, RED, BLUE, RED,
-                0, RED, BLUE, 0
+        assertArrayEquals(new int[] {
+            RED, RED, BLUE, BLUE,
+            RED, 0xffbf0040, 0xff4000bf, BLUE,
+            BLUE, RED, BLUE, RED,
+            0, RED, BLUE, 0
         }, target.getPixels());
     }
 
@@ -240,10 +240,10 @@ class RasterCommandsTest {
         g.setPaint(Color.GREEN);
         g.setStroke(new BasicStroke(1, BasicStroke.CAP_SQUARE, BasicStroke.JOIN_MITER, 1));
         g.drawLine(2.5f, .5f, 2.5f, 2.5f);
-        assertArrayEquals(new int[]{
-                0, RED, GREEN, RED, 0,
-                0, 0, GREEN, 0, 0,
-                0, 0, GREEN, 0, 0
+        assertArrayEquals(new int[] {
+            0, RED, GREEN, RED, 0,
+            0, 0, GREEN, 0, 0,
+            0, 0, GREEN, 0, 0
         }, target.getPixels());
     }
 
@@ -255,9 +255,9 @@ class RasterCommandsTest {
         g.drawTextureRaw(quad, 0, 0, 2, 2, 1, 0, 0, 1);
         g.drawMappedTextureRaw(quad, 2, 0, 4, 2, 0, 1, 0, 0, 1, 1, 1, 0);
         g.drawTextureVO(quad, 0, 1, 4, 0, 6, 2, 0, 0, 2, 2);
-        assertArrayEquals(new int[]{
-                GREEN, RED, BLUE, RED, 0x40400000, 0x40004000,
-                WHITE, BLUE, WHITE, GREEN, 0xbf0000bf, 0xbfbfbfbf
+        assertArrayEquals(new int[] {
+            GREEN, RED, BLUE, RED, 0x40400000, 0x40004000,
+            WHITE, BLUE, WHITE, GREEN, 0xbf0000bf, 0xbfbfbfbf
         }, target.getPixels());
     }
 
@@ -271,11 +271,11 @@ class RasterCommandsTest {
                 BLUE, RED, GREEN);
         src.setLinearFiltering(false);
         g.drawTexture9Slice(src, 0, 0, 5, 4, 0, 0, 3, 3, 1, 1, 4, 3, 1, 1, 2, 2);
-        assertArrayEquals(new int[]{
-                RED, GREEN, GREEN, GREEN, BLUE,
-                GREEN, WHITE, WHITE, WHITE, RED,
-                GREEN, WHITE, WHITE, WHITE, RED,
-                BLUE, RED, RED, RED, GREEN
+        assertArrayEquals(new int[] {
+            RED, GREEN, GREEN, GREEN, BLUE,
+            GREEN, WHITE, WHITE, WHITE, RED,
+            GREEN, WHITE, WHITE, WHITE, RED,
+            BLUE, RED, RED, RED, GREEN
         }, target.getPixels());
     }
 
@@ -296,7 +296,7 @@ class RasterCommandsTest {
         upload(reduced, data);
         g.drawTexture(reduced, 2, 1, 4, 2, 0, 0, 8, 4);
         // At x = 1.75 the Catmull-Rom weight of the impulse is 0.8671875.
-        assertArrayEquals(new int[]{0, 0xdddddddd, 0, 0, 0x10101010, 0x10100000, BLUE, BLUE},
+        assertArrayEquals(new int[] { 0, 0xdddddddd, 0, 0, 0x10101010, 0x10100000, BLUE, BLUE },
                 target.getPixels());
     }
 
@@ -314,7 +314,7 @@ class RasterCommandsTest {
         g.drawTexture(offscreen, 2, 0, 1, 1);
         other.clear(Color.WHITE);
         g.drawTexture(offscreen, 3, 0, 1, 1);
-        assertArrayEquals(new int[]{RED, GREEN, BLUE, WHITE}, target.getPixels());
+        assertArrayEquals(new int[] { RED, GREEN, BLUE, WHITE }, target.getPixels());
     }
 
     @Test
@@ -344,11 +344,11 @@ class RasterCommandsTest {
         g.setTransform(BaseTransform.IDENTITY_TRANSFORM);
         g.setPaint(Color.GREEN);
         g.fillRect(0, 0, 1, 1);
-        assertArrayEquals(new int[]{
-                GREEN, 0, 0, 0, 0,
-                0, 0, RED, RED, 0,
-                0, 0, RED, RED, 0,
-                0, 0, 0, 0, 0
+        assertArrayEquals(new int[] {
+            GREEN, 0, 0, 0, 0,
+            0, 0, RED, RED, 0,
+            0, 0, RED, RED, 0,
+            0, 0, 0, 0, 0
         }, target.getPixels());
     }
 
@@ -419,7 +419,7 @@ class RasterCommandsTest {
         g.clear(Color.RED);
         g.setClipRect(parent);
         g.clear(Color.BLUE);
-        assertArrayEquals(new int[]{WHITE, BLUE, BLUE, WHITE}, target.getPixels());
+        assertArrayEquals(new int[] { WHITE, BLUE, BLUE, WHITE }, target.getPixels());
     }
 
     @Test
@@ -429,13 +429,13 @@ class RasterCommandsTest {
         g.clear(Color.RED);
         var view = new Rectangle(-1, 1, 3, 1);
         var first = g.readBack(view);
-        assertArrayEquals(new int[]{0, RED, RED}, first.getPixels());
+        assertArrayEquals(new int[] { 0, RED, RED }, first.getPixels());
         g.releaseReadBackBuffer(first);
         assertFalse(first.isLocked());
         g.clear(Color.BLUE);
         var second = g.readBack(view);
         assertSame(first, second);
-        assertArrayEquals(new int[]{0, BLUE, BLUE}, second.getPixels());
+        assertArrayEquals(new int[] { 0, BLUE, BLUE }, second.getPixels());
         g.releaseReadBackBuffer(second);
         factory.trimScratchMemory();
         assertTrue(first.isSurfaceLost());

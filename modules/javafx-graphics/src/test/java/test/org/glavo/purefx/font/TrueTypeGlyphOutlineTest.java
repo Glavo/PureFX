@@ -45,18 +45,18 @@ class TrueTypeGlyphOutlineTest {
         var face = FontFace.parse(new TestFontBuilder().build());
         var rect = outline(face, 1);
         assertEquals(1, rect.contours);
-        assertArrayEquals(new float[]{0, 0, 200, 0, 200, 400, 0, 400}, Arrays.copyOf(rect.coords, rect.used));
+        assertArrayEquals(new float[] { 0, 0, 200, 0, 200, 400, 0, 400 }, Arrays.copyOf(rect.coords, rect.used));
         var explicit = outline(face, 3);
         assertEquals(2, explicit.curves);
-        assertArrayEquals(new float[]{0, 0, 200, 0, 200, 200, 200, 400, 0, 400},
+        assertArrayEquals(new float[] { 0, 0, 200, 0, 200, 200, 200, 400, 0, 400 },
                 Arrays.copyOf(explicit.coords, explicit.used));
         var firstOff = outline(face, 4);
         assertEquals(400, firstOff.coords[1]);
         assertEquals(3, firstOff.curves);
         var circle = outline(face, 5);
         assertEquals(4, circle.curves);
-        assertArrayEquals(new float[]{0, 200, 0, 0, 100, 0, 200, 0, 200, 200, 200, 400,
-                100, 400, 0, 400, 0, 200}, Arrays.copyOf(circle.coords, circle.used));
+        assertArrayEquals(new float[] { 0, 200, 0, 0, 100, 0, 200, 0, 200, 200, 200, 400,
+            100, 400, 0, 400, 0, 200 }, Arrays.copyOf(circle.coords, circle.used));
         var empty = new OutlineProbe();
         assertFalse(face.emitOutline(0, 1000, true, empty));
         assertEquals(0, empty.used);
@@ -66,7 +66,8 @@ class TrueTypeGlyphOutlineTest {
         assertArrayEquals(rect.coords, outline(wide, 1).coords);
         var flipped = new OutlineProbe();
         assertTrue(wide.emitOutline(1, 500, true, flipped));
-        for (int i = 0; i < rect.used; i++) assertEquals(rect.coords[i] * (i % 2 == 0 ? 0.5f : -0.5f), flipped.coords[i]);
+        for (int i = 0; i < rect.used; i++)
+            assertEquals(rect.coords[i] * (i % 2 == 0 ? 0.5f : -0.5f), flipped.coords[i]);
         assertThrows(IllegalArgumentException.class, () -> wide.emitOutline(1, 0, true, flipped));
         assertThrows(IndexOutOfBoundsException.class, () -> wide.emitOutline(2, 10, true, flipped));
     }
@@ -77,7 +78,8 @@ class TrueTypeGlyphOutlineTest {
         var ordinary = simple(0x81, 1, 1, 1);
         var repeated = cat(words(1, 0, 0, 200, 400, 3, 0), bytes(0x89, 3),
                 words(0, 200, 0, -200, 0, 0, 400, 0));
-        var face = FontFace.parse(new TestFontBuilder().glyphs(false, new byte[0], rectangle(), ordinary, repeated).build());
+        var face = FontFace
+                .parse(new TestFontBuilder().glyphs(false, new byte[0], rectangle(), ordinary, repeated).build());
         var expected = outline(face, 1);
         assertArrayEquals(expected.coords, outline(face, 2).coords);
         assertArrayEquals(expected.coords, outline(face, 3).coords);
@@ -87,13 +89,13 @@ class TrueTypeGlyphOutlineTest {
     @Test
     void components() {
         var face = FontFace.parse(new TestFontBuilder().build());
-        assertArrayEquals(new float[]{300, 100, 500, 100, 500, 500, 300, 500},
+        assertArrayEquals(new float[] { 300, 100, 500, 100, 500, 500, 300, 500 },
                 Arrays.copyOf(outline(face, 2).coords, 8));
-        assertArrayEquals(new float[]{20, 30, 120, 30, 120, 230, 20, 230},
+        assertArrayEquals(new float[] { 20, 30, 120, 30, 120, 230, 20, 230 },
                 Arrays.copyOf(outline(face, 6).coords, 8));
-        assertArrayEquals(new float[]{0, 0, 100, 0, 100, 100, 0, 100},
+        assertArrayEquals(new float[] { 0, 0, 100, 0, 100, 100, 0, 100 },
                 Arrays.copyOf(outline(face, 7).coords, 8));
-        assertArrayEquals(new float[]{0, 0, 0, 200, -400, 200, -400, 0},
+        assertArrayEquals(new float[] { 0, 0, 0, 200, -400, 200, -400, 0 },
                 Arrays.copyOf(outline(face, 8).coords, 8));
         var matched = outline(face, 9);
         assertEquals(2, matched.contours);
@@ -118,15 +120,16 @@ class TrueTypeGlyphOutlineTest {
         var bad = new TestFontBuilder();
         ByteBuffer.wrap(bad.table(LOCA)).putShort(6, (short) 1);
         reject(bad);
-        for (var glyph : new byte[][]{composite(3, 1, 0, 0), composite(3, 12, 0, 0),
-                composite(1, 0, 4, 0), words(1, 0, 0, 0, 0, 3, 500),
-                words(2, 0, 0, 0, 0, 3, 2, 0), cat(words(1, 0, 0, 0, 0, 1, 0), bytes(9, 2)),
-                cat(words(1, 0, 0, 0, 0, 1, 0), bytes(0xb9, 2)), Arrays.copyOf(rectangle(), 20)}) {
+        for (var glyph : new byte[][] { composite(3, 1, 0, 0), composite(3, 12, 0, 0),
+            composite(1, 0, 4, 0), words(1, 0, 0, 0, 0, 3, 500),
+            words(2, 0, 0, 0, 0, 3, 2, 0), cat(words(1, 0, 0, 0, 0, 1, 0), bytes(9, 2)),
+            cat(words(1, 0, 0, 0, 0, 1, 0), bytes(0xb9, 2)), Arrays.copyOf(rectangle(), 20) }) {
             reject(new TestFontBuilder().glyphs(false, new byte[0], glyph, rectangle()));
         }
         var chain = new byte[19][];
         chain[0] = new byte[0];
-        for (int i = 1; i < 18; i++) chain[i] = composite(3, i + 1, 0, 0);
+        for (int i = 1; i < 18; i++)
+            chain[i] = composite(3, i + 1, 0, 0);
         chain[18] = rectangle();
         reject(new TestFontBuilder().glyphs(true, chain));
     }

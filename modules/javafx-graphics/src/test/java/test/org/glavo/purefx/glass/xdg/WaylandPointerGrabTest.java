@@ -29,7 +29,8 @@ class WaylandPointerGrabTest {
     private final WaylandPointerGrab<Object> grab = new WaylandPointerGrab<>();
     private final Object window = new Object();
 
-    @Test void transfersOnlyTheOriginatingDragAndCancelsOnLeave() {
+    @Test
+    void transfersOnlyTheOriginatingDragAndCancelsOnLeave() {
         grab.press(window, 1, 42);
         assertFalse(grab.beginMove(window));
         grab.motion(window);
@@ -43,7 +44,8 @@ class WaylandPointerGrabTest {
         assertFalse(grab.leave());
     }
 
-    @Test void ignoresSecondaryButtonsAndExpiredPresses() {
+    @Test
+    void ignoresSecondaryButtonsAndExpiredPresses() {
         grab.press(window, 2, 1);
         grab.motion(window);
         assertFalse(grab.beginMove(window));
@@ -55,7 +57,8 @@ class WaylandPointerGrabTest {
         assertFalse(grab.leave());
     }
 
-    @Test void ordinaryDragKeepsItsDataSourceOnLeave() {
+    @Test
+    void ordinaryDragKeepsItsDataSourceOnLeave() {
         grab.press(window, 1, 3);
         grab.motion(window);
         assertFalse(grab.leave());

@@ -38,10 +38,18 @@ public record SystemProvider(String id) implements PureWebEngineProvider {
         };
     }
 
-    @Override public boolean needsWindow() { return true; }
-    @Override public boolean nativeChild() { return !id.equals("webview2-osr"); }
+    @Override
+    public boolean needsWindow() {
+        return true;
+    }
 
-    @Override public boolean available() {
+    @Override
+    public boolean nativeChild() {
+        return !id.equals("webview2-osr");
+    }
+
+    @Override
+    public boolean available() {
         try {
             return switch (id) {
                 case "webview2-osr" -> (NativeViewHost.isD3D11()
@@ -58,7 +66,8 @@ public record SystemProvider(String id) implements PureWebEngineProvider {
         }
     }
 
-    @Override public WebViewEngine create(WebViewConfig config, WebViewHostCallbacks host) {
+    @Override
+    public WebViewEngine create(WebViewConfig config, WebViewHostCallbacks host) {
         return switch (id) {
             case "webview2-osr" -> new WebView2Offscreen(config, host);
             case "webview2" -> new WebView2Engine.Native(config, host);

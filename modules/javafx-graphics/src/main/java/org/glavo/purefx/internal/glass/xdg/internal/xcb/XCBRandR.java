@@ -52,9 +52,11 @@ final class XCBRandR {
                     "xcb_randr_select_input", "ipis", "xcb_randr_get_monitors", "ipib",
                     "xcb_randr_get_monitors_reply", "ppip"));
             var key = lib.find("xcb_randr_id");
-            if (key == null || lib.find("xcb_randr_get_monitors") == null) return null;
+            if (key == null || lib.find("xcb_randr_get_monitors") == null)
+                return null;
             var ext = api.x.p("xcb_get_extension_data", api.connection, key);
-            if (ext.equals(NULL) || XCBAPI.u8(ext.reinterpret(32), 8) == 0) return null;
+            if (ext.equals(NULL) || XCBAPI.u8(ext.reinterpret(32), 8) == 0)
+                return null;
             lib.i("xcb_randr_select_input", api.connection, api.root, 7);
             return new XCBRandR(api, lib, XCBAPI.u8(ext.reinterpret(32), 10));
         } catch (IllegalArgumentException | LinkageError | UnsupportedOperationException unavailable) {
@@ -62,16 +64,20 @@ final class XCBRandR {
         }
     }
 
-    boolean handles(int type) { return type == firstEvent || type == firstEvent + 1; }
+    boolean handles(int type) {
+        return type == firstEvent || type == firstEvent + 1;
+    }
 
     List<DisplayInfo> outputs(float scale) {
         int cookie = library.i("xcb_randr_get_monitors", api.connection, api.root, 1);
         var reply = library.p("xcb_randr_get_monitors_reply", api.connection, cookie, NULL);
-        if (reply.equals(NULL)) return List.of();
+        if (reply.equals(NULL))
+            return List.of();
         try {
             var header = reply.reinterpret(32);
             long bytes = 4L * Integer.toUnsignedLong(header.get(JAVA_INT, 4));
-            if (bytes > 1 << 20) return List.of();
+            if (bytes > 1 << 20)
+                return List.of();
             return parse(reply.reinterpret(32 + bytes), scale);
         } finally {
             api.free(reply);
@@ -82,14 +88,17 @@ final class XCBRandR {
         var result = new ArrayList<DisplayInfo>();
         int count = reply.get(JAVA_INT, 12);
         for (int i = 0, at = 32; i < count; i++) {
-            if (at + 24 > reply.byteSize()) return List.of();
+            if (at + 24 > reply.byteSize())
+                return List.of();
             long name = Integer.toUnsignedLong(reply.get(JAVA_INT, at));
             boolean primary = XCBAPI.u8(reply, at + 4) != 0;
             int x = reply.get(JAVA_SHORT, at + 8), y = reply.get(JAVA_SHORT, at + 10);
             int w = XCBAPI.u16(reply, at + 12), h = XCBAPI.u16(reply, at + 14);
             at += 24 + 4 * XCBAPI.u16(reply, at + 6);
-            if (at > reply.byteSize()) return List.of();
-            if (w == 0 || h == 0) continue;
+            if (at > reply.byteSize())
+                return List.of();
+            if (w == 0 || h == 0)
+                continue;
             var bounds = new Rect(x / scale, y / scale, w / scale, h / scale);
             result.add(new DisplayInfo(name, "X11-" + name, primary, bounds, bounds, new IntRect(x, y, w, h), scale));
         }
