@@ -24,10 +24,8 @@ import org.glavo.purefx.internal.glass.macos.internal.MacOSObjC;
 
 import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
-import java.lang.invoke.MethodType;
-import java.util.LinkedHashMap;
+import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 
 import static java.lang.foreign.MemoryLayout.structLayout;
 import static java.lang.foreign.ValueLayout.*;
@@ -68,50 +66,186 @@ public final class MetalCalls {
 
     /// Enumerates the ABI without loading Apple frameworks on the build host.
     public static List<FunctionDescriptor> downcalls() {
-        return java.util.Arrays.stream(Operation.values()).map(op -> op.descriptor).toList();
+        return Arrays.stream(Operation.values()).map(op -> op.descriptor).toList();
     }
 
     private static final class Native {
-        static final Map<Operation, MethodHandle> CALLS = link();
-
-        private static Map<Operation, MethodHandle> link() {
-            var symbols = SymbolLookup.libraryLookup("/System/Library/Frameworks/Metal.framework/Metal",
-                    Arena.global());
-            var functions = new LinkedHashMap<Operation, MethodHandle>();
-            for (var op : Operation.values()) {
-                var address = op == Operation.DEVICE ? symbols.find("MTLCreateSystemDefaultDevice").orElseThrow()
-                        : MacOSObjC.symbol("objc_msgSend");
-                var handle = Linker.nativeLinker().downcallHandle(address, op.descriptor);
-                functions.put(op, handle.asSpreader(Object[].class, handle.type().parameterCount())
-                        .asType(MethodType.methodType(Object.class, Object[].class)));
-            }
-            return Map.copyOf(functions);
+        static MethodHandle link(MemorySegment address, Operation op) {
+            return Linker.nativeLinker().downcallHandle(address, op.descriptor);
         }
     }
 
-    private static Object invoke(Operation op, Object... args) {
-        try {
-            return (Object) Native.CALLS.get(op).invokeExact(args);
-        } catch (Throwable failure) {
-            throw new IllegalStateException("Metal call failed: " + op, failure);
-        }
+    private static final class MetalFramework {
+        static final SymbolLookup LOOKUP = SymbolLookup.libraryLookup(
+                "/System/Library/Frameworks/Metal.framework/Metal", Arena.global());
     }
 
-    static void command(Operation op, MemorySegment receiver, String selector, Object... args) {
-        var values = new Object[args.length + 2];
-        values[0] = receiver;
-        values[1] = sel(selector);
-        System.arraycopy(args, 0, values, 2, args.length);
-        invoke(op, values);
+    private static final class DeviceHolder {
+        static final MethodHandle MH = Native.link(
+                MetalFramework.LOOKUP.find("MTLCreateSystemDefaultDevice").orElseThrow(), Operation.DEVICE);
+    }
+
+    private static final class AllocateHolder {
+        static final MemorySegment SEL = sel("newBufferWithLength:options:");
+        static final MethodHandle MH = Native.link(MacOSObjC.symbol("objc_msgSend"), Operation.ALLOCATE);
+    }
+
+    private static final class BindBufferHolder {
+        static final MemorySegment SEL_VERTEX_BYTES = sel("setVertexBytes:length:atIndex:");
+        static final MemorySegment SEL_FRAGMENT_BYTES = sel("setFragmentBytes:length:atIndex:");
+        static final MemorySegment SEL_VERTEX_BUFFER = sel("setVertexBuffer:offset:atIndex:");
+        static final MemorySegment SEL_FRAGMENT_BUFFER = sel("setFragmentBuffer:offset:atIndex:");
+        static final MethodHandle MH = Native.link(MacOSObjC.symbol("objc_msgSend"), Operation.BIND_BUFFER);
+    }
+
+    private static final class ViewHolder {
+        static final MemorySegment SEL = sel("setViewport:");
+        static final MethodHandle MH = Native.link(MacOSObjC.symbol("objc_msgSend"), Operation.VIEW);
+    }
+
+    private static final class ClipHolder {
+        static final MemorySegment SEL = sel("setScissorRect:");
+        static final MethodHandle MH = Native.link(MacOSObjC.symbol("objc_msgSend"), Operation.CLIP);
+    }
+
+    private static final class ColorHolder {
+        static final MemorySegment SEL = sel("setClearColor:");
+        static final MethodHandle MH = Native.link(MacOSObjC.symbol("objc_msgSend"), Operation.COLOR);
+    }
+
+    private static final class DrawHolder {
+        static final MemorySegment SEL = sel("drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferOffset:");
+        static final MethodHandle MH = Native.link(MacOSObjC.symbol("objc_msgSend"), Operation.DRAW);
+    }
+
+    private static final class TriangleHolder {
+        static final MemorySegment SEL = sel("drawPrimitives:vertexStart:vertexCount:");
+        static final MethodHandle MH = Native.link(MacOSObjC.symbol("objc_msgSend"), Operation.TRIANGLE);
+    }
+
+    private static final class UploadHolder {
+        static final MemorySegment SEL = sel("copyFromBuffer:sourceOffset:sourceBytesPerRow:sourceBytesPerImage:"
+                + "sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin:");
+        static final MethodHandle MH = Native.link(MacOSObjC.symbol("objc_msgSend"), Operation.UPLOAD);
+    }
+
+    private static final class DownloadHolder {
+        static final MemorySegment SEL = sel("copyFromTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:"
+                + "toBuffer:destinationOffset:destinationBytesPerRow:destinationBytesPerImage:");
+        static final MethodHandle MH = Native.link(MacOSObjC.symbol("objc_msgSend"), Operation.DOWNLOAD);
     }
 
     static MemorySegment defaultDevice() {
-        return (MemorySegment) invoke(Operation.DEVICE);
+        try {
+            return (MemorySegment) DeviceHolder.MH.invokeExact();
+        } catch (Throwable failure) {
+            throw new IllegalStateException("Metal call failed: " + Operation.DEVICE, failure);
+        }
     }
 
     static MemorySegment buffer(MemorySegment device, long length) {
-        return require((MemorySegment) invoke(Operation.ALLOCATE, device, sel("newBufferWithLength:options:"),
-                length, 0L), "shared buffer");
+        try {
+            return require((MemorySegment) AllocateHolder.MH.invokeExact(
+                    device, AllocateHolder.SEL, length, 0L), "shared buffer");
+        } catch (Throwable failure) {
+            throw new IllegalStateException("Metal call failed: " + Operation.ALLOCATE, failure);
+        }
+    }
+
+    static void setVertexBytes(MemorySegment encoder, MemorySegment bytes, long length, long index) {
+        try {
+            BindBufferHolder.MH.invokeExact(encoder, BindBufferHolder.SEL_VERTEX_BYTES, bytes, length, index);
+        } catch (Throwable failure) {
+            throw new IllegalStateException("Metal call failed: " + Operation.BIND_BUFFER, failure);
+        }
+    }
+
+    static void setFragmentBytes(MemorySegment encoder, MemorySegment bytes, long length, long index) {
+        try {
+            BindBufferHolder.MH.invokeExact(encoder, BindBufferHolder.SEL_FRAGMENT_BYTES, bytes, length, index);
+        } catch (Throwable failure) {
+            throw new IllegalStateException("Metal call failed: " + Operation.BIND_BUFFER, failure);
+        }
+    }
+
+    static void setVertexBuffer(MemorySegment encoder, MemorySegment buffer, long offset, long index) {
+        try {
+            BindBufferHolder.MH.invokeExact(encoder, BindBufferHolder.SEL_VERTEX_BUFFER, buffer, offset, index);
+        } catch (Throwable failure) {
+            throw new IllegalStateException("Metal call failed: " + Operation.BIND_BUFFER, failure);
+        }
+    }
+
+    static void setFragmentBuffer(MemorySegment encoder, MemorySegment buffer, long offset, long index) {
+        try {
+            BindBufferHolder.MH.invokeExact(encoder, BindBufferHolder.SEL_FRAGMENT_BUFFER, buffer, offset, index);
+        } catch (Throwable failure) {
+            throw new IllegalStateException("Metal call failed: " + Operation.BIND_BUFFER, failure);
+        }
+    }
+
+    static void setViewport(MemorySegment encoder, MemorySegment viewport) {
+        try {
+            ViewHolder.MH.invokeExact(encoder, ViewHolder.SEL, viewport);
+        } catch (Throwable failure) {
+            throw new IllegalStateException("Metal call failed: " + Operation.VIEW, failure);
+        }
+    }
+
+    static void setScissor(MemorySegment encoder, MemorySegment scissor) {
+        try {
+            ClipHolder.MH.invokeExact(encoder, ClipHolder.SEL, scissor);
+        } catch (Throwable failure) {
+            throw new IllegalStateException("Metal call failed: " + Operation.CLIP, failure);
+        }
+    }
+
+    static void setClearColor(MemorySegment attachment, MemorySegment color) {
+        try {
+            ColorHolder.MH.invokeExact(attachment, ColorHolder.SEL, color);
+        } catch (Throwable failure) {
+            throw new IllegalStateException("Metal call failed: " + Operation.COLOR, failure);
+        }
+    }
+
+    static void drawIndexed(MemorySegment encoder, long primitiveType, long indexCount, long indexType,
+            MemorySegment indexBuffer, long indexBufferOffset) {
+        try {
+            DrawHolder.MH.invokeExact(encoder, DrawHolder.SEL, primitiveType, indexCount, indexType,
+                    indexBuffer, indexBufferOffset);
+        } catch (Throwable failure) {
+            throw new IllegalStateException("Metal call failed: " + Operation.DRAW, failure);
+        }
+    }
+
+    static void drawTriangles(MemorySegment encoder, long primitiveType, long vertexStart, long vertexCount) {
+        try {
+            TriangleHolder.MH.invokeExact(encoder, TriangleHolder.SEL, primitiveType, vertexStart, vertexCount);
+        } catch (Throwable failure) {
+            throw new IllegalStateException("Metal call failed: " + Operation.TRIANGLE, failure);
+        }
+    }
+
+    static void upload(MemorySegment blit, MemorySegment staging, long srcOffset, long bytesPerRow,
+            long bytesPerImage, MemorySegment srcSize, MemorySegment texture, long dstSlice, long dstLevel,
+            MemorySegment dstOrigin) {
+        try {
+            UploadHolder.MH.invokeExact(blit, UploadHolder.SEL, staging, srcOffset, bytesPerRow, bytesPerImage,
+                    srcSize, texture, dstSlice, dstLevel, dstOrigin);
+        } catch (Throwable failure) {
+            throw new IllegalStateException("Metal call failed: " + Operation.UPLOAD, failure);
+        }
+    }
+
+    static void download(MemorySegment blit, MemorySegment texture, long srcSlice, long srcLevel,
+            MemorySegment srcOrigin, MemorySegment srcSize, MemorySegment staging, long dstOffset,
+            long bytesPerRow, long bytesPerImage) {
+        try {
+            DownloadHolder.MH.invokeExact(blit, DownloadHolder.SEL, texture, srcSlice, srcLevel, srcOrigin,
+                    srcSize, staging, dstOffset, bytesPerRow, bytesPerImage);
+        } catch (Throwable failure) {
+            throw new IllegalStateException("Metal call failed: " + Operation.DOWNLOAD, failure);
+        }
     }
 
     static void property(MemorySegment receiver, String selector, long value) {

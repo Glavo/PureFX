@@ -160,9 +160,7 @@ final class MetalTexture extends MetalResource implements HALTexture {
             }
             var blit = device.encoder().blitEncoder();
             try {
-                command(Operation.UPLOAD, blit, "copyFromBuffer:sourceOffset:sourceBytesPerRow:sourceBytesPerImage:"
-                        + "sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin:",
-                        staging, 0L, (long) pitch, bytes, arena.allocateFrom(JAVA_LONG, w, h, 1),
+                MetalCalls.upload(blit, staging, 0L, pitch, bytes, arena.allocateFrom(JAVA_LONG, w, h, 1),
                         image, 0L, 0L, arena.allocateFrom(JAVA_LONG, x, y, 0));
             } finally {
                 send(blit, "endEncoding");
@@ -186,10 +184,8 @@ final class MetalTexture extends MetalResource implements HALTexture {
         try (var arena = Arena.ofConfined(); var ignored = pool()) {
             var blit = device.encoder().blitEncoder();
             try {
-                command(Operation.DOWNLOAD, blit, "copyFromTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:"
-                        + "toBuffer:destinationOffset:destinationBytesPerRow:destinationBytesPerImage:",
-                        image, 0L, 0L, arena.allocateFrom(JAVA_LONG, x, y, 0), arena.allocateFrom(JAVA_LONG, w, h, 1),
-                        staging, 0L, (long) pitch, bytes);
+                download(blit, image, 0L, 0L, arena.allocateFrom(JAVA_LONG, x, y, 0),
+                        arena.allocateFrom(JAVA_LONG, w, h, 1), staging, 0L, pitch, bytes);
             } finally {
                 send(blit, "endEncoding");
             }

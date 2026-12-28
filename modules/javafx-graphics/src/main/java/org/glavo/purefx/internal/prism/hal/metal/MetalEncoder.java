@@ -33,7 +33,6 @@ import static org.glavo.purefx.internal.glass.macos.internal.MacOSObjC.*;
 import static org.glavo.purefx.internal.prism.hal.HALBuffer.Kind.*;
 import static org.glavo.purefx.internal.prism.hal.HALPipelineState.*;
 import static org.glavo.purefx.internal.prism.hal.metal.MetalCalls.*;
-import static org.glavo.purefx.internal.prism.hal.metal.MetalCalls.Operation.*;
 
 final class MetalEncoder implements HALCommandEncoder {
     private final MetalDevice device;
@@ -92,7 +91,7 @@ final class MetalEncoder implements HALCommandEncoder {
         }
         property(color, "setLoadAction:", clear.address() == 0 ? 1 : 2);
         if (clear.address() != 0)
-            command(COLOR, color, "setClearColor:", clear);
+            setClearColor(color, clear);
         passDepth = z.address() != 0;
         if (passDepth) {
             var attachment = ptr(desc, "depthAttachment");
@@ -160,8 +159,8 @@ final class MetalEncoder implements HALCommandEncoder {
     }
 
     private void region(Arena arena, int x, int y, int w, int h, boolean useClip) {
-        command(VIEW, pass, "setViewport:", arena.allocateFrom(JAVA_DOUBLE, x, y, w, h, 0, 1));
-        command(CLIP, pass, "setScissorRect:", useClip
+        setViewport(pass, arena.allocateFrom(JAVA_DOUBLE, x, y, w, h, 0, 1));
+        setScissor(pass, useClip
                 ? arena.allocateFrom(JAVA_LONG, sx, sy, sw, sh)
                 : arena.allocateFrom(JAVA_LONG, x, y, w, h));
     }
@@ -187,9 +186,9 @@ final class MetalEncoder implements HALCommandEncoder {
                 send(pass, "setDepthStencilState:", device.depthWrite);
             region(arena, 0, 0, target.width(), target.height(), true);
             var value = arena.allocateFrom(JAVA_FLOAT, red, green, blue, alpha);
-            command(BIND_BUFFER, pass, "setVertexBytes:length:atIndex:", value, 16L, 0L);
-            command(BIND_BUFFER, pass, "setFragmentBytes:length:atIndex:", value, 16L, 0L);
-            command(TRIANGLE, pass, "drawPrimitives:vertexStart:vertexCount:", 3L, 0L, 3L);
+            setVertexBytes(pass, value, 16L, 0L);
+            setFragmentBytes(pass, value, 16L, 0L);
+            drawTriangles(pass, 3L, 0L, 3L);
             endPass();
         }
     }
@@ -246,11 +245,10 @@ final class MetalEncoder implements HALCommandEncoder {
                 case BACK -> 2;
             });
             property(pass, "setTriangleFillMode:", wireframe ? 1 : 0);
-            command(BIND_BUFFER, pass, "setVertexBuffer:offset:atIndex:", uniforms[0].vertexUniforms(device), 0L, 0L);
-            command(BIND_BUFFER, pass, "setVertexBuffer:offset:atIndex:", vbo, 0L, 1L);
+            setVertexBuffer(pass, uniforms[0].vertexUniforms(device), 0L, 0L);
+            setVertexBuffer(pass, vbo, 0L, 1L);
             if (pipeline.usesUniforms) {
-                command(BIND_BUFFER, pass, "setFragmentBuffer:offset:atIndex:",
-                        uniforms[1].handle(device, UNIFORM), 0L, 2L);
+                setFragmentBuffer(pass, uniforms[1].handle(device, UNIFORM), 0L, 2L);
             }
             for (int unit = 0; unit < images.length; unit++) {
                 if ((pipeline.textureMask & (1 << unit)) == 0)
@@ -261,8 +259,7 @@ final class MetalEncoder implements HALCommandEncoder {
                 msg("vpl", pass, "setFragmentTexture:atIndex:", image == null ? NULL : image.image, (long) unit);
                 msg("vpl", pass, "setFragmentSamplerState:atIndex:", device.samplers[samplers[unit]], (long) unit);
             }
-            command(DRAW, pass, "drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferOffset:",
-                    3L, (long) count, index32 ? 1L : 0L, ibo, (long) offset);
+            MetalCalls.drawIndexed(pass, 3L, count, index32 ? 1L : 0L, ibo, offset);
         }
     }
 
@@ -307,10 +304,10 @@ final class MetalEncoder implements HALCommandEncoder {
             float du = (float) (dx0 < dx1 ? sx1 : sx0) / src.width() - u;
             float dv = (float) (dy0 < dy1 ? sy1 : sy0) / src.height() - v;
             var params = arena.allocateFrom(JAVA_FLOAT, u, v, du, dv);
-            command(BIND_BUFFER, pass, "setVertexBytes:length:atIndex:", params, 16L, 0L);
+            setVertexBytes(pass, params, 16L, 0L);
             msg("vpl", pass, "setFragmentTexture:atIndex:", src.image, 0L);
             msg("vpl", pass, "setFragmentSamplerState:atIndex:", device.samplers[0], 0L);
-            command(TRIANGLE, pass, "drawPrimitives:vertexStart:vertexCount:", 3L, 0L, 3L);
+            drawTriangles(pass, 3L, 0L, 3L);
             endPass();
         }
     }
