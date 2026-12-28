@@ -27,11 +27,11 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.nio.file.Path;
-import java.util.concurrent.ConcurrentHashMap;
 
 import static java.lang.foreign.ValueLayout.*;
 
 /// COM slot signatures include the interface pointer. Class loading never opens a DLL.
+/// Each unique ABI shape lives in a lazy `static final` holder so C2 constant-folds `invokeExact`.
 public enum Call {
     D3D11CreateDevice("d3d11.dll", JAVA_INT, ADDRESS, JAVA_INT, ADDRESS, JAVA_INT, ADDRESS, JAVA_INT, JAVA_INT, ADDRESS,
             ADDRESS, ADDRESS),
@@ -102,31 +102,13 @@ public enum Call {
     private final Object binding;
     private final FunctionDescriptor descriptor;
 
-    Call(Object binding, MemoryLayout result, MemoryLayout... arguments) {
+    Call(Object binding, @Nullable MemoryLayout result, MemoryLayout... arguments) {
         this.binding = binding;
         descriptor = result == null ? FunctionDescriptor.ofVoid(arguments) : FunctionDescriptor.of(result, arguments);
     }
 
     public FunctionDescriptor signature() {
         return descriptor;
-    }
-
-    private volatile @Nullable MethodHandle handle;
-
-    private MethodHandle handle() {
-        var resolved = this.handle;
-        return resolved != null ? resolved : resolve();
-    }
-
-    boolean isResolved() {
-        return handle != null;
-    }
-
-    private synchronized MethodHandle resolve() {
-        if (handle == null) {
-            handle = Native.resolve(this);
-        }
-        return handle;
     }
 
     static boolean compilerAvailable() {
@@ -137,19 +119,36 @@ public enum Call {
         return Native.D3DCompilerLibrary.NAME;
     }
 
+    static boolean isD3D11Loaded() {
+        return Native.d3d11Loaded;
+    }
+
+    static boolean isCompileResolved() {
+        return Native.compileResolved;
+    }
+
+    static boolean isResizeBuffersResolved() {
+        return Native.resizeBuffersResolved;
+    }
+
+    static boolean isComIntPPPPResolved() {
+        return Native.comIntPPPPResolved;
+    }
+
     private static final class Native {
         private static final Path SYSTEM_DIR = Path.of(
                 System.getenv().getOrDefault("SystemRoot", "C:\\Windows"), "System32");
-        private static final ConcurrentHashMap<ComKey, MethodHandle> COM_HANDLES = new ConcurrentHashMap<>();
-
-        private enum CastKind {
-            NONE, ARG1_LONG, ARG3_LONG, ARG5_LONG, RETURN_LONG
-        }
-
-        private record ComKey(FunctionDescriptor descriptor, CastKind cast) {}
+        private static volatile boolean d3d11Loaded;
+        private static volatile boolean compileResolved;
+        private static volatile boolean resizeBuffersResolved;
+        private static volatile boolean comIntPPPPResolved;
 
         private static final class D3D11Library {
-            static final SymbolLookup LOOKUP = openLibrary("d3d11.dll");
+            static final SymbolLookup LOOKUP;
+            static {
+                LOOKUP = openLibrary("d3d11.dll");
+                d3d11Loaded = true;
+            }
         }
 
         private static final class DXGILibrary {
@@ -189,56 +188,195 @@ public enum Call {
 
         @SuppressWarnings("restricted")
         private static MethodHandle downcall(@Nullable MemorySegment symbol, FunctionDescriptor descriptor) {
+            WindowsABI.requireSupported();
             var linker = Linker.nativeLinker();
             return symbol == null
                     ? linker.downcallHandle(descriptor, WindowsABI.options())
                     : linker.downcallHandle(symbol, descriptor, WindowsABI.options());
         }
 
-        private static CastKind castKind(Call call) {
-            if (ADDRESS.byteSize() != 4)
-                return CastKind.NONE;
-            return switch (call) {
-                case D3DCompile -> CastKind.ARG1_LONG;
-                case CreateInputLayout -> CastKind.ARG5_LONG;
-                case CreateVertexShader, CreatePixelShader -> CastKind.ARG3_LONG;
-                case GetBufferSize -> CastKind.RETURN_LONG;
-                default -> CastKind.NONE;
-            };
+        private static MethodHandle com(FunctionDescriptor descriptor) {
+            return downcall(null, descriptor);
         }
 
-        /// The Java facade uses long for SIZE_T on both ABIs. Transfers are bounded to int sizes.
-        private static MethodHandle adapt(MethodHandle handle, CastKind cast) {
-            var type = handle.type();
-            return switch (cast) {
-                case NONE -> handle;
-                case ARG1_LONG -> MethodHandles.explicitCastArguments(handle, type.changeParameterType(1, long.class));
-                case ARG3_LONG -> MethodHandles.explicitCastArguments(handle, type.changeParameterType(3, long.class));
-                case ARG5_LONG -> MethodHandles.explicitCastArguments(handle, type.changeParameterType(5, long.class));
-                case RETURN_LONG -> handle.asType(type.changeReturnType(long.class));
-            };
+        private static MethodHandle dll(SymbolLookup lookup, Call call) {
+            return downcall(lookup.find(call.name()).orElseThrow(), call.descriptor);
         }
 
-        static MethodHandle resolve(Call call) {
-            CastKind cast = castKind(call);
-            if (call == D3DCompile) {
+        // DLL export holders.
+        private static final class D3D11CreateDeviceHolder {
+            static final MethodHandle MH = dll(D3D11Library.LOOKUP, D3D11CreateDevice);
+        }
+
+        private static final class CreateDXGIFactory1Holder {
+            static final MethodHandle MH = dll(DXGILibrary.LOOKUP, CreateDXGIFactory1);
+        }
+
+        private static final class D3DCompileHolder {
+            static final MethodHandle MH;
+            static {
                 var symbol = D3DCompilerLibrary.SYMBOL;
                 if (symbol == null)
                     throw new UnsupportedOperationException("D3DCompile unavailable");
-                return adapt(downcall(symbol, call.descriptor), cast);
+                var raw = downcall(symbol, D3DCompile.descriptor);
+                MH = ADDRESS.byteSize() == 4
+                        ? MethodHandles.explicitCastArguments(raw, raw.type().changeParameterType(1, long.class))
+                        : raw;
+                compileResolved = true;
             }
-            if (call.binding instanceof String) {
-                var lookup = call == D3D11CreateDevice ? D3D11Library.LOOKUP : DXGILibrary.LOOKUP;
-                return adapt(downcall(lookup.find(call.name()).orElseThrow(), call.descriptor), cast);
+        }
+
+        // Per-signature COM vtable holders (1-to-1 with typed dispatch overloads).
+        private static final class ComIntP {
+            static final MethodHandle MH = com(Release.descriptor);
+        }
+
+        private static final class ComPtrP {
+            static final MethodHandle MH = com(GetBufferPointer.descriptor);
+        }
+
+        private static final class ComSizeP {
+            static final MethodHandle MH;
+            static {
+                var raw = com(GetBufferSize.descriptor);
+                MH = ADDRESS.byteSize() == 4 ? raw.asType(raw.type().changeReturnType(long.class)) : raw;
             }
-            WindowsABI.requireSupported();
-            var key = new ComKey(call.descriptor, cast);
-            var shared = COM_HANDLES.get(key);
-            if (shared != null)
-                return shared;
-            var created = adapt(downcall(null, call.descriptor), cast);
-            var existing = COM_HANDLES.putIfAbsent(key, created);
-            return existing != null ? existing : created;
+        }
+
+        private static final class ComIntPP {
+            static final MethodHandle MH = com(GetDesc1.descriptor);
+        }
+
+        private static final class ComIntPIP {
+            static final MethodHandle MH = com(EnumAdapters1.descriptor);
+        }
+
+        private static final class ComIntPPP {
+            static final MethodHandle MH = com(CreateBlendState.descriptor);
+        }
+
+        private static final class ComIntPPPP {
+            static final MethodHandle MH;
+            static {
+                MH = com(CreateBuffer.descriptor);
+                comIntPPPPResolved = true;
+            }
+        }
+
+        private static final class ComCreateInputLayout {
+            static final MethodHandle MH;
+            static {
+                var raw = com(CreateInputLayout.descriptor);
+                MH = ADDRESS.byteSize() == 4
+                        ? MethodHandles.explicitCastArguments(raw, raw.type().changeParameterType(5, long.class))
+                        : raw;
+            }
+        }
+
+        private static final class ComCreateShader {
+            static final MethodHandle MH;
+            static {
+                var raw = com(CreateVertexShader.descriptor);
+                MH = ADDRESS.byteSize() == 4
+                        ? MethodHandles.explicitCastArguments(raw, raw.type().changeParameterType(3, long.class))
+                        : raw;
+            }
+        }
+
+        private static final class ComIntPPIIIP {
+            static final MethodHandle MH = com(Map.descriptor);
+        }
+
+        private static final class ComIntPPPII {
+            static final MethodHandle MH = com(GetData.descriptor);
+        }
+
+        private static final class ComIntPII {
+            static final MethodHandle MH = com(Present.descriptor);
+        }
+
+        private static final class ComIntPPPPPPP {
+            static final MethodHandle MH = com(CreateSwapChainForHwnd.descriptor);
+        }
+
+        private static final class ComIntPIPP {
+            static final MethodHandle MH = com(GetBuffer.descriptor);
+        }
+
+        private static final class ComIntPIIIII {
+            static final MethodHandle MH;
+            static {
+                MH = com(ResizeBuffers.descriptor);
+                resizeBuffersResolved = true;
+            }
+        }
+
+        private static final class ComIntPIIP {
+            static final MethodHandle MH = com(CheckMultisampleQualityLevels.descriptor);
+        }
+
+        private static final class ComVoidP {
+            static final MethodHandle MH = com(ClearState.descriptor);
+        }
+
+        private static final class ComVoidPI {
+            static final MethodHandle MH = com(IASetPrimitiveTopology.descriptor);
+        }
+
+        private static final class ComVoidPP {
+            static final MethodHandle MH = com(IASetInputLayout.descriptor);
+        }
+
+        private static final class ComVoidPPI {
+            static final MethodHandle MH = com(Unmap.descriptor);
+        }
+
+        private static final class ComVoidPPP {
+            static final MethodHandle MH = com(CopyResource.descriptor);
+        }
+
+        private static final class ComVoidPIP {
+            static final MethodHandle MH = com(RSSetViewports.descriptor);
+        }
+
+        private static final class ComVoidPIIP {
+            static final MethodHandle MH = com(VSSetConstantBuffers.descriptor);
+        }
+
+        private static final class ComVoidPPPI {
+            static final MethodHandle MH = com(PSSetShader.descriptor);
+        }
+
+        private static final class ComVoidPIII {
+            static final MethodHandle MH = com(DrawIndexed.descriptor);
+        }
+
+        private static final class ComVoidPIIPPP {
+            static final MethodHandle MH = com(IASetVertexBuffers.descriptor);
+        }
+
+        private static final class ComVoidPPII {
+            static final MethodHandle MH = com(IASetIndexBuffer.descriptor);
+        }
+
+        private static final class ComVoidPIPP {
+            static final MethodHandle MH = com(OMSetRenderTargets.descriptor);
+        }
+
+        private static final class ComVoidPPIIIIPIP {
+            static final MethodHandle MH = com(CopySubresourceRegion.descriptor);
+        }
+
+        private static final class ComVoidPPIPII {
+            static final MethodHandle MH = com(UpdateSubresource.descriptor);
+        }
+
+        private static final class ComVoidPPIFB {
+            static final MethodHandle MH = com(ClearDepthStencilView.descriptor);
+        }
+
+        private static final class ComVoidPPIPII_Resolve {
+            static final MethodHandle MH = com(ResolveSubresource.descriptor);
         }
     }
 
@@ -277,7 +415,7 @@ public enum Call {
     int result(MemorySegment a0, int a1, MemorySegment a2, int a3, MemorySegment a4, int a5, int a6, MemorySegment a7,
             MemorySegment a8, MemorySegment a9) {
         try {
-            return (int) handle().invokeExact(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9);
+            return (int) Native.D3D11CreateDeviceHolder.MH.invokeExact(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -286,8 +424,8 @@ public enum Call {
     int result(MemorySegment a0, MemorySegment a1) {
         try {
             if (binding instanceof String)
-                return (int) handle().invokeExact(a0, a1);
-            return (int) handle().invokeExact(fn(a0), a0, a1);
+                return (int) Native.CreateDXGIFactory1Holder.MH.invokeExact(a0, a1);
+            return (int) Native.ComIntPP.MH.invokeExact(fn(a0), a0, a1);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -299,7 +437,7 @@ public enum Call {
 
     int result(MemorySegment a0, int a1, MemorySegment a2) {
         try {
-            return (int) handle().invokeExact(fn(a0), a0, a1, a2);
+            return (int) Native.ComIntPIP.MH.invokeExact(fn(a0), a0, a1, a2);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -308,7 +446,7 @@ public enum Call {
     int result(MemorySegment a0, long a1, MemorySegment a2, MemorySegment a3, MemorySegment a4, MemorySegment a5,
             MemorySegment a6, int a7, int a8, MemorySegment a9, MemorySegment a10) {
         try {
-            return (int) handle().invokeExact(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10);
+            return (int) Native.D3DCompileHolder.MH.invokeExact(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -316,7 +454,7 @@ public enum Call {
 
     int result(MemorySegment a0) {
         try {
-            return (int) handle().invokeExact(fn(a0), a0);
+            return (int) Native.ComIntP.MH.invokeExact(fn(a0), a0);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -324,7 +462,7 @@ public enum Call {
 
     MemorySegment pointer(MemorySegment a0) {
         try {
-            return (MemorySegment) handle().invokeExact(fn(a0), a0);
+            return (MemorySegment) Native.ComPtrP.MH.invokeExact(fn(a0), a0);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -332,7 +470,7 @@ public enum Call {
 
     long size(MemorySegment a0) {
         try {
-            return (long) handle().invokeExact(fn(a0), a0);
+            return (long) Native.ComSizeP.MH.invokeExact(fn(a0), a0);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -340,7 +478,7 @@ public enum Call {
 
     int result(MemorySegment a0, MemorySegment a1, MemorySegment a2, MemorySegment a3) {
         try {
-            return (int) handle().invokeExact(fn(a0), a0, a1, a2, a3);
+            return (int) Native.ComIntPPPP.MH.invokeExact(fn(a0), a0, a1, a2, a3);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -352,7 +490,7 @@ public enum Call {
 
     int result(MemorySegment a0, MemorySegment a1, int a2, MemorySegment a3, long a4, MemorySegment a5) {
         try {
-            return (int) handle().invokeExact(fn(a0), a0, a1, a2, a3, a4, a5);
+            return (int) Native.ComCreateInputLayout.MH.invokeExact(fn(a0), a0, a1, a2, a3, a4, a5);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -364,7 +502,7 @@ public enum Call {
 
     int result(MemorySegment a0, MemorySegment a1, long a2, MemorySegment a3, MemorySegment a4) {
         try {
-            return (int) handle().invokeExact(fn(a0), a0, a1, a2, a3, a4);
+            return (int) Native.ComCreateShader.MH.invokeExact(fn(a0), a0, a1, a2, a3, a4);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -376,7 +514,7 @@ public enum Call {
 
     int result(MemorySegment a0, MemorySegment a1, MemorySegment a2) {
         try {
-            return (int) handle().invokeExact(fn(a0), a0, a1, a2);
+            return (int) Native.ComIntPPP.MH.invokeExact(fn(a0), a0, a1, a2);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -388,7 +526,7 @@ public enum Call {
 
     void run(MemorySegment a0, int a1, int a2, MemorySegment a3) {
         try {
-            handle().invokeExact(fn(a0), a0, a1, a2, a3);
+            Native.ComVoidPIIP.MH.invokeExact(fn(a0), a0, a1, a2, a3);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -396,7 +534,7 @@ public enum Call {
 
     void run(MemorySegment a0, MemorySegment a1, MemorySegment a2, int a3) {
         try {
-            handle().invokeExact(fn(a0), a0, a1, a2, a3);
+            Native.ComVoidPPPI.MH.invokeExact(fn(a0), a0, a1, a2, a3);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -404,7 +542,7 @@ public enum Call {
 
     void run(MemorySegment a0, int a1, int a2, int a3) {
         try {
-            handle().invokeExact(fn(a0), a0, a1, a2, a3);
+            Native.ComVoidPIII.MH.invokeExact(fn(a0), a0, a1, a2, a3);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -412,7 +550,7 @@ public enum Call {
 
     int result(MemorySegment a0, MemorySegment a1, int a2, int a3, int a4, MemorySegment a5) {
         try {
-            return (int) handle().invokeExact(fn(a0), a0, a1, a2, a3, a4, a5);
+            return (int) Native.ComIntPPIIIP.MH.invokeExact(fn(a0), a0, a1, a2, a3, a4, a5);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -424,7 +562,7 @@ public enum Call {
 
     void run(MemorySegment a0, MemorySegment a1, int a2) {
         try {
-            handle().invokeExact(fn(a0), a0, a1, a2);
+            Native.ComVoidPPI.MH.invokeExact(fn(a0), a0, a1, a2);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -432,7 +570,7 @@ public enum Call {
 
     void run(MemorySegment a0, MemorySegment a1) {
         try {
-            handle().invokeExact(fn(a0), a0, a1);
+            Native.ComVoidPP.MH.invokeExact(fn(a0), a0, a1);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -440,7 +578,7 @@ public enum Call {
 
     void run(MemorySegment a0, int a1, int a2, MemorySegment a3, MemorySegment a4, MemorySegment a5) {
         try {
-            handle().invokeExact(fn(a0), a0, a1, a2, a3, a4, a5);
+            Native.ComVoidPIIPPP.MH.invokeExact(fn(a0), a0, a1, a2, a3, a4, a5);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -448,7 +586,7 @@ public enum Call {
 
     void run(MemorySegment a0, MemorySegment a1, int a2, int a3) {
         try {
-            handle().invokeExact(fn(a0), a0, a1, a2, a3);
+            Native.ComVoidPPII.MH.invokeExact(fn(a0), a0, a1, a2, a3);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -456,7 +594,7 @@ public enum Call {
 
     void run(MemorySegment a0, int a1) {
         try {
-            handle().invokeExact(fn(a0), a0, a1);
+            Native.ComVoidPI.MH.invokeExact(fn(a0), a0, a1);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -464,7 +602,7 @@ public enum Call {
 
     int result(MemorySegment a0, MemorySegment a1, MemorySegment a2, int a3, int a4) {
         try {
-            return (int) handle().invokeExact(fn(a0), a0, a1, a2, a3, a4);
+            return (int) Native.ComIntPPPII.MH.invokeExact(fn(a0), a0, a1, a2, a3, a4);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -472,7 +610,7 @@ public enum Call {
 
     void run(MemorySegment a0, int a1, MemorySegment a2, MemorySegment a3) {
         try {
-            handle().invokeExact(fn(a0), a0, a1, a2, a3);
+            Native.ComVoidPIPP.MH.invokeExact(fn(a0), a0, a1, a2, a3);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -480,7 +618,7 @@ public enum Call {
 
     void run(MemorySegment a0, int a1, MemorySegment a2) {
         try {
-            handle().invokeExact(fn(a0), a0, a1, a2);
+            Native.ComVoidPIP.MH.invokeExact(fn(a0), a0, a1, a2);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -489,7 +627,7 @@ public enum Call {
     void run(MemorySegment a0, MemorySegment a1, int a2, int a3, int a4, int a5, MemorySegment a6, int a7,
             MemorySegment a8) {
         try {
-            handle().invokeExact(fn(a0), a0, a1, a2, a3, a4, a5, a6, a7, a8);
+            Native.ComVoidPPIIIIPIP.MH.invokeExact(fn(a0), a0, a1, a2, a3, a4, a5, a6, a7, a8);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -497,7 +635,7 @@ public enum Call {
 
     void run(MemorySegment a0, MemorySegment a1, MemorySegment a2) {
         try {
-            handle().invokeExact(fn(a0), a0, a1, a2);
+            Native.ComVoidPPP.MH.invokeExact(fn(a0), a0, a1, a2);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -505,7 +643,7 @@ public enum Call {
 
     void run(MemorySegment a0, MemorySegment a1, int a2, MemorySegment a3, MemorySegment a4, int a5, int a6) {
         try {
-            handle().invokeExact(fn(a0), a0, a1, a2, a3, a4, a5, a6);
+            Native.ComVoidPPIPII.MH.invokeExact(fn(a0), a0, a1, a2, a3, a4, a5, a6);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -513,7 +651,7 @@ public enum Call {
 
     void run(MemorySegment a0, MemorySegment a1, int a2, float a3, byte a4) {
         try {
-            handle().invokeExact(fn(a0), a0, a1, a2, a3, a4);
+            Native.ComVoidPPIFB.MH.invokeExact(fn(a0), a0, a1, a2, a3, a4);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -521,7 +659,7 @@ public enum Call {
 
     void run(MemorySegment a0) {
         try {
-            handle().invokeExact(fn(a0), a0);
+            Native.ComVoidP.MH.invokeExact(fn(a0), a0);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -529,7 +667,7 @@ public enum Call {
 
     int result(MemorySegment a0, int a1, int a2) {
         try {
-            return (int) handle().invokeExact(fn(a0), a0, a1, a2);
+            return (int) Native.ComIntPII.MH.invokeExact(fn(a0), a0, a1, a2);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -542,7 +680,7 @@ public enum Call {
     int result(MemorySegment a0, MemorySegment a1, MemorySegment a2, MemorySegment a3, MemorySegment a4,
             MemorySegment a5, MemorySegment a6) {
         try {
-            return (int) handle().invokeExact(fn(a0), a0, a1, a2, a3, a4, a5, a6);
+            return (int) Native.ComIntPPPPPPP.MH.invokeExact(fn(a0), a0, a1, a2, a3, a4, a5, a6);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -550,7 +688,7 @@ public enum Call {
 
     int result(MemorySegment a0, int a1, MemorySegment a2, MemorySegment a3) {
         try {
-            return (int) handle().invokeExact(fn(a0), a0, a1, a2, a3);
+            return (int) Native.ComIntPIPP.MH.invokeExact(fn(a0), a0, a1, a2, a3);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -562,7 +700,7 @@ public enum Call {
 
     int result(MemorySegment a0, int a1, int a2, int a3, int a4, int a5) {
         try {
-            return (int) handle().invokeExact(fn(a0), a0, a1, a2, a3, a4, a5);
+            return (int) Native.ComIntPIIIII.MH.invokeExact(fn(a0), a0, a1, a2, a3, a4, a5);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -574,7 +712,7 @@ public enum Call {
 
     int result(MemorySegment a0, int a1, int a2, MemorySegment a3) {
         try {
-            return (int) handle().invokeExact(fn(a0), a0, a1, a2, a3);
+            return (int) Native.ComIntPIIP.MH.invokeExact(fn(a0), a0, a1, a2, a3);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -582,7 +720,7 @@ public enum Call {
 
     void run(MemorySegment a0, MemorySegment a1, int a2, MemorySegment a3, int a4, int a5) {
         try {
-            handle().invokeExact(fn(a0), a0, a1, a2, a3, a4, a5);
+            Native.ComVoidPPIPII_Resolve.MH.invokeExact(fn(a0), a0, a1, a2, a3, a4, a5);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }

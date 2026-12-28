@@ -23,12 +23,24 @@ package org.glavo.purefx.internal.prism.hal.d3d11;
 import org.glavo.purefx.internal.prism.hal.HALDevice;
 import org.jetbrains.annotations.Nullable;
 
-/// Test shim exposing package-private D3D11 lazy-binding and prewarm state.
+/// Test shim exposing package-private D3D11 lazy-holder and prewarm state.
 public final class D3D11Shim {
     private D3D11Shim() {}
 
-    public static boolean isResolved(Call call) {
-        return call.isResolved();
+    public static boolean isD3D11Loaded() {
+        return Call.isD3D11Loaded();
+    }
+
+    public static boolean isCompileResolved() {
+        return Call.isCompileResolved();
+    }
+
+    public static boolean isResizeBuffersResolved() {
+        return Call.isResizeBuffersResolved();
+    }
+
+    public static boolean isComIntPPPPResolved() {
+        return Call.isComIntPPPPResolved();
     }
 
     public static boolean compilerAvailable() {

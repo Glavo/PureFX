@@ -49,8 +49,11 @@ class D3D11BackendTest {
         assertFalse(provider.supports("gl"));
         assertThrows(UnsupportedOperationException.class, () -> provider.createDevice("gl", null));
         assertEquals(10, Call.D3D11CreateDevice.signature().argumentLayouts().size());
-        assertFalse(D3D11Shim.isResolved(Call.OpenSharedResource));
-        assertFalse(D3D11Shim.isResolved(Call.ResizeBuffers));
+        assertEquals(ADDRESS.byteSize(), Call.CreateInputLayout.signature().argumentLayouts().get(4).byteSize());
+        assertEquals(ADDRESS.byteSize(), Call.CreateVertexShader.signature().argumentLayouts().get(2).byteSize());
+        assertEquals(ADDRESS.byteSize(), Call.CreatePixelShader.signature().argumentLayouts().get(2).byteSize());
+        assertEquals(ADDRESS.byteSize(), Call.GetBufferSize.signature().returnLayout().orElseThrow().byteSize());
+        assertFalse(D3D11Shim.isResizeBuffersResolved());
         var compiler = Call.D3DCompile.signature().argumentLayouts();
         assertEquals(11, compiler.size());
         assertEquals(ADDRESS.byteSize(), compiler.get(1).byteSize());
@@ -90,10 +93,12 @@ class D3D11BackendTest {
     void compilerProbeDoesNotResolveUnrelatedHandles() {
         assumeTrue(WindowsABI.isSupported());
         D3D11Shim.compilerAvailable();
-        assertFalse(D3D11Shim.isResolved(Call.OpenSharedResource));
-        assertFalse(D3D11Shim.isResolved(Call.CreateSwapChain));
-        if (!"true".equals(System.getenv("PUREFX_TEST_D3D11")))
-            assertFalse(D3D11Shim.isResolved(Call.D3DCompile));
+        assertFalse(D3D11Shim.isResizeBuffersResolved());
+        if (!"true".equals(System.getenv("PUREFX_TEST_D3D11"))) {
+            assertFalse(D3D11Shim.isD3D11Loaded());
+            assertFalse(D3D11Shim.isComIntPPPPResolved());
+            assertFalse(D3D11Shim.isCompileResolved());
+        }
     }
 
     @Test
