@@ -83,7 +83,7 @@ public final class WebServer implements AutoCloseable {
             1, Thread.ofVirtual().name("PureFX Web deadline").factory());
     private @Nullable ServerSocketChannel server;
     private @Nullable WebEndpoint endpoint;
-    private @Nullable Object socketKey;
+    private @Nullable BasicFileAttributes socketFile;
     private volatile boolean closed;
 
     public WebServer(WebConfig config, Listener listener) {
@@ -102,7 +102,7 @@ public final class WebServer implements AutoCloseable {
             } else {
                 server = ServerSocketChannel.open(StandardProtocolFamily.UNIX);
                 server.bind(UnixDomainSocketAddress.of(config.socket()));
-                socketKey = socketAttributes().fileKey();
+                socketFile = socketAttributes();
             }
             var bound = new WebEndpoint(config, server.getLocalAddress());
             bound.publish(config);
@@ -127,9 +127,16 @@ public final class WebServer implements AutoCloseable {
         connections.forEach(WebServer::disconnect);
         deadlines.shutdownNow();
         if (endpoint != null) endpoint.close();
-        if (socketKey != null && Files.exists(config.socket(), LinkOption.NOFOLLOW_LINKS)) {
+        if (socketFile != null && Files.exists(config.socket(), LinkOption.NOFOLLOW_LINKS)) {
             try {
-                if (socketKey.equals(socketAttributes().fileKey())) Files.deleteIfExists(config.socket());
+                var current = socketAttributes();
+                // Windows may not supply a file key for an AF_UNIX reparse point.
+                boolean owned = socketFile.fileKey() != null
+                        ? socketFile.fileKey().equals(current.fileKey())
+                        : current.creationTime().equals(socketFile.creationTime())
+                        && current.isOther() == socketFile.isOther() && !current.isSymbolicLink()
+                        && !current.isDirectory() && current.size() == socketFile.size();
+                if (owned) Files.deleteIfExists(config.socket());
             } catch (IOException e) {
                 LOG.log(System.Logger.Level.WARNING, "Cannot remove the web Unix socket", e);
             }
