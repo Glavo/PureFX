@@ -14,7 +14,7 @@ PureFX shares a GPU pipeline implementation across five backends and provides a 
 ┌─────────────────────────────────────────────────────────────────────────┐
 │  JavaFX SceneGraph (NGNode, QuantumToolkit, Canvas, Decora Effects, 3D) │
 ├───────────────────────────────────┬─────────────────────────────────────┤
-│  PureGPUPipeline (Hardware)       │  SWPipeline (Software Fallback)     │
+│  GPUPipeline (Hardware)           │  SWPipeline (Software Fallback)     │
 │  BaseShaderContext / Graphics     │  Tiled Pure-Java 2D + Phong 3D     │
 │  Unified 2D + Decora + 3D Phong   │  Sparse Strips + Damage Coalescing  │
 ├───────────────────────────────────┼─────────────────────────────────────┤
@@ -43,7 +43,7 @@ Its `getBackendName()` reports the canonical name after alias expansion and fall
 | `gles` | `GLESPipeline` | `true` |
 | `sw` | `SWPipeline` | `false` |
 
-The five GPU classes extend `PureGPUPipeline`. A GPU pipeline can run on a software driver such as WARP or llvmpipe.
+The five GPU classes extend `GPUPipeline`. A GPU pipeline can run on a software driver such as WARP or llvmpipe.
 Prism is internal. When using JavaFX modules, grant the caller access to `com.sun.prism`, for example with
 `--add-exports javafx.graphics/com.sun.prism=ALL-UNNAMED` for a classpath application.
 

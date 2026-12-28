@@ -25,10 +25,10 @@ import com.sun.prism.impl.Disposer;
 
 import java.util.Arrays;
 
-final class PureSWMesh extends BaseMesh {
+final class SWMesh extends BaseMesh {
     static final int STRIDE = 9;
     private static int count;
-    private final PureSWResourceFactory factory;
+    private final SWResourceFactory factory;
     private final Lifetime lifetime;
     float[] vertices;
     int[] indices;
@@ -45,7 +45,7 @@ final class PureSWMesh extends BaseMesh {
         }
     }
 
-    PureSWMesh(PureSWResourceFactory factory) {
+    SWMesh(SWResourceFactory factory) {
         super(new Lifetime());
         lifetime = (Lifetime) disposerRecord;
         this.factory = factory;

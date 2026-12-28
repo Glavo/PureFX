@@ -20,7 +20,7 @@
 
 package org.glavo.purefx.internal.prism.gpu;
 
-public final class MetalPipeline extends PureGPUPipeline {
+public final class MetalPipeline extends GPUPipeline {
     public MetalPipeline() {
         super("mtl", ShaderType.MSL);
     }

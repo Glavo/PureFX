@@ -84,7 +84,7 @@ final class GPUMesh extends BaseMesh {
                 buffers.indices.close();
             buffers.indices = device.createBuffer(INDEX, iBytes);
         }
-        var data = PureGPUContext.bytes(Math.max(vBytes, iBytes));
+        var data = GPUContext.bytes(Math.max(vBytes, iBytes));
         data.asFloatBuffer().put(vertices, 0, length);
         buffers.vertices.upload(data.limit(vBytes));
         data.clear().limit(iBytes);

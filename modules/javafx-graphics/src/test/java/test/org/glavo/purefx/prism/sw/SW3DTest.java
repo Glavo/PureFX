@@ -33,24 +33,24 @@ import com.sun.prism.Texture;
 import com.sun.prism.TextureMap;
 import com.sun.prism.impl.BaseMesh;
 import com.sun.prism.paint.Color;
-import org.glavo.purefx.internal.prism.sw.PureSWRTTexture;
-import org.glavo.purefx.internal.prism.sw.PureSWResourceFactory;
+import org.glavo.purefx.internal.prism.sw.SWRTTexture;
+import org.glavo.purefx.internal.prism.sw.SWResourceFactory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class PureSW3DTest {
+class SW3DTest {
     private static final int SIZE = 128;
     private static final float Q = (float) Math.sqrt(.5);
-    private final PureSWResourceFactory factory = new PureSWResourceFactory(null);
+    private final SWResourceFactory factory = new SWResourceFactory(null);
     private final BaseMesh mesh = (BaseMesh) factory.createMesh();
     private final MeshView view = factory.createMeshView(mesh);
     private final PhongMaterial material = factory.createPhongMaterial();
-    private final PureSWRTTexture target = factory.createRTTexture(SIZE, SIZE, Texture.WrapMode.CLAMP_TO_EDGE);
+    private final SWRTTexture target = factory.createRTTexture(SIZE, SIZE, Texture.WrapMode.CLAMP_TO_EDGE);
     private final Graphics g = target.createGraphics();
 
-    PureSW3DTest() {
+    SW3DTest() {
         g.setDepthBuffer(true);
         g.setDepthTest(true);
         view.setMaterial(material);

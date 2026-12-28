@@ -30,14 +30,14 @@ import java.util.HashMap;
 import java.util.List;
 
 /// One render thread and one resource namespace across all windows on this device.
-public abstract sealed class PureGPUPipeline extends GraphicsPipeline
+public abstract sealed class GPUPipeline extends GraphicsPipeline
         permits D3D11Pipeline, VulkanPipeline, MetalPipeline, GLPipeline, GLESPipeline {
     private final String backend;
     private final ShaderType shaderType;
     private PureGPUDevice device;
-    private PureGPUResourceFactory factory;
+    private GPUResourceFactory factory;
 
-    PureGPUPipeline(String backend, ShaderType shaderType) {
+    GPUPipeline(String backend, ShaderType shaderType) {
         this.backend = backend;
         this.shaderType = shaderType;
     }
@@ -60,14 +60,14 @@ public abstract sealed class PureGPUPipeline extends GraphicsPipeline
     }
 
     @Override
-    public synchronized PureGPUResourceFactory getResourceFactory(Screen screen) {
+    public synchronized GPUResourceFactory getResourceFactory(Screen screen) {
         if (factory == null)
-            factory = new PureGPUResourceFactory(screen, device);
+            factory = new GPUResourceFactory(screen, device);
         return factory;
     }
 
     @Override
-    public PureGPUResourceFactory getDefaultResourceFactory(List<Screen> screens) {
+    public GPUResourceFactory getDefaultResourceFactory(List<Screen> screens) {
         return getResourceFactory(Screen.getMainScreen());
     }
 

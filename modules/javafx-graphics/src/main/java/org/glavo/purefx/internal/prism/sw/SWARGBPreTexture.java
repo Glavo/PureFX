@@ -21,31 +21,13 @@
 package org.glavo.purefx.internal.prism.sw;
 
 import com.sun.prism.PixelFormat;
-import com.sun.prism.impl.BaseResourcePool;
-import com.sun.prism.impl.PrismSettings;
-import com.sun.prism.impl.TextureResourcePool;
 
-final class PureSWTexturePool extends BaseResourcePool<Object> implements TextureResourcePool<Object> {
-    PureSWTexturePool() {
-        this(Math.min(Runtime.getRuntime().maxMemory() / 4, PrismSettings.maxVram));
+class SWARGBPreTexture extends SWTexture {
+    SWARGBPreTexture(SWResourceFactory factory, PixelFormat format, WrapMode wrap, int width, int height) {
+        super(factory, format, wrap, width, height, new int[width * height]);
     }
 
-    private PureSWTexturePool(long limit) {
-        super(Math.min(limit / 2, PrismSettings.targetVram), limit);
-    }
-
-    @Override
-    public long size(Object array) {
-        return array instanceof int[] pixels ? pixels.length * 4L : ((byte[]) array).length;
-    }
-
-    @Override
-    public long estimateTextureSize(int width, int height, PixelFormat format) {
-        return (long) width * height * (format == PixelFormat.BYTE_ALPHA ? 1 : 4);
-    }
-
-    @Override
-    public long estimateRTTextureSize(int width, int height, boolean depth) {
-        return (long) width * height * 4;
+    SWARGBPreTexture(SWTexture source, WrapMode wrap) {
+        super(source, wrap);
     }
 }

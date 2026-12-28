@@ -30,13 +30,13 @@ import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
 import java.util.Objects;
 
-public class PureSWRTTexture extends PureSWARGBPreTexture implements RTTexture {
+public class SWRTTexture extends SWARGBPreTexture implements RTTexture {
     final IntDamageRegion damage = new IntDamageRegion();
     private boolean opaque;
     private RasterCommands commands;
     private Software3DRasterizer scene;
 
-    PureSWRTTexture(PureSWResourceFactory factory, WrapMode wrap, int width, int height) {
+    SWRTTexture(SWResourceFactory factory, WrapMode wrap, int width, int height) {
         super(factory, PixelFormat.INT_ARGB_PRE, wrap, width, height);
     }
 
@@ -102,8 +102,8 @@ public class PureSWRTTexture extends PureSWARGBPreTexture implements RTTexture {
     }
 
     @Override
-    public PureSWGraphics createGraphics() {
-        return new PureSWGraphics(this);
+    public SWGraphics createGraphics() {
+        return new SWGraphics(this);
     }
 
     @Override

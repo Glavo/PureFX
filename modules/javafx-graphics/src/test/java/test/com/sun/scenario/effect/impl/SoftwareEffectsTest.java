@@ -54,7 +54,7 @@ import com.sun.scenario.effect.impl.prism.PrImage;
 import com.sun.scenario.effect.light.DistantLight;
 import com.sun.scenario.effect.light.PointLight;
 import com.sun.scenario.effect.light.SpotLight;
-import org.glavo.purefx.internal.prism.sw.PureSWResourceFactory;
+import org.glavo.purefx.internal.prism.sw.SWResourceFactory;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 
@@ -64,7 +64,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class SoftwareEffectsTest {
-    private static final PureSWResourceFactory FACTORY = new PureSWResourceFactory(null);
+    private static final SWResourceFactory FACTORY = new SWResourceFactory(null);
     private static final FilterContext CONTEXT = new FilterContext(FACTORY) {};
     private static final Flood RED = new Flood(Color.RED, new RectBounds(0, 0, 32, 24));
 

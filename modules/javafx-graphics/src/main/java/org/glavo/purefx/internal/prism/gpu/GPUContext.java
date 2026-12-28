@@ -41,7 +41,7 @@ import java.util.HashMap;
 import static org.glavo.purefx.internal.prism.hal.PureGPUBuffer.Kind.*;
 import static org.glavo.purefx.internal.prism.hal.PureGPUPipelineState.*;
 
-final class PureGPUContext extends BaseShaderContext {
+final class GPUContext extends BaseShaderContext {
     private static final int QUADS = 4096;
     private final State state = new State();
     final PureGPUDevice device;
@@ -67,7 +67,7 @@ final class PureGPUContext extends BaseShaderContext {
         return ByteBuffer.allocateDirect(n).order(ByteOrder.nativeOrder());
     }
 
-    PureGPUContext(Screen screen, PureGPUResourceFactory factory, PureGPUDevice device) {
+    GPUContext(Screen screen, GPUResourceFactory factory, PureGPUDevice device) {
         super(screen, factory, QUADS);
         this.device = device;
         encoder = device.encoder();

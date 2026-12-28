@@ -28,15 +28,15 @@ import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
 
 final class GPUShader implements Shader {
-    private final PureGPUContext context;
+    private final GPUContext context;
     final PureShaderLayout layout;
     final ByteBuffer params;
     private boolean disposed;
 
-    GPUShader(PureGPUContext context, PureShaderLayout layout) {
+    GPUShader(GPUContext context, PureShaderLayout layout) {
         this.context = context;
         this.layout = layout;
-        params = PureGPUContext.bytes(layout.byteSize());
+        params = GPUContext.bytes(layout.byteSize());
     }
 
     @Override

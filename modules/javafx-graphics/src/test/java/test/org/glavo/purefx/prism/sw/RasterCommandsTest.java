@@ -37,8 +37,8 @@ import com.sun.prism.paint.LinearGradient;
 import com.sun.prism.paint.RadialGradient;
 import com.sun.prism.paint.Stop;
 import org.glavo.purefx.internal.prism.sw.IntDamageRegion;
-import org.glavo.purefx.internal.prism.sw.PureSWRTTexture;
-import org.glavo.purefx.internal.prism.sw.PureSWResourceFactory;
+import org.glavo.purefx.internal.prism.sw.SWRTTexture;
+import org.glavo.purefx.internal.prism.sw.SWResourceFactory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -52,7 +52,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class RasterCommandsTest {
     private static final int RED = 0xffff0000, GREEN = 0xff00ff00, BLUE = 0xff0000ff, WHITE = 0xffffffff;
     private static final List<Stop> STOPS = List.of(new Stop(Color.RED, 0), new Stop(Color.BLUE, 1));
-    private final PureSWResourceFactory factory = new PureSWResourceFactory(null);
+    private final SWResourceFactory factory = new SWResourceFactory(null);
     private final List<Texture> textures = new ArrayList<>();
 
     @AfterEach
@@ -61,7 +61,7 @@ class RasterCommandsTest {
         factory.dispose();
     }
 
-    private PureSWRTTexture target(int w, int h) {
+    private SWRTTexture target(int w, int h) {
         var target = factory.createRTTexture(w, h, WrapMode.CLAMP_TO_EDGE);
         textures.add(target);
         return target;

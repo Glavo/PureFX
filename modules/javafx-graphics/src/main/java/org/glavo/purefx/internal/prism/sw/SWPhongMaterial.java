@@ -28,15 +28,15 @@ import org.glavo.purefx.internal.prism.sw.Software3DShader.Vec;
 
 import java.util.Arrays;
 
-final class PureSWPhongMaterial implements PhongMaterial {
-    private final PureSWResourceFactory factory;
+final class SWPhongMaterial implements PhongMaterial {
+    private final SWResourceFactory factory;
     private final TextureMap[] maps = new TextureMap[MAX_MAP_TYPE];
     private final MapImage[] images = new MapImage[MAX_MAP_TYPE];
     private boolean disposed, specularSet;
     private Vec diffuse = Vec.WHITE, specular = Vec.WHITE;
     private float alpha = 1, power = 32;
 
-    PureSWPhongMaterial(PureSWResourceFactory factory) {
+    SWPhongMaterial(SWResourceFactory factory) {
         this.factory = factory;
     }
 

@@ -26,7 +26,7 @@ import java.util.HashMap;
 import java.util.List;
 
 public final class SWPipeline extends GraphicsPipeline {
-    private final HashMap<Screen, PureSWResourceFactory> factories = new HashMap<>();
+    private final HashMap<Screen, SWResourceFactory> factories = new HashMap<>();
 
     @Override
     public boolean init() {
@@ -40,12 +40,12 @@ public final class SWPipeline extends GraphicsPipeline {
     }
 
     @Override
-    public synchronized PureSWResourceFactory getResourceFactory(Screen screen) {
-        return factories.computeIfAbsent(screen, PureSWResourceFactory::new);
+    public synchronized SWResourceFactory getResourceFactory(Screen screen) {
+        return factories.computeIfAbsent(screen, SWResourceFactory::new);
     }
 
     @Override
-    public PureSWResourceFactory getDefaultResourceFactory(List<Screen> screens) {
+    public SWResourceFactory getDefaultResourceFactory(List<Screen> screens) {
         return getResourceFactory(Screen.getMainScreen());
     }
 

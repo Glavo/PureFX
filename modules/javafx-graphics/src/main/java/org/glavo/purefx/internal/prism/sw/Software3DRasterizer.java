@@ -32,9 +32,9 @@ import java.util.Arrays;
 import java.util.Comparator;
 
 /** Tiled rasterizer for consecutive mesh draws on a software render target. */
-final class Software3DRasterizer implements PureSWContext.Batch, PureRasterWorkers.Task {
+final class Software3DRasterizer implements SWContext.Batch, PureRasterWorkers.Task {
     private static final int TILE = 64;
-    private final PureSWRTTexture target;
+    private final SWRTTexture target;
     private final int stride, columns;
     private final ArrayList<Triangle>[] tiles;
     private final int[] active;
@@ -44,7 +44,7 @@ final class Software3DRasterizer implements PureSWContext.Batch, PureRasterWorke
     private int[] pixels;
 
     @SuppressWarnings("unchecked")
-    Software3DRasterizer(PureSWRTTexture target) {
+    Software3DRasterizer(SWRTTexture target) {
         this.target = target;
         stride = target.getPhysicalWidth();
         columns = (stride + TILE - 1) / TILE;
@@ -121,7 +121,7 @@ final class Software3DRasterizer implements PureSWContext.Batch, PureRasterWorke
         }
     }
 
-    void draw(Graphics g, GeneralTransform3D projection, PureSWMesh mesh, Software3DShader shader,
+    void draw(Graphics g, GeneralTransform3D projection, SWMesh mesh, Software3DShader shader,
             int cull, boolean wireframe) {
         var clip = g.getFinalClipNoClone();
         if (clip.isEmpty() || shader.alpha() == 0)
@@ -141,9 +141,9 @@ final class Software3DRasterizer implements PureSWContext.Batch, PureRasterWorke
             depth = new float[stride * target.getPhysicalHeight()];
             Arrays.fill(depth, Float.POSITIVE_INFINITY);
         }
-        var vertices = new Vertex[mesh.vertices.length / PureSWMesh.STRIDE];
+        var vertices = new Vertex[mesh.vertices.length / SWMesh.STRIDE];
         for (int i = 0; i < vertices.length; i++) {
-            vertices[i] = Vertex.transform(mesh.vertices, i * PureSWMesh.STRIDE, projection, world, inverse,
+            vertices[i] = Vertex.transform(mesh.vertices, i * SWMesh.STRIDE, projection, world, inverse,
                     shader.bump() != null);
         }
 

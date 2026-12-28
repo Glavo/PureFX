@@ -32,7 +32,7 @@ final class TextureSampler {
     private boolean linear, cubic, repeat, zero;
     private double scaleX, scaleY;
 
-    void set(PureSWTexture texture, Object data, double footprintX, double footprintY) {
+    void set(SWTexture texture, Object data, double footprintX, double footprintY) {
         width = texture.getContentWidth();
         height = texture.getContentHeight();
         stride = texture.getPhysicalWidth();

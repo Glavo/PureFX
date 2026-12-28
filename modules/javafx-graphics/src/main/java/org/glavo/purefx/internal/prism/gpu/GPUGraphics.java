@@ -25,10 +25,10 @@ import com.sun.prism.RenderTarget;
 import com.sun.prism.impl.ps.BaseShaderGraphics;
 import com.sun.prism.paint.Color;
 
-final class PureGPUGraphics extends BaseShaderGraphics {
-    private final PureGPUContext context;
+final class GPUGraphics extends BaseShaderGraphics {
+    private final GPUContext context;
 
-    PureGPUGraphics(PureGPUContext context, RenderTarget target) {
+    GPUGraphics(GPUContext context, RenderTarget target) {
         super(context, target);
         this.context = context;
     }

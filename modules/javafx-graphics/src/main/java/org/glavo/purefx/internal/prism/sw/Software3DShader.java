@@ -20,7 +20,7 @@
 
 package org.glavo.purefx.internal.prism.sw;
 
-import org.glavo.purefx.internal.prism.sw.PureSWPhongMaterial.MapImage;
+import org.glavo.purefx.internal.prism.sw.SWPhongMaterial.MapImage;
 import org.glavo.purefx.internal.prism.sw.Software3DRasterizer.Vertex;
 
 record Software3DShader(Vec diffuse, double alpha, Vec specular, double power,

@@ -21,7 +21,7 @@
 package org.glavo.purefx.internal.prism.sw;
 
 /// Render-thread state shared by targets from one resource factory.
-final class PureSWContext {
+final class SWContext {
     interface Batch {
         void flush();
     }
@@ -32,7 +32,7 @@ final class PureSWContext {
     final TileBins bins = new TileBins();
     private Batch active;
     private int[] snapshot;
-    private PureSWRTTexture readback;
+    private SWRTTexture readback;
 
     // Switching targets or switching between 2D and 3D must preserve submission order.
     void activate(Batch commands) {
@@ -56,8 +56,8 @@ final class PureSWContext {
         return snapshot;
     }
 
-    PureSWRTTexture acquireReadback(PureSWResourceFactory factory, int w, int h) {
-        PureSWRTTexture output = readback;
+    SWRTTexture acquireReadback(SWResourceFactory factory, int w, int h) {
+        SWRTTexture output = readback;
         readback = null;
         if (output != null) {
             output.lock();
@@ -70,7 +70,7 @@ final class PureSWContext {
         return factory.createRTTexture(w, h, com.sun.prism.Texture.WrapMode.CLAMP_TO_ZERO);
     }
 
-    void releaseReadback(PureSWRTTexture output) {
+    void releaseReadback(SWRTTexture output) {
         if (readback != null)
             readback.dispose();
         output.unlock();

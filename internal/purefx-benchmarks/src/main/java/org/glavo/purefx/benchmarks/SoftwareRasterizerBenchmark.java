@@ -36,8 +36,8 @@ import com.sun.prism.paint.LinearGradient;
 import com.sun.prism.paint.RadialGradient;
 import com.sun.prism.paint.Stop;
 import com.sun.scenario.effect.Color4f;
-import org.glavo.purefx.internal.prism.sw.PureSWRTTexture;
-import org.glavo.purefx.internal.prism.sw.PureSWResourceFactory;
+import org.glavo.purefx.internal.prism.sw.SWRTTexture;
+import org.glavo.purefx.internal.prism.sw.SWResourceFactory;
 import org.glavo.purefx.internal.prism.sw.effect.Convolution;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
@@ -68,8 +68,8 @@ public class SoftwareRasterizerBenchmark {
 
     @State(Scope.Thread)
     public static class Frame {
-        final PureSWResourceFactory factory = new PureSWResourceFactory(null);
-        final PureSWRTTexture target;
+        final SWResourceFactory factory = new SWResourceFactory(null);
+        final SWRTTexture target;
         final Graphics graphics;
         final int[] pixels;
 
@@ -83,7 +83,7 @@ public class SoftwareRasterizerBenchmark {
             pixels = target.getPixels();
         }
 
-        final PureSWRTTexture texture(int width, int height) {
+        final SWRTTexture texture(int width, int height) {
             return factory.createRTTexture(width, height, Texture.WrapMode.CLAMP_TO_EDGE);
         }
 
@@ -101,8 +101,8 @@ public class SoftwareRasterizerBenchmark {
 
     @State(Scope.Thread)
     public static class Cards extends Frame {
-        final PureSWRTTexture cards = texture(1910, 1070);
-        final PureSWRTTexture shadow = texture(1920, 1080);
+        final SWRTTexture cards = texture(1910, 1070);
+        final SWRTTexture shadow = texture(1920, 1080);
         final Graphics layer = cards.createGraphics();
         final int[] mask = cards.getPixels();
         final int[] scratch = new int[1920 * 1070];
@@ -244,7 +244,7 @@ public class SoftwareRasterizerBenchmark {
 
     @State(Scope.Thread)
     public static class Images extends Frame {
-        final PureSWRTTexture source = texture(1920, 1080);
+        final SWRTTexture source = texture(1920, 1080);
 
         public Images() {
             source.setLinearFiltering(true);

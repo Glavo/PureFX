@@ -32,14 +32,14 @@ import org.glavo.purefx.internal.prism.hal.PureGPUDevice;
 import org.glavo.purefx.internal.prism.hal.PureGPUTexture;
 import org.glavo.purefx.internal.prism.shader.PureShaderCatalog;
 
-public final class PureGPUResourceFactory extends BaseShaderFactory {
+public final class GPUResourceFactory extends BaseShaderFactory {
     private final GPUTexturePool pool = new GPUTexturePool();
     private final PureGPUDevice device;
-    private final PureGPUContext context;
+    private final GPUContext context;
 
-    PureGPUResourceFactory(Screen screen, PureGPUDevice device) {
+    GPUResourceFactory(Screen screen, PureGPUDevice device) {
         this.device = device;
-        context = new PureGPUContext(screen, this, device);
+        context = new GPUContext(screen, this, device);
     }
 
     @Override

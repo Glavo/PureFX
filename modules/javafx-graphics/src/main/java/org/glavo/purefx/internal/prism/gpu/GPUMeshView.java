@@ -31,17 +31,17 @@ import org.glavo.purefx.internal.prism.shader.PureShaderCatalog;
 import java.nio.ByteBuffer;
 
 final class GPUMeshView implements MeshView {
-    private final PureGPUContext context;
+    private final GPUContext context;
     private final GPUMesh mesh;
     private final GeneralTransform3D matrix = new GeneralTransform3D();
-    private final ByteBuffer vertex = PureGPUContext.bytes(192);
-    private final ByteBuffer fragment = PureGPUContext.bytes(304);
+    private final ByteBuffer vertex = GPUContext.bytes(192);
+    private final ByteBuffer fragment = GPUContext.bytes(304);
     private int enabled;
     private GPUPhongMaterial material;
     private Cull cull = Cull.BACK;
     private boolean wireframe, disposed;
 
-    GPUMeshView(PureGPUContext context, GPUMesh mesh) {
+    GPUMeshView(GPUContext context, GPUMesh mesh) {
         this.context = context;
         this.mesh = mesh;
     }
@@ -96,11 +96,11 @@ final class GPUMeshView implements MeshView {
         var transform = graphics.getTransformNoClone();
         context.world.setIdentity().scale(1 / graphics.getPixelScaleFactorX(), 1 / graphics.getPixelScaleFactorY(), 1)
                 .mul(transform);
-        PureGPUContext.matrix(vertex, 0, matrix.set(context.projection).mul(transform), false);
-        PureGPUContext.matrix(vertex, 64, context.world, false);
+        GPUContext.matrix(vertex, 0, matrix.set(context.projection).mul(transform), false);
+        GPUContext.matrix(vertex, 64, context.world, false);
         if (context.world.determinant() == 0)
             return;
-        PureGPUContext.matrix(vertex, 128, matrix.set(context.world).invert(), true);
+        GPUContext.matrix(vertex, 128, matrix.set(context.world).invert(), true);
         var eye = context.eye;
         vector(3, (float) eye.x, (float) eye.y, (float) eye.z, 1);
         try {

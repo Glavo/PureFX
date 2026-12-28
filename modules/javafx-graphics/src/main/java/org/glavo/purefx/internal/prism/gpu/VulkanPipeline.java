@@ -20,7 +20,7 @@
 
 package org.glavo.purefx.internal.prism.gpu;
 
-public final class VulkanPipeline extends PureGPUPipeline {
+public final class VulkanPipeline extends GPUPipeline {
     public VulkanPipeline() {
         super("vk", ShaderType.SPIRV);
     }

@@ -28,13 +28,13 @@ import com.sun.prism.impl.QueuedPixelSource;
 
 import java.nio.IntBuffer;
 
-final class PureSWPresentable extends PureSWRTTexture implements Presentable {
+final class SWPresentable extends SWRTTexture implements Presentable {
     private final PresentableState state;
     private final QueuedPixelSource source = new QueuedPixelSource(false);
     private final Rectangle upload = new Rectangle();
     private Pixels frame;
 
-    PureSWPresentable(PresentableState state, PureSWResourceFactory factory) {
+    SWPresentable(PresentableState state, SWResourceFactory factory) {
         super(factory, WrapMode.CLAMP_TO_ZERO, state.getRenderWidth(), state.getRenderHeight());
         this.state = state;
         makePermanent();

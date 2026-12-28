@@ -36,7 +36,7 @@ import javafx.scene.text.Font;
 import javafx.scene.text.FontSmoothingType;
 import javafx.scene.text.Text;
 import javafx.scene.transform.Rotate;
-import org.glavo.purefx.internal.prism.gpu.PureGPUPipeline;
+import org.glavo.purefx.internal.prism.gpu.GPUPipeline;
 import org.glavo.purefx.internal.prism.sw.SWPipeline;
 
 import java.io.IOException;
@@ -54,7 +54,7 @@ public final class GPUProbe {
         Platform.startup(() -> Platform.runLater(() -> {
             try {
                 var pipeline = GraphicsPipeline.getPipeline();
-                if (reference == null ? !(pipeline instanceof SWPipeline) : !(pipeline instanceof PureGPUPipeline)) {
+                if (reference == null ? !(pipeline instanceof SWPipeline) : !(pipeline instanceof GPUPipeline)) {
                     throw new AssertionError("Unexpected pipeline " + pipeline);
                 }
                 String expected = reference == null ? "sw" : PrismSettings.tryOrder.getFirst();

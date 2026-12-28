@@ -30,14 +30,14 @@ import java.nio.Buffer;
 import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
 
-abstract class PureSWTexture extends BaseTexture<PureSWTexture.Storage> {
-    final PureSWResourceFactory factory;
+abstract class SWTexture extends BaseTexture<SWTexture.Storage> {
+    final SWResourceFactory factory;
 
     static final class Storage extends ManagedResource<Object> {
         long version;
-        private final PureSWContext context;
+        private final SWContext context;
 
-        Storage(PureSWResourceFactory factory, Object array) {
+        Storage(SWResourceFactory factory, Object array) {
             super(array, factory.pool);
             context = factory.context;
         }
@@ -49,12 +49,12 @@ abstract class PureSWTexture extends BaseTexture<PureSWTexture.Storage> {
         }
     }
 
-    PureSWTexture(PureSWResourceFactory factory, PixelFormat format, WrapMode wrap, int w, int h, Object pixels) {
+    SWTexture(SWResourceFactory factory, PixelFormat format, WrapMode wrap, int w, int h, Object pixels) {
         super(new Storage(factory, pixels), format, wrap, w, h);
         this.factory = factory;
     }
 
-    PureSWTexture(PureSWTexture source, WrapMode wrap) {
+    SWTexture(SWTexture source, WrapMode wrap) {
         super(source, wrap, false);
         factory = source.factory;
     }
@@ -70,7 +70,7 @@ abstract class PureSWTexture extends BaseTexture<PureSWTexture.Storage> {
             reducedHeight = h;
             reducedVersion = -1;
         }
-        if (this instanceof PureSWRTTexture || reducedVersion != resource.version) {
+        if (this instanceof SWRTTexture || reducedVersion != resource.version) {
             TextureSampler.area(pixels, getPhysicalWidth(), getContentWidth(), getContentHeight(), reduced, w, h);
             reducedVersion = resource.version;
         }
@@ -84,8 +84,8 @@ abstract class PureSWTexture extends BaseTexture<PureSWTexture.Storage> {
     @Override
     protected Texture createSharedTexture(WrapMode wrap) {
         return getPixelFormat() == PixelFormat.BYTE_ALPHA
-                ? new PureSWMaskTexture(this, wrap)
-                : new PureSWARGBPreTexture(this, wrap);
+                ? new SWMaskTexture(this, wrap)
+                : new SWARGBPreTexture(this, wrap);
     }
 
     @Override

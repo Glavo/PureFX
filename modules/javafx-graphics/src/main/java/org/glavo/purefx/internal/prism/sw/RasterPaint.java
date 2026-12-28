@@ -114,7 +114,7 @@ final class RasterPaint {
         }
     }
 
-    void pattern(ImagePattern pattern, PureSWTexture source, BaseTransform tx,
+    void pattern(ImagePattern pattern, SWTexture source, BaseTransform tx,
             double x, double y, double w, double h, int alpha) {
         if (!invert(tx, pattern.getPatternTransformNoClone()))
             return;
@@ -128,7 +128,7 @@ final class RasterPaint {
         texture.aligned = false;
     }
 
-    private void image(PureSWTexture source, Object data, int alpha) {
+    private void image(SWTexture source, Object data, int alpha) {
         type = IMAGE;
         this.alpha = alpha;
         opacity = 1;
@@ -141,7 +141,7 @@ final class RasterPaint {
         }
     }
 
-    void image(PureSWTexture source, Object data, BaseTransform tx, int alpha,
+    void image(SWTexture source, Object data, BaseTransform tx, int alpha,
             double x, double y, double w, double h, double sx, double sy, double sw, double sh,
             double top, double bottom) {
         if (!invert(tx, null))
@@ -158,7 +158,7 @@ final class RasterPaint {
         opacity = top - delta * sy;
     }
 
-    void mapped(PureSWTexture source, Object data, BaseTransform tx, int alpha,
+    void mapped(SWTexture source, Object data, BaseTransform tx, int alpha,
             double x, double y, double w, double h, double x0, double y0, double x1, double y1,
             double x2, double y2, double x3, double y3) {
         if (!invert(tx, null))

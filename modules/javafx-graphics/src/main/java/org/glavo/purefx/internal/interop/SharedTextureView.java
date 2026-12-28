@@ -32,7 +32,7 @@ import java.nio.ByteBuffer;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 import javafx.scene.Node;
-import org.glavo.purefx.internal.prism.gpu.PureGPUResourceFactory;
+import org.glavo.purefx.internal.prism.gpu.GPUResourceFactory;
 
 /// One mailbox per view. A dropped frame never needs an import or a fence.
 public final class SharedTextureView extends com.sun.javafx.scene.AbstractNode {
@@ -106,7 +106,7 @@ public final class SharedTextureView extends com.sun.javafx.scene.AbstractNode {
                 if (f == null)
                     return;
                 var factory = g.getResourceFactory();
-                if (factory instanceof PureGPUResourceFactory gpu && NativeViewHost.isD3D11()) {
+                if (factory instanceof GPUResourceFactory gpu && NativeViewHost.isD3D11()) {
                     Texture texture = null;
                     try {
                         texture = gpu.importDXGI(f.handle.getAsLong(), f.width, f.height);

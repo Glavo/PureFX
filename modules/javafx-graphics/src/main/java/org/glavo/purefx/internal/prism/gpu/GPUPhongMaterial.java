@@ -25,7 +25,7 @@ import com.sun.prism.Texture;
 import com.sun.prism.TextureMap;
 
 final class GPUPhongMaterial implements PhongMaterial {
-    private final PureGPUResourceFactory factory;
+    private final GPUResourceFactory factory;
     private final TextureMap[] maps = new TextureMap[MAX_MAP_TYPE];
     final GPUTexture[] textures = new GPUTexture[MAX_MAP_TYPE];
     final float[] diffuse = { 1, 1, 1, 1 };
@@ -34,7 +34,7 @@ final class GPUPhongMaterial implements PhongMaterial {
     int mask;
     private boolean disposed;
 
-    GPUPhongMaterial(PureGPUResourceFactory factory) {
+    GPUPhongMaterial(GPUResourceFactory factory) {
         this.factory = factory;
     }
 

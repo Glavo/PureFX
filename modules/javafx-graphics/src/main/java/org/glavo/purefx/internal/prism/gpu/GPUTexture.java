@@ -37,9 +37,9 @@ import java.nio.IntBuffer;
 class GPUTexture extends BaseTexture<GPUTexture.Storage> {
     static final class Storage extends ManagedResource<GPUTexturePool.Allocation> {
         private final Release release;
-        private final PureGPUContext context;
+        private final GPUContext context;
 
-        Storage(PureGPUContext context, GPUTexturePool pool, PureGPUTexture texture, long size) {
+        Storage(GPUContext context, GPUTexturePool pool, PureGPUTexture texture, long size) {
             super(new GPUTexturePool.Allocation(texture, size), pool);
             this.context = context;
             release = new Release(texture);
@@ -76,9 +76,9 @@ class GPUTexture extends BaseTexture<GPUTexture.Storage> {
         }
     }
 
-    final PureGPUContext context;
+    final GPUContext context;
 
-    GPUTexture(PureGPUContext context, Storage storage, PixelFormat format, WrapMode wrap, int border,
+    GPUTexture(GPUContext context, Storage storage, PixelFormat format, WrapMode wrap, int border,
             int width, int height, boolean mipmap) {
         super(storage, format, border == 0 ? wrap : WrapMode.CLAMP_TO_ZERO_SIMULATED,
                 storage.handle().width(), storage.handle().height(), border, border, width, height, mipmap);

@@ -35,7 +35,7 @@ import java.util.Objects;
 final class GPURenderTarget extends GPUTexture implements RTTexture, ReadbackRenderTarget {
     private boolean opaque;
 
-    GPURenderTarget(PureGPUContext context, Storage storage, WrapMode wrap, int border, int width, int height) {
+    GPURenderTarget(GPUContext context, Storage storage, WrapMode wrap, int border, int width, int height) {
         super(context, storage, PixelFormat.BYTE_BGRA_PRE, wrap, border, width, height, false);
     }
 
@@ -46,7 +46,7 @@ final class GPURenderTarget extends GPUTexture implements RTTexture, ReadbackRen
 
     @Override
     public Graphics createGraphics() {
-        return new PureGPUGraphics(context, this);
+        return new GPUGraphics(context, this);
     }
 
     @Override

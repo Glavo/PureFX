@@ -27,15 +27,15 @@ import com.sun.prism.MeshView;
 import org.glavo.purefx.internal.prism.sw.Software3DShader.Light;
 import org.glavo.purefx.internal.prism.sw.Software3DShader.Vec;
 
-final class PureSWMeshView implements MeshView {
-    private final PureSWMesh mesh;
+final class SWMeshView implements MeshView {
+    private final SWMesh mesh;
     private final Light[] lights = new Light[3];
     private Vec ambient = Vec.ZERO;
-    private PureSWPhongMaterial material;
+    private SWPhongMaterial material;
     private int cull = CULL_BACK;
     private boolean wireframe, disposed;
 
-    PureSWMeshView(PureSWMesh mesh) {
+    SWMeshView(SWMesh mesh) {
         this.mesh = mesh;
     }
 
@@ -51,7 +51,7 @@ final class PureSWMeshView implements MeshView {
 
     @Override
     public void setMaterial(Material value) {
-        material = (PureSWPhongMaterial) value;
+        material = (SWPhongMaterial) value;
     }
 
     @Override
@@ -75,7 +75,7 @@ final class PureSWMeshView implements MeshView {
     public void render(Graphics g) {
         if (!isValid() || mesh.vertices == null || material == null || !material.isValid())
             return;
-        var target = (PureSWRTTexture) g.getRenderTarget();
+        var target = (SWRTTexture) g.getRenderTarget();
         int w = target.getContentWidth(), h = target.getContentHeight();
         var camera = g.getCameraNoClone();
         if (camera == null)

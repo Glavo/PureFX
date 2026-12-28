@@ -30,15 +30,15 @@ import com.sun.prism.impl.shape.BasicRoundRectRep;
 import com.sun.prism.impl.shape.BasicShapeRep;
 import com.sun.prism.shape.ShapeRep;
 
-public final class PureSWResourceFactory extends BaseResourceFactory {
+public final class SWResourceFactory extends BaseResourceFactory {
     private static final ShapeRep SHAPE = new BasicShapeRep();
     private static final ShapeRep RECT = new BasicRoundRectRep();
     private static final int LIMIT = 32768;
     private final Screen screen;
-    final PureSWContext context = new PureSWContext();
-    final PureSWTexturePool pool = new PureSWTexturePool();
+    final SWContext context = new SWContext();
+    final SWTexturePool pool = new SWTexturePool();
 
-    public PureSWResourceFactory(Screen screen) {
+    public SWResourceFactory(Screen screen) {
         this.screen = screen;
     }
 
@@ -83,7 +83,7 @@ public final class PureSWResourceFactory extends BaseResourceFactory {
 
     @Override
     public boolean isCompatibleTexture(Texture texture) {
-        return texture instanceof PureSWTexture t && t.factory == this;
+        return texture instanceof SWTexture t && t.factory == this;
     }
 
     @Override
@@ -113,26 +113,26 @@ public final class PureSWResourceFactory extends BaseResourceFactory {
     @Override
     public Presentable createPresentable(PresentableState state) {
         return reserve(state.getRenderWidth(), state.getRenderHeight(), PixelFormat.INT_ARGB_PRE)
-                ? new PureSWPresentable(state, this)
+                ? new SWPresentable(state, this)
                 : null;
     }
 
     @Override
-    public PureSWRTTexture createRTTexture(int w, int h, WrapMode wrap, boolean msaa) {
+    public SWRTTexture createRTTexture(int w, int h, WrapMode wrap, boolean msaa) {
         return createRTTexture(w, h, wrap);
     }
 
     @Override
-    public PureSWRTTexture createRTTexture(int w, int h, WrapMode wrap) {
-        return reserve(w, h, PixelFormat.INT_ARGB_PRE) ? new PureSWRTTexture(this, wrap, w, h) : null;
+    public SWRTTexture createRTTexture(int w, int h, WrapMode wrap) {
+        return reserve(w, h, PixelFormat.INT_ARGB_PRE) ? new SWRTTexture(this, wrap, w, h) : null;
     }
 
     @Override
     public Texture createTexture(PixelFormat format, Usage usage, WrapMode wrap, int w, int h) {
         if (!isFormatSupported(format) || !reserve(w, h, format))
             return null;
-        return format == PixelFormat.BYTE_ALPHA ? new PureSWMaskTexture(this, wrap, w, h)
-                : new PureSWARGBPreTexture(this, format, wrap, w, h);
+        return format == PixelFormat.BYTE_ALPHA ? new SWMaskTexture(this, wrap, w, h)
+                : new SWARGBPreTexture(this, format, wrap, w, h);
     }
 
     @Override
@@ -148,17 +148,17 @@ public final class PureSWResourceFactory extends BaseResourceFactory {
 
     @Override
     public PhongMaterial createPhongMaterial() {
-        return new PureSWPhongMaterial(this);
+        return new SWPhongMaterial(this);
     }
 
     @Override
     public MeshView createMeshView(Mesh mesh) {
-        return new PureSWMeshView((PureSWMesh) mesh);
+        return new SWMeshView((SWMesh) mesh);
     }
 
     @Override
     public Mesh createMesh() {
-        return new PureSWMesh(this);
+        return new SWMesh(this);
     }
 
     @Override

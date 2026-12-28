@@ -20,7 +20,7 @@
 
 package org.glavo.purefx.internal.prism.gpu;
 
-public final class D3D11Pipeline extends PureGPUPipeline {
+public final class D3D11Pipeline extends GPUPipeline {
     public D3D11Pipeline() {
         super("d3d11", ShaderType.HLSL);
     }

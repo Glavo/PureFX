@@ -20,7 +20,7 @@
 
 package org.glavo.purefx.internal.prism.gpu;
 
-public final class GLPipeline extends PureGPUPipeline {
+public final class GLPipeline extends GPUPipeline {
     public GLPipeline() {
         super("gl", ShaderType.GLSL);
     }

@@ -36,9 +36,9 @@ import com.sun.prism.*;
 import com.sun.prism.Texture.WrapMode;
 import com.sun.prism.paint.*;
 
-public final class PureSWGraphics implements ReadbackGraphics, GlyphMaskCache.Sink {
-    private final PureSWRTTexture target;
-    private final PureSWContext context;
+public final class SWGraphics implements ReadbackGraphics, GlyphMaskCache.Sink {
+    private final SWRTTexture target;
+    private final SWContext context;
     private final RasterCommands batch;
     private final Affine3D tx = new Affine3D();
     private final Rectangle full, clip = new Rectangle(), blitBounds = new Rectangle();
@@ -58,9 +58,9 @@ public final class PureSWGraphics implements ReadbackGraphics, GlyphMaskCache.Si
     private NodePath root;
     private NGCamera camera = NGCamera.INSTANCE;
     private NGLightBase[] lights;
-    private PureSWTexture pattern;
+    private SWTexture pattern;
 
-    PureSWGraphics(PureSWRTTexture target) {
+    SWGraphics(SWRTTexture target) {
         this.target = target;
         context = target.factory.context;
         batch = target.commands();
@@ -74,12 +74,12 @@ public final class PureSWGraphics implements ReadbackGraphics, GlyphMaskCache.Si
     }
 
     @Override
-    public PureSWResourceFactory getResourceFactory() {
+    public SWResourceFactory getResourceFactory() {
         return target.factory;
     }
 
     @Override
-    public PureSWRTTexture getRenderTarget() {
+    public SWRTTexture getRenderTarget() {
         return target;
     }
 
@@ -401,7 +401,7 @@ public final class PureSWGraphics implements ReadbackGraphics, GlyphMaskCache.Si
 
     private void preparePaint() {
         if (paint instanceof ImagePattern image) {
-            pattern = (PureSWTexture) target.factory.getCachedTexture(image.getImage(), WrapMode.REPEAT);
+            pattern = (SWTexture) target.factory.getCachedTexture(image.getImage(), WrapMode.REPEAT);
         }
     }
 
@@ -587,8 +587,8 @@ public final class PureSWGraphics implements ReadbackGraphics, GlyphMaskCache.Si
             apply(planeTransform(), p, x, y, width, height);
     }
 
-    private Object sourceData(PureSWTexture source) {
-        if (source instanceof PureSWRTTexture rt)
+    private Object sourceData(SWTexture source) {
+        if (source instanceof SWRTTexture rt)
             rt.flush();
         Object data = source.data();
         return data == target.data() ? context.snapshot((int[]) data) : data;
@@ -611,7 +611,7 @@ public final class PureSWGraphics implements ReadbackGraphics, GlyphMaskCache.Si
         var tx = planeTransform();
         if (tx == null)
             return;
-        var source = (PureSWTexture) texture;
+        var source = (SWTexture) texture;
         Object data = sourceData(source);
         var p = quad(tx, x, y, x2, y2, mode);
         if (p != null)
@@ -632,7 +632,7 @@ public final class PureSWGraphics implements ReadbackGraphics, GlyphMaskCache.Si
         var tx = planeTransform();
         if (tx == null)
             return;
-        var source = (PureSWTexture) texture;
+        var source = (SWTexture) texture;
         Object data = sourceData(source);
         var p = quad(tx, x, y, x2, y2, mode);
         if (p != null)
@@ -669,8 +669,8 @@ public final class PureSWGraphics implements ReadbackGraphics, GlyphMaskCache.Si
     @Override
     public void blit(RTTexture source, RTTexture destination,
             int sx, int sy, int sr, int sb, int x, int y, int r, int b) {
-        var dest = destination == null ? target : (PureSWRTTexture) destination;
-        var src = (PureSWRTTexture) source;
+        var dest = destination == null ? target : (SWRTTexture) destination;
+        var src = (SWRTTexture) source;
         int[] data = src.getPixels();
         if (src == dest)
             data = dest.factory.context.snapshot(data);
@@ -710,6 +710,6 @@ public final class PureSWGraphics implements ReadbackGraphics, GlyphMaskCache.Si
     @Override
     public void releaseReadBackBuffer(RTTexture view) {
         if (view != null)
-            context.releaseReadback((PureSWRTTexture) view);
+            context.releaseReadback((SWRTTexture) view);
     }
 }

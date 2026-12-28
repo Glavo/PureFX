@@ -22,12 +22,12 @@ package org.glavo.purefx.internal.prism.sw;
 
 import com.sun.prism.PixelFormat;
 
-class PureSWARGBPreTexture extends PureSWTexture {
-    PureSWARGBPreTexture(PureSWResourceFactory factory, PixelFormat format, WrapMode wrap, int width, int height) {
-        super(factory, format, wrap, width, height, new int[width * height]);
+final class SWMaskTexture extends SWTexture {
+    SWMaskTexture(SWResourceFactory factory, WrapMode wrap, int width, int height) {
+        super(factory, PixelFormat.BYTE_ALPHA, wrap, width, height, new byte[width * height]);
     }
 
-    PureSWARGBPreTexture(PureSWTexture source, WrapMode wrap) {
+    SWMaskTexture(SWTexture source, WrapMode wrap) {
         super(source, wrap);
     }
 }

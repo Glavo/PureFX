@@ -29,8 +29,8 @@ import org.glavo.purefx.internal.prism.hal.PureGPUSurface;
 
 /// Preserve undamaged pixels across swaps independently of the window system's buffer age.
 final class GPUPresentable implements Presentable, GraphicsResource {
-    private final PureGPUContext context;
-    private final PureGPUResourceFactory factory;
+    private final GPUContext context;
+    private final GPUResourceFactory factory;
     private final NativeHandleCapability handle;
     private final PureGPUSurface surface;
     private GPURenderTarget target;
@@ -39,7 +39,7 @@ final class GPUPresentable implements Presentable, GraphicsResource {
     private Rectangle damage;
     private boolean locked;
 
-    GPUPresentable(PureGPUResourceFactory factory, PureGPUContext context, PresentableState state) {
+    GPUPresentable(GPUResourceFactory factory, GPUContext context, PresentableState state) {
         this.factory = factory;
         this.context = context;
         handle = state.getNativeSurface();
