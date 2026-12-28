@@ -154,7 +154,24 @@ final class VulkanDevice implements PureGPUDevice {
         else release.run();
     }
 
+    // Only the render thread changes device state. A worker may own the queue until the next submit.
+    private Runnable pendingPresentation;
+
+    void deferPresentation(Runnable completion) {
+        assert pendingPresentation == null;
+        pendingPresentation = completion;
+    }
+
+    void finishPresentation() {
+        var completion = pendingPresentation;
+        if (completion != null) {
+            pendingPresentation = null;
+            completion.run();
+        }
+    }
+
     void submit(long wait, long signal) {
+        finishPresentation();
         if (!recording) return;
         try (var a = Arena.ofConfined()) {
             endPass();
@@ -227,9 +244,11 @@ final class VulkanDevice implements PureGPUDevice {
         resources.checkOpen();
         closed = true;
         try (var lease = display; vk; pipelines; var first = frame; var second = previous; resources) {
-            if (!lost) {
-                submit(0, 0);
-                check(vk.call(DEVICE_IDLE, handle));
+            try {
+                finishPresentation();
+                if (!lost) submit(0, 0);
+            } finally {
+                if (!lost) check(vk.call(DEVICE_IDLE, handle));
             }
         }
     }

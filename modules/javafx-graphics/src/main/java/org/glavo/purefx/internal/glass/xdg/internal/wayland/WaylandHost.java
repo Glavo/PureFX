@@ -83,6 +83,8 @@ public final class WaylandHost implements XDGDisplay {
     final XDGCall libc;
     /// Transfer workers joined before unloading libc.
     final ExecutorService transfers = Executors.newVirtualThreadPerTaskExecutor();
+    final ExecutorService presentations = Executors.newSingleThreadExecutor(
+            Thread.ofPlatform().daemon().name("PureFX Wayland presentation").factory());
     /// Object descriptors.
     private final WaylandProtocolDefs defs;
     /// Shared dispatcher stub.
@@ -150,6 +152,7 @@ public final class WaylandHost implements XDGDisplay {
             sync();
         } catch (Throwable failure) {
             if (connected.address() != 0) disconnect(connected);
+            presentations.close();
             transfers.close();
             arena.close();
             throw new IllegalStateException("Cannot initialize Wayland", failure);
@@ -353,7 +356,7 @@ public final class WaylandHost implements XDGDisplay {
         @Nullable RuntimeException first = null;
         try (arena) {
             // The seat's cursor theme still owns a wl_surface and buffers on this display.
-            try (transfers; seat) {
+            try (transfers; presentations; seat) {
                 for (var surface : List.copyOf(surfaces.values()).reversed()) {
                     try {
                         surface.close();

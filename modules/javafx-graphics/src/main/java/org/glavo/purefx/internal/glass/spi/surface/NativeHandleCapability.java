@@ -21,6 +21,9 @@
 package org.glavo.purefx.internal.glass.spi.surface;
 
 import org.jetbrains.annotations.NotNullByDefault;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.concurrent.Executor;
 
 /// Exposes a borrowed platform identifier for the lifetime of its surface.
 @SuppressWarnings("exports")
@@ -45,11 +48,15 @@ public interface NativeHandleCapability {
     /// Extra physical rows reserved for a client-side caption.
     default int nativeTopInset() { return 0; }
 
+    /// Returns a worker whose pending presentation is drained before the surface is unmapped or destroyed.
+    default @Nullable Executor presentationExecutor() { return null; }
+
     /// Captures the identifiers on the Glass thread for borrowed use on the render thread.
     default NativeHandleCapability snapshot() {
         record Snapshot(long nativeHandle, NativeSurfaceKind nativeSurfaceKind, long nativeDisplayHandle,
-                        long nativeWindowHandle, long nativeViewHandle, int nativeTopInset) implements NativeHandleCapability {}
+                        long nativeWindowHandle, long nativeViewHandle, int nativeTopInset,
+                        @Nullable Executor presentationExecutor) implements NativeHandleCapability {}
         return new Snapshot(nativeHandle(), nativeSurfaceKind(), nativeDisplayHandle(),
-                nativeWindowHandle(), nativeViewHandle(), nativeTopInset());
+                nativeWindowHandle(), nativeViewHandle(), nativeTopInset(), presentationExecutor());
     }
 }

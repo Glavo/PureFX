@@ -142,7 +142,7 @@ final class WaylandWindowSurface extends WaylandSurface implements WindowSurface
         }
         host.request(effect, 1, region);
         host.destroy(region, 0);
-        host.request(surface, 6);
+        commit();
         material = value;
         return true;
     }
@@ -266,22 +266,23 @@ final class WaylandWindowSurface extends WaylandSurface implements WindowSurface
                 host.destroy(icon, 0);
             }
         }
-        if (configured) host.request(surface, 6);
+        if (configured) commit();
     }
 
     @Override public void clearWindowIcon() {
         if (!hasIcon) return;
         host.request(host.global("xdg_toplevel_icon_manager_v1"), 2, role, NULL);
         hasIcon = false;
-        if (configured) host.request(surface, 6);
+        if (configured) commit();
     }
 
     /// A null buffer unmaps the role until a new configure.
     @Override public void setVisible(boolean show) {
         if (!show && configured) {
+            awaitPresentation();
             configured = false;
             host.request(surface, 1, NULL, 0, 0);
-            host.request(surface, 6);
+            commit();
         } else if (show && !configured) configure();
         visible(show);
     }
@@ -295,6 +296,7 @@ final class WaylandWindowSurface extends WaylandSurface implements WindowSurface
 
     /// Releases child popups before destroying the parent.
     @Override protected void destroy() {
+        awaitPresentation();
         for (var slot : java.util.List.copyOf(slots)) slot.close();
         for (var popup : List.copyOf(popups).reversed()) popup.close();
         host.destroy(effect, 0);
@@ -343,7 +345,7 @@ final class WaylandWindowSurface extends WaylandSurface implements WindowSurface
                 host.request(child, 1, NULL, 0, 0);
                 host.request(child, 6);
             } else host.request(role, 1, Math.round(b.x()/p.scaleFactor()), Math.round(b.y()/p.scaleFactor()));
-            host.request(surface, 6);
+            commit();
         }
         /// The compositor assigns focus from seat events.
         @Override protected void focus() {}

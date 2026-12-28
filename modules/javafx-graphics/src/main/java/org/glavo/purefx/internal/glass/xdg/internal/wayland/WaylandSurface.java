@@ -26,6 +26,9 @@ import org.glavo.purefx.internal.glass.xdg.internal.*;
 import org.glavo.purefx.internal.glass.spi.surface.*;
 import java.lang.foreign.*;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -67,10 +70,51 @@ abstract class WaylandSurface extends XDGSurface {
     /// Whether the shell has acknowledged its first size.
     boolean configured;
 
+    private final Presenter presenter;
+
+    // A snapshot may outlive its wl_surface. Keep only the worker and the outstanding call alive.
+    private static final class Presenter implements Executor {
+        private final Executor worker;
+        private @Nullable CompletableFuture<Void> pending;
+        private boolean closed;
+
+        Presenter(Executor worker) {
+            this.worker = worker;
+        }
+
+        @Override public synchronized void execute(Runnable task) {
+            if (closed) throw new RejectedExecutionException("Closed Wayland surface");
+            await();
+            pending = CompletableFuture.runAsync(task, worker);
+        }
+
+        synchronized void await() {
+            if (pending != null) {
+                pending.join();
+                pending = null;
+            }
+        }
+
+        synchronized void close() {
+            closed = true;
+            await();
+        }
+    }
+
+    @Override public Executor presentationExecutor() { return presenter; }
+
+    final void awaitPresentation() { presenter.await(); }
+
+    final void commit() {
+        awaitPresentation();
+        host.request(surface, 6);
+    }
+
     /// Allocates the surface before its specific shell role.
     WaylandSurface(WaylandHost host, Size size, float scale) {
         super(host.loop, size, scale);
         this.host = host;
+        presenter = new Presenter(host.presentations);
         surface = host.create(host.global("wl_compositor"), 0, "wl_surface");
         ime = WaylandTextInput.create(host, surface);
         host.surfaces.put(surface.address(), this);
@@ -96,6 +140,7 @@ abstract class WaylandSurface extends XDGSurface {
         }
         shell = host.create(host.global("xdg_wm_base"), 2, "xdg_surface", surface);
         host.listen(shell, (op, args) -> {
+            awaitPresentation();
             host.request(shell, 4, number(args, 0));
             if (isClosed()) return;
             configured = true;
@@ -134,6 +179,7 @@ abstract class WaylandSurface extends XDGSurface {
 
     /// Keeps shell and physical extents synchronized.
     void apply(Size size, float factor) {
+        awaitPresentation();
         if (viewport.address() != 0) {
             host.request(viewport, 2, Math.max(1, Math.round(size.width())), Math.max(1, Math.round(size.height()) + decorationHeight()));
         }
@@ -183,6 +229,7 @@ abstract class WaylandSurface extends XDGSurface {
             buffers.add(free);
         }
         if (free == null) return 0;
+        awaitPresentation();
         long bytes = free.attach(surface, pixels, top, opacity);
         if (integerScale && bufferScale != scale) {
             host.request(surface, 8, scale);
@@ -210,7 +257,7 @@ abstract class WaylandSurface extends XDGSurface {
         }
         host.request(surface, 5, region);
         host.destroy(region, 0);
-        host.request(surface, 6);
+        commit();
     }
 
     /// Releases all client mappings.
@@ -222,6 +269,7 @@ abstract class WaylandSurface extends XDGSurface {
 
     /// Releases the role before its parent.
     @Override protected void destroy() {
+        presenter.close();
         trim();
         if (ime != null) ime.close();
         host.surfaces.remove(surface.address());

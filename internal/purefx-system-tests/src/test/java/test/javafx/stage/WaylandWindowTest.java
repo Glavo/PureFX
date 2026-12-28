@@ -31,13 +31,16 @@ import javafx.scene.shape.Rectangle;
 import javafx.stage.Popup;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
+import org.glavo.purefx.internal.glass.PureGlassWindow;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import test.util.Util;
 
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.RejectedExecutionException;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -133,6 +136,28 @@ class WaylandWindowTest {
 
     private Stage stage;
     private Popup popup;
+
+    @Test
+    void closesPresentationWorkerWithSurface() {
+        Util.runAndWait(() -> {
+            var window = new Stage(StageStyle.UNDECORATED);
+            window.setScene(new Scene(new Group(), 160, 120));
+            window.show();
+            try {
+                var glass = (PureGlassWindow) Window.getWindowsClone().getFirst();
+                var worker = glass.snapshotSurface().presentationExecutor();
+                assertNotNull(worker);
+                assertSame(worker, glass.snapshotSurface().presentationExecutor());
+                var call = CompletableFuture.supplyAsync(Thread::currentThread, worker);
+                window.hide();
+                assertTrue(call.isDone());
+                assertNotSame(Thread.currentThread(), call.join());
+                assertThrows(RejectedExecutionException.class, () -> worker.execute(() -> {}));
+            } finally {
+                window.hide();
+            }
+        });
+    }
 
     @Test
     void presentsAndReadsBackWhileRecyclingPopupSurfaces() {

@@ -31,6 +31,8 @@ import org.glavo.purefx.internal.glass.spi.surface.NativeSurfaceKind;
 import org.glavo.purefx.internal.glass.xdg.internal.wayland.WaylandCaption;
 
 import java.util.ArrayList;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
 
 /// The acquisition semaphore retires with the fence. Present semaphores belong to individual images.
 final class VulkanSwapchain implements PureGPUSurface {
@@ -39,6 +41,8 @@ final class VulkanSwapchain implements PureGPUSurface {
     private static final int VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR = 2;
     private final VulkanDevice d;
     private final boolean wayland;
+    private final Executor presenter;
+    private boolean presented;
     private final int top;
     private final ArrayList<VkImage> images = new ArrayList<>();
     private long[] ready = {};
@@ -50,6 +54,7 @@ final class VulkanSwapchain implements PureGPUSurface {
     VulkanSwapchain(VulkanDevice device, NativeHandleCapability window, int width, int height) {
         d = device;
         wayland = window.nativeSurfaceKind() == NativeSurfaceKind.WAYLAND_SURFACE;
+        presenter = window.presentationExecutor();
         top = window.nativeTopInset();
         surface = WSISurface.create(d, window);
         resize(width, height);
@@ -155,6 +160,7 @@ final class VulkanSwapchain implements PureGPUSurface {
     }
 
     @Override public void present(PureGPUTexture source, boolean vsync, int x, int y, int w, int h) {
+        d.finishPresentation();
         var texture = (VulkanTexture) source;
         texture.require(d);
         if (surface == 0) throw new IllegalStateException("Closed Vulkan surface");
@@ -185,19 +191,37 @@ final class VulkanSwapchain implements PureGPUSurface {
                     d.vk.cmdCopyBufferToImage(d.command(), stage.handle, dest.image, 7, 1, region);
                 }
                 dest.transition(1000001002);
-                d.submit(acquire, ready[index]);
-                var info = struct(a, 64, 1000001001);
-                i(info, 16, 1);
-                ptr(info, 24, a.allocateFrom(JAVA_LONG, ready[index]));
-                i(info, 32, 1);
-                ptr(info, 40, a.allocateFrom(JAVA_LONG, chain));
-                ptr(info, 48, a.allocateFrom(JAVA_INT, index));
-                result = d.vk.queuePresentKHR(d.queue, info);
-                if (result == OUT_OF_DATE || result == SUBOPTIMAL) stale = true;
-                else d.check(result);
+                long swapchain = chain;
+                long signal = ready[index];
+                d.submit(acquire, signal);
+                // Present the first frame inline to resolve dispatch on the render thread and report WSI errors.
+                if (presenter == null || !presented) {
+                    checkPresentation(post(swapchain, signal, index));
+                    presented = true;
+                } else {
+                    var future = CompletableFuture.supplyAsync(() -> post(swapchain, signal, index), presenter);
+                    d.deferPresentation(() -> checkPresentation(future.join()));
+                }
                 return;
             }
         }
+    }
+
+    private int post(long swapchain, long semaphore, int index) {
+        try (var a = Arena.ofConfined()) {
+            var info = struct(a, 64, 1000001001);
+            i(info, 16, 1);
+            ptr(info, 24, a.allocateFrom(JAVA_LONG, semaphore));
+            i(info, 32, 1);
+            ptr(info, 40, a.allocateFrom(JAVA_LONG, swapchain));
+            ptr(info, 48, a.allocateFrom(JAVA_INT, index));
+            return d.vk.queuePresentKHR(d.queue, info);
+        }
+    }
+
+    private void checkPresentation(int result) {
+        if (result == OUT_OF_DATE || result == SUBOPTIMAL) stale = true;
+        else d.check(result);
     }
 
     private void releaseImages() {
@@ -214,7 +238,11 @@ final class VulkanSwapchain implements PureGPUSurface {
         if (surface == 0) return;
         d.resources.release(this);
         try {
-            if (chain != 0 && !d.isLost()) d.check(d.vk.call(DEVICE_IDLE, d.handle));
+            try {
+                d.finishPresentation();
+            } finally {
+                if (chain != 0 && !d.isLost()) d.check(d.vk.call(DEVICE_IDLE, d.handle));
+            }
         } finally {
             releaseImages();
             d.vk.call(DESTROY_SURFACE, d.vk.instance, surface, 0L);
