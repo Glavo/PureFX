@@ -77,7 +77,8 @@ final class VulkanTexture implements PureGPUTexture {
         if (color.aspect != 1 || samples > 1) throw new IllegalStateException("Invalid texture for upload");
         int row = w * (format == Format.RGBA32F ? 16 : format == Format.R8 ? 1 : 4);
         if (stride < row || (long) stride * (h - 1) + row > data.remaining()) throw new IllegalArgumentException("Invalid row pitch");
-        color.transition(7);
+        long cmd = d.command();
+        color.prepareUpload(x, y, w, h);
         var ring = d.frame.instances;
         var stage = ring.reserve((long) row * h);
         var source = MemorySegment.ofBuffer(data);
@@ -85,7 +86,7 @@ final class VulkanTexture implements PureGPUTexture {
             MemorySegment.copy(source, (long) r * stride, stage.pixels, ring.offset + (long) r * row, row);
         }
         try (var a = Arena.ofConfined()) {
-            d.vk.cmdCopyBufferToImage(d.command(), stage.handle, color.image, 7, 1, VkImage.region(a, ring.offset, x, y, w, h));
+            d.vk.cmdCopyBufferToImage(cmd, stage.handle, color.image, 7, 1, VkImage.region(a, ring.offset, x, y, w, h));
         }
     }
 

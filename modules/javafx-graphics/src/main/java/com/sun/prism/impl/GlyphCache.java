@@ -37,7 +37,6 @@ import com.sun.javafx.geom.transform.BaseTransform;
 import com.sun.javafx.scene.text.GlyphList;
 import com.sun.prism.impl.packrect.RectanglePacker;
 import com.sun.prism.Texture;
-import com.sun.prism.impl.shape.MaskData;
 import com.sun.prism.paint.Color;
 
 import java.nio.ByteBuffer;
@@ -61,7 +60,7 @@ public class GlyphCache {
     // to 1/4 of the strikes.
     private static final int WIDTH = PrismSettings.glyphCacheWidth; // in pixels
     private static final int HEIGHT = PrismSettings.glyphCacheHeight; // in pixels
-    private static ByteBuffer emptyMask;
+    private static ByteBuffer paddedMask;
 
     private final BaseContext context;
     private final FontStrike strike;
@@ -263,22 +262,11 @@ public class GlyphCache {
                                      glyph.getPixelYAdvance(),
                                      null);
             } else {
-                // Rasterize the glyph
-                // NOTE : if the MaskData can be stored back directly
-                // in the glyph, even as an opaque type, it should save
-                // repeated work next time the glyph is used.
-                MaskData maskData = MaskData.create(glyphImage,
-                                                    glyph.getOriginX(),
-                                                    glyph.getOriginY(),
-                                                    glyph.getWidth(),
-                                                    glyph.getHeight());
-
-                // Make room for the rectangle on the backing store
                 int border = 1;
-                int rectW = maskData.getWidth()  + (2 * border);
-                int rectH = maskData.getHeight() + (2 * border);
-                int originX = maskData.getOriginX();
-                int originY = maskData.getOriginY();
+                int rectW = glyph.getWidth() + 2 * border;
+                int rectH = glyph.getHeight() + 2 * border;
+                int originX = glyph.getOriginX();
+                int originY = glyph.getOriginY();
                 Rectangle rect = new Rectangle(0, 0, rectW, rectH);
                 data = new GlyphData(originX, originY, border,
                                      glyph.getPixelXAdvance(),
@@ -299,43 +287,32 @@ public class GlyphCache {
                     }
                 }
 
-                // We always pass skipFlush=true to backingStore.update()
-                // since we are in control of the contents of the backingStore
-                // texture and explicitly flush the vertex buffer only when
-                // it is truly needed.
-                boolean skipFlush = true;
-
-                // Upload the an empty byte array to ensure the boundary
-                // area is filled with zeros. Note that the rectangle
-                // is already padded on each edge.
+                // Upload the glyph and its transparent gutter together. Reused atlas
+                // space may still contain pixels from a previous packing.
                 Texture backingStore = getBackingStore();
-                int emw = rect.width;
-                int emh = rect.height;
                 int bpp = backingStore.getPixelFormat().getBytesPerPixelUnit();
-                int stride = emw * bpp;
-                int size = stride * emh;
-                if (emptyMask == null || size > emptyMask.capacity()) {
-                    emptyMask = BufferUtil.newByteBuffer(size);
+                int stride = rectW * bpp;
+                int size = stride * rectH;
+                if (paddedMask == null || size > paddedMask.capacity()) {
+                    paddedMask = ByteBuffer.allocate(size);
                 }
-                // try/catch is a precaution against not fitting into the store.
+                paddedMask.clear();
+                byte[] pixels = paddedMask.array();
+                java.util.Arrays.fill(pixels, 0, size, (byte) 0);
+                int row = glyph.getWidth() * bpp;
+                for (int y = 0; y < glyph.getHeight(); y++) {
+                    System.arraycopy(glyphImage, y * row, pixels, (y + border) * stride + border * bpp, row);
+                }
+                // The packer reserves disjoint rectangles and flushes before reuse.
                 try {
-                    backingStore.update(emptyMask,
-                                        backingStore.getPixelFormat(),
-                                        rect.x, rect.y,
-                                        0, 0, emw, emh, stride,
-                                        skipFlush);
+                    backingStore.update(paddedMask, backingStore.getPixelFormat(),
+                            rect.x, rect.y, 0, 0, rectW, rectH, stride, true);
                 } catch (Exception e) {
                     if (PrismSettings.verbose) {
                         e.printStackTrace();
                     }
                     return null;
                 }
-                // Upload the glyph
-                maskData.uploadToTexture(backingStore,
-                                         border + rect.x,
-                                         border + rect.y,
-                                         skipFlush);
-
             }
             segment[subIndex] = data;
         }

@@ -33,6 +33,7 @@ final class VkImage implements AutoCloseable {
     long image, view;
     private long memory;
     private int layout;
+    private int uploadLeft, uploadTop, uploadRight, uploadBottom;
 
     VkImage(VulkanDevice d, int w, int h, int format, long borrowed) {
         this.d = d;
@@ -114,6 +115,25 @@ final class VkImage implements AutoCloseable {
         };
     }
 
+    // Consecutive atlas writes need no transfer barrier when the new rectangle
+    // misses the bounding box of all writes since the last transition.
+    void prepareUpload(int x, int y, int w, int h) {
+        if (uploadRight != 0 && (x >= uploadRight || y >= uploadBottom
+                || x + w <= uploadLeft || y + h <= uploadTop)) {
+            d.endPass();
+            uploadLeft = Math.min(uploadLeft, x);
+            uploadTop = Math.min(uploadTop, y);
+            uploadRight = Math.max(uploadRight, x + w);
+            uploadBottom = Math.max(uploadBottom, y + h);
+        } else {
+            transition(7);
+            uploadLeft = x;
+            uploadTop = y;
+            uploadRight = x + w;
+            uploadBottom = y + h;
+        }
+    }
+
     void transition(int next) {
         if (layout == 5 && next == 5) return;
         // Transfers must be outside the pass even if their layout is unchanged.
@@ -130,6 +150,7 @@ final class VkImage implements AutoCloseable {
             put(barrier, 40, image);
             range(barrier, 48);
             d.vk.cmdPipelineBarrier(d.command(), stages(layout), stages(next), 0, 0, 0L, 0, 0L, 1, barrier);
+            uploadRight = 0;
             layout = next;
         }
     }

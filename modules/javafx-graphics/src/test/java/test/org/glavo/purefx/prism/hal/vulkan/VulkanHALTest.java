@@ -47,6 +47,26 @@ class VulkanHALTest {
 
     @Test
     @EnabledIfEnvironmentVariable(named = "PUREFX_TEST_VK", matches = "true")
+    void ordersOverlappingAtlasUploadsAcrossSubmissions() {
+        try (var device = PureGPUHALProvider.open("vk", null);
+             var texture = device.createTexture(BGRA8, 4, 2, false, 1)) {
+            var pixel = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN);
+            var result = ByteBuffer.allocate(32).order(ByteOrder.LITTLE_ENDIAN);
+            texture.upload(0, 0, 1, 1, pixel.putInt(0, 0xff0000ff), 4);
+            device.encoder().sync();
+            texture.upload(1, 0, 1, 1, pixel.putInt(0, 0xffff0000), 4);
+            texture.upload(0, 1, 1, 1, pixel.putInt(0, 0xffffffff), 4);
+            texture.upload(0, 0, 1, 1, pixel.putInt(0, 0xff00ff00), 4);
+            device.encoder().readback(texture, 0, 0, 4, 2, result, 16);
+            assertEquals(0xff00ff00, result.getInt(0));
+            assertEquals(0xffff0000, result.getInt(4));
+            assertEquals(0xffffffff, result.getInt(16));
+            assertEquals(0, result.getInt(20));
+        }
+    }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "PUREFX_TEST_VK", matches = "true")
     void preservesScissoredClearsAcrossTransfersAndTargetChanges() {
         try (var device = PureGPUHALProvider.open("vk", null);
              var first = device.createTexture(BGRA8, 8, 8, true, 1);
