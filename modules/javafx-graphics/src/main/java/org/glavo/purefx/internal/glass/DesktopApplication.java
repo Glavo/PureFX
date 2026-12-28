@@ -30,6 +30,7 @@ import org.glavo.purefx.internal.glass.spi.dialog.*;
 import org.glavo.purefx.internal.glass.spi.host.*;
 import org.glavo.purefx.internal.glass.win32.Win32PlatformHost;
 import org.glavo.purefx.internal.glass.win32.internal.Win32Robot;
+import org.glavo.purefx.internal.glass.xdg.XDGDisplayBackend;
 import org.glavo.purefx.internal.glass.xdg.XDGPlatformHost;
 
 import java.io.File;
@@ -271,7 +272,12 @@ final class DesktopApplication extends HeadlessApplication {
     @Override protected boolean _supportsInputMethods() { return host != null; }
     @Override protected boolean _supportsSystemMenu() { return host instanceof MacOSPlatformHost; }
     @Override protected boolean _supportsExtendedWindows() { return host != null; }
-    @Override protected boolean supportsTransparentPopups() { return host instanceof Win32PlatformHost; }
+    @Override protected boolean _supportsTransparentWindows() {
+        return host instanceof XDGPlatformHost xdg && xdg.activeBackend() == XDGDisplayBackend.WAYLAND;
+    }
+    @Override protected boolean supportsTransparentPopups() {
+        return host instanceof Win32PlatformHost || _supportsTransparentWindows();
+    }
     @Override public boolean shouldUpdateWindow() { return host instanceof Win32PlatformHost; }
     @Override protected int _getKeyCodeForChar(char c, int hint) {
         char upper = Character.toUpperCase(c);

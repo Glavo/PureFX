@@ -19,9 +19,9 @@ bash gradlew :purefx-system-tests:robotTest -Ppurefx.robot.test=true
 
 The 385 upstream Java sources under `src/test/java` include 295 retained
 files, 21 with WebView, media or JSObject dependencies and 69 tied to
-retired native backends. Four local files cover extended header bars,
-Robot capabilities, popup windows and Wayland connection shutdown.
-Including the 94 application sources, the system project builds 393 Java
+retired native backends. Five local files cover extended header bars,
+Robot capabilities, popup windows, Wayland transparency and connection shutdown.
+Including the 94 application sources, the system project builds 394 Java
 source files. The native exclusions comprise
 64 Monocle sources, three GTK version probes, MacPasteboardTest and
 WinTextRangeProviderTest.

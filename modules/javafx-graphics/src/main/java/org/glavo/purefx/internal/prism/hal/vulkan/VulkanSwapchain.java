@@ -27,6 +27,7 @@ import static org.glavo.purefx.internal.prism.hal.vulkan.VkCall.*;
 import static org.glavo.purefx.internal.prism.hal.vulkan.VkUtil.*;
 
 import org.glavo.purefx.internal.glass.spi.surface.NativeHandleCapability;
+import org.glavo.purefx.internal.glass.spi.surface.NativeSurfaceKind;
 import org.glavo.purefx.internal.glass.xdg.internal.wayland.WaylandCaption;
 
 import java.util.ArrayList;
@@ -35,7 +36,9 @@ import java.util.ArrayList;
 final class VulkanSwapchain implements PureGPUSurface {
     private static final int OUT_OF_DATE = -1000001004;
     private static final int SUBOPTIMAL = 1000001003;
+    private static final int VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR = 2;
     private final VulkanDevice d;
+    private final boolean wayland;
     private final int top;
     private final ArrayList<VkImage> images = new ArrayList<>();
     private long[] ready = {};
@@ -46,6 +49,7 @@ final class VulkanSwapchain implements PureGPUSurface {
 
     VulkanSwapchain(VulkanDevice device, NativeHandleCapability window, int width, int height) {
         d = device;
+        wayland = window.nativeSurfaceKind() == NativeSurfaceKind.WAYLAND_SURFACE;
         top = window.nativeTopInset();
         surface = WSISurface.create(d, window);
         resize(width, height);
@@ -118,7 +122,10 @@ final class VulkanSwapchain implements PureGPUSurface {
             i(info, 52, 1);
             i(info, 56, usage);
             i(info, 80, caps.get(JAVA_INT, 40));
-            i(info, 84, Integer.lowestOneBit(caps.get(JAVA_INT, 44)));
+            // Wayland composites Prism's premultiplied pixels, including popup shadows.
+            int alpha = caps.get(JAVA_INT, 44);
+            i(info, 84, wayland && (alpha & VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR) != 0
+                    ? VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR : Integer.lowestOneBit(alpha));
             i(info, 88, presentMode(arena));
             i(info, 92, 1);
             put(info, 96, chain);
