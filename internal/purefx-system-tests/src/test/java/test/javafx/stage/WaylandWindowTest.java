@@ -30,6 +30,8 @@ import javafx.scene.shape.Rectangle;
 import javafx.stage.Popup;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import test.util.Util;
@@ -40,40 +42,79 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @EnabledIfSystemProperty(named = "purefx.xdg.backend", matches = "wayland")
 class WaylandWindowTest {
+    @BeforeAll
+    static void start() {
+        var started = new CountDownLatch(1);
+        Util.startup(started, () -> {
+            Platform.setImplicitExit(false);
+            started.countDown();
+        });
+    }
+
+    @AfterAll
+    static void stop() {
+        Util.shutdown();
+    }
+
     @Test
     void preservesTransparentStageAndPopup() {
-        var started = new CountDownLatch(1);
-        Util.startup(started, started::countDown);
+        Util.runAndWait(() -> {
+            assertTrue(Platform.isSupported(ConditionalFeature.TRANSPARENT_WINDOW));
+            var stage = new Stage(StageStyle.TRANSPARENT);
+            stage.setScene(new Scene(new Group(new Rectangle(40, 40)), 160, 120, Color.TRANSPARENT));
+            stage.setX(100);
+            stage.setY(80);
+            stage.show();
+            var popup = new Popup();
+            popup.getContent().add(new Rectangle(20, 20));
+            popup.show(stage, stage.getX() + 20, stage.getY() + 20);
+
+            var windows = Window.getWindowsClone();
+            assertEquals(2, windows.size());
+            var owner = windows.stream().filter(w -> !w.isPopup()).findFirst().orElseThrow();
+            var child = windows.stream().filter(Window::isPopup).findFirst().orElseThrow();
+            assertEquals(20, (child.getX() - owner.getX()) / owner.getPlatformScaleX(), 1);
+            assertEquals(20, (child.getY() - owner.getY()) / owner.getPlatformScaleY(), 1);
+            assertTrue(windows.stream().allMatch(Window::isTransparentWindow));
+
+            var next = new Popup();
+            next.getContent().add(new Rectangle(30, 30));
+            next.show(stage, stage.getX() + 30, stage.getY() + 30);
+            popup.hide();
+            assertTrue(next.isShowing());
+            next.hide();
+            assertEquals(1, Window.getWindowsClone().size());
+            stage.hide();
+        });
+    }
+
+    private Stage stage;
+
+    @Test
+    void restoresWindowedSizeAfterFullscreen() {
+        var entered = new CountDownLatch(1);
+        var restored = new CountDownLatch(1);
+        Util.runAndWait(() -> {
+            stage = new Stage(StageStyle.UNDECORATED);
+            stage.setScene(new Scene(new Group(), 320, 200));
+            stage.show();
+            stage.widthProperty().addListener((obs, old, width) -> {
+                if (width.doubleValue() > 320) entered.countDown();
+                if (entered.getCount() == 0 && width.doubleValue() == 320) restored.countDown();
+            });
+        });
         try {
+            Util.waitForIdle(stage.getScene());
+            Util.runAndWait(() -> stage.setFullScreen(true));
+            assertTrue(Util.await(entered), "Expected fullscreen configure");
+            Util.runAndWait(() -> stage.setFullScreen(false));
+            assertTrue(Util.await(restored), "Expected windowed configure");
             Util.runAndWait(() -> {
-                assertTrue(Platform.isSupported(ConditionalFeature.TRANSPARENT_WINDOW));
-                var stage = new Stage(StageStyle.TRANSPARENT);
-                stage.setScene(new Scene(new Group(new Rectangle(40, 40)), 160, 120, Color.TRANSPARENT));
-                stage.setX(100);
-                stage.setY(80);
-                stage.show();
-                var popup = new Popup();
-                popup.getContent().add(new Rectangle(20, 20));
-                popup.show(stage, stage.getX() + 20, stage.getY() + 20);
-
-                var windows = Window.getWindowsClone();
-                assertEquals(2, windows.size());
-                var owner = windows.stream().filter(w -> !w.isPopup()).findFirst().orElseThrow();
-                var child = windows.stream().filter(Window::isPopup).findFirst().orElseThrow();
-                assertEquals(20, (child.getX() - owner.getX()) / owner.getPlatformScaleX(), 1);
-                assertEquals(20, (child.getY() - owner.getY()) / owner.getPlatformScaleY(), 1);
-                assertTrue(windows.stream().allMatch(Window::isTransparentWindow));
-
-                var next = new Popup();
-                next.getContent().add(new Rectangle(30, 30));
-                next.show(stage, stage.getX() + 30, stage.getY() + 30);
-                popup.hide();
-                assertTrue(next.isShowing());
-                next.hide();
-                assertEquals(1, Window.getWindowsClone().size());
+                assertEquals(320, stage.getWidth());
+                assertEquals(200, stage.getHeight());
             });
         } finally {
-            Util.shutdown();
+            Util.runAndWait(stage::hide);
         }
     }
 }

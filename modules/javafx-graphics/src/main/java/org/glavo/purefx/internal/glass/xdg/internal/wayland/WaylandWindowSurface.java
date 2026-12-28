@@ -28,6 +28,7 @@ import org.glavo.purefx.internal.glass.spi.surface.*;
 import java.lang.foreign.*;
 import java.util.*;
 import org.jetbrains.annotations.NotNullByDefault;
+import org.jetbrains.annotations.Nullable;
 
 import static org.glavo.purefx.internal.glass.xdg.internal.wayland.WaylandHost.*;
 import static java.lang.foreign.MemorySegment.NULL;
@@ -149,6 +150,7 @@ final class WaylandWindowSurface extends WaylandSurface implements WindowSurface
     private MemorySegment decoration = NULL;
     /// Latest advertised maximization.
     private boolean maximized;
+    private @Nullable Size windowedSize;
 
     /// Creates a configured toplevel ready for either WSI or shared-memory presentation.
     /// `xdg_toplevel` forbids client-chosen global coordinates, so `descriptor.initialPlacement()` is a no-op.
@@ -172,7 +174,15 @@ final class WaylandWindowSurface extends WaylandSurface implements WindowSurface
                 if (state == 2) fullscreen = true;
                 if (state == 4) active = true;
             }
-            if (w > 0 && h > 0) pending = new Size(w, Math.max(1, h - decorationHeight()));
+            // A zero dimension lets the client choose the size for that axis.
+            if ((fullscreen || maximized) && windowedSize == null) windowedSize = metrics().logicalSize();
+            Size fallback = metrics().logicalSize();
+            if (!fullscreen && !maximized && windowedSize != null) {
+                fallback = windowedSize;
+                windowedSize = null;
+            }
+            pending = new Size(w > 0 ? w : fallback.width(),
+                    h > 0 ? Math.max(1, h - decorationHeight()) : fallback.height());
             if (previous != maximized) events().onWindowStateChanged(false, maximized);
             events().onFocusChanged(active);
         });
