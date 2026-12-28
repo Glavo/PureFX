@@ -33,7 +33,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 
 /// Retains a complete image for late joiners. Each observer coalesces damage independently.
-final class WebFrames implements SoftwarePresentCapability {
+public final class WebFrames implements SoftwarePresentCapability {
     private final int id;
     private final Map<Object, Stream> streams = new HashMap<>();
     private long serial;
@@ -45,7 +45,7 @@ final class WebFrames implements SoftwarePresentCapability {
         }
     }
 
-    WebFrames(int id) {
+    public WebFrames(int id) {
         this.id = id;
     }
 
@@ -68,14 +68,14 @@ final class WebFrames implements SoftwarePresentCapability {
         attach(peer, peer::sendBinary);
     }
 
-    synchronized void attach(Object key, Consumer<byte[]> output) {
+    public synchronized void attach(Object key, Consumer<byte[]> output) {
         Stream stream = new Stream(output);
         streams.put(key, stream);
         if (latest != null)
             stream.offer(latest.extent(), true);
     }
 
-    synchronized void ack(Object key, int sequence) {
+    public synchronized void ack(Object key, int sequence) {
         var stream = streams.get(key);
         if (stream != null && sequence == stream.confirmed + 1 && sequence <= stream.sent) {
             stream.confirmed++;
