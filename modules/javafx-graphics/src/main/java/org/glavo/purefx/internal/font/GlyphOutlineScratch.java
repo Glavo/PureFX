@@ -20,18 +20,37 @@
 
 package org.glavo.purefx.internal.font;
 
+import org.glavo.purefx.internal.font.internal.hint.*;
+
 import java.util.Arrays;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
 import static org.glavo.purefx.internal.font.internal.Bytes.*;
 
 /// Growable scratch for one active outline. Use separate instances for concurrent or nested calls.
-@SuppressWarnings("exports")
 @NotNullByDefault
 public final class GlyphOutlineScratch {
+    /// TrueType light fitting workspace, initialized on demand.
+    @Nullable
+    LightHinter lightHinter;
+
+    /// Glyph supplying the horizontal bearing for automatic fitting.
+    int lightSource;
+
+    /// Header minimum plus the left phantom point's variation delta.
+    int lightLeft;
+
+    /// Allocated on first use of TrueType device coordinates.
+    @Nullable
+    TrueTypeHintState hintState;
+
     /// Allocated on first use of compact outlines.
     @Nullable
     CFF cff;
+
+    /// Private dictionary and charstring hints for compact outlines.
+    @Nullable
+    CFFHintMap cffHints;
 
     /// Unscaled X coordinates in component order.
     float[] xs = new float[64];
@@ -45,8 +64,14 @@ public final class GlyphOutlineScratch {
     /// Inclusive contour ends.
     int[] endPts = new int[16];
 
+    /// Maximum active component chain length including the root.
+    static final int MAX_DEPTH = 17;
+
     /// Active component chain including the top-level glyph.
-    final int[] stack = new int[17];
+    final int[] stack = new int[MAX_DEPTH];
+
+    /// The current TrueType glyph or one of its components declares overlapping contours.
+    boolean overlap;
 
     /// Live points, contours and component visits.
     int points, contours, visits;

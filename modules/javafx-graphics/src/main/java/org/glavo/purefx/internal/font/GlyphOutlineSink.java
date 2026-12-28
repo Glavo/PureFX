@@ -23,9 +23,11 @@ package org.glavo.purefx.internal.font;
 import org.jetbrains.annotations.NotNullByDefault;
 
 /// Receives closed contours at the requested scale and orientation.
-@SuppressWarnings("exports")
 @NotNullByDefault
 public interface GlyphOutlineSink {
+    /// Signals possible contour overlap before the first move of a TrueType raster outline.
+    default void overlappingContours() {}
+
     /// Starts a contour.
     void moveTo(float x, float y);
 

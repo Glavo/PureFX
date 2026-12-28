@@ -22,12 +22,23 @@ package org.glavo.purefx.internal.font;
 
 import static org.glavo.purefx.internal.font.internal.Bytes.*;
 import java.lang.foreign.MemorySegment;
+import org.glavo.purefx.internal.font.internal.hint.CFFHintMap;
+import org.jetbrains.annotations.Nullable;
 import org.glavo.purefx.internal.font.model.VariationCoordinates;
 import org.jetbrains.annotations.NotNullByDefault;
 
 /// Reusable Type 2 interpreter for CFF and default-instance CFF2.
 @NotNullByDefault
 final class CFF {
+    /// 16.16 scale from design units to 26.6 mask coordinates, or zero for ordinary outlines.
+    private int rasterScale;
+
+    /// Whether fitted points are emitted on the 26.6 grid and whether the caller uses screen Y.
+    private boolean smoothGrid, flipY;
+
+    /// Optional map shared across masks and subroutine calls.
+    private @Nullable CFFHintMap hints;
+
     /// Current table, detached on exit.
     private MemorySegment data = MemorySegment.NULL;
 
@@ -52,8 +63,23 @@ final class CFF {
     /// Current point and font-to-screen matrix.
     private double x, y, a, b, c, d, tx, ty;
 
+    /// Contour origin before fitting.
+    private double startX, startY;
+
+    /// Device coordinates of the pending or active move.
+    private float startColumn, startRow;
+
+    /// A line back to the origin can be fitted differently after a mask change.
+    private boolean pendingReturn;
+
     /// Format and contour state.
     private boolean modern, open, width;
+
+    /// Last device point, including the pending origin of a new contour.
+    private float lastX, lastY;
+
+    /// Whether this contour has started and whether the glyph has any contours.
+    private boolean drawing, drawn;
 
     /// Reads an INDEX count.
     private long count(long p) {
@@ -189,6 +215,8 @@ final class CFF {
             }
             if (op == 12)
                 op = 1200 + read();
+            if (hints != null)
+                hints.parameter(op, s, n);
             switch (op) {
                 case 17 -> chars = integer(0);
                 case 18 -> {
@@ -232,7 +260,7 @@ final class CFF {
         require(n == 0);
     }
 
-    /// Whether the top dictionary provided an explicit matrix.
+    /// Whether the top or selected font dictionary supplied an explicit matrix.
     private boolean matrix;
 
     /// Locates the CID font dictionary by glyph range.
@@ -263,7 +291,10 @@ final class CFF {
 
     /// Opens an outline, resolving subroutine indices without creating table slices.
     boolean emit(MemorySegment table, int glyph, float size, boolean flip, GlyphOutlineSink sink,
-            VariationCoordinates coords) {
+            VariationCoordinates coords, @Nullable CFFHintMap map, OutlineHinting hinting, int rasterScale) {
+        this.rasterScale = rasterScale;
+        flipY = flip;
+        smoothGrid = false;
         this.coords = coords;
         data = table;
         try {
@@ -278,7 +309,7 @@ final class CFF {
             vs = stems = 0;
             seed = glyph + 1;
             java.util.Arrays.fill(transientValues, 0);
-            open = matrix = false;
+            open = drawing = drawn = pendingReturn = matrix = false;
             width = !modern;
             if (modern) {
                 pos = header;
@@ -294,51 +325,98 @@ final class CFF {
             boundary(global, count(global));
             dict();
             require(fdArray >= 0 && select >= 0 && (select == 0 || fdArray != 0));
-            if (!matrix) {
-                a /= 1000;
-                d /= 1000;
-                matrix = true;
-            }
             if (fdArray != 0) {
                 select(fdArray, fd(glyph));
                 dict();
             }
+            // A subfont can supply the entire transform when the top dictionary omits it.
+            if (!matrix) {
+                a /= 1000;
+                d /= 1000;
+            }
             pos = privateStart;
             end = pos + privateSize;
+            if (map != null && b == 0 && d != 0) {
+                hints = map;
+                smoothGrid = hinting == OutlineHinting.AUTO_LIGHT && c == 0;
+                map.reset(Math.abs(d), d < 0 ? -ty : ty, hinting != OutlineHinting.STRONG);
+                if (smoothGrid)
+                    map.useDeviceScale();
+            }
             dict();
             require(chars > 0);
             select(chars, glyph);
             budget = 1_000_000;
             run(sink, 0);
-            if (open)
+            if (drawing)
                 sink.closePath();
-            return open;
+            return drawn;
         } finally {
+            hints = null;
             data = MemorySegment.NULL;
             coords = VariationCoordinates.DEFAULT;
         }
     }
 
+    /// Keeps design and hinted geometry independent of mask quantization.
+    private float coordinate(float value) {
+        require(Float.isFinite(value));
+        if (rasterScale == 0)
+            return value;
+        double rounded = Math.copySign(Math.floor(Math.abs(value) + .5), value);
+        double magnitude = Math.abs(rounded) * rasterScale / 65536;
+        return (float) Math.copySign(Math.floor(magnitude + .5) / 64, value);
+    }
+
     /// Transformed horizontal position.
     private float px(double x, double y) {
         float v = (float) (a * x + c * y + tx);
-        require(Float.isFinite(v));
-        return v;
+        return coordinate(v);
     }
 
     /// Transformed vertical position.
     private float py(double x, double y) {
-        float v = (float) (b * x + d * y + ty);
-        require(Float.isFinite(v));
-        return v;
+        float v = hints == null ? (float) (b * x + d * y + ty)
+                : (float) (d < 0 ? -hints.mapY(y) : hints.mapY(y));
+        return coordinate(v);
+    }
+
+    /// Quantizes after comparing segments so nearby points keep their original topology.
+    private float outputCoordinate(float value) {
+        return smoothGrid ? (float) (Math.floor(value * 64.0) / 64) : value;
+    }
+
+    /// Floors in font coordinates before applying the requested Y direction.
+    private float outputY(float value) {
+        return flipY ? -outputCoordinate(-value) : outputCoordinate(value);
+    }
+
+    /// Whether the current contour explicitly repeats its first point before device quantization.
+    boolean repeatsStart() {
+        return !pendingReturn && lastX == startColumn && lastY == startRow;
+    }
+
+    /// Defers a move until the first segment and keeps intermediate returns to the origin.
+    private void prepareSegment(GlyphOutlineSink sink) {
+        if (!drawing) {
+            sink.moveTo(outputCoordinate(lastX), outputY(lastY));
+            drawn = drawing = true;
+        } else if (pendingReturn) {
+            sink.lineTo(outputCoordinate(lastX), outputY(lastY));
+            pendingReturn = false;
+        }
     }
 
     /// Emits one relative cubic.
     private void curve(GlyphOutlineSink sink, double u, double v, double w, double h, double dx, double dy) {
+        prepareSegment(sink);
         double x1 = x + u, y1 = y + v, x2 = x1 + w, y2 = y1 + h;
         x = x2 + dx;
         y = y2 + dy;
-        sink.cubicTo(px(x1, y1), py(x1, y1), px(x2, y2), py(x2, y2), px(x, y), py(x, y));
+        lastX = px(x, y);
+        lastY = py(x, y);
+        sink.cubicTo(outputCoordinate(px(x1, y1)), outputY(py(x1, y1)),
+                outputCoordinate(px(x2, y2)), outputY(py(x2, y2)), outputCoordinate(lastX), outputY(lastY));
     }
 
     /// Emits a six-operand cubic.
@@ -350,7 +428,17 @@ final class CFF {
     private void line(GlyphOutlineSink sink, double dx, double dy) {
         x += dx;
         y += dy;
-        sink.lineTo(px(x, y), py(x, y));
+        float u = px(x, y), v = py(x, y);
+        // A mask change can separate identical design points or collapse distinct ones.
+        if (u == lastX && v == lastY)
+            return;
+        prepareSegment(sink);
+        lastX = u;
+        lastY = v;
+        // A closing line uses the original move's hint map. Let closePath join it to that point.
+        pendingReturn = x == startX && y == startY && v != startRow;
+        if (!pendingReturn)
+            sink.lineTo(outputCoordinate(u), outputY(v));
     }
 
     /// A subroutine shares operands and hints with its caller. True propagates endchar.
@@ -403,21 +491,40 @@ final class CFF {
             }
             if (op == 1 || op == 3 || op == 18 || op == 23 || op == 19 || op == 20) {
                 require(width || n % 2 == 0);
+                if (hints != null)
+                    hints.declare(stems, s, n, op == 1 || op == 18);
                 stems += n / 2;
                 if (op == 19 || op == 20) {
-                    pos += (stems + 7) / 8;
-                    require(pos <= end);
+                    int bytes = (stems + 7) / 8;
+                    require(pos + bytes <= end);
+                    if (hints != null) {
+                        if (op == 19)
+                            hints.mask(data, pos);
+                        else
+                            hints.counter(data, pos);
+                    }
+                    pos += bytes;
                 }
             } else if (op == 4 || op == 21 || op == 22) {
                 int args = op == 21 ? 2 : 1;
                 require(n == args || width && n == args + 1);
-                if (open)
+                // The first move follows the stem declarations, including those in subroutines.
+                if (!open && hints != null && c == 0) {
+                    smoothGrid |= hints.usesSmoothGrid();
+                    if (smoothGrid)
+                        a = CFFHintMap.fixedScale(a);
+                }
+                if (drawing)
                     sink.closePath();
+                drawing = pendingReturn = false;
                 if (op != 4)
                     x += s[n - args];
                 if (op != 22)
                     y += s[n - 1];
-                sink.moveTo(px(x, y), py(x, y));
+                startX = x;
+                startY = y;
+                startColumn = lastX = px(x, y);
+                startRow = lastY = py(x, y);
                 open = true;
             } else if (modern && op == 15) {
                 require(n == 1);

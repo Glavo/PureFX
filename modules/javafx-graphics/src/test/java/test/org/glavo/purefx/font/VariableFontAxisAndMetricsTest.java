@@ -22,6 +22,7 @@ package test.org.glavo.purefx.font;
 
 import org.jetbrains.annotations.*;
 import org.glavo.purefx.internal.font.*;
+import org.glavo.purefx.internal.font.model.VariationCoordinates;
 import static org.glavo.purefx.internal.font.TableTag.*;
 import static test.org.glavo.purefx.font.TestFontBuilder.*;
 import org.junit.jupiter.api.Test;
@@ -30,6 +31,20 @@ import static org.junit.jupiter.api.Assertions.*;
 /// Shared region store, axis remapping and instance metrics.
 @NotNullByDefault
 class VariableFontAxisAndMetricsTest {
+    /// Native glyph caches distinguish positions sharing a table coordinate.
+    @Test
+    void normalizedPrecision() {
+        var face = FontFace.parse(variable().build());
+        var low = face.withVariations(VariationSetting.weight(600));
+        var high = face.withVariations(VariationSetting.weight(600.01f));
+        assertArrayEquals(low.normalizedVariationCoordsF2Dot14(), high.normalizedVariationCoordsF2Dot14());
+        assertNotEquals(low.variations(), high.variations());
+        assertEquals(32770, Math.round(high.variations().coordFloat(0) * 65536));
+        assertEquals(VariationCoordinates.ofF2Dot14((short) 8192), low.variations());
+        assertSame(VariationCoordinates.DEFAULT, VariationCoordinates.ofNormalized(0, -0f));
+        assertThrows(IllegalArgumentException.class, () -> VariationCoordinates.ofNormalized(Float.NaN));
+    }
+
     /// One asymmetric weight axis and one named coordinate.
     static TestFontBuilder variable() {
         return new TestFontBuilder().put(FVAR, cat(words(1, 0, 16, 2, 1, 20, 1, 10),
@@ -48,6 +63,33 @@ class VariableFontAxisAndMetricsTest {
         int map = header + store().length;
         return cat(ints(65536, header, vertical ? 0 : map, map + 5, 0), vertical ? ints(0) : bytes(),
                 store(), bytes(0, 1, 0, 1, 1), bytes(1, 1), ints(1), bytes(2));
+    }
+
+    /// USE_MY_METRICS selects the component's base width and variation row together.
+    @Test
+    void compositeAdvances() {
+        var builder = variable().glyphs(false, rectangle(), rectangle(),
+                composite(0x203, 1, 0, 0),
+                composite(0x223, 0, 0, 0, 0x203, 2, 0, 0),
+                composite(0x203, 0, 0, 0),
+                composite(3, 1, 0, 0));
+        var base = FontFace.parse(builder.put(HVAR, cat(ints(65536, 20, 0, 0, 0), store())).build());
+        var varied = base.withVariations(VariationSetting.weight(800));
+        assertEquals(500, base.horizontalAdvance(4));
+        assertEquals(700, varied.horizontalAdvance(2));
+        assertEquals(700, varied.horizontalAdvance(3));
+        assertEquals(500, varied.horizontalAdvance(4));
+        assertEquals(600, varied.horizontalAdvance(5));
+        assertEquals(14f, varied.scaledHorizontalAdvance(3, 20), 0.001f);
+    }
+
+    /// A metric reference must terminate at a valid component.
+    @Test
+    void invalidMetricSource() {
+        var face = FontFace.parse(new TestFontBuilder().glyphs(false, rectangle(),
+                composite(0x203, 2, 0, 0), composite(0x203, 1, 0, 0), composite(0x203, 4, 0, 0)).build());
+        assertThrows(CorruptFontException.class, () -> face.horizontalAdvance(1));
+        assertThrows(CorruptFontException.class, () -> face.horizontalAdvance(3));
     }
 
     /// LONG_WORDS stores a signed 32-bit delta followed by a signed short.

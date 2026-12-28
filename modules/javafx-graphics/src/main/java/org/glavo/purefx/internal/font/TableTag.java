@@ -23,9 +23,29 @@ package org.glavo.purefx.internal.font;
 import org.jetbrains.annotations.NotNullByDefault;
 
 /// Four bytes in OpenType directory order.
-@SuppressWarnings("exports")
 @NotNullByDefault
 public record TableTag(int value) {
+    /// Mixed-script baseline coordinates.
+    public static final TableTag BASE = of("BASE");
+
+    /// The fpgm table.
+    public static final TableTag FPGM = of("fpgm");
+
+    /// The prep table.
+    public static final TableTag PREP = of("prep");
+
+    /// The cvt table.
+    public static final TableTag CVT = of("cvt ");
+
+    /// The cvar table.
+    public static final TableTag CVAR = of("cvar");
+
+    /// The gasp table.
+    public static final TableTag GASP = of("gasp");
+
+    /// OpenType vector glyph documents.
+    public static final TableTag SVG = of("SVG ");
+
     /// The head table.
     public static final TableTag HEAD = of("head");
 

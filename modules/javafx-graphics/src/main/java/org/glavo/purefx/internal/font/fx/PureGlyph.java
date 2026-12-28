@@ -28,11 +28,14 @@ import com.sun.javafx.geom.Shape;
 import com.sun.javafx.geom.transform.BaseTransform;
 import org.glavo.purefx.internal.font.FontException;
 import org.glavo.purefx.internal.font.FontFace;
+import org.glavo.purefx.internal.font.GlyphOutlineScratch;
 import org.glavo.purefx.internal.font.GlyphOutlineSink;
+import org.glavo.purefx.internal.font.OutlineHinting;
 import org.glavo.purefx.internal.geom.Affine;
 
 public final class PureGlyph implements Glyph {
     private static final boolean BGR = "bgr".equalsIgnoreCase(System.getProperty("prism.lcdorder"));
+    private static final ThreadLocal<GlyphOutlineScratch> SCRATCH = ThreadLocal.withInitial(GlyphOutlineScratch::new);
     private final PureFontStrike strike;
     private final int code;
     private final boolean color;
@@ -172,6 +175,35 @@ public final class PureGlyph implements Glyph {
         return current.pixels();
     }
 
+    // Fit only device masks. Layout, vector outlines and advances stay in design space.
+    private Path2D rasterOutline(FontFace face, float size, Affine transform) {
+        float ppem = size * transform.m11();
+        boolean upright = transform.m01() == 0 && transform.m10() == 0 && ppem > 0;
+        if (upright && transform.m00() == transform.m11() && ppem <= 128
+                && (face.hasTrueTypeOutlines() || face.hasCFFOutlines())) {
+            var path = new Outline();
+            try {
+                var mode = OutlineHinting.NONE;
+                if (ppem <= 32 && face.shouldGridFit(ppem)) {
+                    mode = face.hasNativeHints() ? OutlineHinting.SMOOTH : OutlineHinting.AUTO_LIGHT;
+                }
+                face.emitRasterOutline(code, ppem, mode, path, SCRATCH.get());
+                if (transform.m02() != 0) {
+                    path.transform(BaseTransform.getTranslateInstance(transform.m02(), 0));
+                }
+                return path;
+            } catch (FontException ignored) {
+                // A malformed hint table need not invalidate the design outline.
+            }
+        }
+        Path2D path = contour(face, code, size, true);
+        path.transform(GlyphMask.transform(transform));
+        if (upright && ppem <= 32 && GlyphMask.fits(path.getBounds())) {
+            return VerticalAutoHinter.fit(path, face.metrics(), ppem);
+        }
+        return path;
+    }
+
     private GlyphMask rasterize(float phase) {
         FontFace face = strike.getFontResource().face();
         float size = strike.getSize();
@@ -197,14 +229,9 @@ public final class PureGlyph implements Glyph {
                 // Keep the BGRA texture format when falling back to the base contour.
             }
         }
-        Path2D path = contour(face, code, size, true);
-        path.transform(GlyphMask.transform(transform));
+        Path2D path = rasterOutline(face, size, transform);
         if (!GlyphMask.fits(path.getBounds()))
             return GlyphMask.EMPTY;
-        float ppem = size * transform.m11();
-        if (transform.m01() == 0 && transform.m10() == 0 && ppem > 0 && ppem <= 32) {
-            path = VerticalAutoHinter.fit(path, face.metrics(), ppem);
-        }
         if (isLCDGlyph())
             return GlyphMask.lcd(path, BGR);
         GlyphMask mask = GlyphMask.coverage(path);

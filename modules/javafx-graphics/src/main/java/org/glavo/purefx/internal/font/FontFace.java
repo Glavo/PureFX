@@ -20,6 +20,9 @@
 
 package org.glavo.purefx.internal.font;
 
+import org.glavo.purefx.internal.font.internal.hint.*;
+import org.glavo.purefx.internal.font.internal.autohint.*;
+
 import org.glavo.purefx.internal.geom.Color;
 import org.glavo.purefx.internal.geom.Rect;
 import org.glavo.purefx.internal.font.color.*;
@@ -32,6 +35,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashSet;
 import java.util.Objects;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReferenceArray;
 import org.jetbrains.annotations.Unmodifiable;
 import org.glavo.purefx.internal.font.model.VariationCoordinates;
 import org.jetbrains.annotations.NotNullByDefault;
@@ -41,9 +45,26 @@ import static org.glavo.purefx.internal.font.internal.Bytes.*;
 
 /// Immutable face over borrowed storage. Keep the source alive and unchanged.
 /// Share only storage accessible to all reader threads and use one scratch per active outline.
-@SuppressWarnings("exports")
 @NotNullByDefault
 public final class FontFace {
+    /// Script classification shared by all coordinates of this font.
+    private volatile int @Nullable @Unmodifiable [] hintScripts;
+
+    /// TrueType alignment metrics indexed by writing system.
+    private volatile @Nullable AtomicReferenceArray<@Nullable LightMetrics> lightMetrics;
+
+    /// Shared lazy bytecode definitions and per-instance size cache.
+    private volatile @Nullable TrueTypeFontProgram fontProgram;
+
+    /// Prepared sizes for this variation instance.
+    private volatile @Nullable TrueTypeProgramCache hintCache;
+
+    /// Unknown, absent or present instruction status on the origin.
+    private volatile int instructionStatus;
+
+    /// Optional grid-fitting ranges.
+    private final @Nullable MemorySegment gasp;
+
     /// Original file, including any TTC prefix.
     private final MemorySegment data;
 
@@ -70,6 +91,18 @@ public final class FontFace {
 
     /// Horizontal metric records.
     private final MemorySegment horizontal;
+
+    /// Optional mixed-script baseline directory.
+    private final @Nullable MemorySegment baseData;
+
+    /// Shared validation of BASE axis records.
+    private volatile @Nullable BASETable baseTable;
+
+    /// Embedded SVG document data, validated on first lookup.
+    private final @Nullable MemorySegment svg;
+
+    /// Parsed document ranges shared by all variations.
+    private volatile @Nullable SVGTable svgTable;
 
     /// Optional vertical metrics, legacy kerning, color, and bitmap tables.
     final @Nullable MemorySegment vertical, kern, vorg, colr, cpal, sbix, cbdt, cblc;
@@ -169,11 +202,14 @@ public final class FontFace {
         kern = tableData(KERN);
         colr = tableData(COLR);
         cpal = tableData(CPAL);
+        baseData = tableData(BASE);
+        svg = tableData(SVG);
         sbix = tableData(SBIX);
         cbdt = tableData(CBDT);
         cblc = tableData(CBLC);
         require(hasTable(GLYF) == hasTable(LOCA));
         outlines = hasTable(GLYF) ? new TrueType(required(GLYF), required(LOCA), s16(head, 50), glyphCount) : null;
+        gasp = outlines == null ? null : tableData(GASP);
         cff = hasTable(CFF2) ? required(CFF2) : tableData(CFF);
         definition = tableData(GDEF);
         gdef = definition == null ? null : new GDEFTable(definition);
@@ -205,6 +241,8 @@ public final class FontFace {
         kern = source.kern;
         colr = source.colr;
         cpal = source.cpal;
+        baseData = source.baseData;
+        svg = source.svg;
         sbix = source.sbix;
         cbdt = source.cbdt;
         cblc = source.cblc;
@@ -212,6 +250,7 @@ public final class FontFace {
         hCount = source.hCount;
         vCount = source.vCount;
         cff = source.cff;
+        gasp = source.gasp;
         definition = source.definition;
         gdef = source.gdef;
         gsub = source.gsub;
@@ -416,6 +455,70 @@ public final class FontFace {
         return hasTable(CFF) || hasTable(CFF2);
     }
 
+    /// Whether the font contains a BASE table.
+    public boolean hasBaselineTable() {
+        return baseData != null;
+    }
+
+    /// Opens shared baseline directories on first use.
+    private BASETable baselines() {
+        @Nullable
+        var table = origin.baseTable;
+        if (table == null)
+            synchronized (origin) {
+                table = origin.baseTable;
+                if (table == null)
+                    origin.baseTable = table = new BASETable(Objects.requireNonNull(baseData));
+            }
+        return table;
+    }
+
+    /// Default baseline for a script or its DFLT fallback, if present.
+    public @Nullable BaselineTag defaultBaseline(String openTypeScriptTag, boolean vertical) {
+        return baseData == null ? null : baselines().defaultBaseline(openTypeScriptTag, vertical);
+    }
+
+    /// Unhinted coordinate in design units at this instance's variation settings.
+    public java.util.OptionalInt baselineOffset(BaselineTag baseline, String openTypeScriptTag, boolean vertical) {
+        return baseData == null ? java.util.OptionalInt.empty()
+                : baselines().baseline(baseline, openTypeScriptTag, vertical, coords);
+    }
+
+    /// Whether the face contains embedded vector artwork.
+    public boolean hasSVGOutlines() {
+        return svg != null;
+    }
+
+    /// Returns the lazily validated document directory.
+    private SVGTable svgDirectory() {
+        @Nullable
+        var table = origin.svgTable;
+        if (table == null)
+            synchronized (origin) {
+                table = origin.svgTable;
+                if (table == null)
+                    origin.svgTable = table = new SVGTable(Objects.requireNonNull(svg), glyphCount);
+            }
+        return table;
+    }
+
+    /// Checks whether a glyph is covered by an SVG record without decoding XML.
+    public boolean hasSVGGlyph(int glyphID) {
+        Objects.checkIndex(glyphID, glyphCount);
+        return svg != null && svgDirectory().hasGlyph(glyphID);
+    }
+
+    /// Returns the decoded document shared by the glyph range, or null when absent.
+    public @Nullable SVGGlyphDocument findSVGGlyph(int glyphID) {
+        Objects.checkIndex(glyphID, glyphCount);
+        return svg == null ? null : svgDirectory().find(glyphID);
+    }
+
+    /// Reports whether the face advertises COLR, SVG or bitmap artwork for any glyph.
+    public boolean hasColorArtwork() {
+        return hasColorOutlines() || hasSVGOutlines() || hasBitmapStrikes();
+    }
+
     /// Both color layers and palettes are present.
     public boolean hasColorOutlines() {
         return colr != null && cpal != null;
@@ -569,10 +672,37 @@ public final class FontFace {
         return index(cmap.glyph(codepoint, variationSelector), glyphCount);
     }
 
-    /// Horizontal advance in design units.
+    /// Horizontal advance in design units, honoring TrueType component metric inheritance.
     public int horizontalAdvance(int glyphID) {
         Objects.checkIndex(glyphID, glyphCount);
-        return u16(horizontal, 4 * Math.min(glyphID, hCount - 1)) + adjustment(glyphID, false, false);
+        int source = horizontalMetricSource(glyphID);
+        return u16(horizontal, 4 * Math.min(source, hCount - 1)) + adjustment(source, false, false);
+    }
+
+    /// TrueType component supplying both horizontal phantom points.
+    int horizontalMetricSource(int glyphID) {
+        return outlines == null ? glyphID : outlines.advanceSource(glyphID);
+    }
+
+    /// Returns the horizontal offset from the unscaled TrueType origin to the left phantom point.
+    int unscaledOriginShift(int glyphID) {
+        if (outlines == null)
+            return 0;
+        int source = horizontalMetricSource(glyphID);
+        int base = origin.leftSideBearing(source) - outlines.xMin(source);
+        return coords.isDefault() ? base : base - outlines.leftPhantomDelta(source);
+    }
+
+    /// Returns HVAR and gvar horizontal advance deltas in design units, or null when either table is inactive.
+    int @Nullable [] hvarAndGVARAdvanceDeltas(int glyphID) {
+        if (coords.isDefault() || design == null || design.horizontal == null
+                || outlines == null || design.outlines == null)
+            return null;
+        int source = horizontalMetricSource(glyphID);
+        return new int[] {
+            VariationStore.metric(design.horizontal, source, false, coords),
+            outlines.metric(source, false, false)
+        };
     }
 
     /// Horizontal left bearing in design units.
@@ -707,9 +837,208 @@ public final class FontFace {
                 throw new UnsupportedFontException("No supported outlines");
             if (scratch.cff == null)
                 scratch.cff = new CFF();
-            return scratch.cff.emit(cff, glyphID, fontSize, flipY, sink, coords);
+            return scratch.cff.emit(cff, glyphID, fontSize, flipY, sink, coords, null, OutlineHinting.NONE, 0);
         }
         return outlines.emit(glyphID, scale, flipY, sink, scratch);
+    }
+
+    /// Emits an unhinted raster outline in screen pixels relative to the design pen.
+    /// Use emitOutline for geometry without device quantization.
+    private boolean emitUnhintedRasterOutline(int glyphID, float ppem, GlyphOutlineSink sink,
+            GlyphOutlineScratch scratch) {
+        Objects.checkIndex(glyphID, glyphCount);
+        metrics.factor(ppem);
+        long size26Dot6 = Math.round((double) ppem * 64);
+        int scale = size26Dot6 <= 0 || size26Dot6 > Integer.MAX_VALUE
+                ? 0
+                : FixedMath.divFix((int) size26Dot6, unitsPerEm());
+        if (scale <= 0)
+            return emitOutline(glyphID, ppem, true, sink, scratch);
+        if (outlines == null) {
+            if (cff == null)
+                throw new UnsupportedFontException("No supported outlines");
+            if (scratch.cff == null)
+                scratch.cff = new CFF();
+            return scratch.cff.emit(cff, glyphID, unitsPerEm(), true, sink, coords, null, OutlineHinting.NONE, scale);
+        }
+        return outlines.emitUnhintedRasterOutline(this, glyphID, scale, sink, scratch);
+    }
+
+    /// Associates each glyph with the closest available calibration profile.
+    private int hintScript(int glyph) {
+        int @Nullable @Unmodifiable [] scripts = origin.hintScripts;
+        if (scripts == null)
+            synchronized (origin) {
+                scripts = origin.hintScripts;
+                if (scripts == null) {
+                    scripts = AutoHintScript.classify(origin, cp -> AccentFitter.adjustment(cp) != 0);
+                    origin.hintScripts = scripts;
+                }
+            }
+        return scripts[glyph];
+    }
+
+    /// Calibrates original vertices once for each variation instance and script.
+    private LightMetrics lightMetrics(TrueType data, int script) {
+        @Nullable
+        var cache = lightMetrics;
+        if (cache == null)
+            synchronized (this) {
+                cache = lightMetrics;
+                if (cache == null)
+                    lightMetrics = cache = new AtomicReferenceArray<>(AutoHintScript.PROFILE_COUNT);
+            }
+        @Nullable
+        var profile = cache.get(script);
+        if (profile == null)
+            synchronized (cache) {
+                profile = cache.get(script);
+                if (profile == null) {
+                    profile = switch (AutoHintScript.script(script)) {
+                        case CJK -> CJKMetrics.measure(data, this, true);
+                        case INDIC -> CJKMetrics.measure(data, this, false);
+                        default -> LatinMetrics.measure(data, this, script);
+                    };
+                    cache.set(script, profile);
+                }
+            }
+        return profile;
+    }
+
+    /// Identifies the fitting engine used by the light rendering policy.
+    public OutlineHinting lightHinting() {
+        return outlines == null && cff != null ? OutlineHinting.SMOOTH : OutlineHinting.AUTO_LIGHT;
+    }
+
+    /// Whether the face supports embedded TrueType programs or CFF stem hints.
+    public boolean hasNativeHints() {
+        return hasTrueTypeInstructions() || hasCFFOutlines();
+    }
+
+    /// Whether this TrueType face carries global or glyph-specific hinting data.
+    public boolean hasTrueTypeInstructions() {
+        if (outlines == null)
+            return false;
+        if (origin.instructionStatus == 0)
+            origin.instructionStatus = hasTable(FPGM) || hasTable(PREP) || hasTable(CVT)
+                    || outlines.hasInstructions() ? 1 : -1;
+        return origin.instructionStatus > 0;
+    }
+
+    /// Whether the gasp range allows grid fitting. Absent or unusable ranges allow it.
+    public boolean shouldGridFit(float ppem) {
+        if (gasp == null || gasp.byteSize() < 4 || u16(gasp, 0) > 1)
+            return true;
+        int n = u16(gasp, 2);
+        if (gasp.byteSize() < 4L + 4L * n)
+            return true;
+        for (int i = 0; i < n; i++) {
+            if (Math.round(ppem) <= u16(gasp, 4 + 4 * i))
+                return (u16(gasp, 6 + 4 * i) & 9) != 0;
+        }
+        return true;
+    }
+
+    /// Builds definitions only on the origin and only on first requested use.
+    private synchronized TrueTypeFontProgram program() {
+        if (fontProgram == null)
+            fontProgram = new TrueTypeFontProgram(this,
+                    TrueTypeLimits.read(required(MAXP), unitsPerEm(), u16(required(HEAD), 16)));
+        return fontProgram;
+    }
+
+    /// Obtains the bounded cache without allocating on hits.
+    private TrueTypeProgramCache cache() {
+        @Nullable
+        var cache = hintCache;
+        if (cache == null)
+            synchronized (this) {
+                cache = hintCache;
+                if (cache == null)
+                    hintCache = cache = new TrueTypeProgramCache(origin.program());
+            }
+        return cache;
+    }
+
+    /// Initializes unvaried metric points with gvar displacements applied exactly once.
+    void phantomPoints(TrueTypeHintState hint, int depth, int glyph, int xMin, int yMax,
+            GVAR.@Nullable Work variation, int n) {
+        int left = xMin - s16(horizontal, bearing(glyph, hCount));
+        int right = left + u16(horizontal, 4 * Math.min(glyph, hCount - 1));
+        int top = vertical == null ? metrics.ascent() : yMax + s16(vertical, bearing(glyph, vCount));
+        int bottom = vertical == null ? metrics.descent() : top - u16(vertical, 4 * Math.min(glyph, vCount - 1));
+        if (variation != null) {
+            left += Math.round(variation.x[n]);
+            right += Math.round(variation.x[n + 1]);
+            top += Math.round(variation.y[n + 2]);
+            bottom += Math.round(variation.y[n + 3]);
+        }
+        hint.metrics(depth, left, right, top, bottom);
+    }
+
+    /// Streams the outline with the requested device grid fitting.
+    public boolean emitOutline(int glyphID, float fontSize, boolean flipY, OutlineHinting hinting,
+            GlyphOutlineSink sink) {
+        return emitOutline(glyphID, fontSize, flipY, hinting, sink, new GlyphOutlineScratch());
+    }
+
+    /// Emits Y-down mask geometry at physical ppem. Unhinted and rejected programs retain the design pen.
+    public boolean emitRasterOutline(int glyphID, float ppem, OutlineHinting hinting,
+            GlyphOutlineSink sink, GlyphOutlineScratch scratch) {
+        return emitOutline(glyphID, ppem, true, hinting, sink, scratch, true);
+    }
+
+    /// Fits outlines at physical ppem. Unsupported or failed programs use the design outline.
+    public boolean emitOutline(int glyphID, float fontSize, boolean flipY, OutlineHinting hinting,
+            GlyphOutlineSink sink, GlyphOutlineScratch scratch) {
+        return emitOutline(glyphID, fontSize, flipY, hinting, sink, scratch, false);
+    }
+
+    /// Selects the fallback geometry before exposing any points to the sink.
+    private boolean emitOutline(int glyphID, float fontSize, boolean flipY, OutlineHinting hinting,
+            GlyphOutlineSink sink, GlyphOutlineScratch scratch, boolean raster) {
+        Objects.requireNonNull(hinting);
+        if (hinting != OutlineHinting.NONE && outlines == null && cff != null) {
+            Objects.checkIndex(glyphID, glyphCount);
+            metrics.factor(fontSize);
+            if (scratch.cff == null)
+                scratch.cff = new CFF();
+            if (scratch.cffHints == null)
+                scratch.cffHints = new CFFHintMap();
+            // Native smooth masks and LIGHT share the device grid even without declared stems.
+            var mode = raster && hinting == OutlineHinting.SMOOTH ? OutlineHinting.AUTO_LIGHT : hinting;
+            return scratch.cff.emit(cff, glyphID, fontSize, flipY, sink, coords, scratch.cffHints, mode, 0);
+        }
+        if (hinting == OutlineHinting.AUTO_LIGHT) {
+            Objects.checkIndex(glyphID, glyphCount);
+            metrics.factor(fontSize);
+            if (outlines == null)
+                return false;
+            int mapping = hintScript(glyphID);
+            var profile = lightMetrics(outlines, mapping & AutoHintScript.PROFILE_MASK);
+            int cp = mapping >>> 11;
+            if ((mapping & AutoHintScript.INFERRED) != 0)
+                cp = -cp;
+            return outlines.emitLight(origin, glyphID, cp, fontSize, profile, flipY, sink, scratch);
+        }
+        if (hinting != OutlineHinting.NONE && outlines != null && (raster || hasTrueTypeInstructions())) {
+            Objects.checkIndex(glyphID, glyphCount);
+            metrics.factor(fontSize);
+            if (scratch.hintState == null)
+                scratch.hintState = new TrueTypeHintState(GlyphOutlineScratch.MAX_DEPTH);
+            scratch.hintState.fitted = false;
+            if (cache().begin(this, Math.round(fontSize * 64), hinting, scratch.hintState)) {
+                int status = outlines.tryEmitHinted(this, glyphID, flipY, raster, sink, scratch);
+                if (status >= 0)
+                    return status > 0;
+            }
+        }
+        if (raster) {
+            float fallbackSize = hinting != OutlineHinting.NONE && outlines != null
+                    && (u16(required(HEAD), 16) & 8) != 0 ? Math.max(1f, Math.round(fontSize)) : fontSize;
+            return emitUnhintedRasterOutline(glyphID, fallbackSize, sink, scratch);
+        }
+        return emitOutline(glyphID, fontSize, flipY, sink, scratch);
     }
 
     /// Evaluates a GPOS variation index at this face's normalized coordinates.
@@ -743,7 +1072,7 @@ public final class FontFace {
         return outlines == null || outlines.intersects(glyph, bottom, top);
     }
 
-    /// Reserves a blank line without advancing the pen when no fonts are available.
+    /// Supplies blank-line metrics for a family consisting solely of unloaded CSS slices.
     public static FontFace missingGlyphFace() {
         var head = java.nio.ByteBuffer.allocate(54).putShort(18, (short) 1000);
         var hhea = java.nio.ByteBuffer.allocate(36).putShort(4, (short) 800)
@@ -761,6 +1090,7 @@ public final class FontFace {
     }
 
     /// Vertical origin relative to the horizontal baseline, in font units.
+    /// Without vertical metrics, centers TrueType ink in the line height or uses ascent for empty glyphs.
     public int verticalOriginY(int glyphID) {
         Objects.checkIndex(glyphID, glyphCount);
         if (vorg != null) {
@@ -786,8 +1116,10 @@ public final class FontFace {
             }
             return base;
         }
-        if (vertical == null)
-            return metrics.ascent();
+        if (vertical == null) {
+            return outlines == null ? metrics.ascent()
+                    : outlines.centeredOrigin(glyphID, metrics.ascent() - metrics.descent(), metrics.ascent());
+        }
         return outlines == null ? metrics.ascent() : outlines.yMax(glyphID, metrics.ascent()) + topSideBearing(glyphID);
     }
 

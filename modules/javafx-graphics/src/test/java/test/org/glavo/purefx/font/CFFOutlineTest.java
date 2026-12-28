@@ -33,13 +33,39 @@ import static test.org.glavo.purefx.font.VariableFontAxisAndMetricsTest.*;
 /// Compact outline operators, addressing, default variations and reuse.
 @NotNullByDefault
 class CFFOutlineTest {
+    /// Unhinted mask coordinates round symmetrically and never leak into design outlines.
+    @Test
+    void unhintedRaster() {
+        byte[] code = bytes(141, 141, 21, 159, 6);
+        var font = face(true, cat(bytes(2, 0, 5, 0, 2, 150, 17), ints(0), index(true, code)));
+        var scratch = new GlyphOutlineScratch();
+        var out = new OutlineProbe();
+        assertTrue(font.emitRasterOutline(0, 12, OutlineHinting.NONE, out, scratch));
+        assertEquals(2, out.coords[0] * 64);
+        assertEquals(-2, out.coords[1] * 64);
+        out.reset();
+        assertTrue(font.emitOutline(0, 12, true, out, scratch));
+        assertEquals(.024f, out.coords[0], 1e-6f);
+        assertEquals(-.024f, out.coords[1], 1e-6f);
+    }
+
+    /// At 32 ppem the fixed scale moves a wide endpoint across a half-unit boundary.
+    @Test
+    void unhintedScale() {
+        byte[] code = bytes(139, 139, 21, 28, 4, 28, 6);
+        var font = face(true, cat(bytes(2, 0, 5, 0, 2, 150, 17), ints(0), index(true, code)));
+        var out = new OutlineProbe();
+        assertTrue(font.emitRasterOutline(0, 32, OutlineHinting.NONE, out, new GlyphOutlineScratch()));
+        assertEquals(2155, out.coords[2] * 64);
+    }
+
     /// Creates a one-element CFF or CFF2 INDEX.
-    private static byte[] index(boolean modern, byte[] code) {
+    static byte[] index(boolean modern, byte[] code) {
         return cat(modern ? ints(1) : words(1), bytes(1, 1, 1 + code.length), code);
     }
 
-    /// Replaces TrueType with one compact program.
-    private static FontFace face(boolean modern, byte[] table) {
+    /// Creates the SFNT tables for one compact glyph.
+    private static TestFontBuilder compactFont() {
         var font = new TestFontBuilder();
         font.version = 0x4f54544f;
         font.tables.remove("glyf");
@@ -47,7 +73,12 @@ class CFFOutlineTest {
         font.put(MAXP, cat(ints(0x5000), words(1)));
         font.put(HHEA, ByteBuffer.wrap(font.table(HHEA)).putShort(34, (short) 1).array());
         font.put(VHEA, ByteBuffer.wrap(font.table(VHEA)).putShort(34, (short) 1).array());
-        return FontFace.parse(font.put(modern ? CFF2 : CFF, table).build());
+        return font;
+    }
+
+    /// Replaces TrueType with one compact program.
+    static FontFace face(boolean modern, byte[] table) {
+        return FontFace.parse(compactFont().put(modern ? CFF2 : CFF, table).build());
     }
 
     /// Private DICT with both local and global subroutines, including a width and one mask.
@@ -101,6 +132,21 @@ class CFFOutlineTest {
         }
     }
 
+    /// Empty moves and zero-length lines do not add contours to compact outlines.
+    @Test
+    void emptyContours() {
+        byte[] first = bytes(149, 159, 21, 139, 139, 5);
+        var empty = face(true, cat(bytes(2, 0, 5, 0, 2, 150, 17), ints(0), index(true, first)));
+        var sink = new OutlineProbe();
+        assertFalse(empty.emitOutline(0, 1000, false, sink));
+        assertEquals(0, sink.used);
+        byte[] code = cat(first, bytes(144, 139, 21, 149, 6), first);
+        var font = face(true, cat(bytes(2, 0, 5, 0, 2, 150, 17), ints(0), index(true, code)));
+        assertTrue(font.emitOutline(0, 1000, false, sink));
+        assertEquals(1, sink.contours);
+        assertArrayEquals(new float[] { 15, 20, 25, 20 }, Arrays.copyOf(sink.coords, sink.used));
+    }
+
     /// Alternating, constrained and flex curves share one operand workspace.
     @Test
     void compactCurves() {
@@ -147,25 +193,62 @@ class CFFOutlineTest {
         }
     }
 
-    /// Top DICT omits FontMatrix (default 0.001) and FD DICT supplies 0.5 scale -> effective 0.0005.
-    @Test
-    void cidDefaultTopMatrixComposesWithFDMatrix() {
+    /// A CID glyph with a full-em advance and a 791 by 928 unit outline.
+    private static FontFace cidFace(byte[] topMatrix, byte[] fdMatrix) {
         var head = cat(bytes(1, 0, 4, 1), index(false, bytes(65)));
         var ros = bytes(139, 139, 139, 12, 30);
-        var fdMatrix = bytes(30, 0x0a, 0x5f, 139, 139, 30, 0x0a, 0x5f, 139, 139, 12, 7);
-        var selector = bytes(0, 0);
-        int select = head.length + 5 + ros.length + 8 + 4;
+        var selector = cat(bytes(3), words(1, 0), bytes(0), words(1));
+        int select = head.length + 5 + ros.length + topMatrix.length + 8 + 4;
         int fd = select + selector.length;
         var fdDict = cat(fdMatrix, bytes(139, 139, 18));
         var fdIndex = index(false, fdDict);
         int chars = fd + fdIndex.length;
-        var top = index(false, cat(ros, bytes(139 + chars, 17, 139 + fd, 12, 36, 139 + select, 12, 37)));
-        var font = face(false, cat(head, top, words(0, 0), selector, fdIndex,
-                index(false, bytes(139, 139, 21, 159, 6, 14))));
+        var top = index(false, cat(ros, topMatrix, bytes(139 + chars, 17, 139 + fd, 12, 36, 139 + select, 12, 37)));
+        var code = cat(bytes(244, 32, 21, 28), words(791), bytes(28), words(928), bytes(28), words(-791), bytes(6, 14));
+        var table = cat(head, top, words(0, 0), selector, fdIndex, index(false, code));
+        return FontFace.parse(compactFont().put(HMTX, words(1000, 105)).put(CFF, table).build());
+    }
+
+    /// An explicit 0.001 scale on both axes.
+    private static byte[] emMatrix() {
+        return bytes(30, 0x0a, 0, 0x1f, 139, 139, 30, 0x0a, 0, 0x1f, 139, 139, 12, 7);
+    }
+
+    /// A subfont-only 0.001 matrix must not be scaled again by the default matrix.
+    @Test
+    void cidSubfontMatrix() {
+        var font = cidFace(bytes(), emMatrix());
+        assertEquals(16, font.scaledHorizontalAdvance(0, 16));
         var sink = new OutlineProbe();
-        assertTrue(font.emitOutline(0, 1000, false, sink));
-        // 1000 * 0.001 (default top) * 0.5 (FD) * 20 = 10
-        assertEquals(10f, sink.coords[2], 0.001f);
+        for (var mode : OutlineHinting.values()) {
+            sink.reset();
+            assertTrue(font.emitOutline(0, 16, true, mode, sink));
+            if (mode == OutlineHinting.AUTO_LIGHT) {
+                assertEquals(810, (sink.coords[2] - sink.coords[0]) * 64);
+                assertEquals(-951, (sink.coords[5] - sink.coords[1]) * 64);
+            } else {
+                assertEquals(12.656f, sink.coords[2] - sink.coords[0], 1e-5f, mode::name);
+                assertEquals(-14.848f, sink.coords[5] - sink.coords[1], 1e-5f, mode::name);
+            }
+        }
+    }
+
+    /// Measures the same CID glyph across faces sharing one outline workspace.
+    private static float cidWidth(GlyphOutlineScratch scratch, byte[] top, byte[] fd) {
+        var sink = new OutlineProbe();
+        assertTrue(cidFace(top, fd).emitOutline(0, 1000, false, sink, scratch));
+        return sink.coords[2] - sink.coords[0];
+    }
+
+    /// Explicit matrices compose, and the default applies only when both are absent.
+    @Test
+    void cidMatrixComposition() {
+        var half = bytes(30, 0x0a, 0x5f, 139, 139, 30, 0x0a, 0x5f, 139, 139, 12, 7);
+        var scratch = new GlyphOutlineScratch();
+        assertEquals(395.5f, cidWidth(scratch, emMatrix(), half));
+        assertEquals(791, cidWidth(scratch, bytes(), bytes()));
+        assertEquals(791, cidWidth(scratch, emMatrix(), bytes()));
+        assertEquals(395500, cidWidth(scratch, bytes(), half));
     }
 
     /// Blends both coordinates of an initial CFF2 moveto across weight coordinates.

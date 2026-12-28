@@ -40,7 +40,7 @@ public final class FontIndexCache {
     private static final int MAGIC = 0x4F464958;
 
     /// Increment when the binary layout or metadata interpretation changes.
-    private static final int VERSION = 2;
+    private static final int VERSION = 3;
 
     /// Null disables both reads and writes.
     private final @Nullable Path cacheFile;

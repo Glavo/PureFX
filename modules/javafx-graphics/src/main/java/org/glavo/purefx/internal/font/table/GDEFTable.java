@@ -25,7 +25,6 @@ import org.jetbrains.annotations.NotNullByDefault;
 import static org.glavo.purefx.internal.font.internal.Bytes.*;
 
 /// Glyph definitions and mark filtering sets over a borrowed GDEF table.
-@SuppressWarnings("exports")
 @NotNullByDefault
 public final class GDEFTable {
     /// Complete read-only table.
@@ -43,6 +42,11 @@ public final class GDEFTable {
     private int classify(int field, int glyph) {
         int off = u16(data, field);
         return off == 0 ? 0 : OpenTypeLayout.glyphClass(data, off, glyph);
+    }
+
+    /// Whether the font supplies a glyph class definition.
+    public boolean hasGlyphClasses() {
+        return u16(data, 4) != 0;
     }
 
     /// Returns 0 for unclassified, 1 for base, 2 for ligature, 3 for mark and 4 for component.

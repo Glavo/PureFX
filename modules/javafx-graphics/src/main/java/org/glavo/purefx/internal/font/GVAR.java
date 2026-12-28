@@ -66,7 +66,7 @@ final class GVAR {
 
     /// Reused buffers for one active level of the composite stack.
     @NotNullByDefault
-    static final class Work {
+    static final class Work extends org.glavo.purefx.internal.font.internal.PackedTuple {
         /// Weighted sums and current tuple deltas, including four phantom points.
         float[] x = new float[0], y = new float[0], dx = new float[0], dy = new float[0];
 
@@ -75,9 +75,6 @@ final class GVAR {
 
         /// Explicitly varied point flags.
         boolean[] touched = new boolean[0];
-
-        /// Cursor for a bounded packed stream.
-        long pos;
 
         /// Resets sums while retaining peak capacity.
         void reset(int n) {
@@ -98,48 +95,9 @@ final class GVAR {
         }
     }
 
-    /// Returns zero for an all-points tuple.
-    private int points(Work w, int[] ids, int limit, long end) {
-        int n = u8(data, w.pos++);
-        if ((n & 128) != 0)
-            n = ((n & 127) << 8) | u8(data, w.pos++);
-        require(n <= limit && w.pos <= end);
-        int point = 0;
-        for (int i = 0; i < n;) {
-            int flags = u8(data, w.pos++);
-            int stop = i + 1 + (flags & 127), bytes = 1 + (flags >> 7);
-            require(stop <= n && w.pos + (stop - i) * bytes <= end);
-            while (i < stop) {
-                int diff = bytes == 1 ? u8(data, w.pos) : u16(data, w.pos);
-                w.pos += bytes;
-                require(i == 0 || diff > 0);
-                point += diff;
-                ids[i++] = index(point, limit);
-            }
-        }
-        return n;
-    }
-
-    /// Decodes signed or zero runs directly into point order.
-    private void deltas(Work w, float[] out, int[] ids, int count, int n, long end) {
-        if (count != 0)
-            Arrays.fill(out, 0, n, 0);
-        int limit = count == 0 ? n : count;
-        for (int i = 0; i < limit;) {
-            int flags = u8(data, w.pos++);
-            int stop = i + 1 + (flags & 63);
-            int bytes = (flags & 128) != 0 ? 0 : (flags & 64) != 0 ? 2 : 1;
-            require(stop <= limit && w.pos + (stop - i) * bytes <= end);
-            while (i < stop) {
-                out[count == 0 ? i : ids[i]] = bytes == 0 ? 0 : bytes == 1 ? (byte) u8(data, w.pos) : s16(data, w.pos);
-                w.pos += bytes;
-                i++;
-            }
-        }
-    }
-
     /// Circular interpolation in original contour space, independently for each dimension.
-    private static void interpolate(float[] original, int base, float[] delta, boolean[] touched, int first, int last) {
+    private static void interpolate(float[] original, int base, float[] delta, boolean[] touched, int first, int last,
+            boolean hinted) {
         int anchor = first;
         while (anchor <= last && !touched[anchor])
             anchor++;
@@ -152,6 +110,11 @@ final class GVAR {
                 b = b == last ? first : b + 1;
             } while (!touched[b]);
             float left = original[base + a], right = original[base + b];
+            double slope = 0;
+            if (hinted && left != right) {
+                double ratio = 1 + ((double) delta[b] - delta[a]) / (right - left);
+                slope = Math.copySign(Math.floor(Math.abs(ratio) * 65536 + .5) / 65536, ratio) - 1;
+            }
             for (int j = a == last ? first : a + 1; j != b; j = j == last ? first : j + 1) {
                 float v = original[base + j];
                 if (left == right)
@@ -160,6 +123,10 @@ final class GVAR {
                     delta[j] = left < right ? delta[a] : delta[b];
                 else if (v >= Math.max(left, right))
                     delta[j] = left > right ? delta[a] : delta[b];
+                else if (hinted)
+                    delta[j] = (float) (left < right
+                            ? delta[a] + (v - left) * slope
+                            : delta[b] + (v - right) * slope);
                 else
                     delta[j] = delta[a] + (delta[b] - delta[a]) * ((v - left) / (right - left));
             }
@@ -168,8 +135,9 @@ final class GVAR {
     }
 
     /// Evaluates a glyph into scratch. Components and phantom points never participate in IUP.
+    /// Hinted points retain separate deltas until both design and device coordinates are rounded.
     Work apply(int glyph, VariationCoordinates coords, GlyphOutlineScratch s, int depth,
-            int start, int contour, int count) {
+            int start, int contour, int count, boolean hinted) {
         var w = s.work(depth);
         int n = count + 4;
         w.reset(n);
@@ -180,7 +148,7 @@ final class GVAR {
         long header = block + 4, payload = block + u16(data, block + 2);
         require(header <= payload && payload <= end);
         w.pos = payload;
-        int common = (flags & 0x8000) == 0 ? 0 : points(w, w.common, n, end);
+        int common = (flags & 0x8000) == 0 ? 0 : w.points(data, w.common, n, end);
         long pos = w.pos;
         for (int tuple = 0; tuple < (flags & 4095); tuple++) {
             int length = u16(data, header), kind = u16(data, header + 2);
@@ -201,7 +169,13 @@ final class GVAR {
                 int p = s16(data, peak + 2L * i);
                 int lo = intermediate ? s16(data, region + 2L * i) : Math.min(0, p);
                 int hi = intermediate ? s16(data, region + 2L * (axes + i)) : Math.max(0, p);
-                weight *= VariationStore.support(coords.coordF2Dot14(i), lo, p, hi);
+                if (hinted) {
+                    int value = Math.round(coords.coordFloat(i) * 65536);
+                    float contribution = VariationStore.support(value, lo * 4, p * 4, hi * 4);
+                    weight = Math.round(weight * contribution * 65536) / 65536f;
+                } else {
+                    weight *= VariationStore.support(coords.coordF2Dot14(i), lo, p, hi);
+                }
             }
             w.pos = pos;
             pos += length;
@@ -209,9 +183,17 @@ final class GVAR {
                 continue;
             boolean local = (kind & 0x2000) != 0;
             int[] ids = local ? w.local : w.common;
-            int used = local ? points(w, ids, n, pos) : common;
-            deltas(w, w.dx, ids, used, n, pos);
-            deltas(w, w.dy, ids, used, n, pos);
+            int used = local ? w.points(data, ids, n, pos) : common;
+            w.deltas(data, w.dx, ids, used, n, pos);
+            w.deltas(data, w.dy, ids, used, n, pos);
+            if (hinted && used != 0 && weight != 1) {
+                // Interpolate the scaled endpoints on the 16.16 grid.
+                for (int i = 0; i < used; i++) {
+                    w.dx[ids[i]] *= weight;
+                    w.dy[ids[i]] *= weight;
+                }
+                weight = 1;
+            }
             if (used != 0 && contour >= 0) {
                 Arrays.fill(w.touched, 0, n, false);
                 for (int i = 0; i < used; i++)
@@ -219,8 +201,8 @@ final class GVAR {
                 int first = 0;
                 for (int i = contour; i < s.contours; i++) {
                     int last = s.endPts[i] - start;
-                    interpolate(s.xs, start, w.dx, w.touched, first, last);
-                    interpolate(s.ys, start, w.dy, w.touched, first, last);
+                    interpolate(s.xs, start, w.dx, w.touched, first, last, hinted);
+                    interpolate(s.ys, start, w.dy, w.touched, first, last, hinted);
                     first = last + 1;
                 }
             }
@@ -229,7 +211,7 @@ final class GVAR {
                 w.y[i] += weight * w.dy[i];
             }
         }
-        if (contour >= 0)
+        if (!hinted && contour >= 0)
             for (int i = 0; i < count; i++) {
                 s.xs[start + i] += w.x[i];
                 s.ys[start + i] += w.y[i];

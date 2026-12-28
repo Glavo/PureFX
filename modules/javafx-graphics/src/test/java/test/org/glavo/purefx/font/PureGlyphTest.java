@@ -127,8 +127,42 @@ class PureGlyphTest {
     }
 
     @Test
+    void deviceProgramsAffectCoverageButNotDesignMetrics() {
+        var program = TrueTypeHintingVMTest.font(bytes(0, 0xb1, 0, 64, 0x48));
+        var plain = TrueTypeHintingVMTest.font(bytes(0, 0xb1, 0, 64, 0x48)).put(GASP, words(1, 1, 65535, 2));
+        var tx = BaseTransform.getScaleInstance(2, 2);
+        Glyph fitted = font(program).getStrike(6, tx, FontResource.AA_GREYSCALE).getGlyph(0);
+        Glyph unhinted = font(plain).getStrike(6, tx, FontResource.AA_GREYSCALE).getGlyph(0);
+        assertEquals(unhinted.getAdvance(), fitted.getAdvance());
+        assertEquals(unhinted.getBBox(), fitted.getBBox());
+        assertFalse(Arrays.equals(unhinted.getPixelData(), fitted.getPixelData()));
+        Glyph physical = font(program).getStrike(12, BaseTransform.IDENTITY_TRANSFORM,
+                FontResource.AA_GREYSCALE).getGlyph(0);
+        assertArrayEquals(physical.getPixelData(), fitted.getPixelData());
+    }
+
+    @Test
+    void automaticFittingUsesTheBearingWithoutMovingTheDesignOutline() {
+        var glyph = glyph(new TestFontBuilder());
+        assertEquals(0, glyph.getBBox().getMinX());
+        var mask = glyph.getPixelData();
+        assertEquals(0, glyph.getOriginX());
+        assertEquals(5, glyph.getWidth());
+        assertEquals(8, glyph.getHeight());
+        assertEquals(255, (mask[0] & 255) + (mask[4] & 255), 1);
+        assertEquals(255 * (12 * 20f / 1000), mask[4] & 255, 4);
+    }
+
+    private static TestFontBuilder alignedRectangle() {
+        var builder = new TestFontBuilder();
+        // Match the left side bearing of glyph 1 to its zero xMin.
+        builder.table(HMTX)[7] = 0;
+        return builder;
+    }
+
+    @Test
     void lcdUsesThreeFilteredSamplesPerPixel() {
-        var font = font(new TestFontBuilder());
+        var font = font(alignedRectangle());
         var strike = font.getStrike(20, BaseTransform.IDENTITY_TRANSFORM, FontResource.AA_LCD);
         var glyph = strike.getGlyph(1);
         var mask = glyph.getPixelData();
@@ -185,7 +219,7 @@ class PureGlyphTest {
     void malformedColorGraphFallsBackToPremultipliedMonochrome() {
         var cyclic = cat(words(1, 0), ints(0, 0), words(0), ints(34, 0, 0, 0, 0, 1), words(1), ints(10),
                 bytes(11, 0, 1));
-        var glyph = glyph(new TestFontBuilder().put(COLR, cyclic));
+        var glyph = glyph(alignedRectangle().put(COLR, cyclic));
         byte[] data = glyph.getPixelData();
         assertEquals(4 * 4, glyph.getWidth());
         assertEquals(8, glyph.getHeight());

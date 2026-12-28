@@ -230,6 +230,7 @@ class FontFaceMetadataAndCMAPTest {
         assertEquals(0, fallback.kerning(1, 2));
     }
 
+    /// Oversized final pair tables may wrap or saturate their length, but must contain every pair.
     @Test
     void oversizedKerningPairs() {
         var glyphs = new byte[164][];
@@ -250,11 +251,11 @@ class FontFaceMetadataAndCMAPTest {
                 int last = pairs - 1;
                 assertEquals(-last, face.kerning(last / glyphs.length, last % glyphs.length));
                 assertEquals(0, face.kerning(163, 163));
-            }
 
-            var truncated = Arrays.copyOf(data.array(), data.capacity() - 1);
-            var face = FontFace.parse(font.put(KERN, truncated).build());
-            assertThrows(CorruptFontException.class, () -> face.kerning(0, 1));
+                var truncated = Arrays.copyOf(data.array(), data.capacity() - 1);
+                var incomplete = FontFace.parse(font.put(KERN, truncated).build());
+                assertThrows(CorruptFontException.class, () -> incomplete.kerning(0, 1));
+            }
         }
     }
 
@@ -288,6 +289,19 @@ class FontFaceMetadataAndCMAPTest {
         var gpos = Objects.requireNonNull(gposFace.gpos());
         assertFalse(
                 gpos.lookupMarkBasePos(gpos.subtableOffset(0, 0), 1, 2, (bx, by, mx, my) -> fail("Unexpected match")));
+    }
+
+    /// Without vertical metrics the origin centers each glyph independently.
+    @Test
+    void synthesizedVerticalOrigins() {
+        var builder = new TestFontBuilder();
+        builder.tables.remove("vhea");
+        builder.tables.remove("vmtx");
+        var face = FontFace.parse(builder.build());
+        assertFalse(face.hasVerticalOrigin());
+        assertEquals(1000, face.verticalAdvance(1));
+        assertEquals(700, face.verticalOriginY(1));
+        assertEquals(800, face.verticalOriginY(0));
     }
 
     /// Explicit, default, outline-derived, and truncated VORG vertical origins.

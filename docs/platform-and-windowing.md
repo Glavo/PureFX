@@ -113,7 +113,7 @@ PureFX implements JavaFX's existing internal contracts cleanly so `javafx.scene.
 - **Font Formats**: `TTF`, `OTF`, `TTC`, `OTC`, `WOFF`, `WOFF2` (pure-Java Brotli decoder), and pure-Java macOS `.dfont` resource-fork parsing.
 - **Glyph Outlines & Color Fonts**: TrueType `glyf` (quadratic), PostScript `CFF`/`CFF2` (cubic), OpenType Variable Fonts (`fvar`/`gvar`/`HVAR`/`AVAR`), and Color Emoji (`COLRv0`/`COLRv1`, `CPAL`, `CBDT`/`CBLC`, `sbix`).
 - **Unicode & Complex Shaping**: Precompiled Unicode tries for UAX #9 (Bidi), UAX #14 (Line Breaking, including Thai/Lao/Khmer/Myanmar dictionaries), UAX #29 (Grapheme Clusters), and UAX #50 (Vertical Orientation); full OpenType `GSUB`/`GPOS`/`GDEF` shaping covering Latin, Cyrillic, Greek, Arabic/Hebrew RTL, CJK, Hangul, Indic/USE scripts, Mongolian, and Emoji ZWJ sequences.
-- **Glyph Rasterization**: Analytical coverage masks supporting both grayscale and horizontal RGB/BGR LCD subpixel antialiasing (`FontSmoothingType.LCD`), vertical grid fitting at small ppem, and exact outline extraction (`Text` shape conversion).
+- **Glyph Rasterization**: Prism uses physical pixel sizes for grayscale and LCD masks. At up to 32 ppem, uniform upright strikes use smooth TrueType or CFF fitting when available and script-specific automatic fitting otherwise, subject to the font's `gasp` policy. Design outlines and layout advances stay independent of mask fitting.
 
 ### 4.3 Platform System Font Discovery
 
