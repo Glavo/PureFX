@@ -21,20 +21,34 @@
 package org.glavo.purefx.internal.font.fx;
 
 import org.glavo.purefx.internal.ffi.FontConfig;
+import org.glavo.purefx.internal.font.FontDirectoryScanner;
 import org.glavo.purefx.internal.font.FontDirectoryScanner.Entry;
-import org.glavo.purefx.internal.font.FontIndexCache;
 import org.glavo.purefx.internal.glass.win32.internal.Win32Appearance;
+import org.jetbrains.annotations.Nullable;
 
+import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-record PureSystemFontDiscovery(List<Entry> faces, Map<String, String> aliases) {
+record PureSystemFontDiscovery(
+        List<Entry> faces,
+        Map<String, String> aliases,
+        List<FallbackEntry> osFallbacks,
+        List<Path> unmappedFiles,
+        boolean excludeDotNames) {
+    record FallbackEntry(@Nullable String name, Path path) {}
+
     private static final String OS = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
     private static final boolean WINDOWS = OS.startsWith("windows");
     private static final boolean MAC = OS.startsWith("mac");
+
+    PureSystemFontDiscovery(List<Entry> faces, Map<String, String> aliases) {
+        this(faces, aliases, List.of(), List.of(), false);
+    }
 
     static boolean isWindows() {
         return WINDOWS;
@@ -77,21 +91,54 @@ record PureSystemFontDiscovery(List<Entry> faces, Map<String, String> aliases) {
         return family == null ? Map.of() : Map.of("system", family);
     }
 
-    static PureSystemFontDiscovery discover(FontIndexCache cache, Map<String, String> aliases) {
-        return new PureSystemFontDiscovery(cache.scan(systemDirectories().toArray(Path[]::new)), aliases);
+    private static List<Entry> customFontDirEntries() {
+        String custom = System.getProperty("prism.fontdir");
+        if (custom == null || custom.isBlank())
+            return List.of();
+        try {
+            Path dir = Path.of(custom);
+            if (!Files.isDirectory(dir))
+                return List.of();
+            return FontDirectoryScanner.scan(dir);
+        } catch (InvalidPathException ignored) {
+            return List.of();
+        }
+    }
+
+    private static PureSystemFontDiscovery withCustomEntries(PureSystemFontDiscovery base, List<Entry> custom) {
+        if (custom.isEmpty())
+            return base;
+        var merged = new ArrayList<Entry>(custom.size() + base.faces.size());
+        merged.addAll(custom);
+        merged.addAll(base.faces);
+        return new PureSystemFontDiscovery(List.copyOf(merged), base.aliases, base.osFallbacks,
+                base.unmappedFiles, base.excludeDotNames);
     }
 
     static PureSystemFontDiscovery discover() {
-        if (WINDOWS)
-            return discover(FontIndexCache.systemDefault(), windowsAliases());
-        if (MAC)
-            return discover(FontIndexCache.systemDefault(), Map.of());
-        if (OS.equals("linux") || OS.equals("freebsd")) {
+        List<Entry> custom = customFontDirEntries();
+        PureSystemFontDiscovery base;
+        if (WINDOWS) {
+            base = new PureSystemFontDiscovery(
+                    FontDirectoryScanner.scan(systemDirectories().toArray(Path[]::new)),
+                    windowsAliases());
+        } else if (MAC) {
+            base = new PureSystemFontDiscovery(
+                    FontDirectoryScanner.scan(systemDirectories().toArray(Path[]::new)),
+                    Map.of(), List.of(), List.of(), true);
+        } else if (OS.equals("linux") || OS.equals("freebsd")) {
             var config = FontConfig.query(OS.equals("freebsd"));
-            if (!config.faces().isEmpty())
-                return new PureSystemFontDiscovery(config.faces(), config.families());
+            base = !config.faces().isEmpty()
+                    ? new PureSystemFontDiscovery(config.faces(), config.families())
+                    : new PureSystemFontDiscovery(
+                            FontDirectoryScanner.scan(systemDirectories().toArray(Path[]::new)),
+                            Map.of());
+        } else {
+            base = new PureSystemFontDiscovery(
+                    FontDirectoryScanner.scan(systemDirectories().toArray(Path[]::new)),
+                    Map.of());
         }
-        return discover(FontIndexCache.systemDefault(), Map.of());
+        return withCustomEntries(base, custom);
     }
 
     List<String> candidates(String alias) {

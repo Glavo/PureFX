@@ -25,7 +25,9 @@ import org.glavo.purefx.internal.ffi.win32.WindowsABI;
 import org.glavo.purefx.internal.font.FontCollection;
 import org.glavo.purefx.internal.font.FontDirectoryScanner;
 import org.glavo.purefx.internal.font.FontException;
+import org.glavo.purefx.internal.font.FontStyle;
 import org.glavo.purefx.internal.font.fx.PureFontFactory;
+import org.glavo.purefx.internal.font.fx.PureFontFactoryShim;
 import org.glavo.purefx.internal.font.fx.PureFontFile;
 import org.glavo.purefx.internal.glass.win32.internal.Win32Appearance;
 import org.junit.jupiter.api.Test;
@@ -40,6 +42,7 @@ import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 
 import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 import static org.junit.jupiter.api.Assertions.*;
@@ -160,48 +163,80 @@ class PureFontFactoryTest {
     }
 
     @Test
-    @EnabledOnOs(OS.WINDOWS)
-    void coldStartBootstrapsFromRegistryAndMergesWithoutReplacingFaces(@TempDir Path tempDir) {
-        assumeTrue(WindowsABI.isSupported());
-        var family = Win32Appearance.messageFontFamily();
-        assertNotNull(family);
-        var cacheFile = tempDir.resolve("font-index.bin");
-        var prevEnabled = System.getProperty("purefx.font.indexCache");
-        var prevFile = System.getProperty("purefx.font.indexCacheFile");
+    void lazyTtcIndexAndDeferredUnmappedResolution(@TempDir Path tempDir) throws IOException {
+        var face0 = new TestFontBuilder();
+        var face1 = new TestFontBuilder();
+        ByteBuffer.wrap(face1.table(org.glavo.purefx.internal.font.TableTag.OS2)).putShort(4, (short) 700);
+        byte[] ttcBytes = TestFontBuilder.collection(false, face0, face1).toArray(JAVA_BYTE);
+        Path ttc = Files.write(tempDir.resolve("bundle.ttc"), ttcBytes);
+        Path untouchedTtc = Files.write(tempDir.resolve("untouched.ttc"), new byte[] { 1, 2, 3, 4 });
+        Path unmapped = Files.write(tempDir.resolve("unmapped.ttf"), new byte[] { 1, 2, 3, 4 });
+
+        var regular = new FontStyle(400, 5, false, false, false);
+        var bold = new FontStyle(700, 5, false, false, false);
+        var entries = List.of(
+                new FontDirectoryScanner.Entry("Family", regular, ttc, -1, 0, 0, 0, false, false, false,
+                        List.of("Family"), "Full Name", "Family-Regular"),
+                new FontDirectoryScanner.Entry("Family", bold, ttc, -1, 0, 0, 0, false, false, false,
+                        List.of("Family"), "Family Bold", "Family-Bold"),
+                new FontDirectoryScanner.Entry("Untouched", regular, untouchedTtc, -1));
+        var synthetic = PureFontFactoryShim.create(entries, Map.of("system", "Family"), Map.of(),
+                List.of(unmapped), false);
+
+        var openedRegular = (PureFontFile) synthetic.getFontResource("Family", false, false, false);
+        var openedBold = (PureFontFile) synthetic.getFontResource("Family", true, false, false);
+        assertNotNull(openedRegular);
+        assertNotNull(openedBold);
+        assertEquals(0, openedRegular.face().faceIndex());
+        assertEquals(1, openedBold.face().faceIndex());
+        assertSame(openedRegular, synthetic.getFontResource("System", false, false, false));
+
+        // Unmapped files are not touched on mapped lookups; replacing bytes now still makes them discoverable.
+        var lateFont = new TestFontBuilder();
+        var lateBytes = lateFont.build().toArray(JAVA_BYTE);
+        Path lateFile = Files.write(tempDir.resolve("late.ttf"), lateBytes);
+        var lateEntries = FontDirectoryScanner.read(lateFile);
+        assertNotNull(lateEntries);
+        Files.write(unmapped, lateBytes);
+        var families = List.of(synthetic.getFontFamilyNames());
+        assertTrue(families.contains("Family"));
+        assertSame(openedRegular, synthetic.getFontResource("Family", false, false, false));
+        assertSame(openedBold, synthetic.getFontResource("Family", true, false, false));
+    }
+
+    @Test
+    void excludeDotNamesAndCustomFontDir(@TempDir Path tempDir) throws IOException {
+        var fontBytes = new TestFontBuilder().build().toArray(JAVA_BYTE);
+        Path fontFile = Files.write(tempDir.resolve("visible.ttf"), fontBytes);
+        var regular = new FontStyle(400, 5, false, false, false);
+        var entries = List.of(
+                new FontDirectoryScanner.Entry(".SF NS", regular, fontFile, 0, 0, 0, 0, false, false, false,
+                        List.of(".SF NS"), "System Font Regular", ".SFNS-Regular"));
+        var hidden = PureFontFactoryShim.create(entries, Map.of("system", ".SF NS"), Map.of(), List.of(), true);
+        assertNotNull(hidden.getFontResource("System", false, false, false));
+        var familyNames = List.of(hidden.getFontFamilyNames());
+        var fullNames = List.of(hidden.getFontFullNames());
+        assertFalse(familyNames.contains(".SF NS"));
+        assertFalse(fullNames.contains("System Font Regular"));
+
+        var prevFontDir = System.getProperty("prism.fontdir");
+        var prevCache = System.getProperty("purefx.font.indexCacheFile");
+        Path cacheFile = tempDir.resolve("should-not-exist.bin");
         try {
-            System.setProperty("purefx.font.indexCache", "true");
+            System.setProperty("prism.fontdir", tempDir.toString());
             System.setProperty("purefx.font.indexCacheFile", cacheFile.toString());
             var system = new PureFontFactory();
-            var systemRegular = system.getFontResource("System", false, false, false);
-            var messageRegular = system.getFontResource(family, false, false, false);
-            var systemBold = system.getFontResource("System", true, false, false);
-            var messageBold = system.getFontResource(family, true, false, false);
-            assertNotNull(systemRegular);
-            assertNotNull(systemBold);
-            assertSame(messageRegular, systemRegular);
-            assertSame(messageBold, systemBold);
-
-            // Listing families waits for background full discovery and writes the cache file.
-            var families = List.of(system.getFontFamilyNames());
-            assertFalse(families.isEmpty());
-            assertTrue(families.stream().anyMatch(name -> name.equalsIgnoreCase(family)));
-            assertSame(systemRegular, system.getFontResource("System", false, false, false));
-            assertSame(messageBold, system.getFontResource(family, true, false, false));
-            assertTrue(Files.isRegularFile(cacheFile));
-
-            // A subsequent factory instance loads directly from the warm cache.
-            var warm = new PureFontFactory();
-            assertNotNull(warm.getFontResource("System", false, false, false));
-            assertEquals(families.size(), warm.getFontFamilyNames().length);
+            assertNotNull(system.getFontResource("Family", false, false, false));
+            assertFalse(Files.exists(cacheFile));
         } finally {
-            if (prevEnabled == null)
-                System.clearProperty("purefx.font.indexCache");
+            if (prevFontDir == null)
+                System.clearProperty("prism.fontdir");
             else
-                System.setProperty("purefx.font.indexCache", prevEnabled);
-            if (prevFile == null)
+                System.setProperty("prism.fontdir", prevFontDir);
+            if (prevCache == null)
                 System.clearProperty("purefx.font.indexCacheFile");
             else
-                System.setProperty("purefx.font.indexCacheFile", prevFile);
+                System.setProperty("purefx.font.indexCacheFile", prevCache);
         }
     }
 

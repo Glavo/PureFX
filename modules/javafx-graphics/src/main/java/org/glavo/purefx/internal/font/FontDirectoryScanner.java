@@ -131,48 +131,53 @@ public final class FontDirectoryScanner {
 
     /// Releases the mapping before moving to the next file. Transient failures are never cached.
     public static @Nullable @Unmodifiable List<Entry> read(Path path) {
-        var result = new ArrayList<Entry>();
         try (var file = FileChannel.open(path); var arena = Arena.ofConfined()) {
             var data = file.map(FileChannel.MapMode.READ_ONLY, 0, file.size(), arena);
-            var fonts = FontCollection.parse(data);
-            for (int i = 0; i < fonts.faceCount(); i++) {
-                try {
-                    data = fonts.data(i);
-                    long directory = fonts.directory(i);
-                    @Nullable
-                    MemorySegment names = FontFace.table(data, directory, NAME);
-                    @Nullable
-                    String family = FontFace.familyName(names);
-                    if (family == null || family.isBlank())
-                        continue;
-                    @Nullable
-                    MemorySegment head = FontFace.table(data, directory, HEAD);
-                    if (head == null)
-                        continue;
-                    int mac = org.glavo.purefx.internal.font.internal.Bytes.u16(head, 44);
-                    @Nullable
-                    MemorySegment os = FontFace.table(data, directory, OS2);
-                    var style = FontFace.style(mac, os, FontFace.table(data, directory, POST));
-                    result.add(new Entry(family, style, path, i, FontFace.rangePair(os, 42),
-                            FontFace.rangePair(os, 50), FontFace.codePageRange(os),
-                            FontFace.table(data, directory, FVAR) != null,
-                            FontFace.table(data, directory, SVG) != null
-                                    || FontFace.table(data, directory, COLR) != null
-                                            && FontFace.table(data, directory, CPAL) != null,
-                            FontFace.table(data, directory, SBIX) != null ||
-                                    FontFace.table(data, directory, CBDT) != null
-                                            && FontFace.table(data, directory, CBLC) != null,
-                            FontFace.localizedFamilies(names),
-                            Objects.requireNonNullElse(FontFace.name(names, 4), family),
-                            Objects.requireNonNullElse(FontFace.name(names, 6), family)));
-                } catch (FontException ignored) {
-                    // One damaged face need not exclude its siblings.
-                }
-            }
+            return read(FontCollection.parse(data), path);
         } catch (IOException ignored) {
             return null;
         } catch (FontException ignored) {
             // An unsupported container has no usable faces.
+            return List.of();
+        }
+    }
+
+    /// Reads detached metadata for every usable face in an already-parsed collection.
+    public static @Unmodifiable List<Entry> read(FontCollection fonts, Path path) {
+        var result = new ArrayList<Entry>();
+        for (int i = 0; i < fonts.faceCount(); i++) {
+            try {
+                MemorySegment data = fonts.data(i);
+                long directory = fonts.directory(i);
+                @Nullable
+                MemorySegment names = FontFace.table(data, directory, NAME);
+                @Nullable
+                String family = FontFace.familyName(names);
+                if (family == null || family.isBlank())
+                    continue;
+                @Nullable
+                MemorySegment head = FontFace.table(data, directory, HEAD);
+                if (head == null)
+                    continue;
+                int mac = org.glavo.purefx.internal.font.internal.Bytes.u16(head, 44);
+                @Nullable
+                MemorySegment os = FontFace.table(data, directory, OS2);
+                var style = FontFace.style(mac, os, FontFace.table(data, directory, POST));
+                result.add(new Entry(family, style, path, i, FontFace.rangePair(os, 42),
+                        FontFace.rangePair(os, 50), FontFace.codePageRange(os),
+                        FontFace.table(data, directory, FVAR) != null,
+                        FontFace.table(data, directory, SVG) != null
+                                || FontFace.table(data, directory, COLR) != null
+                                        && FontFace.table(data, directory, CPAL) != null,
+                        FontFace.table(data, directory, SBIX) != null ||
+                                FontFace.table(data, directory, CBDT) != null
+                                        && FontFace.table(data, directory, CBLC) != null,
+                        FontFace.localizedFamilies(names),
+                        Objects.requireNonNullElse(FontFace.name(names, 4), family),
+                        Objects.requireNonNullElse(FontFace.name(names, 6), family)));
+            } catch (FontException ignored) {
+                // One damaged face need not exclude its siblings.
+            }
         }
         return List.copyOf(result);
     }

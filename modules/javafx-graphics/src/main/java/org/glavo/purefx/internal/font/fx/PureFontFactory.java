@@ -27,11 +27,10 @@ import com.sun.javafx.font.PrismFontFactory;
 import com.sun.javafx.text.GlyphLayout;
 import org.glavo.purefx.internal.font.FontCollection;
 import org.glavo.purefx.internal.font.FontDirectoryScanner;
+import org.glavo.purefx.internal.font.FontDirectoryScanner.Entry;
 import org.glavo.purefx.internal.font.FontFace;
-import org.glavo.purefx.internal.font.FontIndexCache;
 import org.glavo.purefx.internal.font.FontStyle;
 import org.glavo.purefx.internal.font.internal.SFNT;
-import org.glavo.purefx.internal.glass.win32.internal.Win32Registry;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -39,32 +38,32 @@ import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.nio.channels.FileChannel;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import java.util.TreeSet;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
 
 public final class PureFontFactory extends PrismFontFactory {
-    private record FaceKey(Path path, int index) {}
+    private record FaceKey(String pathKey, int index) {}
 
     private final Map<String, List<Face>> families = new LinkedHashMap<>();
     private final Map<String, Face> names = new HashMap<>();
     private final Map<String, List<Face>> byFile = new HashMap<>();
     private final Map<FaceKey, Face> byKey = new HashMap<>();
-    private final Map<Path, FontCollection> collections = new HashMap<>();
+    private final Map<FaceKey, PureFontFile> opened = new HashMap<>();
+    private final Map<String, FontCollection> collections = new HashMap<>();
     private final Map<PureFontFile, FontResource> composites = new IdentityHashMap<>();
     private final Map<String, PureFontFile> embedded = new LinkedHashMap<>();
     private PureSystemFontDiscovery system;
-    private CompletableFuture<PureSystemFontDiscovery> pendingDiscovery;
+    private boolean unmappedResolved;
     private PureFontFile missing;
 
     public PureFontFactory() {}
@@ -74,8 +73,30 @@ public final class PureFontFactory extends PrismFontFactory {
         index(new PureSystemFontDiscovery(FontDirectoryScanner.scan(directories.toArray(Path[]::new)), Map.of()));
     }
 
+    /// Package-private constructor for testing synthetic discovery snapshots.
+    PureFontFactory(PureSystemFontDiscovery discovery) {
+        index(discovery);
+    }
+
     private static String key(String name) {
         return name.toLowerCase(Locale.ROOT);
+    }
+
+    private static String fileKey(Path path) {
+        String normalized = path.toAbsolutePath().normalize().toString();
+        return PureSystemFontDiscovery.isWindows() ? normalized.toLowerCase(Locale.ROOT) : normalized;
+    }
+
+    private static String fileKey(String path) {
+        try {
+            return fileKey(Path.of(path));
+        } catch (InvalidPathException ignored) {
+            return PureSystemFontDiscovery.isWindows() ? path.toLowerCase(Locale.ROOT) : path;
+        }
+    }
+
+    private static boolean excluded(String name, boolean excludeDotNames) {
+        return excludeDotNames && (name.startsWith(".") || name.startsWith("System Font"));
     }
 
     public String getSystemFontDir() {
@@ -84,119 +105,42 @@ public final class PureFontFactory extends PrismFontFactory {
 
     @Override
     protected synchronized void registerAllSystemFonts() {
-        if (system != null)
-            return;
-        var cache = FontIndexCache.systemDefault();
-        if (!PureSystemFontDiscovery.isWindows() || !cache.isEnabled() || cache.hasReadableCache()) {
+        if (system == null)
             index(PureSystemFontDiscovery.discover());
-            return;
-        }
-        var aliases = PureSystemFontDiscovery.windowsAliases();
-        var registry = Win32Registry.installedFontFiles();
-        if (!registry.isEmpty()) {
-            var seedFiles = matchSeedFiles(aliases, registry);
-            var seedEntries = FontIndexCache.readFiles(seedFiles);
-            if (!seedEntries.isEmpty()) {
-                index(new PureSystemFontDiscovery(seedEntries, aliases));
-                var future = new CompletableFuture<PureSystemFontDiscovery>();
-                pendingDiscovery = future;
-                Thread.ofPlatform()
-                        .daemon(true)
-                        .name("PureFX-Font-Indexer")
-                        .priority(Math.max(Thread.MIN_PRIORITY, Thread.NORM_PRIORITY - 1))
-                        .start(() -> {
-                            try {
-                                future.complete(PureSystemFontDiscovery.discover(cache, aliases));
-                            } catch (Throwable failure) {
-                                future.completeExceptionally(failure);
-                            }
-                        });
-                return;
-            }
-        }
-        index(PureSystemFontDiscovery.discover(cache, aliases));
-    }
-
-    /// Selects and canonicalizes registry font files covering system aliases and core fallbacks.
-    private static Set<Path> matchSeedFiles(Map<String, String> aliases, Map<String, Path> registry) {
-        var seedFamilies = new LinkedHashSet<String>();
-        var messagePrefixes = new LinkedHashSet<String>();
-        for (String family : aliases.values()) {
-            String normalized = key(family);
-            seedFamilies.add(normalized);
-            messagePrefixes.add(normalized);
-        }
-        var probe = new PureSystemFontDiscovery(List.of(), aliases);
-        for (String alias : List.of("system", "sans-serif", "serif", "monospace")) {
-            for (String candidate : probe.candidates(alias))
-                seedFamilies.add(key(candidate));
-        }
-        for (String fallback : PureSystemFontDiscovery.FALLBACKS)
-            seedFamilies.add(key(fallback));
-
-        var files = new LinkedHashSet<Path>();
-        for (var entry : registry.entrySet()) {
-            String label = entry.getKey();
-            if (!matchesSeed(label, seedFamilies, messagePrefixes))
-                continue;
-            try {
-                files.add(entry.getValue().toRealPath());
-            } catch (IOException ignored) {
-                // Skip stale registry entries whose backing files no longer exist.
-            }
-        }
-        return files;
-    }
-
-    /// Matches exact family names and style variants (such as bold, italic, or hyphenated message faces).
-    private static boolean matchesSeed(String label, Set<String> seedFamilies, Set<String> messagePrefixes) {
-        for (String seed : seedFamilies) {
-            if (label.equals(seed) || label.startsWith(seed + " "))
-                return true;
-        }
-        for (String prefix : messagePrefixes) {
-            if (label.startsWith(prefix + "-"))
-                return true;
-        }
-        return false;
-    }
-
-    /// Merges the completed background index without blocking first-frame callers.
-    private synchronized void mergeCompletedIfReady() {
-        if (pendingDiscovery != null && pendingDiscovery.isDone())
-            awaitFullDiscovery();
-    }
-
-    /// Waits for background full discovery to finish and merges it while preserving existing `Face` instances.
-    private synchronized void awaitFullDiscovery() {
-        var future = pendingDiscovery;
-        if (future == null)
-            return;
-        pendingDiscovery = null;
-        try {
-            index(future.join());
-        } catch (CompletionException ignored) {
-            // Keep the already-indexed bootstrap faces if background scanning fails.
-        }
     }
 
     private void index(PureSystemFontDiscovery discovery) {
         system = discovery;
-        for (var entry : system.faces()) {
-            var faceKey = new FaceKey(entry.filePath().toAbsolutePath().normalize(), entry.faceIndex());
-            Face face = byKey.get(faceKey);
+        indexEntries(discovery.faces());
+    }
+
+    private void indexEntries(List<Entry> entries) {
+        for (var entry : entries)
+            indexEntry(entry);
+    }
+
+    private Face indexEntry(Entry entry) {
+        String pathKey = fileKey(entry.filePath());
+        Face face = null;
+        if (entry.faceIndex() >= 0) {
+            var faceKey = new FaceKey(pathKey, entry.faceIndex());
+            face = byKey.get(faceKey);
             if (face == null) {
                 face = new Face(entry.familyName(), entry.fullName(), entry.style(), entry.filePath(),
                         entry.faceIndex());
                 byKey.put(faceKey, face);
-                byFile.computeIfAbsent(entry.filePath().toString(), _ -> new ArrayList<>()).add(face);
+                byFile.computeIfAbsent(pathKey, _ -> new ArrayList<>()).add(face);
             }
-            names.putIfAbsent(key(entry.fullName()), face);
-            names.putIfAbsent(key(entry.postScriptName()), face);
-            addFamily(entry.familyName(), face);
-            for (String alias : entry.localizedFamilies())
-                addFamily(alias, face);
+        } else {
+            face = new Face(entry.familyName(), entry.fullName(), entry.style(), entry.filePath(), -1);
+            byFile.computeIfAbsent(pathKey, _ -> new ArrayList<>()).add(face);
         }
+        names.putIfAbsent(key(entry.fullName()), face);
+        names.putIfAbsent(key(entry.postScriptName()), face);
+        addFamily(entry.familyName(), face);
+        for (String alias : entry.localizedFamilies())
+            addFamily(alias, face);
+        return face;
     }
 
     private void addFamily(String family, Face face) {
@@ -205,12 +149,104 @@ public final class PureFontFactory extends PrismFontFactory {
             list.add(face);
     }
 
+    private synchronized void resolveUnmappedFiles() {
+        if (unmappedResolved || system == null || system.unmappedFiles().isEmpty())
+            return;
+        unmappedResolved = true;
+        for (Path path : system.unmappedFiles()) {
+            var entries = FontDirectoryScanner.read(path);
+            if (entries != null)
+                indexEntries(entries);
+        }
+    }
+
+    private FontCollection openCollection(Path path) throws IOException {
+        String pathKey = fileKey(path);
+        FontCollection collection = collections.get(pathKey);
+        if (collection == null) {
+            try (var channel = FileChannel.open(path)) {
+                long length = channel.size();
+                if (length <= 0 || length > SFNT.LIMIT)
+                    throw new IOException("Invalid font size");
+                var data = channel.map(FileChannel.MapMode.READ_ONLY, 0, length, Arena.ofAuto());
+                collection = FontCollection.parse(data);
+                collections.put(pathKey, collection);
+            }
+        }
+        return collection;
+    }
+
+    private void resolveCollectionIndices(Path path, FontCollection collection) {
+        String pathKey = fileKey(path);
+        List<Entry> entries = FontDirectoryScanner.read(collection, path);
+        if (entries.isEmpty())
+            return;
+        List<Face> pending = byFile.getOrDefault(pathKey, List.of());
+        for (Face face : pending) {
+            if (face.index >= 0)
+                continue;
+            Entry match = matchEntry(face, entries);
+            face.index = match != null ? match.faceIndex() : 0;
+            byKey.putIfAbsent(new FaceKey(pathKey, face.index), face);
+        }
+        indexEntries(entries);
+    }
+
+    private static Entry matchEntry(Face target, List<Entry> entries) {
+        String targetName = target.name;
+        String targetFamily = target.family;
+        for (Entry entry : entries) {
+            if (entry.fullName().equalsIgnoreCase(targetName)
+                    || entry.postScriptName().equalsIgnoreCase(targetName))
+                return entry;
+        }
+        boolean bold = target.style.weightClass() >= 700;
+        boolean italic = target.style.italic() || target.style.oblique();
+        Entry bestFamily = null;
+        int bestFamilyDist = Integer.MAX_VALUE;
+        for (Entry entry : entries) {
+            boolean familyMatch = entry.familyName().equalsIgnoreCase(targetFamily);
+            if (!familyMatch) {
+                for (String alias : entry.localizedFamilies()) {
+                    if (alias.equalsIgnoreCase(targetFamily)) {
+                        familyMatch = true;
+                        break;
+                    }
+                }
+            }
+            if (familyMatch) {
+                int dist = styleDistance(entry.style(), bold, italic);
+                if (dist < bestFamilyDist) {
+                    bestFamilyDist = dist;
+                    bestFamily = entry;
+                }
+            }
+        }
+        if (bestFamily != null)
+            return bestFamily;
+        Entry best = null;
+        int bestDist = Integer.MAX_VALUE;
+        for (Entry entry : entries) {
+            int dist = styleDistance(entry.style(), bold, italic);
+            if (dist < bestDist) {
+                bestDist = dist;
+                best = entry;
+            }
+        }
+        return best;
+    }
+
+    private static int styleDistance(FontStyle style, boolean bold, boolean italic) {
+        int slant = (style.italic() || style.oblique()) == italic ? 0 : 1000;
+        return slant + Math.abs(style.weightClass() - (bold ? 700 : 400)) + 100 * Math.abs(style.widthClass() - 5);
+    }
+
     private final class Face {
         final String family;
         final String name;
         final FontStyle style;
         final Path path;
-        final int index;
+        int index;
         PureFontFile resource;
         boolean failed;
 
@@ -223,14 +259,27 @@ public final class PureFontFactory extends PrismFontFactory {
         }
 
         int distance(boolean bold, boolean italic) {
-            int slant = (style.italic() || style.oblique()) == italic ? 0 : 1000;
-            return slant + Math.abs(style.weightClass() - (bold ? 700 : 400)) + 100 * Math.abs(style.widthClass() - 5);
+            return styleDistance(style, bold, italic);
         }
 
         PureFontFile open() {
             if (resource == null && !failed) {
                 try {
-                    resource = createFontFile(name, path.toString(), index, true, false, false);
+                    String pathKey = fileKey(path);
+                    if (index < 0) {
+                        FontCollection collection = openCollection(path);
+                        resolveCollectionIndices(path, collection);
+                        if (index < 0)
+                            index = 0;
+                    }
+                    var faceKey = new FaceKey(pathKey, index);
+                    PureFontFile shared = opened.get(faceKey);
+                    if (shared != null) {
+                        resource = shared;
+                    } else {
+                        resource = createFontFile(name, path.toString(), index, true, false, false);
+                        opened.put(faceKey, resource);
+                    }
                 } catch (IOException | RuntimeException invalid) {
                     failed = true;
                     if (debugFonts)
@@ -244,18 +293,7 @@ public final class PureFontFactory extends PrismFontFactory {
     @Override
     protected synchronized PureFontFile createFontFile(String name, String filename, int index,
             boolean register, boolean embedded, boolean copy) throws IOException {
-        Path path = Path.of(filename);
-        FontCollection collection = collections.get(path);
-        if (collection == null) {
-            try (var channel = FileChannel.open(path)) {
-                long length = channel.size();
-                if (length <= 0 || length > SFNT.LIMIT)
-                    throw new IOException("Invalid font size");
-                var data = channel.map(FileChannel.MapMode.READ_ONLY, 0, length, Arena.ofAuto());
-                collection = FontCollection.parse(data);
-                collections.put(path, collection);
-            }
-        }
+        FontCollection collection = openCollection(Path.of(filename));
         return new PureFontFile(collection.face(index), filename, collection.faceCount(), embedded, register);
     }
 
@@ -291,7 +329,6 @@ public final class PureFontFactory extends PrismFontFactory {
         if (family == null)
             return null;
         registerAllSystemFonts();
-        mergeCompletedIfReady();
         String alias = switch (key(family)) {
             case "system" -> "system";
             case "sansserif", "sans-serif", "default", "dialog" -> "sans-serif";
@@ -301,8 +338,8 @@ public final class PureFontFactory extends PrismFontFactory {
         };
         if (alias == null) {
             var font = physical(family, bold, italic);
-            if (font == null && pendingDiscovery != null) {
-                awaitFullDiscovery();
+            if (font == null && !unmappedResolved && !system.unmappedFiles().isEmpty()) {
+                resolveUnmappedFiles();
                 font = physical(family, bold, italic);
             }
             return wrap(font, composite);
@@ -312,8 +349,8 @@ public final class PureFontFactory extends PrismFontFactory {
             if (font != null)
                 return wrap(font, composite);
         }
-        if (pendingDiscovery != null) {
-            awaitFullDiscovery();
+        if (!unmappedResolved && !system.unmappedFiles().isEmpty()) {
+            resolveUnmappedFiles();
             for (String candidate : system.candidates(alias)) {
                 var font = physical(candidate, bold, italic);
                 if (font != null)
@@ -338,17 +375,40 @@ public final class PureFontFactory extends PrismFontFactory {
     @Override
     public synchronized FontResource getFontResource(String name, String file, boolean composite) {
         registerAllSystemFonts();
-        mergeCompletedIfReady();
         if (file != null) {
-            var faces = byFile.get(file);
-            if ((faces == null || faces.isEmpty()) && pendingDiscovery != null) {
-                awaitFullDiscovery();
-                faces = byFile.get(file);
+            String pathKey = fileKey(file);
+            var matched = findByFile(pathKey, name);
+            if (matched != null) {
+                var font = matched.open();
+                // A linked file can disappear after discovery. Composite slots must remain usable.
+                return font == null ? getDefaultFontResource(composite) : wrap(font, composite);
             }
-            for (Face face : faces == null ? List.<Face>of() : faces) {
-                if (name == null || name.equalsIgnoreCase(face.name)) {
-                    var font = face.open();
-                    // A linked file can disappear after discovery. Composite slots must remain usable.
+            if (!byFile.containsKey(pathKey)) {
+                Path path = safePath(file);
+                if (path != null && Files.isRegularFile(path)) {
+                    try {
+                        FontCollection collection = openCollection(path);
+                        indexEntries(FontDirectoryScanner.read(collection, path));
+                        matched = findByFile(pathKey, name);
+                        if (matched == null) {
+                            var list = byFile.get(pathKey);
+                            if (list != null && !list.isEmpty())
+                                matched = list.getFirst();
+                        }
+                        if (matched != null) {
+                            var font = matched.open();
+                            return font == null ? getDefaultFontResource(composite) : wrap(font, composite);
+                        }
+                    } catch (IOException | RuntimeException ignored) {
+                        // Fall through to unmapped resolution or null.
+                    }
+                }
+            }
+            if (!unmappedResolved && !system.unmappedFiles().isEmpty()) {
+                resolveUnmappedFiles();
+                matched = findByFile(pathKey, name);
+                if (matched != null) {
+                    var font = matched.open();
                     return font == null ? getDefaultFontResource(composite) : wrap(font, composite);
                 }
             }
@@ -357,17 +417,36 @@ public final class PureFontFactory extends PrismFontFactory {
         Face face = name == null ? null : names.get(key(name));
         if (face != null)
             return wrap(face.open(), composite);
-        boolean hadPending = pendingDiscovery != null;
+        boolean couldResolve = !unmappedResolved && !system.unmappedFiles().isEmpty();
         var byFamily = getFontResource(name, false, false, composite);
         if (byFamily != null)
             return byFamily;
-        if (hadPending && name != null) {
-            awaitFullDiscovery();
+        if (couldResolve && name != null) {
+            resolveUnmappedFiles();
             face = names.get(key(name));
             if (face != null)
                 return wrap(face.open(), composite);
         }
         return null;
+    }
+
+    private Face findByFile(String pathKey, String name) {
+        var faces = byFile.get(pathKey);
+        if (faces == null)
+            return null;
+        for (Face face : faces) {
+            if (name == null || name.equalsIgnoreCase(face.name) || name.equalsIgnoreCase(face.family))
+                return face;
+        }
+        return null;
+    }
+
+    private static Path safePath(String file) {
+        try {
+            return Path.of(file);
+        } catch (InvalidPathException ignored) {
+            return null;
+        }
     }
 
     @Override
@@ -378,20 +457,39 @@ public final class PureFontFactory extends PrismFontFactory {
     @Override
     public synchronized FontFallbackInfo getFallbacks(FontResource primary) {
         registerAllSystemFonts();
-        mergeCompletedIfReady();
         var result = new FontFallbackInfo();
+        var seenFiles = new HashSet<String>();
+        String primaryName = primary == null ? null : primary.getFullName();
+        String primaryFile = primary == null || primary.getFileName() == null ? null : fileKey(primary.getFileName());
+        int count = 0;
+
+        // Prism encodes the slot in the high byte and reserves space for dynamically added faces.
+        for (var fb : system.osFallbacks()) {
+            String pathStr = fb.path().toString();
+            String pathKey = fileKey(fb.path());
+            String name = fb.name() != null ? fb.name() : fb.path().getFileName().toString();
+            if (primaryName != null && name.equalsIgnoreCase(primaryName))
+                continue;
+            if (fb.name() == null && primaryFile != null && pathKey.equals(primaryFile))
+                continue;
+            if (result.containsName(name) || (fb.name() == null && !seenFiles.add(pathKey)))
+                continue;
+            result.add(name, pathStr, null);
+            seenFiles.add(pathKey);
+            if (++count == 125)
+                return result;
+        }
+
         var order = new LinkedHashSet<>(PureSystemFontDiscovery.FALLBACKS);
         for (var font : embedded.values())
             order.add(font.getFamilyName());
         for (var entry : system.faces())
             order.add(entry.familyName());
-        // Prism encodes the slot in the high byte and reserves space for dynamically added faces.
-        int count = 0;
         for (String family : order) {
             Face face = best(family, primary != null && primary.isBold(), primary != null && primary.isItalic());
             if (face == null || result.containsName(face.name))
                 continue;
-            if (primary != null && face.name.equalsIgnoreCase(primary.getFullName()))
+            if (primaryName != null && face.name.equalsIgnoreCase(primaryName))
                 continue;
             result.add(face.name, face.path == null ? null : face.path.toString(), face.resource);
             if (++count == 125)
@@ -402,13 +500,22 @@ public final class PureFontFactory extends PrismFontFactory {
 
     private String[] list(boolean family) {
         registerAllSystemFonts();
-        awaitFullDiscovery();
+        resolveUnmappedFiles();
+        boolean exclude = system.excludeDotNames();
         var result = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
         result.addAll(logicalNames(family));
-        for (var entry : system.faces())
-            result.add(family ? entry.familyName() : entry.fullName());
-        for (var font : embedded.values())
-            result.add(family ? font.getFamilyName() : font.getFullName());
+        for (var list : families.values()) {
+            for (Face face : list) {
+                String value = family ? face.family : face.name;
+                if (!excluded(value, exclude))
+                    result.add(value);
+            }
+        }
+        for (var font : embedded.values()) {
+            String value = family ? font.getFamilyName() : font.getFullName();
+            if (!excluded(value, exclude))
+                result.add(value);
+        }
         return result.toArray(String[]::new);
     }
 
@@ -430,8 +537,12 @@ public final class PureFontFactory extends PrismFontFactory {
         if (logical != null)
             return logical.clone();
         registerAllSystemFonts();
-        awaitFullDiscovery();
-        return families.getOrDefault(key(family), List.of()).stream().map(face -> face.name).distinct()
+        resolveUnmappedFiles();
+        boolean exclude = system.excludeDotNames();
+        return families.getOrDefault(key(family), List.of()).stream()
+                .map(face -> face.name)
+                .filter(name -> !excluded(name, exclude))
+                .distinct()
                 .toArray(String[]::new);
     }
 
