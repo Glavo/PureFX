@@ -53,7 +53,7 @@ public class DoubleOption extends ComboBox<Object> {
                 if (x instanceof NamedValue n) {
                     return n.getDisplay();
                 }
-                return String.valueOf(getValue(x));
+                return Objects.toString(getValue(x), "");
             }
 
             @Override
