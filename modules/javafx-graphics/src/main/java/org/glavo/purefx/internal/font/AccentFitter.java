@@ -32,7 +32,7 @@ final class AccentFitter {
     private static final int @Unmodifiable [] MARKS = {
         0x5e, 0x60, 0x7e, 0x7e, 0xa8, 0xa9, 0xae, 0xb0, 0xb4, 0xb4,
         0xb8, 0xb8, 0xbc, 0xbe, 0x2b9, 0x2df, 0x2e5, 0x2ff, 0x300, 0x36f,
-        0x37a, 0x37a, 0x384, 0x385, 0x483, 0x489, 0x558, 0x55f, 0x58b, 0x58c,
+        0x37a, 0x37a, 0x384, 0x385, 0x483, 0x489, 0x559, 0x55f,
         0x591, 0x5bf, 0x5c1, 0x5c2, 0x5c4, 0x5c5, 0x5c7, 0x5c9, 0x600, 0x605,
         0x610, 0x61a, 0x64b, 0x65f, 0x670, 0x670, 0x6d6, 0x6dc, 0x6df, 0x6e4,
         0x6e7, 0x6e8, 0x6ea, 0x6ed, 0x7eb, 0x7f5, 0x7fd, 0x7fd, 0x897, 0x89f,
@@ -345,15 +345,15 @@ final class AccentFitter {
             delta += (((target + 32) & ~63) - target) / 2;
         for (int i = start; i <= end; i++)
             wave[i] = base + delta + (int) ((long) (wave[i] - base) * target / extent);
-        if (stacked) {
-            for (int c = 0, first = 0; c < s.contours; c++) {
-                int last = s.endPts[c];
-                if (min[c] > base && min[c] < max[c]) {
-                    for (int i = first; i <= last; i++)
-                        wave[i] = LightHinter.mul(Math.round(s.ys[i]), scale) + target - extent + delta;
-                }
-                first = last + 1;
+        // A wave shields all contours above its base from ordinary stem fitting.
+        for (int c = 0, first = 0; c < s.contours; c++) {
+            int last = s.endPts[c];
+            if (c != mark && min[c] >= base && min[c] < max[c]) {
+                int offset = stacked && min[c] > base ? target - extent + delta : 0;
+                for (int i = first; i <= last; i++)
+                    wave[i] = LightHinter.mul(Math.round(s.ys[i]), scale) + offset;
             }
+            first = last + 1;
         }
     }
 
@@ -396,19 +396,31 @@ final class AccentFitter {
             return false;
         if (gap == 64)
             return true;
-        if (top && (flags & (stacked ? 0x40 : 0x10)) != 0 && extent < 192
-                && (near[mark] + 64 - gap) % 64 == 0) {
+        int waveFlag = !top ? 0x20 : stacked ? 0x40 : 0x10;
+        if ((flags & waveFlag) != 0 && extent < 192
+                && (sign * near[mark] + 64 - gap) % 64 == 0) {
             int centered = 64 - gap + ((((extent + 32) & ~63) - extent) / 2);
             if (centered == 0 || centered < -2 || centered > 66 && gap < -2)
                 return true;
         } else if (gap < -2)
             return true;
         int limit = sign * near[mark] - extent / 8;
+        // Clearing the lower accent can put the upper wave back on a pixel boundary.
+        int recenter = 0;
+        if (top && stacked && (flags & 0x10) != 0 && (max[mark] + 64 - gap) % 64 == 0) {
+            int outer = select(s, true, false);
+            int size = max[outer] - min[outer];
+            if (size < 192)
+                recenter = (((size + 32) & ~63) - size) / 2;
+        }
         for (int c = 0, start = 0; c < s.contours; c++) {
             int end = s.endPts[c];
             if (min[c] < max[c] && sign * near[c] > limit) {
+                int offset = sign * (64 - gap);
+                if (min[c] > limit + extent)
+                    offset += recenter;
                 for (int i = start; i <= end; i++)
-                    s.ys[i] += sign * (64 - gap);
+                    s.ys[i] += offset;
             }
             start = end + 1;
         }

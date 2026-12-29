@@ -252,6 +252,36 @@ final class AutoHintingTest {
         assertEquals(512, out.coords[9] * 64);
     }
 
+    /// A longer return stroke replaces the outgoing run without snapping its first point.
+    @Test
+    void reversingRun() {
+        var cmap = cat(words(0, 1, 3, 10), ints(12), words(12, 0), ints(28, 0, 1, 0x4e00, 0x4e00, 1));
+        var glyph = cat(words(1, 0, 0, 74, 720, 5, 0), bytes(1, 1, 1, 1, 1, 1),
+                words(0, 0, 70, 0, 4, -74, 0, 700, 0, -400, 420, -720));
+        var out = new OutlineProbe();
+        var face = FontFace.parse(new TestFontBuilder().glyphs(false, bytes(), glyph)
+                .put(TableTag.HMTX, words(500, 0, 600, 0)).put(TableTag.CMAP, cmap).build());
+        face.emitOutline(1, 12, false, OutlineHinting.AUTO_LIGHT, out);
+        assertEquals(53, out.coords[4] * 64);
+        assertEquals(54, out.coords[6] * 64);
+        assertEquals(57, out.coords[8] * 64);
+    }
+
+    /// A two-point contour pairs with the outer stroke in its original traversal order.
+    @Test
+    void axialContourStart() {
+        var cmap = cat(words(0, 1, 3, 10), ints(12), words(12, 0), ints(28, 0, 1, 0x4e00, 0x4e00, 1));
+        var glyph = cat(words(2, 60, 0, 667, 700, 3, 5, 0), bytes(1, 1, 1, 1, 1, 1),
+                words(60, 0, 607, 0, -532, 0, 0, 700, 0, -700, 100, 400));
+        var face = FontFace.parse(new TestFontBuilder().glyphs(false, bytes(), glyph)
+                .put(TableTag.CMAP, cmap).put(TableTag.HMTX, words(500, 0, 750, 60)).build());
+        var out = new OutlineProbe();
+        face.emitOutline(1, 12, false, OutlineHinting.AUTO_LIGHT, out);
+        assertEquals(60, out.coords[0] * 64);
+        assertEquals(526, out.coords[4] * 64);
+        assertEquals(118, out.coords[8] * 64);
+    }
+
     /// Three closely spaced bars retain their ink and counters after reflection.
     @Test
     void denseStems() {
@@ -344,6 +374,37 @@ final class AutoHintingTest {
         assertEquals(0xb5, face.unicodeMappingsForGlyphs(java.util.List.of(1)).get(1));
     }
 
+    /// A descending script can follow a serif base across an intermediate edge.
+    @Test
+    void descendingSerif() {
+        var cmap = cat(words(0, 1, 3, 10), ints(12), words(12, 0), ints(52, 0, 3,
+                0x915, 0x915, 1, 0x920, 0x920, 2, 0x932, 0x932, 3));
+        var builder = new TestFontBuilder().glyphs(false, bytes(), bar(155), bar(80),
+                composite(35, 4, 0, 0, 35, 2, 240, 40, 3, 5, 120, 100), bar(95), bar(55))
+                .put(TableTag.CMAP, cmap);
+        builder.tables.remove("GSUB");
+        var out = new OutlineProbe();
+        FontFace.parse(builder.build()).emitOutline(3, 12, false, OutlineHinting.AUTO_LIGHT, out);
+        assertEquals(107, out.coords[5] * 64);
+        assertEquals(128, out.coords[13] * 64);
+    }
+
+    /// Glyphs mapped to U+058B and U+058C share the capital alignment zones.
+    @Test
+    void armenianSymbols() {
+        var cmap = cat(words(0, 1, 3, 10), ints(12), words(12, 0), ints(40, 0, 2,
+                0x531, 0x531, 1, 0x58b, 0x58c, 2));
+        var builder = new TestFontBuilder().glyphs(false, bytes(), bar(700), bar(700), bar(700))
+                .put(TableTag.CMAP, cmap);
+        builder.tables.remove("GSUB");
+        var face = FontFace.parse(builder.build());
+        for (int id : new int[] { 2, 3 }) {
+            var out = new OutlineProbe();
+            face.emitOutline(id, 12, false, OutlineHinting.AUTO_LIGHT, out);
+            assertEquals(512, out.coords[5] * 64);
+        }
+    }
+
     /// Greek descenders remain eligible for alignment without a designated small-letter baseline.
     @Test
     void greekDescender() {
@@ -373,16 +434,20 @@ final class AutoHintingTest {
     /// The dot takes precedence over both a plain input and a competing cedilla rule.
     @Test
     void sharedAccentAlternate() {
-        checkSharedAccent(ints('A', 'A', 1, 'i', 'i', 2, 'x', 'x', 3));
-        checkSharedAccent(ints('i', 'i', 2, 'x', 'x', 3, 0xc7, 0xc7, 1));
+        var plain = ints('A', 'A', 1, 'i', 'i', 2, 'x', 'x', 3);
+        var listed = words(1, 2, 1, 2);
+        checkSharedAccent(plain, listed, 448);
+        checkSharedAccent(ints('i', 'i', 2, 'x', 'x', 3, 0xc7, 0xc7, 1), listed, 448);
+        // In the final coverage range only the first input contributes an accent rule.
+        checkSharedAccent(plain, words(2, 1, 1, 2, 0), 436);
     }
 
     /// Both glyphs substitute to the same dotted form, with the i second in coverage order.
-    private static void checkSharedAccent(byte[] groups) {
+    private static void checkSharedAccent(byte[] groups, byte[] coverage, int bottom) {
         var cmap = cat(words(0, 1, 3, 10), ints(12), words(12, 0), ints(52, 0, 3), groups);
         var scripts = cat(words(1), ints(TableTag.of("latn").value()), words(8, 4, 0, 0, 65535, 1, 0));
         var features = cat(words(1), ints(TableTag.of("salt").value()), words(8, 0, 1, 0));
-        var single = words(1, 0, 1, 8, 2, 10, 2, 4, 4, 1, 2, 1, 2);
+        var single = cat(words(1, 0, 1, 8, 2, 10, 2, 4, 4), coverage);
         var gsub = cat(words(1, 0, 10, 10 + scripts.length, 10 + scripts.length + features.length),
                 scripts, features, words(1, 4), single);
         var face = FontFace.parse(new TestFontBuilder().glyphs(false, bytes(), bar(700), bar(500), bar(500),
@@ -391,7 +456,22 @@ final class AutoHintingTest {
         var out = new OutlineProbe();
         face.emitOutline(4, 12, false, OutlineHinting.AUTO_LIGHT, out);
         assertEquals(6, out.coords[5]);
-        assertEquals(7, out.coords[9]);
+        assertEquals(bottom, out.coords[9] * 64);
+    }
+
+    /// Inner contours within a top wave retain their scaled coordinates.
+    @Test
+    void waveWithInnerContour() {
+        var cmap = cat(words(0, 1, 3, 10), ints(12), words(12, 0), ints(40, 0, 2,
+                'H', 'H', 1, 0xc3, 0xc3, 2));
+        var builder = new TestFontBuilder().glyphs(false, bytes(), bar(700),
+                composite(35, 3, 0, 375, 3, 4, 0, 280), bar(55), bar(230)).put(TableTag.CMAP, cmap);
+        builder.tables.remove("GSUB");
+        var out = new OutlineProbe();
+        FontFace.parse(builder.build()).emitOutline(2, 12, false, OutlineHinting.AUTO_LIGHT, out);
+        assertEquals(288, out.coords[1] * 64);
+        assertEquals(330, out.coords[5] * 64);
+        assertEquals(199, out.coords[9] * 64);
     }
 
     /// Centering a short wave can bring its required separation back inside the movement limit.
@@ -406,6 +486,36 @@ final class AutoHintingTest {
         FontFace.parse(builder.build()).emitOutline(2, 12, false, OutlineHinting.AUTO_LIGHT, out);
         assertEquals(10, out.coords[5]);
         assertEquals(11, out.coords[9]);
+    }
+
+    /// Only the upper wave is re-centered after separating a stacked accent from its base.
+    @Test
+    void stackedWaveCentering() {
+        var cmap = cat(words(0, 1, 3, 10), ints(12), words(12, 0), ints(40, 0, 2,
+                'H', 'H', 1, 0x1eaa, 0x1eaa, 2));
+        var builder = new TestFontBuilder().glyphs(false, bytes(), bar(833),
+                composite(35, 1, 0, 0, 35, 3, 0, 850, 3, 4, 0, 990), bar(83), bar(120))
+                .put(TableTag.CMAP, cmap);
+        builder.tables.remove("GSUB");
+        var out = new OutlineProbe();
+        FontFace.parse(builder.build()).emitOutline(2, 12, false, OutlineHinting.AUTO_LIGHT, out);
+        assertEquals(768, out.coords[13] * 64);
+        assertEquals(804, out.coords[17] * 64);
+        assertEquals(896, out.coords[21] * 64);
+    }
+
+    /// Centering a wave below the baseline can cancel the downward clearance adjustment.
+    @Test
+    void bottomWaveClearance() {
+        var cmap = cat(words(0, 1, 3, 10), ints(12), words(12, 0), ints(40, 0, 2,
+                'H', 'H', 1, 0x1e1a, 0x1e1a, 2));
+        var builder = new TestFontBuilder().glyphs(false, bytes(), bar(700),
+                composite(35, 1, 0, 0, 3, 3, 0, -155), bar(120)).put(TableTag.CMAP, cmap);
+        builder.tables.remove("GSUB");
+        var out = new OutlineProbe();
+        FontFace.parse(builder.build()).emitOutline(2, 12, false, OutlineHinting.AUTO_LIGHT, out);
+        assertEquals(-148, out.coords[9] * 64);
+        assertEquals(-56, out.coords[13] * 64);
     }
 
     /// A detached dot retains one pixel of clearance above the fitted lowercase stem.

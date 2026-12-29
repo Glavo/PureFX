@@ -244,11 +244,16 @@ final class LightHinter {
                 continue;
             }
             if (abs(direction[first]) == abs(major)) {
-                while (prev[first] != start && abs(direction[prev[first]]) == abs(major))
+                // A contour entirely parallel to this axis starts at its original point.
+                while (abs(direction[prev[first]]) == abs(major)) {
                     first = prev[first];
+                    if (first == start)
+                        break;
+                }
             }
             start = end + 1;
             int i = first, initial = count;
+            int runMin = 0, runMax = 0;
             do {
                 int dir = direction[i];
                 if (abs(dir) != abs(major) && (alphabetic || next[i] != i)) {
@@ -259,24 +264,15 @@ final class LightHinter {
                 do
                     i = next[i];
                 while (i != first && direction[i] == dir);
-                if (count > initial && segments[count - 1].last == from) {
-                    var earlier = segments[--count];
-                    if (earlier.high - earlier.low > abs(lengths[i] - lengths[from]))
-                        dir = earlier.dir;
-                    from = earlier.first;
-                }
+                boolean reversal = count > initial && segments[count - 1].last == from;
+                if (reversal)
+                    count--;
                 if (count == LIMIT)
                     return false;
                 var seg = segments[count];
                 if (seg == null)
                     segments[count] = seg = new Segment();
                 count++;
-                seg.first = from;
-                seg.last = i;
-                seg.dir = dir;
-                seg.score = 32000;
-                seg.length = 0;
-                seg.serif = seg.link = -1;
                 int min = u[from], max = min, low = from, high = from;
                 int minOn = 32000, maxOn = -32000;
                 for (int k = from;; k = next[k]) {
@@ -293,8 +289,20 @@ final class LightHinter {
                     if (k == i)
                         break;
                 }
-                seg.pos = (min + max) >> 1;
-                seg.deviation = (max - min) >> 1;
+                // At a reversal both runs determine the edge coordinate, but only the longer
+                // run supplies the direction, stem overlap and curvature. A tie favors the new run.
+                runMin = reversal ? Math.min(runMin, min) : min;
+                runMax = reversal ? Math.max(runMax, max) : max;
+                seg.pos = (runMin + runMax) >> 1;
+                seg.deviation = (runMax - runMin) >> 1;
+                seg.last = i;
+                if (reversal && seg.high - seg.low > lengths[high] - lengths[low])
+                    continue;
+                seg.first = from;
+                seg.dir = dir;
+                seg.score = 32000;
+                seg.length = 0;
+                seg.serif = seg.link = -1;
                 seg.low = (int) lengths[low];
                 seg.high = (int) lengths[high];
                 seg.round = (s.flags[low] & s.flags[high] & 1) == 0 && maxOn - minOn < em / 14;
@@ -729,7 +737,7 @@ final class LightHinter {
         int high = Math.max(Math.max(a.firstHigh, a.lastHigh), Math.max(b.firstHigh, b.lastHigh));
         for (int i = first + 1; i < last; i++) {
             var e = edges[i];
-            if (e.firstLow <= high && e.firstHigh >= low)
+            if (Math.min(e.firstLow, e.lastLow) <= high && Math.max(e.firstHigh, e.lastHigh) >= low)
                 return true;
         }
         return false;
@@ -799,7 +807,8 @@ final class LightHinter {
             if (e.done)
                 continue;
             int distance = e.serif < 0 || e.link >= 0 ? Integer.MAX_VALUE : abs(e.initial - edges[e.serif].initial);
-            if (distance < 96 && obstructed(Math.min(i, e.serif), Math.max(i, e.serif)))
+            // FreeType searches only forward from the lower edge.
+            if (!descending && distance < 96 && obstructed(Math.min(i, e.serif), Math.max(i, e.serif)))
                 continue;
             if (distance < 80) {
                 e.follow(edges[e.serif]);
