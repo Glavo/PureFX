@@ -24,6 +24,7 @@
  */
 package test.com.sun.glass.ui.headless;
 
+import com.sun.glass.ui.Application;
 import com.sun.javafx.application.PlatformImplShim;
 import javafx.application.Platform;
 import org.junit.jupiter.api.BeforeAll;
@@ -36,6 +37,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class HeadlessApplication2Test {
@@ -79,6 +81,10 @@ public class HeadlessApplication2Test {
 
         assertFalse(fail.get());
         assertFalse(Thread.getAllStackTraces().keySet().stream().anyMatch(t -> "JavaFX Application Thread".equals(t.getName())));
+
+        assertNull(Application.GetApplication());
+        Application.invokeLater(() -> fail.set(true));
+        assertFalse(fail.get());
     }
 
 }
