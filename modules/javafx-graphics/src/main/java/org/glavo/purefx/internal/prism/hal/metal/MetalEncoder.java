@@ -36,6 +36,12 @@ import static org.glavo.purefx.internal.prism.hal.metal.MetalCalls.*;
 
 final class MetalEncoder implements HALCommandEncoder {
     private final MetalDevice device;
+    private final Arena scratchArena = Arena.ofAuto();
+    private final MemorySegment viewportSeg = scratchArena.allocate(48, 8);
+    private final MemorySegment scissorSeg = scratchArena.allocate(32, 8);
+    private final MemorySegment clearColorSeg = scratchArena.allocate(32, 8);
+    private final MemorySegment transferFloats = scratchArena.allocate(16, 4);
+
     private final MetalBuffer[] uniforms = new MetalBuffer[2];
     private final MetalTexture[] images = new MetalTexture[4];
     private final int[] samplers = new int[4];
@@ -51,8 +57,34 @@ final class MetalEncoder implements HALCommandEncoder {
     private int sx, sy, sw, sh;
     private boolean clipped;
 
+    private MemorySegment boundState = NULL;
+    private MemorySegment boundDepthState = NULL;
+    private MemorySegment boundVbo = NULL;
+    private long boundWinding = -1;
+    private long boundCull = -1;
+    private long boundFill = -1;
+    private int boundVx = -1, boundVy, boundVw, boundVh;
+    private int boundSx = -1, boundSy, boundSw, boundSh;
+    private final MemorySegment[] boundTex = { NULL, NULL, NULL, NULL };
+    private final MemorySegment[] boundSampler = { NULL, NULL, NULL, NULL };
+
     MetalEncoder(MetalDevice device) {
         this.device = device;
+    }
+
+    private void resetPassState() {
+        boundState = NULL;
+        boundDepthState = NULL;
+        boundVbo = NULL;
+        boundWinding = -1;
+        boundCull = -1;
+        boundFill = -1;
+        boundVx = -1;
+        boundSx = -1;
+        for (int i = 0; i < boundTex.length; i++) {
+            boundTex[i] = NULL;
+            boundSampler[i] = NULL;
+        }
     }
 
     private MemorySegment commands() {
@@ -69,6 +101,7 @@ final class MetalEncoder implements HALCommandEncoder {
             release(pass);
             pass = NULL;
         }
+        resetPassState();
     }
 
     MemorySegment blitEncoder() {
@@ -105,10 +138,12 @@ final class MetalEncoder implements HALCommandEncoder {
     }
 
     void initialize(MetalTexture texture) {
-        try (var arena = Arena.ofConfined()) {
-            beginPass(texture.image, texture.multisample, NULL, arena.allocateFrom(JAVA_DOUBLE, 0, 0, 0, 0), false);
-            endPass();
-        }
+        clearColorSeg.set(JAVA_DOUBLE, 0, 0);
+        clearColorSeg.set(JAVA_DOUBLE, 8, 0);
+        clearColorSeg.set(JAVA_DOUBLE, 16, 0);
+        clearColorSeg.set(JAVA_DOUBLE, 24, 0);
+        beginPass(texture.image, texture.multisample, NULL, clearColorSeg, false);
+        endPass();
     }
 
     @Override
@@ -158,11 +193,35 @@ final class MetalEncoder implements HALCommandEncoder {
         clipped = false;
     }
 
-    private void region(Arena arena, int x, int y, int w, int h, boolean useClip) {
-        setViewport(pass, arena.allocateFrom(JAVA_DOUBLE, x, y, w, h, 0, 1));
-        setScissor(pass, useClip
-                ? arena.allocateFrom(JAVA_LONG, sx, sy, sw, sh)
-                : arena.allocateFrom(JAVA_LONG, x, y, w, h));
+    private void region(int x, int y, int w, int h, boolean useClip) {
+        if (boundVx != x || boundVy != y || boundVw != w || boundVh != h) {
+            viewportSeg.set(JAVA_DOUBLE, 0, x);
+            viewportSeg.set(JAVA_DOUBLE, 8, y);
+            viewportSeg.set(JAVA_DOUBLE, 16, w);
+            viewportSeg.set(JAVA_DOUBLE, 24, h);
+            viewportSeg.set(JAVA_DOUBLE, 32, 0);
+            viewportSeg.set(JAVA_DOUBLE, 40, 1);
+            setViewport(pass, viewportSeg);
+            boundVx = x;
+            boundVy = y;
+            boundVw = w;
+            boundVh = h;
+        }
+        int cx = useClip ? sx : x;
+        int cy = useClip ? sy : y;
+        int cw = useClip ? sw : w;
+        int ch = useClip ? sh : h;
+        if (boundSx != cx || boundSy != cy || boundSw != cw || boundSh != ch) {
+            scissorSeg.set(JAVA_LONG, 0, cx);
+            scissorSeg.set(JAVA_LONG, 8, cy);
+            scissorSeg.set(JAVA_LONG, 16, cw);
+            scissorSeg.set(JAVA_LONG, 24, ch);
+            setScissor(pass, scissorSeg);
+            boundSx = cx;
+            boundSy = cy;
+            boundSw = cw;
+            boundSh = ch;
+        }
     }
 
     @Override
@@ -170,24 +229,30 @@ final class MetalEncoder implements HALCommandEncoder {
         target.check(device);
         if (clipped && (sw == 0 || sh == 0))
             return;
-        try (var ignored = pool(); var arena = Arena.ofConfined()) {
+        try (var ignored = pool()) {
             var z = clearDepth || depth ? target.depth() : NULL;
             if (!clipped) {
-                beginPass(target.image, target.multisample, z,
-                        arena.allocateFrom(JAVA_DOUBLE, red, green, blue, alpha), clearDepth);
+                clearColorSeg.set(JAVA_DOUBLE, 0, red);
+                clearColorSeg.set(JAVA_DOUBLE, 8, green);
+                clearColorSeg.set(JAVA_DOUBLE, 16, blue);
+                clearColorSeg.set(JAVA_DOUBLE, 24, alpha);
+                beginPass(target.image, target.multisample, z, clearColorSeg, clearDepth);
                 return;
             }
             if (fill == null)
                 fill = device.resources.track(new MetalPipeline(device, "$vertex", "$transferClear", Layout.QUAD));
             var state = fill.state(target.pixelFormat, target.samples(), z.address() != 0, Blend.SRC);
             beginPass(target.image, target.multisample, z, NULL, false);
-            send(pass, "setRenderPipelineState:", state);
+            setRenderPipelineState(pass, state);
             if (clearDepth)
-                send(pass, "setDepthStencilState:", device.depthWrite);
-            region(arena, 0, 0, target.width(), target.height(), true);
-            var value = arena.allocateFrom(JAVA_FLOAT, red, green, blue, alpha);
-            setVertexBytes(pass, value, 16L, 0L);
-            setFragmentBytes(pass, value, 16L, 0L);
+                setDepthStencilState(pass, device.depthWrite);
+            region(0, 0, target.width(), target.height(), true);
+            transferFloats.set(JAVA_FLOAT, 0, red);
+            transferFloats.set(JAVA_FLOAT, 4, green);
+            transferFloats.set(JAVA_FLOAT, 8, blue);
+            transferFloats.set(JAVA_FLOAT, 12, alpha);
+            setVertexBytes(pass, transferFloats, 16L, 0L);
+            setFragmentBytes(pass, transferFloats, 16L, 0L);
             drawTriangles(pass, 3L, 0L, 3L);
             endPass();
         }
@@ -230,25 +295,52 @@ final class MetalEncoder implements HALCommandEncoder {
         Objects.checkFromIndexSize(offset, Math.multiplyExact(count, index32 ? 4 : 2), index.length);
         if ((offset & (index32 ? 3 : 1)) != 0)
             throw new IllegalArgumentException("Misaligned index offset");
-        try (var ignored = pool(); var arena = Arena.ofConfined()) {
+        try (var ignored = pool()) {
             var state = pipeline.state(target.pixelFormat, target.samples(), depth, blend);
             if (pass.address() == 0 || depth != passDepth)
                 beginPass(target.image, target.multisample, depth ? target.depth() : NULL, NULL, false);
-            send(pass, "setRenderPipelineState:", state);
-            region(arena, left, top, width, height, clipped);
-            if (depth)
-                send(pass, "setDepthStencilState:", device.depthTest);
-            property(pass, "setFrontFacingWinding:", 1);
-            property(pass, "setCullMode:", switch (cull) {
+            if (boundState.address() != state.address()) {
+                setRenderPipelineState(pass, state);
+                boundState = state;
+            }
+            region(left, top, width, height, clipped);
+            if (depth && boundDepthState.address() != device.depthTest.address()) {
+                setDepthStencilState(pass, device.depthTest);
+                boundDepthState = device.depthTest;
+            }
+            if (boundWinding != 1) {
+                setFrontFacingWinding(pass, 1);
+                boundWinding = 1;
+            }
+            long cullMode = switch (cull) {
                 case NONE -> 0;
                 case FRONT -> 1;
                 case BACK -> 2;
-            });
-            property(pass, "setTriangleFillMode:", wireframe ? 1 : 0);
-            setVertexBuffer(pass, uniforms[0].vertexUniforms(device), 0L, 0L);
-            setVertexBuffer(pass, vbo, 0L, 1L);
+            };
+            if (boundCull != cullMode) {
+                setCullMode(pass, cullMode);
+                boundCull = cullMode;
+            }
+            long fillMode = wireframe ? 1 : 0;
+            if (boundFill != fillMode) {
+                setTriangleFillMode(pass, fillMode);
+                boundFill = fillMode;
+            }
+            var vertexUniform = uniforms[0];
+            if (vertexUniform.isInline())
+                setVertexBytes(pass, vertexUniform.inlineVertexBytes(device), vertexUniform.length, 0L);
+            else
+                setVertexBuffer(pass, vertexUniform.vertexUniforms(device), 0L, 0L);
+            if (boundVbo.address() != vbo.address()) {
+                setVertexBuffer(pass, vbo, 0L, 1L);
+                boundVbo = vbo;
+            }
             if (pipeline.usesUniforms) {
-                setFragmentBuffer(pass, uniforms[1].handle(device, UNIFORM), 0L, 2L);
+                var fragmentUniform = uniforms[1];
+                if (fragmentUniform.isInline())
+                    setFragmentBytes(pass, fragmentUniform.inlineBytes(device), fragmentUniform.length, 2L);
+                else
+                    setFragmentBuffer(pass, fragmentUniform.handle(device, UNIFORM), 0L, 2L);
             }
             for (int unit = 0; unit < images.length; unit++) {
                 if ((pipeline.textureMask & (1 << unit)) == 0)
@@ -256,8 +348,16 @@ final class MetalEncoder implements HALCommandEncoder {
                 var image = images[unit];
                 if (image != null)
                     image.check(device);
-                msg("vpl", pass, "setFragmentTexture:atIndex:", image == null ? NULL : image.image, (long) unit);
-                msg("vpl", pass, "setFragmentSamplerState:atIndex:", device.samplers[samplers[unit]], (long) unit);
+                var texture = image == null ? NULL : image.image;
+                if (boundTex[unit].address() != texture.address()) {
+                    setFragmentTexture(pass, texture, unit);
+                    boundTex[unit] = texture;
+                }
+                var sampler = device.samplers[samplers[unit]];
+                if (boundSampler[unit].address() != sampler.address()) {
+                    setFragmentSamplerState(pass, sampler, unit);
+                    boundSampler[unit] = sampler;
+                }
             }
             MetalCalls.drawIndexed(pass, 3L, count, index32 ? 1L : 0L, ibo, offset);
         }
@@ -294,19 +394,22 @@ final class MetalEncoder implements HALCommandEncoder {
         Objects.checkFromIndexSize(y, rh, h);
         if (copy == null)
             copy = device.resources.track(new MetalPipeline(device, "$vertex", "$transferCopy", Layout.QUAD));
-        try (var ignored = pool(); var arena = Arena.ofConfined()) {
+        try (var ignored = pool()) {
             var state = copy.state(format, samples, false, Blend.SRC);
             beginPass(image, msaa, NULL, NULL, false);
-            send(pass, "setRenderPipelineState:", state);
-            region(arena, x, y, rw, rh, false);
+            setRenderPipelineState(pass, state);
+            region(x, y, rw, rh, false);
             float u = (float) (dx0 < dx1 ? sx0 : sx1) / src.width();
             float v = (float) (dy0 < dy1 ? sy0 : sy1) / src.height();
             float du = (float) (dx0 < dx1 ? sx1 : sx0) / src.width() - u;
             float dv = (float) (dy0 < dy1 ? sy1 : sy0) / src.height() - v;
-            var params = arena.allocateFrom(JAVA_FLOAT, u, v, du, dv);
-            setVertexBytes(pass, params, 16L, 0L);
-            msg("vpl", pass, "setFragmentTexture:atIndex:", src.image, 0L);
-            msg("vpl", pass, "setFragmentSamplerState:atIndex:", device.samplers[0], 0L);
+            transferFloats.set(JAVA_FLOAT, 0, u);
+            transferFloats.set(JAVA_FLOAT, 4, v);
+            transferFloats.set(JAVA_FLOAT, 8, du);
+            transferFloats.set(JAVA_FLOAT, 12, dv);
+            setVertexBytes(pass, transferFloats, 16L, 0L);
+            setFragmentTexture(pass, src.image, 0L);
+            setFragmentSamplerState(pass, device.samplers[0], 0L);
             drawTriangles(pass, 3L, 0L, 3L);
             endPass();
         }

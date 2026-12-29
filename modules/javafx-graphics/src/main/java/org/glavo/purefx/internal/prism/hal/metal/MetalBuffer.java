@@ -22,6 +22,7 @@ package org.glavo.purefx.internal.prism.hal.metal;
 
 import org.glavo.purefx.internal.prism.hal.HALBuffer;
 
+import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -32,8 +33,12 @@ import static org.glavo.purefx.internal.glass.macos.internal.MacOSObjC.*;
 import static org.glavo.purefx.internal.prism.hal.metal.MetalCalls.*;
 
 final class MetalBuffer extends MetalResource implements HALBuffer {
+    static final int INLINE_LIMIT = 4096;
     private final Kind kind;
     private final int capacity;
+    private final MemorySegment inline;
+    private MemorySegment inlineTransformed = NULL;
+    private boolean inlineTransformedReady;
     private MemorySegment handle = NULL;
     private MemorySegment transformed = NULL;
     int length;
@@ -44,6 +49,9 @@ final class MetalBuffer extends MetalResource implements HALBuffer {
             throw new IllegalArgumentException("Empty Metal buffer");
         this.kind = Objects.requireNonNull(kind);
         this.capacity = capacity;
+        inline = kind == Kind.UNIFORM && capacity <= INLINE_LIMIT
+                ? Arena.ofAuto().allocate(capacity, 16)
+                : null;
     }
 
     @Override
@@ -56,12 +64,22 @@ final class MetalBuffer extends MetalResource implements HALBuffer {
         return capacity;
     }
 
+    boolean isInline() {
+        return inline != null;
+    }
+
     @Override
     public void upload(ByteBuffer data) {
         check(device);
         int bytes = data.remaining();
         if (bytes == 0 || bytes > capacity)
             throw new IllegalArgumentException("Invalid Metal buffer upload size");
+        if (inline != null) {
+            inline.asSlice(0, bytes).copyFrom(MemorySegment.ofBuffer(data));
+            length = bytes;
+            inlineTransformedReady = false;
+            return;
+        }
         // In-flight command buffers retain their own references to the previous storage.
         var next = buffer(device.handle, bytes);
         try {
@@ -74,6 +92,28 @@ final class MetalBuffer extends MetalResource implements HALBuffer {
         length = bytes;
         handle = next;
         transformed = NULL;
+    }
+
+    MemorySegment inlineBytes(MetalDevice owner) {
+        check(owner);
+        if (inline == null || length == 0)
+            throw new IllegalArgumentException("Missing inline uniform data");
+        return inline;
+    }
+
+    MemorySegment inlineVertexBytes(MetalDevice owner) {
+        var source = inlineBytes(owner);
+        if (length < 64)
+            throw new IllegalArgumentException("Missing MVP");
+        if (!inlineTransformedReady) {
+            if (inlineTransformed.address() == 0)
+                inlineTransformed = Arena.ofAuto().allocate(capacity, 16);
+            var target = inlineTransformed.asSlice(0, length);
+            target.copyFrom(source.asSlice(0, length));
+            convertProjection(target.asByteBuffer().order(ByteOrder.nativeOrder()));
+            inlineTransformedReady = true;
+        }
+        return inlineTransformed;
     }
 
     MemorySegment handle(MetalDevice owner, Kind expected) {
@@ -108,5 +148,7 @@ final class MetalBuffer extends MetalResource implements HALBuffer {
     void destroy() {
         release(transformed);
         release(handle);
+        transformed = NULL;
+        handle = NULL;
     }
 }

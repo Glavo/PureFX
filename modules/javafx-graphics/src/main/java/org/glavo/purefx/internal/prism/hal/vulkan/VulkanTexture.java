@@ -121,7 +121,7 @@ final class VulkanTexture implements HALTexture {
             resolved.transition(7);
             try (var a = Arena.ofConfined()) {
                 var resolve = a.allocateFrom(JAVA_INT, 1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, width(), height(), 1);
-                d.vk.call(RESOLVE, d.command(), color.image, 6, resolved.image, 7, 1, resolve);
+                d.vk.cmdResolveImage(d.command(), color.image, 6, resolved.image, 7, 1, resolve);
             }
             dirty = false;
         }

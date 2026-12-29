@@ -34,6 +34,17 @@ import static org.glavo.purefx.internal.prism.hal.HALPipelineState.*;
 /// All work is ordered on one queue. Render passes end before image layout transitions.
 final class VulkanEncoder implements HALCommandEncoder {
     private final VulkanDevice d;
+    private final Arena scratchArena = Arena.ofAuto();
+    private final MemorySegment writes = scratchArena.allocate(10 * 64, 8);
+    private final MemorySegment infos = scratchArena.allocate(10 * 24, 8);
+    private final MemorySegment viewportSeg = scratchArena.allocate(24, 4);
+    private final MemorySegment scissorSeg = scratchArena.allocate(16, 4);
+    private final MemorySegment clearAttachments = scratchArena.allocate(48, 4);
+    private final MemorySegment clearRect = scratchArena.allocate(24, 4);
+    private final MemorySegment setSeg = scratchArena.allocate(JAVA_LONG);
+    private final MemorySegment vbHandleSeg = scratchArena.allocate(JAVA_LONG);
+    private final MemorySegment vbOffsetSeg = scratchArena.allocate(JAVA_LONG);
+
     private VulkanTexture target;
     private int x, y, width, height;
     private int left, top, right, bottom;
@@ -46,8 +57,35 @@ final class VulkanEncoder implements HALCommandEncoder {
     private boolean depth, wireframe;
     private VulkanTexture transparent;
 
+    private long recordedCmd;
+    private long recordedPipeline;
+    private int recordedVx = -1, recordedVy, recordedVw, recordedVh;
+    private int recordedLeft = -1, recordedTop, recordedRight, recordedBottom;
+    private long recordedIbHandle = -1, recordedIbOffset = -1;
+    private int recordedIbType = -1;
+
+    private VulkanBuffer copyVb, copyIb, copyUb;
+    private VulkanProgram copyShader;
+    private VulkanEncoder copyEncoder;
+    private ByteBuffer copyData;
+
     VulkanEncoder(VulkanDevice d) {
         this.d = d;
+        i(clearAttachments, 0, 1);
+        i(clearAttachments, 24, 2);
+        f(clearAttachments, 32, 1);
+        i(clearRect, 16, 0);
+        i(clearRect, 20, 1);
+    }
+
+    void resetRecordedState() {
+        recordedCmd = 0;
+        recordedPipeline = 0;
+        recordedVx = -1;
+        recordedLeft = -1;
+        recordedIbHandle = -1;
+        recordedIbOffset = -1;
+        recordedIbType = -1;
     }
 
     @Override
@@ -90,19 +128,16 @@ final class VulkanEncoder implements HALCommandEncoder {
     public void clear(float red, float green, float blue, float alpha, boolean depth) {
         if (right <= left || bottom <= top)
             return;
-        try (var a = Arena.ofConfined()) {
-            var attachments = a.allocate(48, 4);
-            i(attachments, 0, 1);
-            f(attachments, 8, red);
-            f(attachments, 12, green);
-            f(attachments, 16, blue);
-            f(attachments, 20, alpha);
-            i(attachments, 24, 2);
-            f(attachments, 32, 1);
-            var rect = a.allocateFrom(JAVA_INT, left, top, right - left, bottom - top, 0, 1);
-            d.beginPass(target, depth, a);
-            d.vk.call(CLEAR_RECT, d.frame.cmd, depth ? 2 : 1, attachments, 1, rect);
-        }
+        f(clearAttachments, 8, red);
+        f(clearAttachments, 12, green);
+        f(clearAttachments, 16, blue);
+        f(clearAttachments, 20, alpha);
+        i(clearRect, 0, left);
+        i(clearRect, 4, top);
+        i(clearRect, 8, right - left);
+        i(clearRect, 12, bottom - top);
+        d.beginPass(target, depth, scratchArena);
+        d.vk.cmdClearAttachments(d.frame.cmd, depth ? 2 : 1, clearAttachments, 1, clearRect);
     }
 
     @Override
@@ -126,6 +161,14 @@ final class VulkanEncoder implements HALCommandEncoder {
         uniforms[slot] = (VulkanBuffer) buffer;
     }
 
+    private MemorySegment infoSlot(int binding, long v0, long v1, long v2) {
+        var slot = infos.asSlice(binding * 24L, 24);
+        slot.set(JAVA_LONG, 0, v0);
+        slot.set(JAVA_LONG, 8, v1);
+        slot.set(JAVA_LONG, 16, v2);
+        return slot;
+    }
+
     private static void write(MemorySegment writes, long set, int binding, int type, MemorySegment info) {
         var entry = writes.asSlice(binding * 64L, 64);
         i(entry, 0, 35);
@@ -136,16 +179,15 @@ final class VulkanEncoder implements HALCommandEncoder {
         ptr(entry, type == 6 ? 48 : 40, info);
     }
 
-    private long descriptors(Arena a) {
-        long set = d.frame.descriptor(a);
-        var writes = a.allocate(10 * 64, 8);
+    private long descriptors() {
+        long set = d.frame.descriptor();
         for (int slot = 0; slot < 2; slot++) {
             var ub = slot == 1 && program.fragmentSize == 0 ? uniforms[0] : uniforms[slot];
             int minSize = slot == 1 ? program.fragmentSize : program.layout() == Layout.QUAD ? 64 : 192;
             if (ub == null || ub.size < minSize)
                 throw new IllegalArgumentException("Missing uniform buffer " + slot);
             ub.stage(d, HALBuffer.Kind.UNIFORM, ub == uniforms[0]);
-            write(writes, set, slot, 6, a.allocateFrom(JAVA_LONG, ub.handle, ub.offset, ub.size));
+            write(writes, set, slot, 6, infoSlot(slot, ub.handle, ub.offset, ub.size));
         }
         for (int slot = 0; slot < 4; slot++) {
             var texture = slot < program.samplers.size() && !program.samplers.get(slot).isEmpty() ? images[slot] : null;
@@ -160,8 +202,10 @@ final class VulkanEncoder implements HALCommandEncoder {
             if (sampled == target.color)
                 throw new IllegalStateException("Vulkan attachment feedback loop");
             sampled.transition(5);
-            write(writes, set, 2 + slot * 2, 2, a.allocateFrom(JAVA_LONG, 0, sampled.view, 5));
-            write(writes, set, 3 + slot * 2, 0, a.allocateFrom(JAVA_LONG, d.pipelines.samplers[samplers[slot]], 0, 0));
+            int imageBinding = 2 + slot * 2;
+            int samplerBinding = 3 + slot * 2;
+            write(writes, set, imageBinding, 2, infoSlot(imageBinding, 0, sampled.view, 5));
+            write(writes, set, samplerBinding, 0, infoSlot(samplerBinding, d.pipelines.samplers[samplers[slot]], 0, 0));
         }
         d.vk.updateDescriptorSets(d.handle, 10, writes, 0, 0L);
         return set;
@@ -179,24 +223,61 @@ final class VulkanEncoder implements HALCommandEncoder {
         Objects.checkFromIndexSize(offset, Math.multiplyExact(count, size), ix.size);
         if (offset % size != 0)
             throw new IllegalArgumentException("Unaligned index offset");
-        try (var a = Arena.ofConfined()) {
-            long cmd = d.command();
-            long set = descriptors(a);
-            v.stage(d, HALBuffer.Kind.VERTEX, false);
-            ix.stage(d, HALBuffer.Kind.INDEX, false);
-            long pipeline = d.pipelines.pipeline(program, new VulkanPipelines.Pass(target.color.format,
-                    target.samples(), depth), blend, cull, depth, wireframe);
-            d.beginPass(target, depth, a);
-            d.vk.cmdSetViewport(cmd, 0, 1, a.allocateFrom(JAVA_FLOAT, x, y, width, height, 0, 1));
-            d.vk.cmdSetScissor(cmd, 0, 1, a.allocateFrom(JAVA_INT, left, top, right - left, bottom - top));
-            d.vk.cmdBindPipeline(cmd, 0, pipeline);
-            d.vk.cmdBindDescriptorSets(cmd, 0, d.pipelines.layout, 0, 1, a.allocateFrom(JAVA_LONG, set), 0,
-                    MemorySegment.NULL);
-            d.vk.cmdBindVertexBuffers(cmd, 0, 1, a.allocateFrom(JAVA_LONG, v.handle),
-                    a.allocateFrom(JAVA_LONG, v.offset));
-            d.vk.cmdBindIndexBuffer(cmd, ix.handle, ix.offset + offset, index32 ? 1 : 0);
-            d.vk.cmdDrawIndexed(cmd, count, 1, 0, 0, 0);
+        long cmd = d.command();
+        long set = descriptors();
+        v.stage(d, HALBuffer.Kind.VERTEX, false);
+        ix.stage(d, HALBuffer.Kind.INDEX, false);
+        long pipeline = d.pipelines.pipeline(program, new VulkanPipelines.Pass(target.color.format,
+                target.samples(), depth), blend, cull, depth, wireframe);
+        d.beginPass(target, depth, scratchArena);
+        if (recordedCmd != cmd) {
+            resetRecordedState();
+            recordedCmd = cmd;
         }
+        if (recordedVx != x || recordedVy != y || recordedVw != width || recordedVh != height) {
+            f(viewportSeg, 0, x);
+            f(viewportSeg, 4, y);
+            f(viewportSeg, 8, width);
+            f(viewportSeg, 12, height);
+            f(viewportSeg, 16, 0);
+            f(viewportSeg, 20, 1);
+            d.vk.cmdSetViewport(cmd, 0, 1, viewportSeg);
+            recordedVx = x;
+            recordedVy = y;
+            recordedVw = width;
+            recordedVh = height;
+        }
+        int sw = right - left;
+        int sh = bottom - top;
+        if (recordedLeft != left || recordedTop != top || recordedRight != sw || recordedBottom != sh) {
+            i(scissorSeg, 0, left);
+            i(scissorSeg, 4, top);
+            i(scissorSeg, 8, sw);
+            i(scissorSeg, 12, sh);
+            d.vk.cmdSetScissor(cmd, 0, 1, scissorSeg);
+            recordedLeft = left;
+            recordedTop = top;
+            recordedRight = sw;
+            recordedBottom = sh;
+        }
+        if (recordedPipeline != pipeline) {
+            d.vk.cmdBindPipeline(cmd, 0, pipeline);
+            recordedPipeline = pipeline;
+        }
+        setSeg.set(JAVA_LONG, 0, set);
+        d.vk.cmdBindDescriptorSets(cmd, 0, d.pipelines.layout, 0, 1, setSeg, 0, MemorySegment.NULL);
+        vbHandleSeg.set(JAVA_LONG, 0, v.handle);
+        vbOffsetSeg.set(JAVA_LONG, 0, v.offset);
+        d.vk.cmdBindVertexBuffers(cmd, 0, 1, vbHandleSeg, vbOffsetSeg);
+        long ibOffset = ix.offset + offset;
+        int ibType = index32 ? 1 : 0;
+        if (recordedIbHandle != ix.handle || recordedIbOffset != ibOffset || recordedIbType != ibType) {
+            d.vk.cmdBindIndexBuffer(cmd, ix.handle, ibOffset, ibType);
+            recordedIbHandle = ix.handle;
+            recordedIbOffset = ibOffset;
+            recordedIbType = ibType;
+        }
+        d.vk.cmdDrawIndexed(cmd, count, 1, 0, 0, 0);
     }
 
     @Override
@@ -215,33 +296,35 @@ final class VulkanEncoder implements HALCommandEncoder {
     /// vkCmdBlitImage cannot write a multisampled attachment. Rasterize a texture quad instead.
     private void copyMultisample(VulkanTexture src, VulkanTexture dst, int sx, int sy, int ex, int ey,
             int dx, int dy, int tx, int ty) {
-        var copy = new VulkanEncoder(d);
-        try (var vb = d.createBuffer(HALBuffer.Kind.VERTEX, 128);
-                var ib = d.createBuffer(HALBuffer.Kind.INDEX, 12);
-                var ub = d.createBuffer(HALBuffer.Kind.UNIFORM, 64);
-                var shader = d.createPipeline("PrismVertex", "Solid_TextureRGB", Layout.QUAD)) {
-            var data = ByteBuffer.allocate(128).order(ByteOrder.nativeOrder());
-            for (int k = 0; k < 4; k++) {
-                data.putFloat((k % 2 == 0 ? dx : tx) * 2f / dst.width() - 1);
-                data.putFloat((k < 2 ? dy : ty) * 2f / dst.height() - 1).putFloat(0).putInt(-1);
-                data.putFloat((k % 2 == 0 ? sx : ex) / (float) src.width());
-                data.putFloat((k < 2 ? sy : ey) / (float) src.height()).putLong(0);
-            }
-            vb.upload(data.flip());
-            data.clear().asShortBuffer().put(new short[] { 0, 1, 2, 1, 3, 2 });
-            ib.upload(data.limit(12));
-            data.clear();
+        if (copyEncoder == null) {
+            copyEncoder = new VulkanEncoder(d);
+            copyVb = (VulkanBuffer) d.createBuffer(HALBuffer.Kind.VERTEX, 128);
+            copyIb = (VulkanBuffer) d.createBuffer(HALBuffer.Kind.INDEX, 12);
+            copyUb = (VulkanBuffer) d.createBuffer(HALBuffer.Kind.UNIFORM, 64);
+            copyShader = (VulkanProgram) d.createPipeline("PrismVertex", "Solid_TextureRGB", Layout.QUAD);
+            copyData = ByteBuffer.allocate(128).order(ByteOrder.nativeOrder());
+            copyData.clear().asShortBuffer().put(new short[] { 0, 1, 2, 1, 3, 2 });
+            copyIb.upload(copyData.limit(12));
+            copyData.clear();
             for (int k = 0; k < 16; k++)
-                data.putFloat(k % 5 == 0 ? 1 : 0);
-            ub.upload(data.flip());
-            copy.beginRenderPass(dst, false);
-            copy.bindPipeline(shader, Blend.SRC, false, Cull.NONE, false);
-            copy.bindUniform(0, ub);
-            copy.bindTexture(0, src, false, false);
-            copy.drawIndexed(vb, ib, 0, 6, false);
-            if (copy.transparent != null)
-                copy.transparent.close();
+                copyData.putFloat(k % 5 == 0 ? 1 : 0);
+            copyUb.upload(copyData.flip());
         }
+        copyData.clear();
+        for (int k = 0; k < 4; k++) {
+            copyData.putFloat((k % 2 == 0 ? dx : tx) * 2f / dst.width() - 1);
+            copyData.putFloat((k < 2 ? dy : ty) * 2f / dst.height() - 1).putFloat(0).putInt(-1);
+            copyData.putFloat((k % 2 == 0 ? sx : ex) / (float) src.width());
+            copyData.putFloat((k < 2 ? sy : ey) / (float) src.height()).putLong(0);
+        }
+        copyVb.upload(copyData.flip());
+        copyEncoder.beginRenderPass(dst, false);
+        copyEncoder.bindPipeline(copyShader, Blend.SRC, false, Cull.NONE, false);
+        copyEncoder.bindUniform(0, copyUb);
+        copyEncoder.bindTexture(0, src, false, false);
+        copyEncoder.drawIndexed(copyVb, copyIb, 0, 6, false);
+        copyEncoder.endRenderPass();
+        resetRecordedState();
     }
 
     @Override

@@ -248,12 +248,51 @@ public final class MetalCalls {
         }
     }
 
+    private static final class Selectors {
+        static final MemorySegment SET_PIPELINE = sel("setRenderPipelineState:");
+        static final MemorySegment SET_DEPTH = sel("setDepthStencilState:");
+        static final MemorySegment SET_WINDING = sel("setFrontFacingWinding:");
+        static final MemorySegment SET_CULL = sel("setCullMode:");
+        static final MemorySegment SET_FILL = sel("setTriangleFillMode:");
+        static final MemorySegment SET_FRAGMENT_TEXTURE = sel("setFragmentTexture:atIndex:");
+        static final MemorySegment SET_FRAGMENT_SAMPLER = sel("setFragmentSamplerState:atIndex:");
+        static final MemorySegment OBJECT_AT = sel("objectAtIndexedSubscript:");
+    }
+
+    static void setRenderPipelineState(MemorySegment encoder, MemorySegment state) {
+        sendSel(encoder, Selectors.SET_PIPELINE, state);
+    }
+
+    static void setDepthStencilState(MemorySegment encoder, MemorySegment state) {
+        sendSel(encoder, Selectors.SET_DEPTH, state);
+    }
+
+    static void setFrontFacingWinding(MemorySegment encoder, long winding) {
+        sendSel(encoder, Selectors.SET_WINDING, winding);
+    }
+
+    static void setCullMode(MemorySegment encoder, long mode) {
+        sendSel(encoder, Selectors.SET_CULL, mode);
+    }
+
+    static void setTriangleFillMode(MemorySegment encoder, long mode) {
+        sendSel(encoder, Selectors.SET_FILL, mode);
+    }
+
+    static void setFragmentTexture(MemorySegment encoder, MemorySegment texture, long unit) {
+        sendSel(encoder, Selectors.SET_FRAGMENT_TEXTURE, texture, unit);
+    }
+
+    static void setFragmentSamplerState(MemorySegment encoder, MemorySegment sampler, long unit) {
+        sendSel(encoder, Selectors.SET_FRAGMENT_SAMPLER, sampler, unit);
+    }
+
     static void property(MemorySegment receiver, String selector, long value) {
         msg("vl", receiver, selector, value);
     }
 
     static MemorySegment at(MemorySegment array, long index) {
-        return (MemorySegment) msg("pl", array, "objectAtIndexedSubscript:", index);
+        return ptrSel(array, Selectors.OBJECT_AT, index);
     }
 
     static MemorySegment descriptor(String type) {

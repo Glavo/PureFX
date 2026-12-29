@@ -155,6 +155,8 @@ final class VulkanDevice implements HALDevice {
         if (attachment != null) {
             vk.cmdEndRenderPass(frame.cmd);
             attachment = null;
+            if (encoder != null)
+                encoder.resetRecordedState();
         }
     }
 

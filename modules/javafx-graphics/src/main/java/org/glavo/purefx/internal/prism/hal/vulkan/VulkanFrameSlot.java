@@ -50,6 +50,13 @@ final class VulkanFrameSlot implements AutoCloseable {
     /// Descriptor pools retained at the high-water mark.
     private final ArrayList<Long> pools = new ArrayList<>();
 
+    /// Persistent scratch structs avoiding per-draw and per-wait native allocations.
+    private final Arena scratchArena = Arena.ofAuto();
+    private final MemorySegment signalSeg = scratchArena.allocate(JAVA_LONG);
+    private final MemorySegment descriptorOut = scratchArena.allocate(JAVA_LONG);
+    private final MemorySegment descriptorLayoutPtr = scratchArena.allocate(JAVA_LONG);
+    private final MemorySegment descriptorAlloc = struct(scratchArena, 40, 34);
+
     /// Draw sets consumed in this recording.
     private int draws;
 
@@ -117,14 +124,12 @@ final class VulkanFrameSlot implements AutoCloseable {
     private void await(long timeout) {
         if (!pending)
             return;
-        try (var a = Arena.ofConfined()) {
-            var signal = a.allocateFrom(JAVA_LONG, fence);
-            long status = d.vk.call(WAIT_FENCES, d.handle, 1, signal, 1, timeout);
-            if (timeout == 0 && status == 2)
-                return; // VK_TIMEOUT
-            d.check(status);
-            d.check(d.vk.call(RESET_FENCES, d.handle, 1, signal));
-        }
+        signalSeg.set(JAVA_LONG, 0, fence);
+        long status = d.vk.waitForFences(d.handle, 1, signalSeg, 1, timeout);
+        if (timeout == 0 && status == 2)
+            return; // VK_TIMEOUT
+        d.check(status);
+        d.check(d.vk.resetFences(d.handle, 1, signalSeg));
         pending = false;
         retire();
     }
@@ -145,25 +150,26 @@ final class VulkanFrameSlot implements AutoCloseable {
     }
 
     /// Allocates a fresh set, retaining all earlier pools until the fence signals.
-    long descriptor(Arena a) {
+    long descriptor() {
         int index = draws / SETS;
-        var out = a.allocate(JAVA_LONG);
         if (index == pools.size()) {
-            var sizes = a.allocateFrom(JAVA_INT, 6, 2 * SETS, 2, 4 * SETS, 0, 4 * SETS);
-            var info = struct(a, 40, 33);
-            i(info, 20, SETS);
-            i(info, 24, 3);
-            ptr(info, 32, sizes);
-            d.check(d.vk.call(CREATE_DESCRIPTOR_POOL, d.handle, info, 0L, out));
-            pools.add(out.get(JAVA_LONG, 0));
+            try (var a = Arena.ofConfined()) {
+                var sizes = a.allocateFrom(JAVA_INT, 6, 2 * SETS, 2, 4 * SETS, 0, 4 * SETS);
+                var info = struct(a, 40, 33);
+                i(info, 20, SETS);
+                i(info, 24, 3);
+                ptr(info, 32, sizes);
+                d.check(d.vk.call(CREATE_DESCRIPTOR_POOL, d.handle, info, 0L, descriptorOut));
+                pools.add(descriptorOut.get(JAVA_LONG, 0));
+            }
         }
-        var alloc = struct(a, 40, 34);
-        put(alloc, 16, pools.get(index));
-        i(alloc, 24, 1);
-        ptr(alloc, 32, a.allocateFrom(JAVA_LONG, d.pipelines.descriptorLayout));
-        d.check(d.vk.call(ALLOCATE_DESCRIPTOR_SETS, d.handle, alloc, out));
+        put(descriptorAlloc, 16, pools.get(index));
+        i(descriptorAlloc, 24, 1);
+        descriptorLayoutPtr.set(JAVA_LONG, 0, d.pipelines.descriptorLayout);
+        ptr(descriptorAlloc, 32, descriptorLayoutPtr);
+        d.check(d.vk.allocateDescriptorSets(d.handle, descriptorAlloc, descriptorOut));
         draws++;
-        return out.get(JAVA_LONG, 0);
+        return descriptorOut.get(JAVA_LONG, 0);
     }
 
     /// Keeps a resource alive through the current submission.

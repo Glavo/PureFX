@@ -306,6 +306,18 @@ final class VkLoader implements AutoCloseable {
             static final MethodHandle MH = resolve(BEGIN_COMMAND_BUFFER.signature);
         }
 
+        static final class IntPIP {
+            static final MethodHandle MH = resolve(RESET_FENCES.signature);
+        }
+
+        static final class IntPIPIL {
+            static final MethodHandle MH = resolve(WAIT_FENCES.signature);
+        }
+
+        static final class IntPPP {
+            static final MethodHandle MH = resolve(ALLOCATE_DESCRIPTOR_SETS.signature);
+        }
+
         static final class IntPIPP {
             static final MethodHandle MH = resolve(QUEUE_SUBMIT.signature);
         }
@@ -591,6 +603,57 @@ final class VkLoader implements AutoCloseable {
                     a4, a5);
         } catch (Throwable failure) {
             throw new IllegalStateException(CMD_DRAW_INDEXED.symbol, failure);
+        }
+    }
+
+    /// Typed vkAllocateDescriptorSets dispatch.
+    int allocateDescriptorSets(long a0, MemorySegment a1, MemorySegment a2) {
+        try {
+            return (int) VkDowncall.IntPPP.MH.invokeExact(pointer(ALLOCATE_DESCRIPTOR_SETS),
+                    MemorySegment.ofAddress(a0), a1, a2);
+        } catch (Throwable failure) {
+            throw new IllegalStateException(ALLOCATE_DESCRIPTOR_SETS.symbol, failure);
+        }
+    }
+
+    /// Typed vkResetFences dispatch.
+    int resetFences(long a0, int a1, MemorySegment a2) {
+        try {
+            return (int) VkDowncall.IntPIP.MH.invokeExact(pointer(RESET_FENCES),
+                    MemorySegment.ofAddress(a0), a1, a2);
+        } catch (Throwable failure) {
+            throw new IllegalStateException(RESET_FENCES.symbol, failure);
+        }
+    }
+
+    /// Typed vkWaitForFences dispatch.
+    int waitForFences(long a0, int a1, MemorySegment a2, int a3, long a4) {
+        try {
+            return (int) VkDowncall.IntPIPIL.MH.invokeExact(pointer(WAIT_FENCES),
+                    MemorySegment.ofAddress(a0), a1, a2, a3, a4);
+        } catch (Throwable failure) {
+            throw new IllegalStateException(WAIT_FENCES.symbol, failure);
+        }
+    }
+
+    /// Typed vkCmdClearAttachments dispatch.
+    void cmdClearAttachments(long a0, int a1, MemorySegment a2, int a3, MemorySegment a4) {
+        try {
+            VkDowncall.VoidPIPIP.MH.invokeExact(pointer(CLEAR_RECT),
+                    MemorySegment.ofAddress(a0), a1, a2, a3, a4);
+        } catch (Throwable failure) {
+            throw new IllegalStateException(CLEAR_RECT.symbol, failure);
+        }
+    }
+
+    /// Typed vkCmdResolveImage dispatch.
+    void cmdResolveImage(long a0, long a1, int a2, long a3, int a4, int a5, MemorySegment a6) {
+        try {
+            VkDowncall.VoidPPIPIIP.MH.invokeExact(pointer(RESOLVE),
+                    MemorySegment.ofAddress(a0), MemorySegment.ofAddress(a1), a2,
+                    MemorySegment.ofAddress(a3), a4, a5, a6);
+        } catch (Throwable failure) {
+            throw new IllegalStateException(RESOLVE.symbol, failure);
         }
     }
 }

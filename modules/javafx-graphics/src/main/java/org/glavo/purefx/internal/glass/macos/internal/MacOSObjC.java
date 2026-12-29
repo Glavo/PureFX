@@ -494,4 +494,40 @@ public final class MacOSObjC {
             throw new IllegalStateException(name, failure);
         }
     }
+
+    /// Direct Objective-C message with ABI vp using a pre-resolved selector.
+    public static void sendSel(MemorySegment receiver, MemorySegment selector, MemorySegment a0) {
+        try {
+            Native.EXACT.get("vp").invokeExact(receiver, selector, a0);
+        } catch (Throwable failure) {
+            throw new IllegalStateException("vp", failure);
+        }
+    }
+
+    /// Direct Objective-C message with ABI vl using a pre-resolved selector.
+    public static void sendSel(MemorySegment receiver, MemorySegment selector, long a0) {
+        try {
+            Native.EXACT.get("vl").invokeExact(receiver, selector, a0);
+        } catch (Throwable failure) {
+            throw new IllegalStateException("vl", failure);
+        }
+    }
+
+    /// Direct Objective-C message with ABI vpl using a pre-resolved selector.
+    public static void sendSel(MemorySegment receiver, MemorySegment selector, MemorySegment a0, long a1) {
+        try {
+            Native.EXACT.get("vpl").invokeExact(receiver, selector, a0, a1);
+        } catch (Throwable failure) {
+            throw new IllegalStateException("vpl", failure);
+        }
+    }
+
+    /// Direct Objective-C message with ABI pl using a pre-resolved selector.
+    public static MemorySegment ptrSel(MemorySegment receiver, MemorySegment selector, long a0) {
+        try {
+            return (MemorySegment) Native.EXACT.get("pl").invokeExact(receiver, selector, a0);
+        } catch (Throwable failure) {
+            throw new IllegalStateException("pl", failure);
+        }
+    }
 }

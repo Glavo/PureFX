@@ -30,6 +30,7 @@ final class VulkanBuffer implements HALBuffer {
     private final Kind kind;
     private final int capacity;
     private byte[] data;
+    private MappedBuffer persistent;
     private long serial = -1;
     private boolean closed;
     int size;
@@ -58,6 +59,11 @@ final class VulkanBuffer implements HALBuffer {
         device.resources.checkOpen();
         if (closed || src.remaining() > capacity)
             throw new IllegalStateException("Invalid buffer upload");
+        if (kind == Kind.INDEX && persistent != null) {
+            var old = persistent;
+            persistent = null;
+            device.dispose(old::close);
+        }
         if (data == null || data.length < src.remaining())
             data = new byte[src.remaining()];
         size = src.remaining();
@@ -68,6 +74,19 @@ final class VulkanBuffer implements HALBuffer {
     void stage(VulkanDevice owner, Kind expected, boolean projection) {
         if (closed || size == 0 || owner != device || kind != expected)
             throw new IllegalStateException("Invalid Vulkan buffer");
+        if (kind == Kind.INDEX) {
+            if (persistent != null && serial != -1) {
+                handle = persistent.handle;
+                offset = 0;
+                return;
+            }
+            persistent = new MappedBuffer(device, size, 128 | 64 | 1);
+            persistent.pixels.asSlice(0, size).copyFrom(MemorySegment.ofArray(data).asSlice(0, size));
+            handle = persistent.handle;
+            offset = 0;
+            serial = device.serial;
+            return;
+        }
         if (serial == device.serial)
             return;
         var ring = kind == Kind.UNIFORM ? device.frame.uniforms : device.frame.instances;
@@ -75,12 +94,14 @@ final class VulkanBuffer implements HALBuffer {
         handle = buffer.handle;
         offset = ring.offset;
         var bytes = buffer.pixels.asSlice(offset, size);
-        bytes.copyFrom(MemorySegment.ofArray(data).asSlice(0, size));
-        if (projection) {
-            // Map Prism's clip-space Z from [-W, W] to Vulkan's [0, W].
+        var src = MemorySegment.ofArray(data);
+        bytes.copyFrom(src.asSlice(0, size));
+        if (projection && size >= 64) {
+            // Read from CPU staging memory instead of write-combined GPU memory.
+            var unaligned = java.lang.foreign.ValueLayout.JAVA_FLOAT_UNALIGNED;
+            var f = java.lang.foreign.ValueLayout.JAVA_FLOAT;
             for (int i = 32; i < 48; i += 4) {
-                var f = java.lang.foreign.ValueLayout.JAVA_FLOAT;
-                bytes.set(f, i, 0.5f * (bytes.get(f, i) + bytes.get(f, i + 16)));
+                bytes.set(f, i, 0.5f * (src.get(unaligned, i) + src.get(unaligned, i + 16)));
             }
         }
         serial = device.serial;
@@ -90,6 +111,11 @@ final class VulkanBuffer implements HALBuffer {
     public void close() {
         if (closed)
             return;
+        if (persistent != null) {
+            var old = persistent;
+            persistent = null;
+            device.dispose(old::close);
+        }
         device.resources.release(this);
         closed = true;
         data = null;
