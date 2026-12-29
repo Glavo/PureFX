@@ -64,6 +64,12 @@ java -Dglass.platform=web -Dprism.order=webgl2 --module-path "$MODULE_PATH" -m c
 java -Dglass.platform=web -Dprism.order=sw -Ddisable.settings=true --module-path "$MODULE_PATH" -m monkey_tester/com.oracle.tools.fx.monkey.MonkeyTesterApp
 ```
 
+### HMCL animation and reload
+
+HMCL 3.18.0.371 ran in an isolated profile with both Prism orders. A test driver invoked the launcher's toast and navigation methods while the first-run dialog remained open. We checked the home, settings, instance list and account list views. No login or game launch was exercised.
+
+With WebGL acknowledgements delayed by 75 ms, the toast and page transitions caused no additional resource resets. In each mode the settings screenshots before and after a browser reload were identical. After the startup warning closed, the main scene filled the 1100 × 760 viewport even when the launcher requested its preferred size of 800 × 490.
+
 ## Coverage limits
 
 Synthetic composition and clipboard events exercise the bridge. Native IME candidate placement, OS clipboard permissions and physical audio devices still need manual checks. The pixel samples do not establish full desktop image parity. Physical GPUs, separate LAN devices, other operating systems and 32-bit JVMs were outside this run.
