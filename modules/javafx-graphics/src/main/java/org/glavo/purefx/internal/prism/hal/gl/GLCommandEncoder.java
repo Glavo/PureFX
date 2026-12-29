@@ -441,15 +441,18 @@ final class GLCommandEncoder implements HALCommandEncoder {
         var destination = MemorySegment.ofBuffer(data);
         boolean swap = device.info.gles();
         boolean direct = !swap && destination.isNative() && stride == bytes;
-        var pixels = direct ? destination : device.stage((long) bytes * h);
-        try {
-            gl.bindFramebuffer(GL_READ_FRAMEBUFFER, image.readFramebuffer());
-            gl.readPixels(x, y, w, h, swap ? GL_RGBA : GL_BGRA, GL_UNSIGNED_BYTE, pixels);
-            device.checkError("Read pixels");
-            if (!direct)
-                GLTexture.copyRows(pixels, bytes, destination, stride, bytes, h, swap);
-        } finally {
-            restoreTarget();
+        long stagedBytes = (long) bytes * h;
+        try (var transientArena = !direct ? device.transientStagingArena(stagedBytes) : null) {
+            var pixels = direct ? destination : device.stage(stagedBytes, transientArena);
+            try {
+                gl.bindFramebuffer(GL_READ_FRAMEBUFFER, image.readFramebuffer());
+                gl.readPixels(x, y, w, h, swap ? GL_RGBA : GL_BGRA, GL_UNSIGNED_BYTE, pixels);
+                device.checkError("Read pixels");
+                if (!direct)
+                    GLTexture.copyRows(pixels, bytes, destination, stride, bytes, h, swap);
+            } finally {
+                restoreTarget();
+            }
         }
     }
 

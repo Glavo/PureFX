@@ -36,6 +36,7 @@ import static org.glavo.purefx.internal.prism.hal.d3d11.Call.*;
 import static org.glavo.purefx.internal.prism.hal.d3d11.COM.*;
 
 final class D3D11Device implements HALDevice {
+    static final long MAX_STAGING_BYTES = 256L << 10;
     final ResourceLifecycleTracker resources = new ResourceLifecycleTracker();
     private final COM device, immediate;
     private final GPUAdapterInfo info;
@@ -164,7 +165,15 @@ final class D3D11Device implements HALDevice {
         return true;
     }
 
-    MemorySegment stage(long size) {
+    /// Allocates a transient confined arena for staging requests exceeding the resident cap.
+    @Nullable Arena transientStagingArena(long size) {
+        return size > MAX_STAGING_BYTES ? Arena.ofConfined() : null;
+    }
+
+    MemorySegment stage(long size, @Nullable Arena transientArena) {
+        if (transientArena != null) {
+            return transientArena.allocate(size, 16);
+        }
         if (staging.byteSize() < size) {
             var next = Arena.ofConfined();
             try {
@@ -178,6 +187,10 @@ final class D3D11Device implements HALDevice {
             stagingArena = next;
         }
         return staging.asSlice(0, size);
+    }
+
+    long stagingCapacity() {
+        return staging.byteSize();
     }
 
     @Override

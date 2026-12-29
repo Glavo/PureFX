@@ -97,17 +97,19 @@ final class GPURenderTarget extends GPUTexture implements RTTexture, ReadbackRen
             bytes.position(0).limit(length);
             return true;
         }
-        var data = context.scratchBuffer(length);
-        context.encoder.readback(handle(), x, y, width, height, data, width * 4);
-        data.position(0).limit(length);
-        pixels.clear();
-        if (pixels instanceof IntBuffer ints)
-            ints.put(data.asIntBuffer());
-        else if (pixels instanceof ByteBuffer bytes)
-            bytes.put(data);
-        else
-            return false;
-        pixels.flip();
-        return true;
+        try (var transientArena = context.transientScratchArena(length)) {
+            var data = context.scratchBuffer(length, transientArena);
+            context.encoder.readback(handle(), x, y, width, height, data, width * 4);
+            data.position(0).limit(length);
+            pixels.clear();
+            if (pixels instanceof IntBuffer ints)
+                ints.put(data.asIntBuffer());
+            else if (pixels instanceof ByteBuffer bytes)
+                bytes.put(data);
+            else
+                return false;
+            pixels.flip();
+            return true;
+        }
     }
 }

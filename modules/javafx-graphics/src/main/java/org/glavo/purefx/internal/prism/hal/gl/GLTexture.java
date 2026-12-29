@@ -100,11 +100,14 @@ final class GLTexture extends GLResource implements HALTexture {
             } else {
                 // Simulated clamp-to-zero and partial initial uploads both read untouched texels.
                 int stride = Math.multiplyExact(width, bytesPerPixel);
-                int rows = Math.min(height, Math.max(1, (1 << 20) / stride));
-                var empty = device.stage((long) stride * rows).fill((byte) 0);
-                for (int y = 0; y < height; y += rows) {
-                    gl.texSubImage2D(GL_TEXTURE_2D, 0, 0, y, width, Math.min(rows, height - y),
-                            externalFormat, type, empty);
+                int rows = Math.min(height, Math.max(1, GLDevice.MAX_STAGING_BYTES / stride));
+                long emptyBytes = (long) stride * rows;
+                try (var transientArena = device.transientStagingArena(emptyBytes)) {
+                    var empty = device.stage(emptyBytes, transientArena).fill((byte) 0);
+                    for (int y = 0; y < height; y += rows) {
+                        gl.texSubImage2D(GL_TEXTURE_2D, 0, 0, y, width, Math.min(rows, height - y),
+                                externalFormat, type, empty);
+                    }
                 }
                 device.checkError("Initialize texture");
             }
@@ -255,23 +258,27 @@ final class GLTexture extends GLResource implements HALTexture {
         boolean bgra = format == Format.BGRA8;
         boolean swap = bgra && device.info.gles();
         boolean useRowLength = !swap && source.isNative() && stride != bytes && (stride % bytesPerPixel == 0);
-        if (!useRowLength && (swap || !source.isNative() || stride != bytes)) {
-            var staging = device.stage((long) bytes * h);
-            copyRows(source, stride, staging, bytes, bytes, h, swap);
-            source = staging;
-        }
-        bindForUpload();
-        if (useRowLength) {
-            gl.pixelStorei(GL_UNPACK_ROW_LENGTH, stride / bytesPerPixel);
-            try {
-                gl.texSubImage2D(GL_TEXTURE_2D, 0, x, y, w, h, bgra ? GL_BGRA : externalFormat, type, source);
-            } finally {
-                gl.pixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+        boolean needsStaging = !useRowLength && (swap || !source.isNative() || stride != bytes);
+        long stagedBytes = (long) bytes * h;
+        try (var transientArena = needsStaging ? device.transientStagingArena(stagedBytes) : null) {
+            if (needsStaging) {
+                var staging = device.stage(stagedBytes, transientArena);
+                copyRows(source, stride, staging, bytes, bytes, h, swap);
+                source = staging;
             }
-        } else {
-            gl.texSubImage2D(GL_TEXTURE_2D, 0, x, y, w, h, bgra && !swap ? GL_BGRA : externalFormat, type, source);
+            bindForUpload();
+            if (useRowLength) {
+                gl.pixelStorei(GL_UNPACK_ROW_LENGTH, stride / bytesPerPixel);
+                try {
+                    gl.texSubImage2D(GL_TEXTURE_2D, 0, x, y, w, h, bgra ? GL_BGRA : externalFormat, type, source);
+                } finally {
+                    gl.pixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+                }
+            } else {
+                gl.texSubImage2D(GL_TEXTURE_2D, 0, x, y, w, h, bgra && !swap ? GL_BGRA : externalFormat, type, source);
+            }
+            gl.bindTexture(GL_TEXTURE_2D, 0);
         }
-        gl.bindTexture(GL_TEXTURE_2D, 0);
     }
 
     @Override

@@ -33,7 +33,9 @@ import com.sun.prism.paint.Color;
 import com.sun.prism.ps.Shader;
 import org.glavo.purefx.internal.prism.hal.*;
 import org.glavo.purefx.internal.prism.shader.PureShaderLayout;
+import org.jetbrains.annotations.Nullable;
 
+import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 import java.nio.ByteBuffer;
@@ -45,7 +47,7 @@ import static org.glavo.purefx.internal.prism.hal.HALPipelineState.*;
 
 final class GPUContext extends BaseShaderContext {
     private static final int QUADS = 4096;
-    private static final int MAX_SCRATCH_BYTES = 16 << 20;
+    static final int MAX_SCRATCH_BYTES = 256 << 10;
     private final State state = new State();
     final HALDevice device;
     final HALCommandEncoder encoder;
@@ -84,9 +86,15 @@ final class GPUContext extends BaseShaderContext {
         return high >= (1 << 30) ? value : high << 1;
     }
 
-    ByteBuffer scratchBuffer(int size) {
-        if (size > MAX_SCRATCH_BYTES)
-            return ByteBuffer.allocateDirect(size).order(ByteOrder.LITTLE_ENDIAN);
+    /// Allocates a transient confined arena for scratch requests exceeding the resident cap.
+    @Nullable Arena transientScratchArena(int size) {
+        return size > MAX_SCRATCH_BYTES ? Arena.ofConfined() : null;
+    }
+
+    ByteBuffer scratchBuffer(int size, @Nullable Arena transientArena) {
+        if (transientArena != null) {
+            return transientArena.allocate(size, 16).asByteBuffer().order(ByteOrder.LITTLE_ENDIAN);
+        }
         if (scratchBuffer == null || scratchBuffer.capacity() < size) {
             int capacity = Math.max(4096, Math.min(MAX_SCRATCH_BYTES, nextPowerOfTwo(size)));
             scratchBuffer = ByteBuffer.allocateDirect(capacity).order(ByteOrder.LITTLE_ENDIAN);

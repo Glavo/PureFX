@@ -33,6 +33,7 @@ import static java.lang.foreign.ValueLayout.*;
 import static org.glavo.purefx.internal.prism.hal.gl.GLBindings.*;
 
 final class GLDevice implements HALDevice {
+    static final int MAX_STAGING_BYTES = 256 << 10;
     final GLPlatform platform;
     final GLBindings gl;
     final ResourceLifecycleTracker resources = new ResourceLifecycleTracker();
@@ -121,7 +122,15 @@ final class GLDevice implements HALDevice {
             throw new IllegalStateException(operation + " failed with GL error 0x" + Integer.toHexString(error));
     }
 
-    MemorySegment stage(long bytes) {
+    /// Allocates a transient confined arena for staging requests exceeding the resident cap.
+    @Nullable Arena transientStagingArena(long bytes) {
+        return bytes > MAX_STAGING_BYTES ? Arena.ofConfined() : null;
+    }
+
+    MemorySegment stage(long bytes, @Nullable Arena transientArena) {
+        if (transientArena != null) {
+            return transientArena.allocate(bytes, 16);
+        }
         if (staging.byteSize() < bytes) {
             var next = Arena.ofConfined();
             try {

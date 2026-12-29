@@ -88,15 +88,18 @@ final class GPUMesh extends BaseMesh {
                 buffers.indices.close();
             buffers.indices = device.createBuffer(INDEX, iBytes);
         }
-        var data = context.scratchBuffer(Math.max(vBytes, iBytes)).order(ByteOrder.nativeOrder());
-        data.asFloatBuffer().put(vertices, 0, length);
-        buffers.vertices.upload(data.limit(vBytes));
-        data.clear().limit(iBytes);
-        if (wide)
-            data.asIntBuffer().put(ints, 0, size);
-        else
-            data.asShortBuffer().put(shorts, 0, size);
-        buffers.indices.upload(data);
+        int scratchSize = Math.max(vBytes, iBytes);
+        try (var transientArena = context.transientScratchArena(scratchSize)) {
+            var data = context.scratchBuffer(scratchSize, transientArena).order(ByteOrder.nativeOrder());
+            data.asFloatBuffer().put(vertices, 0, length);
+            buffers.vertices.upload(data.limit(vBytes));
+            data.clear().limit(iBytes);
+            if (wide)
+                data.asIntBuffer().put(ints, 0, size);
+            else
+                data.asShortBuffer().put(shorts, 0, size);
+            buffers.indices.upload(data);
+        }
         indexCount = size;
         return true;
     }

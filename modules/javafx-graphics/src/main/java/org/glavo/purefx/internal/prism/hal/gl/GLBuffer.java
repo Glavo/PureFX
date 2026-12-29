@@ -80,22 +80,25 @@ final class GLBuffer extends GLResource implements HALBuffer {
         if (bytes > capacity)
             throw new IllegalArgumentException("GL buffer upload exceeds capacity");
         var source = MemorySegment.ofBuffer(data);
-        if (!source.isNative()) {
-            var staging = device.stage(bytes);
-            staging.copyFrom(source);
-            source = staging;
-        }
-        slot = (slot + 1) % names.length;
-        gl.bindBuffer(GL_COPY_WRITE_BUFFER, names[slot]);
-        if (kind != Kind.INDEX) {
-            if (bytes != 0)
+        boolean needsStaging = !source.isNative();
+        try (var transientArena = needsStaging ? device.transientStagingArena(bytes) : null) {
+            if (needsStaging) {
+                var staging = device.stage(bytes, transientArena);
+                staging.copyFrom(source);
+                source = staging;
+            }
+            slot = (slot + 1) % names.length;
+            gl.bindBuffer(GL_COPY_WRITE_BUFFER, names[slot]);
+            if (kind != Kind.INDEX) {
+                if (bytes != 0)
+                    gl.bufferData(GL_COPY_WRITE_BUFFER, bytes, source, GL_STREAM_DRAW);
+            } else if (bytes == capacity) {
                 gl.bufferData(GL_COPY_WRITE_BUFFER, bytes, source, GL_STREAM_DRAW);
-        } else if (bytes == capacity) {
-            gl.bufferData(GL_COPY_WRITE_BUFFER, bytes, source, GL_STREAM_DRAW);
-        } else if (bytes != 0) {
-            gl.bufferSubData(GL_COPY_WRITE_BUFFER, 0, bytes, source);
+            } else if (bytes != 0) {
+                gl.bufferSubData(GL_COPY_WRITE_BUFFER, 0, bytes, source);
+            }
+            size = bytes;
         }
-        size = bytes;
     }
 
     @Override

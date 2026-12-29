@@ -27,7 +27,9 @@ import com.sun.prism.impl.BaseTexture;
 import com.sun.prism.impl.Disposer;
 import com.sun.prism.impl.ManagedResource;
 import org.glavo.purefx.internal.prism.hal.HALTexture;
+import org.jetbrains.annotations.Nullable;
 
+import java.lang.foreign.Arena;
 import java.nio.Buffer;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -112,17 +114,21 @@ class GPUTexture extends BaseTexture<GPUTexture.Storage> {
         if (format == PixelFormat.BYTE_BGRA_PRE || format == PixelFormat.BYTE_ALPHA) {
             data = ((ByteBuffer) buffer).slice(start + buffer.position(), (height - 1) * scan + width * bpp);
             stride = scan;
+            handle().upload(dx + getContentX(), dy + getContentY(), width, height, data, stride);
         } else {
             stride = width * (format == PixelFormat.FLOAT_XYZW ? 16 : 4);
-            data = convert(context, buffer, format, start, scan, stride, width, height);
+            int size = Math.multiplyExact(height, stride);
+            try (var transientArena = context.transientScratchArena(size)) {
+                data = convert(context, transientArena, buffer, format, start, scan, stride, width, height);
+                handle().upload(dx + getContentX(), dy + getContentY(), width, height, data, stride);
+            }
         }
-        handle().upload(dx + getContentX(), dy + getContentY(), width, height, data, stride);
     }
 
-    static ByteBuffer convert(GPUContext context, Buffer src, PixelFormat format,
+    static ByteBuffer convert(GPUContext context, @Nullable Arena transientArena, Buffer src, PixelFormat format,
             int start, int scan, int stride, int width, int height) {
         int size = Math.multiplyExact(height, stride);
-        var bytes = context.scratchBuffer(size);
+        var bytes = context.scratchBuffer(size, transientArena);
         if (src instanceof IntBuffer ints) {
             var out = bytes.asIntBuffer();
             for (int y = 0; y < height; y++)

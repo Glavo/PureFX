@@ -54,4 +54,8 @@ public final class D3D11Shim {
     public static boolean hasPrewarmedSolidColor(HALDevice device) {
         return ((D3D11Device) device).hasPrewarmedSolidColor();
     }
+
+    public static long stagingCapacity(HALDevice device) {
+        return ((D3D11Device) device).stagingCapacity();
+    }
 }

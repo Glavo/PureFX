@@ -227,4 +227,27 @@ class GPUHALTest {
         texture.close();
         assertThrows(IllegalStateException.class, () -> encoder.bindTexture(0, texture, true, false));
     }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "PUREFX_TEST_GL", matches = "gl|gles")
+    void oversizedHeapUploadAndReadbackUseTransientStaging() {
+        int width = 512;
+        int height = 256;
+        int stride = width * 4;
+        var input = ByteBuffer.allocate(stride * height).order(ByteOrder.LITTLE_ENDIAN);
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                input.putInt((y * width + x) * 4, 0xff000000 | (y << 8) | (x & 0xff));
+            }
+        }
+        try (var device = HALProvider.open(System.getenv("PUREFX_TEST_GL"), null);
+                var texture = device.createTexture(HALTexture.Format.BGRA8, width, height, false, 1)) {
+            texture.upload(0, 0, width, height, input, stride);
+            var output = ByteBuffer.allocate(stride * height).order(ByteOrder.LITTLE_ENDIAN);
+            device.encoder().readback(texture, 0, 0, width, height, output, stride);
+            for (int i = 0; i < width * height; i++) {
+                assertEquals(input.getInt(i * 4), output.getInt(i * 4));
+            }
+        }
+    }
 }
