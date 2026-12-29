@@ -21,6 +21,7 @@
 package test.javafx.stage;
 
 import com.sun.glass.ui.Window;
+import com.sun.javafx.tk.quantum.WindowStageShim;
 import javafx.application.ConditionalFeature;
 import javafx.application.Platform;
 import javafx.scene.Group;
@@ -136,6 +137,7 @@ class WaylandWindowTest {
 
     private Stage stage;
     private Popup popup;
+    private Popup nextPopup;
 
     @Test
     void closesPresentationWorkerWithSurface() {
@@ -157,6 +159,37 @@ class WaylandWindowTest {
                 window.hide();
             }
         });
+    }
+
+    @Test
+    void hidesOlderPopupFromQueuedPaintsBeforeSceneDetaches() {
+        Util.runAndWait(() -> {
+            stage = new Stage(StageStyle.UNDECORATED);
+            stage.setScene(new Scene(new Group(), 160, 120));
+            stage.show();
+            popup = new Popup();
+            popup.getContent().add(new Rectangle(48, 48));
+            popup.show(stage, stage.getX() + 20, stage.getY() + 20);
+        });
+        try {
+            Util.waitForIdle(popup.getScene(), 3);
+            Util.runAndWait(() -> {
+                nextPopup = new Popup();
+                nextPopup.getContent().add(new Rectangle(48, 48));
+                nextPopup.show(stage, stage.getX() + 30, stage.getY() + 30);
+            });
+            Util.waitForIdle(nextPopup.getScene(), 3);
+            Util.runAndWait(() -> {
+                assertTrue(WindowStageShim.isVisibleToPainter(popup));
+                var visibleOnHide = new CompletableFuture<Boolean>();
+                popup.setOnHidden(e -> visibleOnHide.complete(WindowStageShim.isVisibleToPainter(popup)));
+                popup.hide();
+                assertEquals(Boolean.FALSE, visibleOnHide.getNow(null));
+                assertTrue(WindowStageShim.isVisibleToPainter(nextPopup));
+            });
+        } finally {
+            Util.runAndWait(stage::hide);
+        }
     }
 
     @Test

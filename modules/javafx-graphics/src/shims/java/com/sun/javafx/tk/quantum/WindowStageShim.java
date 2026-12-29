@@ -39,4 +39,9 @@ public class WindowStageShim {
         return ((WindowStage) com.sun.javafx.stage.WindowHelper.getPeer(window)).getStyle();
     }
 
+    public static boolean isVisibleToPainter(Window window) {
+        var stage = (WindowStage) com.sun.javafx.stage.WindowHelper.getPeer(window);
+        return QuantumToolkit.runWithRenderLock(() -> stage.getViewScene().getSceneState().isWindowVisible());
+    }
+
 }
