@@ -220,6 +220,10 @@ final class VulkanDevice implements HALDevice {
         previous.await();
     }
 
+    long maxResidentRingBytes() {
+        return Math.max(frame.instances.residentCapacity(), previous.instances.residentCapacity());
+    }
+
     @Override
     public GPUAdapterInfo info() {
         return info;

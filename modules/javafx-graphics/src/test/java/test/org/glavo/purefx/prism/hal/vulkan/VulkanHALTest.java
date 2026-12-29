@@ -23,6 +23,7 @@ package test.org.glavo.purefx.prism.hal.vulkan;
 import org.glavo.purefx.internal.prism.hal.HALProvider;
 import org.glavo.purefx.internal.prism.hal.vulkan.VkCall;
 import org.glavo.purefx.internal.prism.hal.vulkan.VulkanGPUHALProvider;
+import org.glavo.purefx.internal.prism.hal.vulkan.VulkanShim;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
@@ -137,6 +138,56 @@ class VulkanHALTest {
                     assertEquals(expected[pass], pixels.getInt(i * 4));
                 }
             }
+        }
+    }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "PUREFX_TEST_VK", matches = "true")
+    void oversizedTextureUploadUsesDeferredBufferWithoutGrowingResidentRing() {
+        int width = 1024;
+        int height = 512;
+        int stride = width * 4;
+        var small = ByteBuffer.allocate(16 * 4).order(ByteOrder.LITTLE_ENDIAN);
+        for (int i = 0; i < 16; i++) {
+            small.putInt(i * 4, 0xff112233 + i);
+        }
+        var smallAlt = ByteBuffer.allocate(16 * 4).order(ByteOrder.LITTLE_ENDIAN);
+        for (int i = 0; i < 16; i++) {
+            smallAlt.putInt(i * 4, 0xff445566 + i);
+        }
+        var large = ByteBuffer.allocate(stride * height).order(ByteOrder.LITTLE_ENDIAN);
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                large.putInt((y * width + x) * 4, 0xff000000 | (y << 8) | (x & 0xff));
+            }
+        }
+        try (var device = HALProvider.open("vk", null);
+                var smallA = device.createTexture(BGRA8, 4, 4, false, 1);
+                var big = device.createTexture(BGRA8, width, height, false, 1);
+                var smallB = device.createTexture(BGRA8, 4, 4, false, 1)) {
+            smallA.upload(0, 0, 4, 4, small, 16);
+            big.upload(0, 0, width, height, large, stride);
+            smallB.upload(0, 0, 4, 4, smallAlt, 16);
+            assertTrue(VulkanShim.maxResidentRingBytes(device) <= 512L * 1024);
+            var outSmall = ByteBuffer.allocate(16 * 4).order(ByteOrder.LITTLE_ENDIAN);
+            var outLarge = ByteBuffer.allocate(stride * height).order(ByteOrder.LITTLE_ENDIAN);
+            var encoder = device.encoder();
+            encoder.readback(smallA, 0, 0, 4, 4, outSmall, 16);
+            for (int i = 0; i < 16; i++) {
+                assertEquals(small.getInt(i * 4), outSmall.getInt(i * 4));
+            }
+            encoder.readback(smallB, 0, 0, 4, 4, outSmall, 16);
+            for (int i = 0; i < 16; i++) {
+                assertEquals(smallAlt.getInt(i * 4), outSmall.getInt(i * 4));
+            }
+            encoder.readback(big, 0, 0, width, height, outLarge, stride);
+            for (int y : new int[] { 0, 127, 255, 511 }) {
+                for (int x : new int[] { 0, 255, 512, 1023 }) {
+                    int idx = (y * width + x) * 4;
+                    assertEquals(large.getInt(idx), outLarge.getInt(idx));
+                }
+            }
+            assertTrue(VulkanShim.maxResidentRingBytes(device) <= 512L * 1024);
         }
     }
 }

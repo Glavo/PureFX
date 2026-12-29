@@ -33,6 +33,9 @@ final class VulkanFrameSlot implements AutoCloseable {
     /// Maximum draw count in one descriptor pool.
     private static final int SETS = 256;
 
+    /// Maximum resident upload ring capacity before falling back to deferred transient buffers.
+    static final long MAX_RESIDENT_RING_BYTES = 512L << 10;
+
     /// Owner.
     private final VulkanDevice d;
 
@@ -237,17 +240,29 @@ final class VulkanFrameSlot implements AutoCloseable {
 
         /// Returns storage with an exclusive range at offset.
         MappedBuffer reserve(long bytes) {
-            offset = (cursor + alignment - 1) & -(long) alignment;
-            if (buffer == null || offset + bytes > buffer.pixels.byteSize() || offset > Integer.MAX_VALUE) {
-                long capacity = buffer == null ? 65536 : buffer.pixels.byteSize() * 2;
+            if (bytes > MAX_RESIDENT_RING_BYTES) {
+                var transientBuffer = new MappedBuffer(d, bytes, usage);
+                defer(transientBuffer);
+                offset = 0;
+                return transientBuffer;
+            }
+            long nextOffset = (cursor + alignment - 1) & -(long) alignment;
+            if (buffer == null || nextOffset + bytes > buffer.pixels.byteSize() || nextOffset > Integer.MAX_VALUE) {
+                long capacity = buffer == null ? 65536 : Math.min(MAX_RESIDENT_RING_BYTES, buffer.pixels.byteSize() * 2);
                 var next = new MappedBuffer(d, Math.max(capacity, bytes), usage);
                 if (buffer != null)
                     defer(buffer);
                 buffer = next;
-                offset = 0;
+                nextOffset = 0;
             }
-            cursor = offset + bytes;
+            offset = nextOffset;
+            cursor = nextOffset + bytes;
             return buffer;
+        }
+
+        /// Capacity of the currently retained ring buffer, or zero before first use.
+        long residentCapacity() {
+            return buffer == null ? 0L : buffer.pixels.byteSize();
         }
 
         /// Releases the retained allocation.
