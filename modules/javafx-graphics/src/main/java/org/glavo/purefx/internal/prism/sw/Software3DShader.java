@@ -70,7 +70,7 @@ record Software3DShader(Vec diffuse, double alpha, Vec specular, double power,
 
     record Light(Vec position, Vec color, double ca, double la, double qa, boolean point, double range,
             Vec toLight, double innerCos, double outerCos, double falloff) {
-        double attenuation(double distance, Vec ray) {
+        double attenuation(double distance, double rx, double ry, double rz) {
             if (distance > range)
                 return 0;
             double denominator = ca + distance * (la + distance * qa);
@@ -78,7 +78,7 @@ record Software3DShader(Vec diffuse, double alpha, Vec specular, double power,
                 return 0;
             if (outerCos <= -1)
                 return 1 / denominator;
-            double cos = toLight.dot(ray);
+            double cos = toLight.x * rx + toLight.y * ry + toLight.z * rz;
             if (cos < outerCos)
                 return 0;
             if (cos >= innerCos)
@@ -98,54 +98,187 @@ record Software3DShader(Vec diffuse, double alpha, Vec specular, double power,
     int shade(Vertex a, Vertex b, Vertex c, double i, double j, double k) {
         double u = i * a.u() + j * b.u() + k * c.u();
         double v = i * a.v() + j * b.v() + k * c.v();
-        int texel = colorMap == null ? -1 : colorMap.sample(u, v);
-        int opacity = (int) ((texel >>> 24) * alpha + .5);
-        if (opacity == 0)
-            return 0;
-        var albedo = diffuse.mul(Vec.rgb(texel)).scale(255.0 / (texel >>> 24));
-        var position = Vec.interpolate(a.world(), b.world(), c.world(), i, j, k);
-        var n = Vec.interpolate(a.normal(), b.normal(), c.normal(), i, j, k).unit();
+        double albedoR, albedoG, albedoB;
+        int opacity;
+        if (colorMap == null) {
+            opacity = (int) (255 * alpha + .5);
+            if (opacity == 0)
+                return 0;
+            albedoR = diffuse.x;
+            albedoG = diffuse.y;
+            albedoB = diffuse.z;
+        } else {
+            int texel = colorMap.sample(u, v);
+            int ta = texel >>> 24;
+            opacity = (int) (ta * alpha + .5);
+            if (opacity == 0)
+                return 0;
+            double invTa = 1.0 / ta;
+            albedoR = diffuse.x * ((texel >> 16) & 255) * invTa;
+            albedoG = diffuse.y * ((texel >> 8) & 255) * invTa;
+            albedoB = diffuse.z * (texel & 255) * invTa;
+        }
+
+        Vec aw = a.world(), bw = b.world(), cw = c.world();
+        double px = i * aw.x + j * bw.x + k * cw.x;
+        double py = i * aw.y + j * bw.y + k * cw.y;
+        double pz = i * aw.z + j * bw.z + k * cw.z;
+
+        Vec an = a.normal(), bn = b.normal(), cn = c.normal();
+        double nx = i * an.x + j * bn.x + k * cn.x;
+        double ny = i * an.y + j * bn.y + k * cn.y;
+        double nz = i * an.z + j * bn.z + k * cn.z;
+        double nLen = Math.sqrt(nx * nx + ny * ny + nz * nz);
+        if (nLen > 0) {
+            double inv = 1 / nLen;
+            nx *= inv;
+            ny *= inv;
+            nz *= inv;
+        } else {
+            nx = ny = nz = 0;
+        }
+
         if (bump != null) {
-            var t = Vec.interpolate(a.tangent(), b.tangent(), c.tangent(), i, j, k).unit();
-            var s = Vec.interpolate(a.bitangent(), b.bitangent(), c.bitangent(), i, j, k).unit();
-            var local = Vec.rgb(bump.sample(u, v)).scale(2).sub(Vec.WHITE);
-            n = t.scale(local.x).add(s.scale(local.y)).add(n.scale(local.z)).unit();
+            Vec at = a.tangent(), bt = b.tangent(), ct = c.tangent();
+            double tx = i * at.x + j * bt.x + k * ct.x;
+            double ty = i * at.y + j * bt.y + k * ct.y;
+            double tz = i * at.z + j * bt.z + k * ct.z;
+            double tLen = Math.sqrt(tx * tx + ty * ty + tz * tz);
+            if (tLen > 0) {
+                double inv = 1 / tLen;
+                tx *= inv;
+                ty *= inv;
+                tz *= inv;
+            } else {
+                tx = ty = tz = 0;
+            }
+            Vec as = a.bitangent(), bs = b.bitangent(), cs = c.bitangent();
+            double sx = i * as.x + j * bs.x + k * cs.x;
+            double sy = i * as.y + j * bs.y + k * cs.y;
+            double sz = i * as.z + j * bs.z + k * cs.z;
+            double sLen = Math.sqrt(sx * sx + sy * sy + sz * sz);
+            if (sLen > 0) {
+                double inv = 1 / sLen;
+                sx *= inv;
+                sy *= inv;
+                sz *= inv;
+            } else {
+                sx = sy = sz = 0;
+            }
+            int sample = bump.sample(u, v);
+            double lx = ((sample >> 16) & 255) * (2.0 / 255.0) - 1.0;
+            double ly = ((sample >> 8) & 255) * (2.0 / 255.0) - 1.0;
+            double lz = (sample & 255) * (2.0 / 255.0) - 1.0;
+            double bx = tx * lx + sx * ly + nx * lz;
+            double by = ty * lx + sy * ly + ny * lz;
+            double bz = tz * lx + sz * ly + nz * lz;
+            double bLen = Math.sqrt(bx * bx + by * by + bz * bz);
+            if (bLen > 0) {
+                double inv = 1 / bLen;
+                nx = bx * inv;
+                ny = by * inv;
+                nz = bz * inv;
+            } else {
+                nx = ny = nz = 0;
+            }
         }
-        var gloss = specular;
+
+        double glossR = specular.x;
+        double glossG = specular.y;
+        double glossB = specular.z;
         double exponent = power;
-        if (specularMap != null) {
-            var rgb = Vec.rgb(specularMap.sample(u, v));
-            gloss = gloss.mul(rgb);
-            exponent *= .299 * rgb.x + .587 * rgb.y + .114 * rgb.z;
+        boolean hasSpecular = specular != Vec.ZERO && (glossR != 0 || glossG != 0 || glossB != 0);
+        if (hasSpecular && specularMap != null) {
+            int sample = specularMap.sample(u, v);
+            double sr = ((sample >> 16) & 255) / 255.0;
+            double sg = ((sample >> 8) & 255) / 255.0;
+            double sb = (sample & 255) / 255.0;
+            glossR *= sr;
+            glossG *= sg;
+            glossB *= sb;
+            exponent *= .299 * sr + .587 * sg + .114 * sb;
+            hasSpecular = glossR != 0 || glossG != 0 || glossB != 0;
         }
-        var view = eye.sub(position).unit();
-        var color = ambient.mul(albedo);
+
+        double vx = 0, vy = 0, vz = 0;
+        if (hasSpecular) {
+            vx = eye.x - px;
+            vy = eye.y - py;
+            vz = eye.z - pz;
+            double vLen = Math.sqrt(vx * vx + vy * vy + vz * vz);
+            if (vLen > 0) {
+                double inv = 1 / vLen;
+                vx *= inv;
+                vy *= inv;
+                vz *= inv;
+            } else {
+                vx = vy = vz = 0;
+            }
+        }
+
+        double colorR = ambient.x * albedoR;
+        double colorG = ambient.y * albedoG;
+        double colorB = ambient.z * albedoB;
         for (Light light : lights) {
             if (light == null)
                 continue;
-            var ray = light.toLight;
+            double rx, ry, rz;
             double strength = 1;
             if (light.point) {
-                var delta = light.position.sub(position);
-                double distance = Math.sqrt(delta.dot(delta));
+                double dx = light.position.x - px;
+                double dy = light.position.y - py;
+                double dz = light.position.z - pz;
+                double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
                 if (distance == 0)
                     continue;
-                ray = delta.scale(1 / distance);
-                strength = light.attenuation(distance, ray);
+                double invDist = 1 / distance;
+                rx = dx * invDist;
+                ry = dy * invDist;
+                rz = dz * invDist;
+                strength = light.attenuation(distance, rx, ry, rz);
+            } else {
+                rx = light.toLight.x;
+                ry = light.toLight.y;
+                rz = light.toLight.z;
             }
-            double cosine = n.dot(ray);
+            double cosine = nx * rx + ny * ry + nz * rz;
             if (cosine <= 0 || strength == 0)
                 continue;
-            var term = albedo.scale(cosine);
-            if (gloss != Vec.ZERO) {
-                var half = ray.add(view).unit();
-                term = term.add(gloss.scale(Math.pow(Math.max(0, n.dot(half)), exponent)));
+            double termR = albedoR * cosine;
+            double termG = albedoG * cosine;
+            double termB = albedoB * cosine;
+            if (hasSpecular) {
+                double hx = rx + vx;
+                double hy = ry + vy;
+                double hz = rz + vz;
+                double hLen = Math.sqrt(hx * hx + hy * hy + hz * hz);
+                if (hLen > 0) {
+                    double inv = 1 / hLen;
+                    hx *= inv;
+                    hy *= inv;
+                    hz *= inv;
+                } else {
+                    hx = hy = hz = 0;
+                }
+                double nh = nx * hx + ny * hy + nz * hz;
+                if (nh > 0) {
+                    double spec = Math.pow(nh, exponent);
+                    termR += glossR * spec;
+                    termG += glossG * spec;
+                    termB += glossB * spec;
+                }
             }
-            color = color.add(light.color.mul(term).scale(strength));
+            colorR += light.color.x * termR * strength;
+            colorG += light.color.y * termG * strength;
+            colorB += light.color.z * termB * strength;
         }
-        if (emission != null)
-            color = color.add(Vec.rgb(emission.sample(u, v)));
-        return opacity << 24 | channel(color.x, opacity) << 16 | channel(color.y, opacity) << 8
-                | channel(color.z, opacity);
+        if (emission != null) {
+            int sample = emission.sample(u, v);
+            colorR += ((sample >> 16) & 255) / 255.0;
+            colorG += ((sample >> 8) & 255) / 255.0;
+            colorB += (sample & 255) / 255.0;
+        }
+        return opacity << 24 | channel(colorR, opacity) << 16 | channel(colorG, opacity) << 8
+                | channel(colorB, opacity);
     }
 }

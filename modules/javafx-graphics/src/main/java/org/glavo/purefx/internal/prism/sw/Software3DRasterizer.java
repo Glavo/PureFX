@@ -37,6 +37,7 @@ final class Software3DRasterizer implements SWContext.Batch, PureRasterWorkers.T
     private final SWRTTexture target;
     private final int stride, columns;
     private final ArrayList<Triangle>[] tiles;
+    private final boolean[] hasTranslucent;
     private final int[] active;
     private int count;
     private boolean depthTest;
@@ -50,6 +51,7 @@ final class Software3DRasterizer implements SWContext.Batch, PureRasterWorkers.T
         columns = (stride + TILE - 1) / TILE;
         int rows = (target.getPhysicalHeight() + TILE - 1) / TILE;
         tiles = (ArrayList<Triangle>[]) new ArrayList<?>[columns * rows];
+        hasTranslucent = new boolean[tiles.length];
         active = new int[tiles.length];
     }
 
@@ -142,19 +144,44 @@ final class Software3DRasterizer implements SWContext.Batch, PureRasterWorkers.T
             Arrays.fill(depth, Float.POSITIVE_INFINITY);
         }
         var vertices = new Vertex[mesh.vertices.length / SWMesh.STRIDE];
+        int[] outcodes = new int[vertices.length];
+        Vertex[] projected = new Vertex[vertices.length];
+        int w = target.getContentWidth(), h = target.getContentHeight();
+        boolean bump = shader.bump() != null;
         for (int i = 0; i < vertices.length; i++) {
-            vertices[i] = Vertex.transform(mesh.vertices, i * SWMesh.STRIDE, projection, world, inverse,
-                    shader.bump() != null);
+            Vertex v = Vertex.transform(mesh.vertices, i * SWMesh.STRIDE, projection, world, inverse, bump);
+            vertices[i] = v;
+            int code = 0;
+            if (v.w + v.x < 0) code |= 1;
+            if (v.w - v.x < 0) code |= 2;
+            if (v.w + v.y < 0) code |= 4;
+            if (v.w - v.y < 0) code |= 8;
+            if (v.w + v.z < 0) code |= 16;
+            if (v.w - v.z < 0) code |= 32;
+            outcodes[i] = code;
+            if (code == 0)
+                projected[i] = v.screen(w, h);
         }
 
         // Clip in homogeneous coordinates, before dividing by w. Each plane adds at most one vertex.
-        Vertex[] polygon = new Vertex[9], scratch = new Vertex[9];
-        int w = target.getContentWidth(), h = target.getContentHeight();
+        Vertex[] polygon = null, scratch = null;
         int[] indices = mesh.indices;
         for (int i = 0; i < indices.length; i += 3) {
-            polygon[0] = vertices[indices[i]];
-            polygon[1] = vertices[indices[i + 1]];
-            polygon[2] = vertices[indices[i + 2]];
+            int i0 = indices[i], i1 = indices[i + 1], i2 = indices[i + 2];
+            int c0 = outcodes[i0], c1 = outcodes[i1], c2 = outcodes[i2];
+            if ((c0 & c1 & c2) != 0)
+                continue;
+            if ((c0 | c1 | c2) == 0) {
+                submit(projected[i0], projected[i1], projected[i2], clip, shader, cull, wireframe);
+                continue;
+            }
+            if (polygon == null) {
+                polygon = new Vertex[9];
+                scratch = new Vertex[9];
+            }
+            polygon[0] = vertices[i0];
+            polygon[1] = vertices[i1];
+            polygon[2] = vertices[i2];
             int n = 3;
             for (int p = 0; p < 6 && n >= 3; p++) {
                 int out = 0;
@@ -204,6 +231,7 @@ final class Software3DRasterizer implements SWContext.Batch, PureRasterWorkers.T
         if (pixels == null)
             pixels = (int[]) target.data();
         target.damage.add(l, t, r, d);
+        boolean translucent = !shader.opaque();
         var triangle = new Triangle(a, area < 0 ? c : b, area < 0 ? b : c, 1 / Math.abs(area),
                 l, t, r, d, shader, wireframe);
         for (int y = t / TILE; y <= (d - 1) / TILE; y++) {
@@ -214,6 +242,8 @@ final class Software3DRasterizer implements SWContext.Batch, PureRasterWorkers.T
                 if (tiles[id].isEmpty())
                     active[count++] = id;
                 tiles[id].add(triangle);
+                if (translucent)
+                    hasTranslucent[id] = true;
             }
         }
     }
@@ -223,10 +253,18 @@ final class Software3DRasterizer implements SWContext.Batch, PureRasterWorkers.T
         if (count == 0)
             return;
         try {
-            PureRasterWorkers.run(count, this);
+            if (count >= 4) {
+                PureRasterWorkers.run(count, this);
+            } else {
+                for (int i = 0; i < count; i++)
+                    run(i);
+            }
         } finally {
-            for (int i = 0; i < count; i++)
-                tiles[active[i]].clear();
+            for (int i = 0; i < count; i++) {
+                int id = active[i];
+                tiles[id].clear();
+                hasTranslucent[id] = false;
+            }
             count = 0;
             pixels = null;
         }
@@ -241,14 +279,48 @@ final class Software3DRasterizer implements SWContext.Batch, PureRasterWorkers.T
         int id = active[index];
         int x = id % columns * TILE, y = id / columns * TILE;
         var tile = tiles[id];
-        if (depthTest)
+        if (depthTest && hasTranslucent[id])
             tile.sort(ORDER);
         for (var triangle : tile)
             triangle.render(x, y, pixels, stride, depthTest ? depth : null);
     }
 
-    private record Triangle(Vertex a, Vertex b, Vertex c, double inverseArea,
-            int left, int top, int right, int bottom, Software3DShader shader, boolean wireframe) {
+    private static final class Triangle {
+        final Vertex a, b, c;
+        final double inverseArea;
+        final int left, top, right, bottom;
+        final Software3DShader shader;
+        final boolean wireframe;
+        final boolean opaque;
+        final boolean ab, bc, ca;
+        final double da, db, dc;
+        final double diDx, djDx, dkDx, dzDx;
+
+        Triangle(Vertex a, Vertex b, Vertex c, double inverseArea,
+                int left, int top, int right, int bottom, Software3DShader shader, boolean wireframe) {
+            this.a = a;
+            this.b = b;
+            this.c = c;
+            this.inverseArea = inverseArea;
+            this.left = left;
+            this.top = top;
+            this.right = right;
+            this.bottom = bottom;
+            this.shader = shader;
+            this.wireframe = wireframe;
+            this.opaque = shader.opaque();
+            ab = topLeft(a, b);
+            bc = topLeft(b, c);
+            ca = topLeft(c, a);
+            da = wireframe ? length(b, c) : 0;
+            db = wireframe ? length(c, a) : 0;
+            dc = wireframe ? length(a, b) : 0;
+            diDx = b.y - c.y;
+            djDx = c.y - a.y;
+            dkDx = a.y - b.y;
+            dzDx = (diDx * a.z + djDx * b.z + dkDx * c.z) * inverseArea;
+        }
+
         private static boolean topLeft(Vertex a, Vertex b) {
             return b.y < a.y || b.y == a.y && b.x > a.x;
         }
@@ -260,32 +332,31 @@ final class Software3DRasterizer implements SWContext.Batch, PureRasterWorkers.T
         void render(int x0, int y0, int[] pixels, int stride, float[] depth) {
             int l = Math.max(left, x0), r = Math.min(right, x0 + TILE);
             int t = Math.max(top, y0), d = Math.min(bottom, y0 + TILE);
-            boolean ab = topLeft(a, b), bc = topLeft(b, c), ca = topLeft(c, a);
-            double da = wireframe ? length(b, c) : 0;
-            double db = wireframe ? length(c, a) : 0;
-            double dc = wireframe ? length(a, b) : 0;
+            double startX = l + .5;
             for (int y = t; y < d; y++) {
-                for (int x = l; x < r; x++) {
-                    double i = edge(b, c, x + .5, y + .5);
-                    double j = edge(c, a, x + .5, y + .5);
-                    double k = edge(a, b, x + .5, y + .5);
+                double py = y + .5;
+                double i = edge(b, c, startX, py);
+                double j = edge(c, a, startX, py);
+                double k = edge(a, b, startX, py);
+                double zVal = (i * a.z + j * b.z + k * c.z) * inverseArea;
+                int index = y * stride + l;
+                for (int x = l; x < r; x++, index++, i += diDx, j += djDx, k += dkDx, zVal += dzDx) {
                     if (i < 0 || j < 0 || k < 0 || i == 0 && !bc || j == 0 && !ca || k == 0 && !ab)
                         continue;
                     if (wireframe && i > da && j > db && k > dc)
                         continue;
-                    int index = y * stride + x;
-                    float z = (float) ((i * a.z + j * b.z + k * c.z) * inverseArea);
+                    float z = (float) zVal;
                     if (depth != null && z > depth[index])
                         continue;
                     // Depth is linear in screen space. Other attributes need perspective correction.
-                    i *= a.w;
-                    j *= b.w;
-                    k *= c.w;
-                    double scale = 1 / (i + j + k);
-                    int color = shader.shade(a, b, c, i * scale, j * scale, k * scale);
+                    double pw = i * a.w;
+                    double qw = j * b.w;
+                    double rw = k * c.w;
+                    double scale = 1 / (pw + qw + rw);
+                    int color = shader.shade(a, b, c, pw * scale, qw * scale, rw * scale);
                     if (color == 0)
                         continue;
-                    if (depth != null && shader.opaque())
+                    if (depth != null && opaque)
                         depth[index] = z;
                     pixels[index] = ARGB.over(color, pixels[index]);
                 }
