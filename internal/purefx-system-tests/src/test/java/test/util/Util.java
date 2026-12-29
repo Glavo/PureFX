@@ -49,7 +49,8 @@ import javafx.scene.robot.Robot;
 import javafx.stage.Screen;
 import javafx.stage.Window;
 import org.junit.jupiter.api.Assertions;
-import com.sun.javafx.PlatformUtil;
+import org.glavo.purefx.internal.glass.PurePlatformRegistry;
+import org.glavo.purefx.internal.glass.xdg.XDGDisplayBackend;
 
 /**
  * Utility methods for life-cycle testing
@@ -421,14 +422,10 @@ public class Util {
     }
 
 
-    /** Whether the selected Glass backend uses Wayland. */
+    /** Whether Glass is configured to try Wayland first. */
     public static boolean isOnWayland() {
-        if (!PlatformUtil.isLinux() && !"FreeBSD".equals(System.getProperty("os.name"))) return false;
-        return switch (System.getProperty("purefx.xdg.backend", "auto")) {
-            case "x11" -> false;
-            case "wayland" -> true;
-            default -> !System.getenv().getOrDefault("WAYLAND_DISPLAY", "").isBlank();
-        };
+        return "xdg".equals(PurePlatformRegistry.resolvePlatform(System.getProperty("glass.platform")))
+                && XDGDisplayBackend.configured().prefersWayland(System.getenv());
     }
 
     public static boolean supportsSyntheticInput() {

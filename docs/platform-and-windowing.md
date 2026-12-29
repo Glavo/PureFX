@@ -35,7 +35,7 @@ Unix hosts other than macOS default to XDG. The desktop requires a 64-bit JVM wi
 
 PureFX resolves shared libraries by name through the system loader. Libraries installed in nonstandard directories must be on its search path.
 
-- **Session selection**: With `-Dpurefx.xdg.backend=auto` (default), tries Wayland (`WAYLAND_DISPLAY`) before X11 (`DISPLAY`). Setting `wayland` or `x11` restricts selection to that protocol.
+- **Session selection**: Glass and EGL share `-Dpurefx.xdg.backend=auto` by default. They try Wayland when `WAYLAND_SOCKET` or `WAYLAND_DISPLAY` is set, then X11 when `DISPLAY` is set. Neither requires `XDG_SESSION_TYPE`. Setting `wayland` or `x11` restricts selection to that protocol.
 - **Wayland**: Direct `libwayland-client` bindings supporting HiDPI fractional scaling, server-side and client-side decorations (including `StageStyle.EXTENDED`), `text-input-v3` IME, clipboard, and drag-and-drop.
 - **X11**: Direct `libxcb` and `libxkbcommon` bindings supporting RandR multi-monitor layouts, EWMH states, ICCCM clipboard, `Xdnd`, and D-Bus IBus/Fcitx5 IME. Transparent stages use per-pixel alpha with a compositor and 32-bit TrueColor visual, falling back to hard-edged X11 SHAPE clipping when compositing is unavailable.
 - **Pure-Java D-Bus**: Connects directly over Java 25 Unix domain sockets (no `libdbus` or GLib) for XDG Desktop Portals (file chooser, theme/accent preferences, URI opening, Screenshot capture) and lazy AT-SPI2 accessibility.

@@ -69,8 +69,7 @@ public final class XDGPlatformHost implements PlatformHost {
     private boolean closed;
 
     public static XDGPlatformHost create() {
-        var backend = XDGDisplayBackend.valueOf(
-                System.getProperty("purefx.xdg.backend", "auto").toUpperCase(java.util.Locale.ROOT));
+        var backend = XDGDisplayBackend.configured();
         try {
             return new XDGPlatformHost(backend);
         } catch (RuntimeException | LinkageError ex) {
@@ -94,7 +93,7 @@ public final class XDGPlatformHost implements PlatformHost {
         @Nullable
         DBusConnection sessionBus = null;
         try {
-            connected = connect(backend);
+            connected = backend.connect(System.getenv(), () -> new WaylandHost(loop), () -> new XCBHost(loop));
             loop.attach(connected);
             sessionBus = session();
             display = connected;
@@ -138,28 +137,6 @@ public final class XDGPlatformHost implements PlatformHost {
             return DBusConnection.connect(address);
         } catch (IOException | RuntimeException | LinkageError unavailable) {
             return null;
-        }
-    }
-
-    /// Preserves both startup failures when a dual session is unavailable.
-    private XDGDisplay connect(XDGDisplayBackend backend) {
-        if (backend == XDGDisplayBackend.X11)
-            return new XCBHost(loop);
-        if (backend == XDGDisplayBackend.WAYLAND)
-            return new WaylandHost(loop);
-        if (System.getenv().getOrDefault("WAYLAND_DISPLAY", "").isBlank())
-            return new XCBHost(loop);
-        try {
-            return new WaylandHost(loop);
-        } catch (RuntimeException | LinkageError wayland) {
-            if (System.getenv().getOrDefault("DISPLAY", "").isBlank())
-                throw wayland;
-            try {
-                return new XCBHost(loop);
-            } catch (RuntimeException | LinkageError x11) {
-                x11.addSuppressed(wayland);
-                throw x11;
-            }
         }
     }
 

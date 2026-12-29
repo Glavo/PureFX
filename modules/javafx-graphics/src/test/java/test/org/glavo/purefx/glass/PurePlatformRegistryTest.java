@@ -65,7 +65,7 @@ class PurePlatformRegistryTest {
         PurePlatformRegistry.validateDesktop("win32", "Windows", '\\', Map.of(), 4, true);
         for (String os : List.of("Linux", "FreeBSD", "OpenBSD", "NetBSD", "DragonFly", "SunOS", "illumos")) {
             assertEquals("xdg", PurePlatformRegistry.defaultPlatform(os, '/'));
-            for (String variable : List.of("DISPLAY", "WAYLAND_DISPLAY"))
+            for (String variable : List.of("DISPLAY", "WAYLAND_DISPLAY", "WAYLAND_SOCKET"))
                 PurePlatformRegistry.validateDesktop("xdg", os, '/', Map.of(variable, "display"), 8, false);
         }
 

@@ -124,6 +124,7 @@ public final class MainLauncherTest {
         if (d.headless) {
             builder.environment().remove("DISPLAY");
             builder.environment().remove("WAYLAND_DISPLAY");
+            builder.environment().remove("WAYLAND_SOCKET");
         }
         builder.redirectError(ProcessBuilder.Redirect.INHERIT);
         builder.redirectOutput(ProcessBuilder.Redirect.INHERIT);

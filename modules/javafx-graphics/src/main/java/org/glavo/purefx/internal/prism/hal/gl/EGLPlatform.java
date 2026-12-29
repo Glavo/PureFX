@@ -22,6 +22,7 @@ package org.glavo.purefx.internal.prism.hal.gl;
 
 import org.glavo.purefx.internal.ffi.NativeLibraries;
 import org.glavo.purefx.internal.glass.PurePlatformRegistry;
+import org.glavo.purefx.internal.glass.xdg.XDGDisplayBackend;
 import org.glavo.purefx.internal.glass.xdg.internal.XDGConnection;
 import org.glavo.purefx.internal.glass.spi.surface.NativeHandleCapability;
 import org.glavo.purefx.internal.glass.spi.surface.NativeSurfaceKind;
@@ -107,19 +108,11 @@ final class EGLPlatform implements GLPlatform {
         if (ADDRESS.byteSize() != 8)
             throw new UnsupportedOperationException("EGL requires LP64");
         XDGConnection lease = null;
-        if (target == null && !"headless".equals(PurePlatformRegistry.resolvePlatform(System.getProperty("glass.platform")))) {
-            String preference = System.getProperty("purefx.xdg.backend", "auto");
-            if (!preference.equalsIgnoreCase("x11") && notBlank(System.getenv("WAYLAND_DISPLAY"))) {
-                try {
-                    lease = XDGConnection.acquire(NativeSurfaceKind.WAYLAND_SURFACE, true);
-                } catch (RuntimeException unavailable) {
-                    if (preference.equalsIgnoreCase("wayland") || !notBlank(System.getenv("DISPLAY")))
-                        throw unavailable;
-                }
-            }
-            if (lease == null && !preference.equalsIgnoreCase("wayland") && notBlank(System.getenv("DISPLAY"))) {
-                lease = XDGConnection.acquire(NativeSurfaceKind.XCB_WINDOW, true);
-            }
+        if (target == null && "xdg".equals(PurePlatformRegistry.resolvePlatform(System.getProperty("glass.platform")))
+                && XDGDisplayBackend.hasDisplay(System.getenv())) {
+            lease = XDGDisplayBackend.configured().connect(System.getenv(),
+                    () -> XDGConnection.acquire(NativeSurfaceKind.WAYLAND_SURFACE, true),
+                    () -> XDGConnection.acquire(NativeSurfaceKind.XCB_WINDOW, true));
             target = lease;
         }
         try {
@@ -708,10 +701,6 @@ final class EGLPlatform implements GLPlatform {
         } catch (Throwable t) {
             throw rethrow(t);
         }
-    }
-
-    private static boolean notBlank(@Nullable String value) {
-        return value != null && !value.isBlank();
     }
 
     private static RuntimeException rethrow(Throwable t) {

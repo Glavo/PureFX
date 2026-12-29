@@ -25,6 +25,7 @@ import com.sun.glass.ui.headless.HeadlessPlatformFactory;
 
 import org.glavo.purefx.internal.ffi.UnixABI;
 import org.glavo.purefx.internal.ffi.win32.WindowsABI;
+import org.glavo.purefx.internal.glass.xdg.XDGDisplayBackend;
 
 import java.io.File;
 import java.util.Locale;
@@ -101,8 +102,9 @@ public final class PurePlatformRegistry {
             } catch (UnsupportedOperationException ex) {
                 throw unsupported(ex.getMessage());
             }
-            if (env.getOrDefault("WAYLAND_DISPLAY", "").isBlank() && env.getOrDefault("DISPLAY", "").isBlank())
-                throw unsupported("Unable to open Wayland or X11 display (WAYLAND_DISPLAY and DISPLAY are unset)");
+            if (!XDGDisplayBackend.hasDisplay(env))
+                throw unsupported("Unable to open Wayland or X11 display"
+                        + " (WAYLAND_SOCKET, WAYLAND_DISPLAY and DISPLAY are unset)");
         }
     }
 
