@@ -40,6 +40,7 @@ import static java.nio.charset.StandardCharsets.UTF_16LE;
 @NotNullByDefault
 public final class Win32Appearance implements SystemAppearanceCapability {
     private static final int SPI_GETNONCLIENTMETRICS = 0x0029;
+    private static final int SPI_GETFONTSMOOTHINGCONTRAST = 0x200C;
 
     /// Last observed settings.
     private SystemAppearance current = read();
@@ -49,9 +50,29 @@ public final class Win32Appearance implements SystemAppearanceCapability {
 
     Win32Appearance() {}
 
+    private static boolean canReadFontSettings() {
+        return WindowsABI.isSupported() && Win32Appearance.class.getModule().isNativeAccessEnabled();
+    }
+
+    public static float lcdContrast() {
+        if (!canReadFontSettings())
+            return 1.3f;
+        try (var arena = Arena.ofConfined()) {
+            var value = arena.allocate(JAVA_INT);
+            if (SystemParametersInfoW.number(SPI_GETFONTSMOOTHINGCONTRAST, 0, value, 0) != 0) {
+                int contrast = value.get(JAVA_INT, 0);
+                if (contrast > 0)
+                    return contrast / 1000f;
+            }
+        } catch (LinkageError | UnsupportedOperationException unavailable) {
+            return 1.3f;
+        }
+        return 1.3f;
+    }
+
     /// Returns the current user's message font family, or null if Windows cannot provide it.
     public static @Nullable String messageFontFamily() {
-        if (!WindowsABI.isSupported() || !Win32Appearance.class.getModule().isNativeAccessEnabled())
+        if (!canReadFontSettings())
             return null;
         try (var arena = Arena.ofConfined()) {
             var metrics = arena.allocate(NON_CLIENT_METRICS);
@@ -70,7 +91,7 @@ public final class Win32Appearance implements SystemAppearanceCapability {
 
     /// Returns the message font height in logical pixels.
     public static float messageFontSize() {
-        if (!WindowsABI.isSupported() || !Win32Appearance.class.getModule().isNativeAccessEnabled())
+        if (!canReadFontSettings())
             return 13f;
         try (var arena = Arena.ofConfined()) {
             var metrics = arena.allocate(NON_CLIENT_METRICS);

@@ -55,6 +55,13 @@ class PureFontFactoryTest {
     private final PureFontFactory factory = new PureFontFactory(List.of());
 
     @Test
+    void lcdContrastUsesPlatformSettings() {
+        float expected = PrismFontFactory.isWindows ? Win32Appearance.lcdContrast() : 1.3f;
+        assertTrue(expected > 0 && Float.isFinite(expected));
+        assertEquals(expected, PrismFontFactory.getLCDContrast());
+    }
+
+    @Test
     void systemFontSizeUsesDesktopMetrics() {
         assumeTrue(System.getProperty("com.sun.javafx.fontSize") == null);
         float expected = PrismFontFactory.isWindows ? Win32Appearance.messageFontSize()

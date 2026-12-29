@@ -933,8 +933,12 @@ public abstract class PrismFontFactory implements FontFactory {
         return file.startsWith(jreFontDir);
     }
 
+    private static final class LCDContrast {
+        static final float VALUE = isWindows ? Win32Appearance.lcdContrast() : 1.3f;
+    }
+
     public static float getLCDContrast() {
-        return 1.3f;
+        return LCDContrast.VALUE;
     }
 
     private static Thread fileCloser = null;
