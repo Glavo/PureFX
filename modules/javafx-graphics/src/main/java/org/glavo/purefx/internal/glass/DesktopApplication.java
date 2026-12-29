@@ -384,6 +384,16 @@ final class DesktopApplication extends HeadlessApplication {
     }
 
     @Override
+    protected int _isKeyLocked(int keyCode) {
+        return switch (host) {
+            case Win32PlatformHost win -> WindowInput.keyLockState(keyCode);
+            case MacOSPlatformHost mac -> mac.keyLockState(keyCode);
+            case XDGPlatformHost xdg -> xdg.keyLockState(keyCode);
+            case null, default -> KeyEvent.KEY_LOCK_UNKNOWN;
+        };
+    }
+
+    @Override
     protected int _getKeyCodeForChar(char c, int hint) {
         return host instanceof Win32PlatformHost
                 ? WindowInput.keyForChar(c, hint) : DesktopKeymap.keyForChar(c, hint);

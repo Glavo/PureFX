@@ -20,6 +20,7 @@
 
 package org.glavo.purefx.internal.glass.win32.internal;
 
+import com.sun.glass.events.KeyEvent;
 import org.glavo.purefx.internal.glass.spi.surface.*;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
@@ -132,6 +133,13 @@ public final class WindowInput {
         } finally {
             CloseTouchInputHandle.number(handle);
         }
+    }
+
+    public static int keyLockState(int keyCode) {
+        return switch (keyCode) {
+            case KeyEvent.VK_CAPS_LOCK, KeyEvent.VK_NUM_LOCK -> GetKeyState.number(keyCode) & 1;
+            default -> KeyEvent.KEY_LOCK_UNKNOWN;
+        };
     }
 
     /// Resolves against the same keyboard layout and virtual keys as WM_KEYDOWN.

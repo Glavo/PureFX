@@ -102,6 +102,17 @@ class Win32HostTest {
 
     @Test
     @EnabledOnOs(OS.WINDOWS)
+    void lockKeyStateUsesOnlyTheToggleBit() {
+        assumeTrue(WindowsABI.isSupported());
+        for (var code : List.of(KeyCode.CAPS, KeyCode.NUM_LOCK)) {
+            int state = WindowInput.keyLockState(code.getCode());
+            assertTrue(state == 0 || state == 1);
+        }
+        assertEquals(-1, WindowInput.keyLockState(KeyCode.A.getCode()));
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
     void registryEnumeratesInstalledFonts() {
         assumeTrue(WindowsABI.isSupported());
         var fonts = Win32Registry.installedFontFiles();

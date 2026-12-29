@@ -124,6 +124,7 @@ final class WaylandSeat implements AutoCloseable {
                 if ((mask & 2) == 0 && keys.address() != 0) {
                     host.destroy(keys, 0);
                     keys = NULL;
+                    keyboard.clearModifiers();
                     focus = null;
                 }
                 if ((mask & 4) == 0 && touch.address() != 0) {
@@ -249,6 +250,7 @@ final class WaylandSeat implements AutoCloseable {
                     focus.events().onFocusChanged(true);
             }
             case 2 -> {
+                keyboard.clearModifiers();
                 if (focus != null && !focus.isClosed())
                     focus.events().onFocusChanged(false);
                 focus = null;

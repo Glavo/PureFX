@@ -20,6 +20,7 @@
 
 package org.glavo.purefx.internal.glass.xdg;
 
+import com.sun.glass.events.KeyEvent;
 import org.glavo.purefx.internal.glass.xdg.internal.portal.PortalDesktopLaunch;
 import org.glavo.purefx.internal.glass.xdg.internal.*;
 import org.glavo.purefx.internal.glass.xdg.internal.wayland.WaylandHost;
@@ -177,6 +178,11 @@ public final class XDGPlatformHost implements PlatformHost {
         if (closed || data.mimeTypes().isEmpty() || (actions & 7) == 0)
             return 0;
         return display.startDrag(data, actions);
+    }
+
+    public int keyLockState(int keyCode) {
+        loop.check();
+        return closed ? KeyEvent.KEY_LOCK_UNKNOWN : display.keyLockState(keyCode);
     }
 
     /// The connected protocol, never AUTO.

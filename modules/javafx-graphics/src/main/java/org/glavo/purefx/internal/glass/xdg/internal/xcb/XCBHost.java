@@ -42,6 +42,11 @@ public final class XCBHost implements XDGDisplay {
     /// Published desktop geometry.
     private final org.glavo.purefx.internal.glass.xdg.internal.XDGDisplays topology = new org.glavo.purefx.internal.glass.xdg.internal.XDGDisplays();
 
+    @Override
+    public int keyLockState(int keyCode) {
+        return keyboard.x11KeyLockState(api.connection, keyCode);
+    }
+
     /// Current output snapshot.
     @Override
     public org.glavo.purefx.internal.glass.xdg.internal.XDGDisplays topology() {

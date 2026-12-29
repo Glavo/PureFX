@@ -37,6 +37,8 @@ public interface XDGDisplay extends ClipboardCapability, AutoCloseable {
 
     int startDrag(DataTransfer data, int actions);
 
+    int keyLockState(int keyCode);
+
     /// Display descriptor watched by poll.
     int fd();
 

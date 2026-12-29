@@ -20,6 +20,7 @@
 
 package org.glavo.purefx.internal.glass.xdg.internal;
 
+import com.sun.glass.events.KeyEvent;
 import org.glavo.purefx.internal.glass.spi.surface.HostKeyAction;
 import org.glavo.purefx.internal.glass.spi.surface.HostKeyEvent;
 import java.lang.foreign.Arena;
@@ -42,6 +43,7 @@ public final class XDGKeyboard implements AutoCloseable {
             Map.entry("xkb_context_new", "pi"), Map.entry("xkb_context_unref", "vp"),
             Map.entry("xkb_keymap_new_from_string", "pppii"), Map.entry("xkb_keymap_unref", "vp"),
             Map.entry("xkb_state_new", "pp"), Map.entry("xkb_state_unref", "vp"),
+            Map.entry("xkb_state_get_keymap", "pp"), Map.entry("xkb_state_led_name_is_active", "ipp"),
             Map.entry("xkb_state_update_mask", "ipiiiiii"), Map.entry("xkb_state_mod_name_is_active", "ippi"),
             Map.entry("xkb_state_key_get_one_sym", "ipi"), Map.entry("xkb_state_key_get_utf8", "ipipl"));
     /// Lifetime of the library handles and reusable key text buffer.
@@ -60,6 +62,11 @@ public final class XDGKeyboard implements AutoCloseable {
     private final MemorySegment @Unmodifiable [] names = {
         arena.allocateFrom("Shift"), arena.allocateFrom("Control"),
         arena.allocateFrom("Mod1"), arena.allocateFrom("Mod4") };
+    private final MemorySegment capsLock = arena.allocateFrom("Caps Lock");
+    private final MemorySegment numLock = arena.allocateFrom("Num Lock");
+    private boolean modifiersKnown;
+    private int device;
+
     /// Compiled state retains its keymap.
     private MemorySegment state = NULL;
     private @Nullable XDGCall x11;
@@ -97,7 +104,7 @@ public final class XDGKeyboard implements AutoCloseable {
             }
             if (x11.i("xkb_x11_setup_xkb_extension", connection, 1, 0, 0, NULL, NULL, NULL, NULL) == 0)
                 return false;
-            int device = x11.i("xkb_x11_get_core_keyboard_device_id", connection);
+            device = x11.i("xkb_x11_get_core_keyboard_device_id", connection);
             if (device < 0)
                 return false;
             var context = xkb.p("xkb_context_new", 0);
@@ -163,6 +170,7 @@ public final class XDGKeyboard implements AutoCloseable {
 
     /// Applies the compositor's authoritative modifier and layout masks.
     public void updateMask(int depressed, int latched, int locked, int group) {
+        modifiersKnown = true;
         rawMask = depressed | latched | locked;
         if (xkb == null || state.equals(NULL)) {
             modifiers = XDGKeymap.modifiers(rawMask);
@@ -174,6 +182,42 @@ public final class XDGKeyboard implements AutoCloseable {
             if (xkb.i("xkb_state_mod_name_is_active", state, names[i], 8) > 0)
                 modifiers |= 1 << i;
         }
+    }
+
+    public void clearModifiers() {
+        rawMask = modifiers = 0;
+        modifiersKnown = false;
+    }
+
+    public int keyLockState(int keyCode) {
+        return modifiersKnown ? ledState(state, keyCode) : KeyEvent.KEY_LOCK_UNKNOWN;
+    }
+
+    /// X11 key events carry the mask from before the key transition.
+    public int x11KeyLockState(MemorySegment connection, int keyCode) {
+        if (xkb == null || x11 == null || state.equals(NULL))
+            return KeyEvent.KEY_LOCK_UNKNOWN;
+        var keymap = xkb.p("xkb_state_get_keymap", state);
+        var snapshot = x11.p("xkb_x11_state_new_from_device", keymap, connection, device);
+        if (snapshot.equals(NULL))
+            return KeyEvent.KEY_LOCK_UNKNOWN;
+        try {
+            return ledState(snapshot, keyCode);
+        } finally {
+            xkb.v("xkb_state_unref", snapshot);
+        }
+    }
+
+    private int ledState(MemorySegment snapshot, int keyCode) {
+        if (xkb == null || snapshot.equals(NULL))
+            return KeyEvent.KEY_LOCK_UNKNOWN;
+        var led = switch (keyCode) {
+            case KeyEvent.VK_CAPS_LOCK -> capsLock;
+            case KeyEvent.VK_NUM_LOCK -> numLock;
+            default -> NULL;
+        };
+        return led.equals(NULL) ? KeyEvent.KEY_LOCK_UNKNOWN
+                : xkb.i("xkb_state_led_name_is_active", snapshot, led);
     }
 
     /// Current host modifiers for keyboard and pointer input.
@@ -206,7 +250,7 @@ public final class XDGKeyboard implements AutoCloseable {
         if (xkb != null && !state.equals(NULL))
             xkb.v("xkb_state_unref", state);
         state = NULL;
-        rawMask = modifiers = 0;
+        clearModifiers();
     }
 
     /// Releases the layout and both library handles.

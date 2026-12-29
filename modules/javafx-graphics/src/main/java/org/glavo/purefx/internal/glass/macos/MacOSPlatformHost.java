@@ -20,6 +20,7 @@
 
 package org.glavo.purefx.internal.glass.macos;
 
+import com.sun.glass.events.KeyEvent;
 import org.jetbrains.annotations.*;
 import org.glavo.purefx.internal.glass.DesktopRobotInput;
 import org.glavo.purefx.internal.glass.macos.internal.MacOSMenuShortcut;
@@ -133,6 +134,13 @@ public final class MacOSPlatformHost implements PlatformHost {
             send(ptr(cls("NSNotificationCenter"), "defaultCenter"), "addObserver:selector:name:object:", screenObserver,
                     sel("appearanceChanged:"), notificationName("NSSystemColorsDidChangeNotification"), NULL);
         }
+    }
+
+    public int keyLockState(int keyCode) {
+        if (keyCode != KeyEvent.VK_CAPS_LOCK)
+            return KeyEvent.KEY_LOCK_UNKNOWN;
+        long flags = number(cls("NSEvent"), "modifierFlags");
+        return (flags & (1L << 16)) != 0 ? KeyEvent.KEY_LOCK_ON : KeyEvent.KEY_LOCK_OFF;
     }
 
     public @Nullable String bundleName() {
