@@ -20,6 +20,7 @@
 
 package test.robot.javafx.stage;
 
+import com.sun.glass.ui.Application;
 import javafx.application.ConditionalFeature;
 import javafx.application.Platform;
 import javafx.scene.Group;
@@ -39,6 +40,8 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 @RobotCapabilities.Capture
 @EnabledIfSystemProperty(named = "purefx.xdg.backend", matches = "x11")
 public class X11TransparencyTest extends VisualTestBase {
+    private boolean composited;
+    private Rectangle tile;
     private Scene foreground;
     private Popup popup;
 
@@ -51,7 +54,9 @@ public class X11TransparencyTest extends VisualTestBase {
     @Test
     public void compositesStageAndPopupOverOpaqueWindow() {
         runAndWait(() -> {
-            assumeTrue(Platform.isSupported(ConditionalFeature.TRANSPARENT_WINDOW), "Requires an X11 compositor");
+            composited = Platform.isSupported(ConditionalFeature.TRANSPARENT_WINDOW);
+            assumeTrue(composited || Application.GetApplication().shouldUpdateWindow(),
+                    "Requires an X11 compositor or SHAPE");
             var background = getStage();
             background.setScene(new Scene(new Group(), 400, 300, Color.BLUE));
             background.show();
@@ -61,8 +66,8 @@ public class X11TransparencyTest extends VisualTestBase {
             stage.initOwner(background);
             stage.setX(background.getX() + 40);
             stage.setY(background.getY() + 40);
-            var tile = new Rectangle(40, 40, 80, 80);
-            tile.setFill(Color.rgb(255, 0, 0, 0.5));
+            tile = new Rectangle(40, 40, 80, 80);
+            tile.setFill(Color.rgb(255, 0, 0, 0.75));
             foreground = new Scene(new Group(tile), 320, 220, Color.TRANSPARENT);
             stage.setScene(foreground);
             stage.show();
@@ -76,9 +81,25 @@ public class X11TransparencyTest extends VisualTestBase {
         waitFirstFrame();
         runAndWait(() -> {
             assertColorEquals(Color.BLUE, getColor(foreground, 20, 20), 0.02);
-            assertColorEquals(Color.color(0.5, 0, 0.5), getColor(foreground, 80, 80), 0.02);
+            var expected = composited ? Color.color(0.75, 0, 0.25) : Color.RED;
+            assertColorEquals(expected, getColor(foreground, 80, 80), 0.02);
             assertColorEquals(Color.BLUE, getColor(popup.getScene(), 15, 15), 0.02);
             assertColorEquals(Color.LIME, getColor(popup.getScene(), 60, 60), 0.02);
+            tile.setFill(Color.RED);
+            tile.setY(130);
         });
+        // A shape change can also require a separate Expose and repaint of the window underneath.
+        var samples = new Color[2];
+        for (int i = 0; i < 10; i++) {
+            waitNextFrame();
+            runAndWait(() -> {
+                samples[0] = getColor(foreground, 80, 80);
+                samples[1] = getColor(foreground, 80, 160);
+            });
+            if (testColorEquals(Color.BLUE, samples[0], 0.02) && testColorEquals(Color.RED, samples[1], 0.02))
+                break;
+        }
+        assertColorEquals(Color.BLUE, samples[0], 0.02);
+        assertColorEquals(Color.RED, samples[1], 0.02);
     }
 }
