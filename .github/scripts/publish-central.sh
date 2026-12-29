@@ -2,7 +2,12 @@
 set -euo pipefail
 
 api=https://central.sonatype.com/api/v1/publisher
-auth="Authorization: Bearer ${CENTRAL_TOKEN:?Missing Central token}"
+: "${CENTRAL_USERNAME:?Missing Central username}" "${CENTRAL_PASSWORD:?Missing Central password}"
+token=$(printf '%s:%s' "$CENTRAL_USERNAME" "$CENTRAL_PASSWORD" | base64 -w 0)
+if [[ ${GITHUB_ACTIONS:-} == true ]]; then
+    echo "::add-mask::$token"
+fi
+auth="Authorization: Bearer $token"
 name="PureFX-${VERSION:?Missing release version}"
 id=${DEPLOYMENT_ID:-}
 

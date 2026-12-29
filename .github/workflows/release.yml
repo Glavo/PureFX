@@ -100,7 +100,8 @@ jobs:
       - name: Publish to Maven Central and wait for confirmation
         timeout-minutes: 45
         env:
-          CENTRAL_TOKEN: ${{ secrets.CENTRAL_TOKEN }}
+          CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
+          CENTRAL_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
         run: bash .github/scripts/publish-central.sh
       - name: Publish the GitHub release
         env:

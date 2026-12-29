@@ -42,7 +42,12 @@ The [cross-link workflow](../.github/workflows/cross-jlink.yml) verifies Linux x
 
 ## Maven Central and GitHub Releases
 
-Configure the `release` GitHub environment with `PUREFX_SIGNING_KEY` (ASCII-armored PGP private key), `PUREFX_SIGNING_PASSWORD`, and `CENTRAL_TOKEN` (Base64-encoded `username:password`). Allow deployments from `v*` tags. Restrict tag creation and updates to release maintainers and configure required reviewers if approval is needed.
+Configure these secrets in the `release` GitHub environment.
+
+- `CENTRAL_USERNAME` and `CENTRAL_PASSWORD` hold the username and password from a [Central Portal user token](https://central.sonatype.com/usertoken). Paste both values directly. The workflow handles Base64 encoding.
+- `PUREFX_SIGNING_KEY` and `PUREFX_SIGNING_PASSWORD` hold the ASCII-armored PGP private key and its passphrase.
+
+Allow deployments from `v*` tags. Restrict tag creation and updates to release maintainers and configure required reviewers if approval is needed.
 
 Push a tag matching `v<upstream>-pure.<revision>` on a commit already merged into `main`. The version must match the tagged `gradle.properties`.
 
