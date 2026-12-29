@@ -42,9 +42,22 @@ The [cross-link workflow](../.github/workflows/cross-jlink.yml) verifies Linux x
 
 ## Maven Central and GitHub Releases
 
-The manual [release workflow](../.github/workflows/release.yml) runs on `main`: it validates the version against `gradle.properties`, runs [verify.yml](../.github/workflows/verify.yml), builds and signs the Central bundle and SDK/JMOD archives, validates them with `.github/scripts/verify-release.py`, uploads a user-managed deployment to the Central Publisher Portal, and creates a draft GitHub Release with SHA-256 checksums. Review and publish the portal deployment, then publish the draft release.
+Configure the `release` GitHub environment with `PUREFX_SIGNING_KEY` (ASCII-armored PGP private key), `PUREFX_SIGNING_PASSWORD`, and `CENTRAL_TOKEN` (Base64-encoded `username:password`). Allow deployments from `v*` tags. Restrict tag creation and updates to release maintainers and configure required reviewers if approval is needed.
 
-Configure the `release` GitHub environment with `PUREFX_SIGNING_KEY` (ASCII-armored PGP private key), `PUREFX_SIGNING_PASSWORD`, and `CENTRAL_TOKEN` (Base64-encoded `username:password`).
+Push a tag matching `v<upstream>-pure.<revision>` on a commit already merged into `main`. The version must match the tagged `gradle.properties`.
+
+```sh
+git tag -a v27.0.1.1-pure.1 -m "PureFX 27.0.1.1-pure.1"
+git push origin v27.0.1.1-pure.1
+```
+
+The [release workflow](../.github/workflows/release.yml) runs [verification](../.github/workflows/verify.yml), signs the Central bundle, and checks the archives. It stages the SDK, JMODs, and SHA-256 checksums in a GitHub draft, publishes automatically to Maven Central, then makes the draft public once Central reports `PUBLISHED`.
+
+### Recovering a release
+
+- Before any upload, retry with `gh workflow run release.yml --ref v27.0.1.1-pure.1`. Remove any incomplete draft first, keeping the tag.
+- If the upload started, check the Publisher Portal before retrying. Resume polling and publish the existing draft with `gh workflow run release.yml --ref v27.0.1.1-pure.1 -f deployment_id=DEPLOYMENT_ID` using the deployment ID from the run summary or Portal. This skips rebuilding and uploading.
+- If Central reports `FAILED`, inspect the validation errors. Use a new revision and tag for source changes.
 
 To build and verify a signed bundle locally without uploading:
 
