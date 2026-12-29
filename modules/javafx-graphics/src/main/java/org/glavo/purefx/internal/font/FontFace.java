@@ -117,8 +117,17 @@ public final class FontFace {
     /// Cached presence of TrueType global hinting tables (`fpgm` or `prep`).
     private final boolean hasFpgmOrPrep;
 
-    /// Cached horizontal advances in design units, filled lazily (`Integer.MIN_VALUE` means unset).
-    private volatile int @Nullable [] advanceCache;
+    /// Log2 of the number of glyphs in one lazy horizontal advance cache page.
+    private static final int ADVANCE_PAGE_SHIFT = 8;
+
+    /// Number of glyphs per horizontal advance cache page.
+    private static final int ADVANCE_PAGE_SIZE = 1 << ADVANCE_PAGE_SHIFT;
+
+    /// Bitmask for a glyph's offset within its advance cache page.
+    private static final int ADVANCE_PAGE_MASK = ADVANCE_PAGE_SIZE - 1;
+
+    /// Lazily paged horizontal advances in design units (`Integer.MIN_VALUE` means unset).
+    private volatile @Nullable AtomicReferenceArray<int @Nullable []> advancePages;
 
     /// Cached CFF header and top-dictionary offsets shared across all glyphs and variations.
     private volatile @Nullable CFF.Metadata cffMetadata;
@@ -766,18 +775,30 @@ public final class FontFace {
     /// Horizontal advance in design units, honoring TrueType component metric inheritance.
     public int horizontalAdvance(int glyphID) {
         Objects.checkIndex(glyphID, glyphCount);
-        int[] cache = advanceCache;
-        if (cache == null) {
-            cache = new int[glyphCount];
-            java.util.Arrays.fill(cache, Integer.MIN_VALUE);
-            advanceCache = cache;
+        var pages = advancePages;
+        if (pages == null) {
+            pages = new AtomicReferenceArray<>((glyphCount + ADVANCE_PAGE_MASK) >>> ADVANCE_PAGE_SHIFT);
+            advancePages = pages;
         }
-        int cached = cache[glyphID];
+        int pageIndex = glyphID >>> ADVANCE_PAGE_SHIFT;
+        int[] page = pages.get(pageIndex);
+        if (page == null) {
+            int pageStart = pageIndex << ADVANCE_PAGE_SHIFT;
+            int[] created = new int[Math.min(ADVANCE_PAGE_SIZE, glyphCount - pageStart)];
+            java.util.Arrays.fill(created, Integer.MIN_VALUE);
+            if (pages.compareAndSet(pageIndex, null, created)) {
+                page = created;
+            } else {
+                page = Objects.requireNonNull(pages.get(pageIndex));
+            }
+        }
+        int slot = glyphID & ADVANCE_PAGE_MASK;
+        int cached = page[slot];
         if (cached != Integer.MIN_VALUE)
             return cached;
         int source = horizontalMetricSource(glyphID);
         int value = u16(horizontal, 4 * Math.min(source, hCount - 1)) + adjustment(source, false, false);
-        cache[glyphID] = value;
+        page[slot] = value;
         return value;
     }
 

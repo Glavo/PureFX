@@ -319,4 +319,41 @@ class FontFaceMetadataAndCMAPTest {
         var truncated = new TestFontBuilder().put(VORG, words(1, 0, 810, 1)).build();
         assertThrows(CorruptFontException.class, () -> FontFace.parse(truncated));
     }
+
+    /// Horizontal advance caching lazily allocates 256-glyph pages including a short tail page.
+    @Test
+    void pagedHorizontalAdvanceCache() throws Exception {
+        int glyphCount = 520;
+        var builder = new TestFontBuilder();
+        byte[][] emptyGlyphs = new byte[glyphCount][];
+        Arrays.fill(emptyGlyphs, new byte[0]);
+        builder.glyphs(false, emptyGlyphs);
+        ByteBuffer.wrap(builder.table(HHEA)).putShort(34, (short) glyphCount);
+        var hmtx = ByteBuffer.allocate(glyphCount * 4);
+        for (int i = 0; i < glyphCount; i++) {
+            hmtx.putShort((short) (300 + i * 2)).putShort((short) 0);
+        }
+        builder.put(HMTX, hmtx.array());
+        var face = FontFace.parse(builder.build());
+        int[] samples = { 0, 255, 256, 511, 512, glyphCount - 1 };
+        for (int gid : samples) {
+            assertEquals(300 + gid * 2, face.horizontalAdvance(gid));
+            assertEquals(300 + gid * 2, face.horizontalAdvance(gid));
+        }
+        assertThrows(IndexOutOfBoundsException.class, () -> face.horizontalAdvance(-1));
+        assertThrows(IndexOutOfBoundsException.class, () -> face.horizontalAdvance(glyphCount));
+        try (var pool = Executors.newFixedThreadPool(4)) {
+            var tasks = new ArrayList<Future<?>>();
+            for (int t = 0; t < 4; t++) {
+                tasks.add(pool.submit(() -> {
+                    for (int gid = 0; gid < glyphCount; gid++) {
+                        assertEquals(300 + gid * 2, face.horizontalAdvance(gid));
+                    }
+                }));
+            }
+            for (var task : tasks) {
+                task.get();
+            }
+        }
+    }
 }

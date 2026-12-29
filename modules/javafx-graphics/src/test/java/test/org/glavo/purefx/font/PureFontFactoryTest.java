@@ -376,4 +376,23 @@ class PureFontFactoryTest {
         assertTrue(fallbacks.getFonts().length <= 125);
         assertTrue(List.of(system.getFontFullNames()).contains("System Regular"));
     }
+
+    @Test
+    void fallbackOrderSurvivesReleasedDiscoveryEntries(@TempDir Path directory) throws IOException {
+        Path gammaPath = Files.write(directory.resolve("gamma.ttf"), new TestFontBuilder().build().toArray(JAVA_BYTE));
+        Path alphaPath = Files.write(directory.resolve("alpha.ttf"), new TestFontBuilder().build().toArray(JAVA_BYTE));
+        Path unmappedPath = Files.write(directory.resolve("unmapped.ttf"),
+                new TestFontBuilder().build().toArray(JAVA_BYTE));
+        var regular = new FontStyle(400, 5, false, false, false);
+        var faces = List.of(
+                new FontDirectoryScanner.Entry("Gamma", regular, gammaPath, 0),
+                new FontDirectoryScanner.Entry("Alpha", regular, alphaPath, 0),
+                new FontDirectoryScanner.Entry("Gamma", regular, gammaPath, 0));
+        var isolated = PureFontFactoryShim.create(faces, Map.of(), Map.of(), List.of(unmappedPath), false);
+        var before = isolated.getFallbacks(null);
+        assertArrayEquals(new String[] { "Gamma", "Alpha" }, before.getFontNames());
+        assertNotNull(isolated.getFontResource("Family", false, false, false));
+        var after = isolated.getFallbacks(null);
+        assertArrayEquals(new String[] { "Gamma", "Alpha" }, after.getFontNames());
+    }
 }

@@ -62,6 +62,7 @@ public final class PureFontFactory extends PrismFontFactory {
     private final Map<String, FontCollection> collections = new HashMap<>();
     private final Map<PureFontFile, FontResource> composites = new IdentityHashMap<>();
     private final Map<String, PureFontFile> embedded = new LinkedHashMap<>();
+    private final List<String> discoveredFamilies = new ArrayList<>();
     private PureSystemFontDiscovery system;
     private boolean unmappedResolved;
     private PureFontFile missing;
@@ -110,8 +111,14 @@ public final class PureFontFactory extends PrismFontFactory {
     }
 
     private void index(PureSystemFontDiscovery discovery) {
-        system = discovery;
+        var familyOrder = new LinkedHashSet<String>();
+        for (var entry : discovery.faces()) {
+            familyOrder.add(entry.familyName());
+        }
+        discoveredFamilies.addAll(familyOrder);
         indexEntries(discovery.faces());
+        system = new PureSystemFontDiscovery(List.of(), discovery.aliases(), discovery.osFallbacks(),
+                discovery.unmappedFiles(), discovery.excludeDotNames());
     }
 
     private void indexEntries(List<Entry> entries) {
@@ -158,6 +165,8 @@ public final class PureFontFactory extends PrismFontFactory {
             if (entries != null)
                 indexEntries(entries);
         }
+        system = new PureSystemFontDiscovery(List.of(), system.aliases(), system.osFallbacks(),
+                List.of(), system.excludeDotNames());
     }
 
     private FontCollection openCollection(Path path) throws IOException {
@@ -515,8 +524,7 @@ public final class PureFontFactory extends PrismFontFactory {
         var order = new LinkedHashSet<>(PureSystemFontDiscovery.FALLBACKS);
         for (var font : embedded.values())
             order.add(font.getFamilyName());
-        for (var entry : system.faces())
-            order.add(entry.familyName());
+        order.addAll(discoveredFamilies);
         for (String family : order) {
             Face face = best(family, primary != null && primary.isBold(), primary != null && primary.isItalic());
             if (face == null || result.containsName(face.name))
