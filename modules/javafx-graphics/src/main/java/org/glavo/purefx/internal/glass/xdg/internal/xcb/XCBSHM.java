@@ -51,16 +51,15 @@ final class XCBSHM implements AutoCloseable {
                     "xcb_shm_attach_checked", "ipiib", "xcb_shm_detach", "ipi",
                     "xcb_shm_put_image_checked", "ipiissssssssbbbii"));
             var key = extension.find("xcb_shm_id");
-            if (key == null)
+            if (key == null || !api.x.hasFunctions("xcb_get_extension_data", "xcb_request_check")
+                    || !extension.hasFunctions("xcb_shm_attach_checked", "xcb_shm_detach", "xcb_shm_put_image_checked"))
                 return null;
             var info = api.x.p("xcb_get_extension_data", api.connection, key);
             if (info.equals(NULL) || XCBAPI.u8(info.reinterpret(32), 8) == 0)
                 return null;
             var libc = XDGCall.libc(Map.of("shmget", "iili", "shmat", "pipi", "shmdt", "ip", "shmctl", "iiip"));
-            for (String symbol : List.of("shmget", "shmat", "shmdt", "shmctl")) {
-                if (libc.find(symbol) == null)
-                    return null;
-            }
+            if (!libc.hasFunctions("shmget", "shmat", "shmdt", "shmctl"))
+                return null;
             return new XCBSHM(api, extension, libc, ipc.get());
         } catch (IllegalArgumentException | LinkageError unavailable) {
             return null;
@@ -92,6 +91,8 @@ final class XCBSHM implements AutoCloseable {
             if (address.address() == -1)
                 return false;
             try {
+                if (address.equals(NULL))
+                    return false;
                 int xid = api.id();
                 if (!checked(extension.i("xcb_shm_attach_checked", api.connection, xid, id, 1)))
                     return false;

@@ -20,20 +20,15 @@
 
 package org.glavo.purefx.internal.glass.xdg.internal.wayland;
 
-import org.glavo.purefx.internal.ffi.UnixABI;
 import org.glavo.purefx.internal.glass.base.geometry.*;
 import org.glavo.purefx.internal.glass.xdg.internal.*;
-import org.glavo.purefx.internal.glass.spi.surface.*;
 import org.glavo.purefx.internal.glass.spi.tray.TrayIconImage;
 import java.lang.foreign.*;
-import java.util.*;
 import org.jetbrains.annotations.NotNullByDefault;
 
-import static java.lang.foreign.MemorySegment.NULL;
 import static java.lang.foreign.ValueLayout.*;
 
 /// One mmap-backed ARGB8888 slot. The compositor retains its own file reference.
-@SuppressWarnings("restricted")
 @NotNullByDefault
 final class WaylandSHMBuffer implements AutoCloseable {
     /// Display owner.
@@ -43,7 +38,7 @@ final class WaylandSHMBuffer implements AutoCloseable {
     private final MemorySegment buffer;
 
     /// Shared file mapping.
-    private final MemorySegment mapping;
+    private final WaylandSharedMemory memory;
 
     /// Physical dimensions.
     final int width, height;
@@ -63,53 +58,23 @@ final class WaylandSHMBuffer implements AutoCloseable {
         this.height = height;
         pending = IntDamageRegion.EMPTY;
         int bytes = Math.multiplyExact(Math.multiplyExact(width, height), 4);
-        int fd = open(host.libc);
+        memory = WaylandSharedMemory.allocate(bytes);
         try {
-            if (host.libc.i("ftruncate", fd, (long) bytes) != 0)
-                throw new IllegalStateException("Cannot size shm");
-            var memory = UnixABI.current().sharedMemory();
-            var address = host.libc.p("mmap", NULL, (long) bytes, memory.readWrite(), memory.mapShared(), fd, 0L);
-            if (address.address() == -1)
-                throw new IllegalStateException("Cannot map shm");
-            mapping = address.reinterpret(bytes);
+            var pool = host.create(host.global("wl_shm"), 0, "wl_shm_pool", memory.fd, bytes);
             try {
-                var pool = host.create(host.global("wl_shm"), 0, "wl_shm_pool", fd, bytes);
-                try {
-                    buffer = host.create(pool, 0, "wl_buffer", 0, width, height, width * 4, 0);
-                } finally {
-                    host.destroy(pool, 1);
-                }
-                host.listen(buffer, (op, args) -> {
-                    busy = false;
-                    released.run();
-                });
-            } catch (Throwable error) {
-                host.libc.i("munmap", mapping, mapping.byteSize());
-                throw error;
+                buffer = host.create(pool, 0, "wl_buffer", 0, width, height, width * 4, 0);
+            } finally {
+                host.destroy(pool, 1);
             }
+            host.listen(buffer, (op, args) -> {
+                busy = false;
+                released.run();
+            });
+        } catch (Throwable error) {
+            memory.unmap();
+            throw error;
         } finally {
-            host.libc.i("close", fd);
-        }
-    }
-
-    /// Falls back to a private, immediately unlinked POSIX shared object.
-    private static int open(XDGCall libc) {
-        try (var scratch = Arena.ofConfined()) {
-            var memory = UnixABI.current().sharedMemory();
-            if (memory.memfdCloexec() != 0 && libc.find("memfd_create") != null) {
-                int fd = libc.i("memfd_create", scratch.allocateFrom("purefx"), memory.memfdCloexec());
-                if (fd >= 0)
-                    return fd;
-            }
-            var name = scratch.allocateFrom("/purefx-" + UUID.randomUUID());
-            int fd = libc.i("shm_open", name, memory.openFlags(), 0600);
-            if (fd < 0)
-                throw new IllegalStateException("Cannot allocate shm");
-            if (libc.i("shm_unlink", name) != 0) {
-                libc.i("close", fd);
-                throw new IllegalStateException("Cannot unlink shared memory");
-            }
-            return fd;
+            memory.closeFile();
         }
     }
 
@@ -126,7 +91,7 @@ final class WaylandSHMBuffer implements AutoCloseable {
                 int r = ((rgba[offset] & 255) * a + 127) / 255;
                 int g = ((rgba[offset + 1] & 255) * a + 127) / 255;
                 int b = ((rgba[offset + 2] & 255) * a + 127) / 255;
-                mapping.setAtIndex(JAVA_INT, index + x, a << 24 | r << 16 | g << 8 | b);
+                memory.pixels.setAtIndex(JAVA_INT, index + x, a << 24 | r << 16 | g << 8 | b);
             }
         }
         host.request(icon, 2, buffer, 1);
@@ -134,6 +99,7 @@ final class WaylandSHMBuffer implements AutoCloseable {
 
     /// Refreshes only the pixels missing from this free slot.
     long attach(MemorySegment surface, MemorySegment pixels, int top, int opacity) {
+        var mapping = memory.pixels;
         if (first) {
             first = false;
             captionHeight = top;
@@ -163,7 +129,10 @@ final class WaylandSHMBuffer implements AutoCloseable {
 
     @Override
     public void close() {
-        host.destroy(buffer, 0);
-        host.libc.i("munmap", mapping, mapping.byteSize());
+        try {
+            host.destroy(buffer, 0);
+        } finally {
+            memory.unmap();
+        }
     }
 }

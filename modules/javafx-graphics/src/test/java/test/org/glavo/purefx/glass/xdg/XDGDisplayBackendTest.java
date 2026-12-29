@@ -20,7 +20,10 @@
 
 package test.org.glavo.purefx.glass.xdg;
 
+import org.glavo.purefx.internal.glass.xdg.internal.wayland.WaylandSharedMemory;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 
 import java.util.Map;
 
@@ -39,6 +42,12 @@ class XDGDisplayBackendTest {
         var missing = Map.of("XDG_SESSION_TYPE", "x11", "DISPLAY", " ");
         assertFalse(hasDisplay(missing));
         assertThrows(UnsupportedOperationException.class, () -> AUTO.connect(missing, () -> fail(), () -> fail()));
+    }
+
+    @Test
+    @EnabledOnOs(OS.LINUX)
+    void sharedMemoryProbeNeedsNoCompositor() {
+        WaylandSharedMemory.probe();
     }
 
     @Test

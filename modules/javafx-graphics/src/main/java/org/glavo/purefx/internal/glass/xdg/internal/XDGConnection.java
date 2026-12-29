@@ -23,6 +23,7 @@ package org.glavo.purefx.internal.glass.xdg.internal;
 import org.glavo.purefx.internal.glass.spi.surface.NativeHandleCapability;
 import org.glavo.purefx.internal.glass.spi.surface.NativeSurfaceKind;
 import org.glavo.purefx.internal.glass.xdg.internal.wayland.WaylandProtocolDefs;
+import org.glavo.purefx.internal.glass.xdg.internal.wayland.WaylandSharedMemory;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
@@ -57,6 +58,7 @@ public final class XDGConnection implements NativeHandleCapability, AutoCloseabl
                     protocol = new WaylandProtocolDefs(arena);
                     api = XDGCall.loadAny(arena, List.of("libwayland-client.so.0", "libwayland-client.so"),
                             Map.of("wl_display_connect", "pp", "wl_display_disconnect", "vp"));
+                    WaylandSharedMemory.probe();
                     pointer = api.p("wl_display_connect", NULL);
                     if (pointer.address() == 0)
                         throw new IllegalStateException("Cannot connect to Wayland");

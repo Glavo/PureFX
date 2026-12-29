@@ -76,10 +76,8 @@ public final class WaylandHost implements XDGDisplay {
             Map.entry("wl_display_read_events", "ip"), Map.entry("wl_display_dispatch_pending", "ip"),
             Map.entry("wl_display_flush", "ip"), Map.entry("wl_proxy_marshal_array_flags", "ppipiip"),
             Map.entry("wl_proxy_destroy", "vp"), Map.entry("wl_proxy_add_dispatcher", "ipppp"));
-    /// Memory and transfer functions.
+    /// Transfer functions.
     private static final @Unmodifiable Map<String, String> LIBC = Map.ofEntries(
-            Map.entry("memfd_create", "ipi"), Map.entry("shm_open", "ipii"), Map.entry("shm_unlink", "ip"),
-            Map.entry("ftruncate", "iil"), Map.entry("mmap", "ppliiil"), Map.entry("munmap", "ipl"),
             Map.entry("pipe", "ip"), Map.entry("close", "ii"), Map.entry("read", "lipl"),
             Map.entry("write", "lipl"), Map.entry("poll", "ipli"), Map.entry("fcntl", "iiii"));
 

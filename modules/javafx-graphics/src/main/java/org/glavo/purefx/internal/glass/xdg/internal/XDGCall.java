@@ -116,6 +116,14 @@ public final class XDGCall {
         return lookup.find(name).orElse(null);
     }
 
+    public boolean hasFunctions(String... names) {
+        for (String name : names) {
+            if (find(name) == null)
+                return false;
+        }
+        return true;
+    }
+
     /// Maps signed and unsigned arguments to identical ABI widths.
     private static MemoryLayout layout(int code) {
         return switch (code) {
