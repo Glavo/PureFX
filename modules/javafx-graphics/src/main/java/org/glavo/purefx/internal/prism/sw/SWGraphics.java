@@ -524,7 +524,8 @@ public final class SWGraphics implements ReadbackGraphics, GlyphMaskCache.Sink {
     }
 
     private void round(float x, float y, float w, float h, float aw, float ah, boolean outline, boolean oval) {
-        if (w <= 0 || h <= 0)
+        // The raster command reserves a zero border for solid fills.
+        if (w <= 0 || h <= 0 || (outline && stroke.getLineWidth() == 0))
             return;
         var tx = planeTransform();
         if (tx == null)

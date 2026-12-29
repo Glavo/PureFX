@@ -82,6 +82,23 @@ class RasterCommandsTest {
     }
 
     @Test
+    void zeroWidthStrokesLeaveTheBackgroundIntact() {
+        var output = target(30, 10);
+        var g = output.createGraphics();
+        g.setStroke(new BasicStroke(0, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10));
+        g.setPaint(Color.WHITE);
+        g.fillRect(0, 0, 30, 10);
+        g.setPaint(Color.RED);
+        g.drawRect(0, 0, 10, 10);
+        g.drawRoundRect(10, 0, 10, 10, 4, 4);
+        g.drawEllipse(20, 0, 10, 10);
+        g.drawLine(0, 5, 30, 5);
+        int[] expected = new int[300];
+        Arrays.fill(expected, WHITE);
+        assertArrayEquals(expected, output.getPixels());
+    }
+
+    @Test
     void deferredDrawsSurviveEffectTextureReuseAcrossScreens() {
         var other = new SWResourceFactory(null);
         var effect = other.createRTTexture(1, 1, WrapMode.CLAMP_TO_ZERO);
