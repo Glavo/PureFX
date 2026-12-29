@@ -76,6 +76,9 @@ final class MacOSEventLoop implements HostEventLoop {
     /// Distinct payload marker for synthetic wakeup NSEvents.
     private static final long WAKE_DATA = 0x4F52_5554_4FL;
 
+    /// AppKit may call back on the owner thread while waiting for an NSEvent.
+    private boolean waitingForEvent;
+
     /// Ends the outer loop.
     private volatile boolean exit;
 
@@ -95,7 +98,7 @@ final class MacOSEventLoop implements HostEventLoop {
         if (exit)
             return;
         queue.add(new Task(due, task));
-        if (!isPlatformThread())
+        if (!isPlatformThread() || waitingForEvent)
             wakeUp();
     }
 
@@ -112,6 +115,8 @@ final class MacOSEventLoop implements HostEventLoop {
             };
         var entry = new Task(deadlineNanos, task);
         queue.add(entry);
+        if (waitingForEvent)
+            wakeUp();
         return () -> {
             entry.cancelled = true;
             queue.remove(entry);
@@ -181,8 +186,15 @@ final class MacOSEventLoop implements HostEventLoop {
                                 Math.max(0d, ((double) task.due - System.nanoTime()) * 1e-9));
                 if (defaultMode.address() == 0)
                     defaultMode = ptr(str("kCFRunLoopDefaultMode"), "retain");
-                var event = (MemorySegment) msg("plppb", app, "nextEventMatchingMask:untilDate:inMode:dequeue:",
-                        -1L, date, defaultMode, (byte) 1);
+                MemorySegment event;
+                boolean wasWaiting = waitingForEvent;
+                waitingForEvent = true;
+                try {
+                    event = (MemorySegment) msg("plppb", app, "nextEventMatchingMask:untilDate:inMode:dequeue:",
+                            -1L, date, defaultMode, (byte) 1);
+                } finally {
+                    waitingForEvent = wasWaiting;
+                }
                 if (event.address() != 0) {
                     if (number(event, "type") == 15 && (short) msg("s", event, "subtype") == WAKE_SUBTYPE
                             && number(event, "data1") == WAKE_DATA) {

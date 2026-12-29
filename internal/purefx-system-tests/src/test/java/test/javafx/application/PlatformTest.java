@@ -30,15 +30,20 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.application.Platform;
 import javafx.util.Duration;
+import org.glavo.purefx.internal.glass.macos.internal.MacOSObjC;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import test.util.Util;
 
 public class PlatformTest {
@@ -89,6 +94,18 @@ public class PlatformTest {
 
         // We do not expect any exception.
         assertNull(exceptionRef.get(), exceptionRef::toString);
+    }
+
+    @Test
+    @EnabledOnOs(OS.MAC)
+    public void testRunLaterFromAppKitCallback() {
+        Util.runAndWait(() -> {
+            var key = new Object();
+            // Let startup events drain before simulating a WebKit completion without an NSEvent.
+            CompletableFuture.delayedExecutor(1, TimeUnit.SECONDS).execute(() ->
+                    MacOSObjC.dispatchToMain(() -> Platform.runLater(() -> Platform.exitNestedEventLoop(key, "done"))));
+            assertEquals("done", Platform.enterNestedEventLoop(key));
+        });
     }
 
     @Test
