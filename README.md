@@ -1,20 +1,20 @@
 # PureFX
 
-**PureFX** is a pure-Java fork of OpenJFX for **Java 25** with **zero bundled native libraries**.
-
-Instead of shipping platform-specific `.dll`, `.so`, and `.dylib` binaries, PureFX implements typography, text shaping, image codecs, shader compilation, and software rendering in pure Java, and binds directly to OS windowing and GPU libraries through the Java 25 Foreign Function & Memory (FFM) API. The same JARs, SDK, and `jmods` run across Windows, Linux, FreeBSD, and macOS.
+**PureFX** is a pure-Java fork of OpenJFX for **Java 25**. It bundles **zero native libraries**, calling OS APIs directly through the JDK 25 Foreign Function & Memory (FFM) API.
 
 ## Highlights
 
-- **One universal distribution**: No OS or CPU-architecture Maven classifiers, and no per-platform SDK or `jmods` archives.
-- **Direct OS backends, zero GTK**: FFM bindings for **Win32**, **Wayland / X11 + D-Bus** (Linux & FreeBSD), and **Cocoa** (macOS), paired with **D3D11**, **Vulkan**, **Metal**, **OpenGL 3.3**, **OpenGL ES 3.0**, and a multi-threaded pure-Java **software rasterizer** (2D + 3D).
-- **Pure-Java typography and image codecs**: Built-in font parsing (TTF/OTF/TTC/WOFF/WOFF2, variable & color fonts), OpenType shaping, and JPEG/PNG/GIF/BMP decoding without DirectWrite, CoreText, FreeType, Pango, or `libjpeg`.
-- **Small footprint & AOT-ready**: Core modules do not require `java.desktop` (`requires static`), bundle GraalVM 25 `native-image` reachability metadata, and include built-in headless and browser hosts.
-- **Drop-in JavaFX compatibility**: Preserves standard `javafx.*` packages and JPMS module names (`javafx.base`, `javafx.graphics`, `javafx.controls`, `javafx.fxml`, `javafx.swing`, `javafx.swt`, `javafx.web`, `jdk.jsobject`, `javafx.media`, `jfx.incubator.input`, `jfx.incubator.richtext`).
+- **Universal distribution**: Each module is a single platform-independent JAR with no OS or architecture classifiers, ready to bundle in a shadow JAR.
+- **Broad platform support**: Supports Windows (XP+), Linux, macOS, FreeBSD, OpenBSD, Oracle Solaris, AIX, Haiku, and more across CPU architectures, with native Wayland support (no XWayland required).
+- **Web browser support**: Renders applications directly in a browser with WebGL 2 acceleration.
+- **Modern GPU backends**: Supports Direct3D 11, Vulkan, Metal, OpenGL, OpenGL ES, and WebGL 2 for hardware acceleration across more platforms.
+- **Fast software rasterizer**: Replaces OpenJFX's legacy software renderer with a high-performance pure-Java rasterizer when GPU acceleration is unavailable.
+- **Small footprint & AOT-ready**: Core modules have no hard dependency on `java.desktop` (`requires static`), bundle GraalVM 25 `native-image` reachability metadata, and include a built-in headless host.
+- **Drop-in compatibility**: Preserves standard `javafx.*` packages and JPMS module names.
 
 ## Quick Start
 
-Requires **JDK 25** without bundled JavaFX. Until the first Maven Central release is published, install the local snapshot from a checkout with `./gradlew publishToMavenLocal` (Windows: `.\gradlew publishToMavenLocal`).
+Requires **JDK 25** without bundled JavaFX. Until the first Maven Central release is published, install local snapshots from a checkout with `./gradlew publishToMavenLocal`.
 
 ### Gradle (Kotlin DSL)
 
@@ -50,63 +50,59 @@ dependencies {
 
 ### Running
 
-For native desktop hosts, pass `--enable-native-access=javafx.graphics` on the module path (add `,javafx.web` and/or `,javafx.media` when using those modules, or `--enable-native-access=ALL-UNNAMED` on the classpath):
+Native desktop hosts require `--enable-native-access=javafx.graphics` (add `,javafx.web` or `,javafx.media` if used, or use `ALL-UNNAMED` on the classpath):
 
 ```sh
 java --enable-native-access=javafx.graphics --module-path sdk/lib:out -m example/example.Hello
 ```
 
-### Running in a Browser
-
-Launch the same application with `-Dglass.platform=web` and open the URL printed to standard error:
+Without a desktop display, PureFX fails fast unless you select the browser or headless host explicitly:
 
 ```sh
+# Browser host — prints a tokenized local URL to stderr (no display or --enable-native-access needed)
 java -Dglass.platform=web --module-path sdk/lib:out -m example/example.Hello
+
+# Headless host — offscreen rendering for CI and servers
+java -Dglass.platform=headless --module-path sdk/lib:out -m example/example.Hello
 ```
 
-The built-in [Web host](docs/platform-and-windowing.md#web-host) runs on the JVM with no display server or native-access flag. It binds to loopback on a free port with a generated startup token; add `-Dpurefx.web.host=0.0.0.0` to expose it on a trusted LAN.
+See [Web host](docs/platform-and-windowing.md#web-host) for LAN binding, authentication, and reverse-proxy configuration.
 
 ### Local SDK and JMODs
 
-Run `./gradlew assembleLocal` with JDK 25 to build both unpacked outputs, or run either task separately:
+Run `./gradlew assembleLocal` to build unpacked local distributions (`assembleSDK` and `assembleJMODs` produce release ZIPs):
 
-| Task | Output | Usage |
-| --- | --- | --- |
-| `createSDK` | `build/sdk/` | Pass `--module-path build/sdk/lib` to `javac` or `java`. |
-| `createJMODs` | `build/jmods/` | Pass `--module-path build/jmods` to `jlink`. |
-
-Use `assembleSDK` and `assembleJMODs` for release ZIP archives.
+- `createSDK` → `build/sdk/` (pass `--module-path build/sdk/lib` to `javac` / `java`)
+- `createJMODs` → `build/jmods/` (pass `--module-path build/jmods` to `jlink`)
 
 ## Migrating from OpenJFX
 
-Replace the Maven group `org.openjfx` with `org.glavo.purefx` and remove OS classifiers (`win`, `linux`, `mac`, etc.). Package and JPMS module names are unchanged.
+Switch the Maven group from `org.openjfx` to `org.glavo.purefx` and remove OS classifiers (`win`, `linux`, `mac`, etc.).
 
-If a third-party library pulls in `org.openjfx:javafx-*` transitively, rewrite it with Gradle `dependencySubstitution` or Maven `<exclusion>` so duplicate JavaFX modules are not placed on the module path. See [internal/migration-tests/README.md](internal/migration-tests/README.md) ([Gradle](internal/migration-tests/build.gradle.kts) / [Maven](internal/migration-tests/pom.xml)).
+If a transitive dependency pulls in `org.openjfx:javafx-*`, replace it via Gradle `dependencySubstitution` or Maven `<exclusion>` to avoid duplicate modules—see the [migration examples](internal/migration-tests/README.md) ([Gradle](internal/migration-tests/build.gradle.kts) / [Maven](internal/migration-tests/pom.xml)).
 
 ## Rendering Backends
 
 | Host | Default `prism.order` |
 | --- | --- |
 | Windows (x64 / ARM64) | `d3d11, gl, sw` |
-| Windows (x86 with Encore JDK) | `gl, d3d11, sw` |
-| Linux / FreeBSD (Wayland / X11) | `vk, gl, gles, sw` |
+| Windows (x86, Encore JDK) | `gl, d3d11, sw` |
+| Unix / Wayland & X11 (`xdg`) | `vk, gl, gles, sw` |
 | macOS | `mtl, gl, sw` |
-| Headless (`-Dglass.platform=headless`) | `sw` |
-| Web browser (`-Dglass.platform=web`) | `webgl2, sw` |
+| Web browser (`web`) | `webgl2, sw` |
+| Headless / SDL3 (`headless`, `sdl`) | `sw` |
 
-An explicit `-Dprism.order` replaces the defaults; include `sw` to allow software fallback. See [backend selection](docs/rendering-and-shaders.md#backend-selection) for aliases and diagnostics.
-
-When no desktop display is available, PureFX fails fast at startup. Select `-Dglass.platform=headless` or `-Dglass.platform=web` explicitly when running without a display.
+Setting `-Dprism.order` replaces the default list; include `sw` to allow software fallback. See [backend selection](docs/rendering-and-shaders.md#backend-selection) for aliases and diagnostics.
 
 ## Documentation
 
 - [Architecture & Module Layout](docs/architecture.md)
 - [Rendering & Shaders](docs/rendering-and-shaders.md)
 - [Platform Hosts & Typography](docs/platform-and-windowing.md)
-- [Optional Modules (`javafx.swing`, `javafx.swt`, `javafx.web`, `javafx.media`)](docs/optional-modules-and-interop.md)
+- [Optional Modules & Interop](docs/optional-modules-and-interop.md) (`javafx.swing`, `javafx.swt`, `javafx.web`, `javafx.media`)
 - [GraalVM Native Image](docs/native-image.md)
 - [Building & Releasing](docs/releasing.md)
 
 ## License
 
-PureFX is licensed under the **GNU General Public License, version 2, with the Classpath Exception**—see [LICENSE](LICENSE) and [ASSEMBLY_EXCEPTION](ASSEMBLY_EXCEPTION).
+PureFX is licensed under the **GNU General Public License, version 2, with the Classpath Exception**. See [LICENSE](LICENSE) and [ASSEMBLY_EXCEPTION](ASSEMBLY_EXCEPTION).
