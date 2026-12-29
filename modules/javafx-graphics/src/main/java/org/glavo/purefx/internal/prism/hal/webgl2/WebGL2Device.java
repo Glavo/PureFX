@@ -124,6 +124,11 @@ final class WebGL2Device implements HALDevice {
     }
 
     @Override
+    public long cacheGeneration() {
+        return WebGL2Provider.generation();
+    }
+
+    @Override
     public GPUAdapterInfo info() {
         return INFO;
     }

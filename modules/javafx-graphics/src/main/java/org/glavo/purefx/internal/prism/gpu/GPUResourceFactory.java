@@ -43,6 +43,11 @@ public final class GPUResourceFactory extends BaseShaderFactory {
     }
 
     @Override
+    public long getCacheGeneration() {
+        return device.cacheGeneration();
+    }
+
+    @Override
     public TextureResourcePool<?> getTextureResourcePool() {
         return pool;
     }

@@ -98,6 +98,7 @@ public class CacheFilter {
     private ScrollCacheState scrollCacheState = ScrollCacheState.CHECKING_PRECONDITIONS;
     // Note: this ImageData is always created and assumed to be untransformed.
     private ImageData cachedImageData;
+    private long cacheGeneration;
     private Rectangle cacheBounds = new Rectangle();
     // Used to draw into the cache
     private final Affine2D cachedXform = new Affine2D();
@@ -522,6 +523,11 @@ public class CacheFilter {
     }
 
     void render(Graphics g) {
+        long generation = g.getResourceFactory().getCacheGeneration();
+        if (cacheGeneration != generation) {
+            invalidate();
+            cacheGeneration = generation;
+        }
         // The following is safe; xform will not be mutated below
         BaseTransform xform = g.getTransformNoClone();
         FilterContext fctx = PrFilterContext.getInstance(g.getAssociatedScreen()); // getFilterContext

@@ -30,6 +30,9 @@ import java.util.List;
 public interface HALDevice extends AutoCloseable {
     GPUAdapterInfo info();
 
+    /// Changes when previously rendered pixels can no longer be assumed intact.
+    default long cacheGeneration() { return 0; }
+
     HALTexture createTexture(HALTexture.Format format, int width, int height, boolean renderTarget,
             int samples);
 

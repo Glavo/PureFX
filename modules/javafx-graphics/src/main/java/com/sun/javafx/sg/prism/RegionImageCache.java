@@ -52,6 +52,7 @@ class RegionImageCache {
 
     private HashMap<Integer, CachedImage> imageMap;
     private RTTexture backingStore;
+    private long cacheGeneration;
     private RectanglePacker hPacker;
     private RectanglePacker vPacker;
 
@@ -71,6 +72,7 @@ class RegionImageCache {
         backingStore.contentsUseful();
         backingStore.makePermanent();
         factory.setRegionTexture(backingStore);
+        cacheGeneration = factory.getCacheGeneration();
         // Subdivide the texture in two halves where on half is used to store
         // horizontal regions and the other vertical regions. Otherwise, mixing
         // horizontal and vertical regions on the same area, would result in
@@ -116,6 +118,11 @@ class RegionImageCache {
      */
     boolean getImageLocation(Integer key, Rectangle rect, Background background,
                              Shape shape, Graphics g) {
+        long generation = g.getResourceFactory().getCacheGeneration();
+        if (cacheGeneration != generation) {
+            flush(g);
+            cacheGeneration = generation;
+        }
         CachedImage cache = imageMap.get(key);
         if (cache != null) {
             if (cache.equals(rect.width, rect.height, background, shape)) {
@@ -132,19 +139,22 @@ class RegionImageCache {
         RectanglePacker packer = vertical ? vPacker : hPacker;
 
         if (!packer.add(rect)) {
-            g.sync();
-
-            vPacker.clear();
-            hPacker.clear();
-            imageMap.clear();
+            flush(g);
             packer.add(rect);
-            backingStore.createGraphics().clear();
-            if (PULSE_LOGGING_ENABLED) {
-                PulseLogger.incrementCounter("Region image cache flushed");
-            }
         }
         imageMap.put(key, new CachedImage(rect, background, shape));
         return true;
+    }
+
+    private void flush(Graphics g) {
+        g.sync();
+        vPacker.clear();
+        hPacker.clear();
+        imageMap.clear();
+        backingStore.createGraphics().clear();
+        if (PULSE_LOGGING_ENABLED) {
+            PulseLogger.incrementCounter("Region image cache flushed");
+        }
     }
 
     static class CachedImage {

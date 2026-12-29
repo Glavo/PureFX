@@ -145,6 +145,7 @@ public final class WebPlatformProbe {
         lit.relocate(224, 286);
         var check = new CheckBox("Selected");
         check.setSelected(true);
+        check.setCache(true);
         check.relocate(300, 300);
         root.getChildren().addAll(text, open, label, gradient, canvas, scene, snapshot, files, save, blur, blend, lit, check);
         stage.setScene(new Scene(root, 640, 360, Color.WHITE));

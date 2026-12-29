@@ -266,6 +266,9 @@ public interface ResourceFactory extends GraphicsResource {
     public Texture getGlyphTexture();
     public boolean isSuperShaderAllowed();
 
+    /// Cached render targets must be repainted when this value changes.
+    default long getCacheGeneration() { return 0; }
+
     /** Releases optional render-thread caches after a window is hidden. */
     default void trimScratchMemory() {}
 
