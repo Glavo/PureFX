@@ -54,6 +54,9 @@ public interface PureAudioSink extends AutoCloseable {
         if ("null".equals(requested) || "none".equals(requested)) {
             return new NullAudioSink(sampleRate, channels);
         }
+        if (("auto".equals(requested) || "web".equals(requested))
+                && "web".equalsIgnoreCase(System.getProperty("glass.platform", "").strip()))
+            return new WebAudioSink(sampleRate, channels);
         try {
             if (MediaSystemABI.isWindows()) {
                 if ("auto".equals(requested) || "wasapi".equals(requested)) {

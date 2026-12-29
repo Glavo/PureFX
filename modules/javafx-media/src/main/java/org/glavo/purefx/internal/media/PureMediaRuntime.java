@@ -67,6 +67,8 @@ public final class PureMediaRuntime {
     /// Discovers active backends honoring {@code -Dpurefx.media.backend}.
     public List<PureMediaBackend> activeBackends() {
         String requested = System.getProperty("purefx.media.backend", "auto").strip().toLowerCase(Locale.ROOT);
+        if ("auto".equals(requested) && "web".equalsIgnoreCase(System.getProperty("glass.platform", "").strip()))
+            requested = "wav,synthetic";
         List<PureMediaBackend> current = cachedBackends;
         if (current != null && Objects.equals(requested, cachedBackendProperty)) {
             return current;
