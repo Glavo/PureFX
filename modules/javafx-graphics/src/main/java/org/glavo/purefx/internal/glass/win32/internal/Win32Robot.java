@@ -20,6 +20,7 @@
 
 package org.glavo.purefx.internal.glass.win32.internal;
 
+import com.sun.glass.ui.Application;
 import com.sun.glass.ui.GlassRobot;
 import com.sun.glass.ui.Screen;
 import javafx.scene.input.KeyCode;
@@ -39,7 +40,9 @@ public final class Win32Robot extends GlassRobot {
     private static final int INPUT_OFFSET = Win32ABI.CURRENT.ptrSize;
 
     @Override
-    public void create() {}
+    public void create() {
+        Application.checkEventThread();
+    }
 
     @Override
     public void destroy() {}
@@ -55,6 +58,7 @@ public final class Win32Robot extends GlassRobot {
     }
 
     private static void key(KeyCode code, boolean down) {
+        Application.checkEventThread();
         int vk = virtualKey(code);
         boolean extended = switch (code) {
             case WINDOWS, CONTEXT_MENU, INSERT, DELETE, PAGE_UP, PAGE_DOWN, HOME, END,
@@ -121,6 +125,7 @@ public final class Win32Robot extends GlassRobot {
     }
 
     private static double pointer(boolean horizontal) {
+        Application.checkEventThread();
         try (var temp = Arena.ofConfined()) {
             var point = temp.allocate(8, 4);
             GetCursorPos.exactCheck(point);
@@ -137,6 +142,7 @@ public final class Win32Robot extends GlassRobot {
 
     @Override
     public void mouseMove(double x, double y) {
+        Application.checkEventThread();
         var screen = screen(x, y);
         SetCursorPos.check(screen.toPlatformX((float) x), screen.toPlatformY((float) y));
     }
@@ -153,10 +159,12 @@ public final class Win32Robot extends GlassRobot {
 
     @Override
     public void mouseWheel(int amount) {
+        Application.checkEventThread();
         mouse(0x800, -120 * amount);
     }
 
     private static void buttons(boolean down, MouseButton[] buttons) {
+        Application.checkEventThread();
         for (var button : buttons) {
             int flag = switch (button) {
                 case PRIMARY -> 2;
@@ -180,6 +188,7 @@ public final class Win32Robot extends GlassRobot {
 
     @Override
     public Color getPixelColor(double x, double y) {
+        Application.checkEventThread();
         var screen = screen(x, y);
         int[] pixel = new int[1];
         getScreenCapture(screen.toPlatformX((float) x), screen.toPlatformY((float) y), 1, 1, pixel, false);
@@ -188,6 +197,7 @@ public final class Win32Robot extends GlassRobot {
 
     @Override
     public void getScreenCapture(int x, int y, int width, int height, int[] data, boolean scaleToFit) {
+        Application.checkEventThread();
         int count = Math.multiplyExact(width, height);
         if (width <= 0 || height <= 0 || count > data.length)
             throw new IllegalArgumentException("Invalid capture dimensions");

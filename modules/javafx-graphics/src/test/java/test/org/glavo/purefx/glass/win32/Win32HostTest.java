@@ -162,6 +162,17 @@ class Win32HostTest {
 
     @Test
     @EnabledOnOs(OS.WINDOWS)
+    void robotRejectsCallsOutsideTheGlassThreadBeforeNativeAccess() {
+        var robot = new Win32Robot();
+        assertThrows(IllegalStateException.class, robot::create);
+        assertThrows(IllegalStateException.class, () -> robot.keyPress(KeyCode.UNDEFINED));
+        assertThrows(IllegalStateException.class, robot::mousePress);
+        assertThrows(IllegalStateException.class, robot::mouseRelease);
+        assertThrows(IllegalStateException.class, () -> robot.getScreenCapture(0, 0, 0, 0, new int[0], false));
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
     void nestedLoopReturnsBeforeTheNextBatchedTask() {
         assumeTrue(WindowsABI.isSupported());
         try (var host = new Win32PlatformHost()) {
