@@ -29,7 +29,6 @@ import org.junit.jupiter.api.Test;
 
 import java.lang.foreign.Arena;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 import static java.lang.foreign.ValueLayout.*;
@@ -118,7 +117,7 @@ public class UnixABITest {
 
     @Test
     void providerExtendsUnknownHostsWithoutOverridingBuiltIns() {
-        PurePlatformRegistry.validateDesktop("xdg", "TestUnix", '/', Map.of("DISPLAY", ":1"), 8, false);
+        PurePlatformRegistry.validateDesktop("xdg", "TestUnix", '/', 8, false);
         assertEquals(4, UnixABI.forOS("Linux").eintr());
         var abi = UnixABI.forOS("TestUnix");
         assertTrue(abi.systemV().isEmpty());

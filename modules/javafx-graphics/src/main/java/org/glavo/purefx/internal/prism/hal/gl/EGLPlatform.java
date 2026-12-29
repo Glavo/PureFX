@@ -108,8 +108,7 @@ final class EGLPlatform implements GLPlatform {
         if (ADDRESS.byteSize() != 8)
             throw new UnsupportedOperationException("EGL requires LP64");
         XDGConnection lease = null;
-        if (target == null && "xdg".equals(PurePlatformRegistry.resolvePlatform(System.getProperty("glass.platform")))
-                && XDGDisplayBackend.hasDisplay(System.getenv())) {
+        if (target == null && "xdg".equals(PurePlatformRegistry.resolvePlatform(System.getProperty("glass.platform")))) {
             lease = XDGDisplayBackend.configured().connect(System.getenv(),
                     () -> XDGConnection.acquire(NativeSurfaceKind.WAYLAND_SURFACE, true),
                     () -> XDGConnection.acquire(NativeSurfaceKind.XCB_WINDOW, true));

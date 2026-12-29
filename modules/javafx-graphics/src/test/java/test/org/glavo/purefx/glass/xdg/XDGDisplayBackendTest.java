@@ -39,9 +39,20 @@ class XDGDisplayBackendTest {
         assertEquals(WAYLAND, AUTO.connect(BOTH, () -> WAYLAND, () -> fail()));
         var forwarded = Map.of("DISPLAY", "localhost:10.0", "XDG_SESSION_TYPE", "wayland", "WAYLAND_SOCKET", " ");
         assertEquals(X11, AUTO.connect(forwarded, () -> fail(), () -> X11));
-        var missing = Map.of("XDG_SESSION_TYPE", "x11", "DISPLAY", " ");
-        assertFalse(hasDisplay(missing));
-        assertThrows(UnsupportedOperationException.class, () -> AUTO.connect(missing, () -> fail(), () -> fail()));
+    }
+
+    @Test
+    void autoProbesDefaultConnectionsWithoutSessionEndpoints() {
+        assertTrue(AUTO.prefersWayland(Map.of()));
+        assertEquals(WAYLAND, AUTO.connect(Map.of(), () -> WAYLAND, () -> fail()));
+        var blank = Map.of("XDG_SESSION_TYPE", "x11", "DISPLAY", " ", "WAYLAND_DISPLAY", "", "WAYLAND_SOCKET", " ");
+        assertEquals(X11, AUTO.connect(blank, () -> { throw new UnsatisfiedLinkError(); }, () -> X11));
+
+        var wayland = new IllegalStateException("Wayland unavailable");
+        var x11 = new UnsatisfiedLinkError("XCB unavailable");
+        assertSame(x11, assertThrows(UnsatisfiedLinkError.class, () ->
+                AUTO.connect(Map.of(), () -> { throw wayland; }, () -> { throw x11; })));
+        assertArrayEquals(new Throwable[] { wayland }, x11.getSuppressed());
     }
 
     @Test
@@ -51,7 +62,7 @@ class XDGDisplayBackendTest {
     }
 
     @Test
-    void autoFallsBackOnlyWhenX11IsAdvertised() {
+    void advertisedWaylandFallsBackOnlyWhenX11IsAlsoAdvertised() {
         var first = new UnsatisfiedLinkError();
         assertEquals(X11, AUTO.connect(BOTH, () -> { throw first; }, () -> X11));
         assertSame(first, assertThrows(UnsatisfiedLinkError.class, () ->
@@ -64,6 +75,8 @@ class XDGDisplayBackendTest {
 
     @Test
     void explicitProtocolsNeverFallBack() {
+        assertEquals(WAYLAND, WAYLAND.connect(Map.of(), () -> WAYLAND, () -> fail()));
+        assertEquals(X11, X11.connect(Map.of(), () -> fail(), () -> X11));
         assertThrows(IllegalStateException.class, () ->
                 WAYLAND.connect(BOTH, () -> { throw new IllegalStateException(); }, () -> fail()));
         assertThrows(IllegalStateException.class, () ->

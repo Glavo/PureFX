@@ -25,11 +25,9 @@ import com.sun.glass.ui.headless.HeadlessPlatformFactory;
 
 import org.glavo.purefx.internal.ffi.UnixABI;
 import org.glavo.purefx.internal.ffi.win32.WindowsABI;
-import org.glavo.purefx.internal.glass.xdg.XDGDisplayBackend;
 
 import java.io.File;
 import java.util.Locale;
-import java.util.Map;
 import java.util.ServiceLoader;
 
 public final class PurePlatformRegistry {
@@ -83,12 +81,12 @@ public final class PurePlatformRegistry {
     }
 
     public static void validateDesktop(String name) {
-        validateDesktop(name, System.getProperty("os.name"), File.separatorChar, System.getenv(), pointerSize(),
+        validateDesktop(name, System.getProperty("os.name"), File.separatorChar, pointerSize(),
                 !"win32".equals(name) || WindowsABI.isSupported());
     }
 
-    public static void validateDesktop(String name, String os, char separator, Map<String, String> env,
-                                       long pointerSize, boolean windowsAbiSupported) {
+    public static void validateDesktop(String name, String os, char separator, long pointerSize,
+                                       boolean windowsAbiSupported) {
         if ("unsupported".equals(name) || !name.equals(defaultPlatform(os, separator)))
             throw unsupported("Glass platform " + name + " is unavailable on " + os);
         if ("win32".equals(name) && !windowsAbiSupported)
@@ -102,9 +100,6 @@ public final class PurePlatformRegistry {
             } catch (UnsupportedOperationException ex) {
                 throw unsupported(ex.getMessage());
             }
-            if (!XDGDisplayBackend.hasDisplay(env))
-                throw unsupported("Unable to open Wayland or X11 display"
-                        + " (WAYLAND_SOCKET, WAYLAND_DISPLAY and DISPLAY are unset)");
         }
     }
 

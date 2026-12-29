@@ -26,7 +26,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.function.Supplier;
 
-/// AUTO prefers an advertised Wayland session over X11.
+/// AUTO uses advertised sessions when available and probes both protocols otherwise.
 @SuppressWarnings("exports")
 @NotNullByDefault
 public enum XDGDisplayBackend {
@@ -40,23 +40,23 @@ public enum XDGDisplayBackend {
         return !env.getOrDefault("WAYLAND_SOCKET", "").isBlank() || !env.getOrDefault("WAYLAND_DISPLAY", "").isBlank();
     }
 
-    public boolean prefersWayland(Map<String, String> env) {
-        return this == WAYLAND || (this == AUTO && hasWayland(env));
+    private static boolean hasX11(Map<String, String> env) {
+        return !env.getOrDefault("DISPLAY", "").isBlank();
     }
 
-    public static boolean hasDisplay(Map<String, String> env) {
-        return hasWayland(env) || !env.getOrDefault("DISPLAY", "").isBlank();
+    public boolean prefersWayland(Map<String, String> env) {
+        return this == WAYLAND || (this == AUTO && (hasWayland(env) || !hasX11(env)));
     }
 
     /// Only AUTO may retry on X11. Keep both causes if neither connection succeeds.
     public <T> T connect(Map<String, String> env, Supplier<T> wayland, Supplier<T> x11) {
         if (!prefersWayland(env)) {
-            if (this == AUTO && env.getOrDefault("DISPLAY", "").isBlank())
-                throw new UnsupportedOperationException("No Wayland or X11 display");
             return x11.get();
         }
-        if (this == WAYLAND || env.getOrDefault("DISPLAY", "").isBlank())
+        if (this == WAYLAND || (hasWayland(env) && !hasX11(env))) {
             return wayland.get();
+        }
+        // In-process servers such as HaiWay can accept a default connection without a socket name.
         try {
             return wayland.get();
         } catch (RuntimeException | LinkageError first) {

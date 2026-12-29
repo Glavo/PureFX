@@ -61,18 +61,16 @@ class PurePlatformRegistryTest {
 
     @Test
     void desktopRequiresHostSupport() {
-        PurePlatformRegistry.validateDesktop("win32", "Windows", '\\', Map.of(), 8, true);
-        PurePlatformRegistry.validateDesktop("win32", "Windows", '\\', Map.of(), 4, true);
+        PurePlatformRegistry.validateDesktop("win32", "Windows", '\\', 8, true);
+        PurePlatformRegistry.validateDesktop("win32", "Windows", '\\', 4, true);
         for (String os : List.of("Linux", "FreeBSD", "OpenBSD", "NetBSD", "DragonFly", "SunOS", "illumos",
                 "Haiku", "Redox", "AIX", "GNU", "GNU/Hurd")) {
             assertEquals("xdg", PurePlatformRegistry.defaultPlatform(os, '/'));
-            for (String variable : List.of("DISPLAY", "WAYLAND_DISPLAY", "WAYLAND_SOCKET"))
-                PurePlatformRegistry.validateDesktop("xdg", os, '/', Map.of(variable, "display"), 8, false);
+            PurePlatformRegistry.validateDesktop("xdg", os, '/', 8, false);
         }
 
         assertUnavailable("win32", "Linux", 8, true, "Linux");
         assertUnavailable("win32", "Windows", 4, false, "stdcall");
-        assertUnavailable("xdg", "Linux", 8, false, "WAYLAND_DISPLAY");
         assertUnavailable("xdg", "FreeBSD", 4, false, "64-bit");
         assertUnavailable("xdg", "GNU", 4, false, "64-bit");
         assertUnavailable("unsupported", "Other", 8, false, "Other");
@@ -81,7 +79,7 @@ class PurePlatformRegistryTest {
 
     private static void assertUnavailable(String platform, String os, long size, boolean abi, String reason) {
         var error = assertThrows(UnsupportedOperationException.class,
-                () -> PurePlatformRegistry.validateDesktop(platform, os, '/', Map.of(), size, abi));
+                () -> PurePlatformRegistry.validateDesktop(platform, os, '/', size, abi));
         assertTrue(error.getMessage().contains(reason));
         assertTrue(error.getMessage().contains("-Dglass.platform=headless"));
     }
