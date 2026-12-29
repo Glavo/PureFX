@@ -87,17 +87,25 @@ final class GLBuffer extends GLResource implements HALBuffer {
         }
         slot = (slot + 1) % names.length;
         gl.bindBuffer(GL_COPY_WRITE_BUFFER, names[slot]);
-        if (bytes == capacity)
+        if (kind != Kind.INDEX) {
+            if (bytes != 0)
+                gl.bufferData(GL_COPY_WRITE_BUFFER, bytes, source, GL_STREAM_DRAW);
+        } else if (bytes == capacity) {
             gl.bufferData(GL_COPY_WRITE_BUFFER, bytes, source, GL_STREAM_DRAW);
-        else if (bytes != 0)
+        } else if (bytes != 0) {
             gl.bufferSubData(GL_COPY_WRITE_BUFFER, 0, bytes, source);
+        }
         size = bytes;
     }
 
     @Override
     void destroy() {
-        for (int name : names)
-            if (name != 0)
+        for (int name : names) {
+            if (name != 0) {
+                if (device.encoder != null)
+                    device.encoder.forgetBuffer(name);
                 gl.deleteBuffers(1, device.id(name));
+            }
+        }
     }
 }

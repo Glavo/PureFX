@@ -117,8 +117,13 @@ final class GLPipelineState extends GLResource implements HALPipelineState {
     }
 
     private void link(String vertex, String fragment) {
-        compile(GL_VERTEX_SHADER, vertex);
-        compile(GL_FRAGMENT_SHADER, fragment);
+        gl.attachShader(program, device.vertexShader(vertex));
+        int fs = compileShader(gl, device, GL_FRAGMENT_SHADER, fragment);
+        try {
+            gl.attachShader(program, fs);
+        } finally {
+            gl.deleteShader(fs);
+        }
         gl.linkProgram(program);
         if (parameter(GL_LINK_STATUS) == 0) {
             try (var local = Arena.ofConfined()) {
@@ -130,7 +135,7 @@ final class GLPipelineState extends GLResource implements HALPipelineState {
         }
     }
 
-    private void compile(int type, String source) {
+    static int compileShader(GLBindings gl, GLDevice device, int type, String source) {
         int shader = gl.createShader(type);
         try (var local = Arena.ofConfined()) {
             var ptr = local.allocateFrom(ADDRESS, local.allocateFrom(source));
@@ -144,9 +149,10 @@ final class GLPipelineState extends GLResource implements HALPipelineState {
                 gl.getShaderInfoLog(shader, size, NULL, log);
                 throw new IllegalStateException("Shader compile failed: " + log.getString(0) + "\n" + source);
             }
-            gl.attachShader(program, shader);
-        } finally {
+            return shader;
+        } catch (RuntimeException | Error failure) {
             gl.deleteShader(shader);
+            throw failure;
         }
     }
 

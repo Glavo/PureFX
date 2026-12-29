@@ -24,6 +24,7 @@ import org.glavo.purefx.internal.prism.hal.*;
 
 import java.lang.foreign.MemorySegment;
 import java.nio.ByteBuffer;
+import java.util.Arrays;
 import java.util.Objects;
 
 import static org.glavo.purefx.internal.prism.hal.gl.GLBindings.*;
@@ -31,7 +32,7 @@ import static org.glavo.purefx.internal.prism.hal.HALBuffer.Kind.*;
 import static org.glavo.purefx.internal.prism.hal.HALPipelineState.*;
 
 final class GLCommandEncoder implements HALCommandEncoder {
-    private static final boolean DEBUG = Boolean.getBoolean("purefx.gl.debug");
+    static final boolean DEBUG = Boolean.getBoolean("purefx.gl.debug");
     private final GLDevice device;
     private final GLBindings gl;
     private GLTexture target;
@@ -41,31 +42,101 @@ final class GLCommandEncoder implements HALCommandEncoder {
     private boolean blendEnabled, depthEnabled, cullEnabled, outline;
     private GLESMultisampleCopy multisampleCopy;
 
+    private int boundProgram = -1;
+    private int boundBlendMode = -1;
+    private int boundDepthMode = -1;
+    private int boundCullMode = -1;
+    private int boundPolygonMode = -1;
+    private int boundViewportX = -1, boundViewportY, boundViewportW, boundViewportH;
+    private int boundScissorMode = -1;
+    private int boundScissorX, boundScissorY, boundScissorW, boundScissorH;
+    private int boundVao = -1;
+    private final int[] vaoVbo = { -1, -1 };
+    private final int[] vaoIbo = { -1, -1 };
+    private final int[] boundTex = new int[GLTexture.TRANSFER_UNIT];
+    private final int[] boundSampler = new int[GLTexture.TRANSFER_UNIT];
+    private final int[] boundUbo = { -1, -1 };
+    private int activeUnit = -1;
+
     GLCommandEncoder(GLDevice device) {
         this.device = device;
         gl = device.gl;
+        invalidateState();
+    }
+
+    void invalidateState() {
+        boundProgram = -1;
+        boundBlendMode = -1;
+        boundDepthMode = -1;
+        boundCullMode = -1;
+        boundPolygonMode = -1;
+        boundViewportX = -1;
+        boundScissorMode = -1;
+        boundVao = -1;
+        Arrays.fill(vaoVbo, -1);
+        Arrays.fill(vaoIbo, -1);
+        Arrays.fill(boundTex, -1);
+        Arrays.fill(boundSampler, -1);
+        Arrays.fill(boundUbo, -1);
+        activeUnit = -1;
+    }
+
+    void invalidateScissor() {
+        boundScissorMode = -1;
+    }
+
+    void invalidateActiveUnit() {
+        activeUnit = -1;
+    }
+
+    void forgetBuffer(int name) {
+        for (int i = 0; i < vaoVbo.length; i++) {
+            if (vaoVbo[i] == name)
+                vaoVbo[i] = -1;
+            if (vaoIbo[i] == name)
+                vaoIbo[i] = -1;
+        }
+        for (int i = 0; i < boundUbo.length; i++) {
+            if (boundUbo[i] == name)
+                boundUbo[i] = -1;
+        }
+    }
+
+    void forgetTexture(int name) {
+        for (int i = 0; i < boundTex.length; i++) {
+            if (boundTex[i] == name)
+                boundTex[i] = -1;
+        }
     }
 
     void restoreTarget() {
         gl.bindFramebuffer(GL_FRAMEBUFFER, target == null ? 0 : target.drawFramebuffer());
-        if (clipped)
-            gl.enable(GL_SCISSOR_TEST);
-        else
-            gl.disable(GL_SCISSOR_TEST);
+        int want = clipped ? 1 : 0;
+        if (boundScissorMode != want) {
+            if (clipped)
+                gl.enable(GL_SCISSOR_TEST);
+            else
+                gl.disable(GL_SCISSOR_TEST);
+            boundScissorMode = want;
+        }
     }
 
     void restoreProgram() {
-        gl.useProgram(pipeline == null ? 0 : pipeline.program);
+        int next = pipeline == null ? 0 : pipeline.program;
+        gl.useProgram(next);
+        boundProgram = next;
     }
 
     void forget(GLPipelineState state) {
         if (pipeline == state) {
             pipeline = null;
             gl.useProgram(0);
+            boundProgram = 0;
         }
     }
 
     void forget(GLTexture texture) {
+        forgetTexture(texture.name);
         if (target == texture)
             endRenderPass();
     }
@@ -99,25 +170,46 @@ final class GLCommandEncoder implements HALCommandEncoder {
     @Override
     public void viewport(int x, int y, int w, int h) {
         requireTarget();
-        gl.viewport(x, y, w, h);
         viewportX = x;
         viewportY = y;
         viewportWidth = w;
         viewportHeight = h;
+        if (boundViewportX == x && boundViewportY == y && boundViewportW == w && boundViewportH == h)
+            return;
+        gl.viewport(x, y, w, h);
+        boundViewportX = x;
+        boundViewportY = y;
+        boundViewportW = w;
+        boundViewportH = h;
     }
 
     @Override
     public void scissor(int x, int y, int w, int h) {
         device.resources.checkOpen();
-        gl.scissor(x, y, Math.max(0, w), Math.max(0, h));
-        gl.enable(GL_SCISSOR_TEST);
+        int cw = Math.max(0, w);
+        int ch = Math.max(0, h);
+        if (boundScissorMode != 1 || boundScissorX != x || boundScissorY != y
+                || boundScissorW != cw || boundScissorH != ch) {
+            gl.scissor(x, y, cw, ch);
+            boundScissorX = x;
+            boundScissorY = y;
+            boundScissorW = cw;
+            boundScissorH = ch;
+        }
+        if (boundScissorMode != 1) {
+            gl.enable(GL_SCISSOR_TEST);
+            boundScissorMode = 1;
+        }
         clipped = true;
     }
 
     @Override
     public void disableScissor() {
         device.resources.checkOpen();
-        gl.disable(GL_SCISSOR_TEST);
+        if (boundScissorMode != 0) {
+            gl.disable(GL_SCISSOR_TEST);
+            boundScissorMode = 0;
+        }
         clipped = false;
     }
 
@@ -138,41 +230,63 @@ final class GLCommandEncoder implements HALCommandEncoder {
             Cull cull, boolean wireframe) {
         var next = (GLPipelineState) state;
         next.require(device);
-        if (pipeline != next) {
+        if (pipeline != next || boundProgram != next.program) {
             pipeline = next;
+            boundProgram = next.program;
             gl.useProgram(next.program);
         }
         blendEnabled = blend != Blend.SRC;
         depthEnabled = depth;
         cullEnabled = cull != Cull.NONE;
         outline = wireframe && device.info.gles();
-        switch (blend) {
-            case SRC -> gl.disable(GL_BLEND);
-            case CLEAR -> blend(GL_ZERO, GL_ZERO);
-            case SRC_OVER -> blend(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-            case DST_OUT -> blend(GL_ZERO, GL_ONE_MINUS_SRC_ALPHA);
-            case ADD -> blend(GL_ONE, GL_ONE);
-            case SRC_IN -> blend(GL_DST_ALPHA, GL_ZERO);
-            case DST_IN -> blend(GL_ZERO, GL_SRC_ALPHA);
+        int blendOrdinal = blend.ordinal();
+        if (boundBlendMode != blendOrdinal) {
+            switch (blend) {
+                case SRC -> gl.disable(GL_BLEND);
+                case CLEAR -> blend(GL_ZERO, GL_ZERO);
+                case SRC_OVER -> blend(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+                case DST_OUT -> blend(GL_ZERO, GL_ONE_MINUS_SRC_ALPHA);
+                case ADD -> blend(GL_ONE, GL_ONE);
+                case SRC_IN -> blend(GL_DST_ALPHA, GL_ZERO);
+                case DST_IN -> blend(GL_ZERO, GL_SRC_ALPHA);
+            }
+            boundBlendMode = blendOrdinal;
         }
+        int wantDepth = depth ? 1 : 0;
         if (depth) {
             requireTarget();
             target.ensureDepth();
-            gl.enable(GL_DEPTH_TEST);
-        } else
-            gl.disable(GL_DEPTH_TEST);
-        if (cull == Cull.NONE)
-            gl.disable(GL_CULL_FACE);
-        else {
-            gl.enable(GL_CULL_FACE);
-            gl.cullFace(cull == Cull.BACK ? GL_BACK : GL_FRONT);
         }
-        if (!device.info.gles())
-            gl.polygonMode(GL_FRONT_AND_BACK, wireframe ? GL_LINE : GL_FILL);
+        if (boundDepthMode != wantDepth) {
+            if (depth)
+                gl.enable(GL_DEPTH_TEST);
+            else
+                gl.disable(GL_DEPTH_TEST);
+            boundDepthMode = wantDepth;
+        }
+        int wantCull = cull.ordinal();
+        if (boundCullMode != wantCull) {
+            if (cull == Cull.NONE) {
+                gl.disable(GL_CULL_FACE);
+            } else {
+                if (boundCullMode < 0 || boundCullMode == Cull.NONE.ordinal())
+                    gl.enable(GL_CULL_FACE);
+                gl.cullFace(cull == Cull.BACK ? GL_BACK : GL_FRONT);
+            }
+            boundCullMode = wantCull;
+        }
+        if (!device.info.gles()) {
+            int wantPoly = wireframe ? 1 : 0;
+            if (boundPolygonMode != wantPoly) {
+                gl.polygonMode(GL_FRONT_AND_BACK, wireframe ? GL_LINE : GL_FILL);
+                boundPolygonMode = wantPoly;
+            }
+        }
     }
 
     private void blend(int src, int dst) {
-        gl.enable(GL_BLEND);
+        if (boundBlendMode < 0 || boundBlendMode == Blend.SRC.ordinal())
+            gl.enable(GL_BLEND);
         gl.blendFuncSeparate(src, dst, src, dst);
     }
 
@@ -187,13 +301,27 @@ final class GLCommandEncoder implements HALCommandEncoder {
                 try {
                     image.readFramebuffer();
                 } finally {
+                    boundScissorMode = -1;
                     restoreTarget();
                 }
             }
         }
-        gl.activeTexture(GL_TEXTURE0 + unit);
-        gl.bindTexture(GL_TEXTURE_2D, image == null ? 0 : image.name);
-        gl.bindSampler(unit, device.samplers[(linear ? 1 : 0) | (repeat ? 2 : 0)]);
+        int name = image == null ? 0 : image.name;
+        int sampler = (linear ? 1 : 0) | (repeat ? 2 : 0);
+        if (boundTex[unit] == name && boundSampler[unit] == sampler)
+            return;
+        if (boundTex[unit] != name) {
+            if (activeUnit != unit) {
+                gl.activeTexture(GL_TEXTURE0 + unit);
+                activeUnit = unit;
+            }
+            gl.bindTexture(GL_TEXTURE_2D, name);
+            boundTex[unit] = name;
+        }
+        if (boundSampler[unit] != sampler) {
+            gl.bindSampler(unit, device.samplers[sampler]);
+            boundSampler[unit] = sampler;
+        }
     }
 
     @Override
@@ -201,7 +329,10 @@ final class GLCommandEncoder implements HALCommandEncoder {
         device.resources.checkOpen();
         Objects.checkIndex(slot, 2);
         int name = buffer == null ? 0 : ((GLBuffer) buffer).handle(device, UNIFORM);
+        if (boundUbo[slot] == name)
+            return;
         gl.bindBufferBase(GL_UNIFORM_BUFFER, slot, name);
+        boundUbo[slot] = name;
     }
 
     @Override
@@ -232,18 +363,29 @@ final class GLCommandEncoder implements HALCommandEncoder {
     }
 
     void bindGeometry(Layout layout, int vbo, int ibo) {
-        gl.bindVertexArray(device.vaos[layout.ordinal()]);
-        gl.bindBuffer(GL_ARRAY_BUFFER, vbo);
-        gl.bindBuffer(GL_ELEMENT_ARRAY_BUFFER, ibo);
-        if (layout == Layout.QUAD) {
-            gl.vertexAttribPointer(0, 3, GL_FLOAT, false, 32, 0);
-            gl.vertexAttribPointer(1, 4, GL_UNSIGNED_BYTE, true, 32, 12);
-            gl.vertexAttribPointer(2, 2, GL_FLOAT, false, 32, 16);
-            gl.vertexAttribPointer(3, 2, GL_FLOAT, false, 32, 24);
-        } else {
-            gl.vertexAttribPointer(0, 3, GL_FLOAT, false, 36, 0);
-            gl.vertexAttribPointer(1, 2, GL_FLOAT, false, 36, 12);
-            gl.vertexAttribPointer(2, 4, GL_FLOAT, false, 36, 20);
+        int slot = layout.ordinal();
+        int vao = device.vaos[slot];
+        if (boundVao != vao) {
+            gl.bindVertexArray(vao);
+            boundVao = vao;
+        }
+        if (vaoVbo[slot] != vbo) {
+            gl.bindBuffer(GL_ARRAY_BUFFER, vbo);
+            if (layout == Layout.QUAD) {
+                gl.vertexAttribPointer(0, 3, GL_FLOAT, false, 32, 0);
+                gl.vertexAttribPointer(1, 4, GL_UNSIGNED_BYTE, true, 32, 12);
+                gl.vertexAttribPointer(2, 2, GL_FLOAT, false, 32, 16);
+                gl.vertexAttribPointer(3, 2, GL_FLOAT, false, 32, 24);
+            } else {
+                gl.vertexAttribPointer(0, 3, GL_FLOAT, false, 36, 0);
+                gl.vertexAttribPointer(1, 2, GL_FLOAT, false, 36, 12);
+                gl.vertexAttribPointer(2, 4, GL_FLOAT, false, 36, 20);
+            }
+            vaoVbo[slot] = vbo;
+        }
+        if (vaoIbo[slot] != ibo) {
+            gl.bindBuffer(GL_ELEMENT_ARRAY_BUFFER, ibo);
+            vaoIbo[slot] = ibo;
         }
     }
 
@@ -256,6 +398,7 @@ final class GLCommandEncoder implements HALCommandEncoder {
         dst.require(device);
         try {
             gl.disable(GL_SCISSOR_TEST);
+            boundScissorMode = -1;
             gl.bindFramebuffer(GL_READ_FRAMEBUFFER, src.readFramebuffer());
             if (dst.samples() > 1 && device.info.gles()) {
                 if (multisampleCopy == null)
@@ -263,6 +406,7 @@ final class GLCommandEncoder implements HALCommandEncoder {
                 try {
                     multisampleCopy.copy(src, dst, sx0, sy0, sx1, sy1, dx0, dy0, dx1, dy1);
                 } finally {
+                    invalidateState();
                     if (blendEnabled)
                         gl.enable(GL_BLEND);
                     if (depthEnabled)

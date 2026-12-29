@@ -105,6 +105,7 @@ public final class GLBindings {
     static final int GL_NUM_EXTENSIONS = 0x821D;
 
     static final int GL_UNPACK_ALIGNMENT = 0x0CF5;
+    static final int GL_UNPACK_ROW_LENGTH = 0x0CF2;
     static final int GL_PACK_ALIGNMENT = 0x0D05;
     static final int GL_NEAREST = 0x2600;
     static final int GL_LINEAR = 0x2601;

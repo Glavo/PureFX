@@ -113,6 +113,7 @@ final class GLTexture extends GLResource implements HALTexture {
             throw failure;
         } finally {
             gl.bindTexture(GL_TEXTURE_2D, 0);
+            device.encoder.invalidateScissor();
             device.encoder.restoreTarget();
         }
     }
@@ -140,6 +141,7 @@ final class GLTexture extends GLResource implements HALTexture {
     private void bindForUpload() {
         // Unit 15 is reserved for resource creation and uploads.
         gl.activeTexture(GL_TEXTURE0 + TRANSFER_UNIT);
+        device.encoder.invalidateActiveUnit();
         gl.bindTexture(GL_TEXTURE_2D, name);
     }
 
@@ -193,6 +195,7 @@ final class GLTexture extends GLResource implements HALTexture {
             gl.depthMask(true);
             gl.clear(GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
         } finally {
+            device.encoder.invalidateScissor();
             device.encoder.restoreTarget();
         }
     }
@@ -202,6 +205,7 @@ final class GLTexture extends GLResource implements HALTexture {
         ensureResolved();
         if (samples > 1 && dirty) {
             gl.disable(GL_SCISSOR_TEST);
+            device.encoder.invalidateScissor();
             gl.bindFramebuffer(GL_READ_FRAMEBUFFER, multisample);
             gl.bindFramebuffer(GL_DRAW_FRAMEBUFFER, resolved);
             gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
@@ -250,13 +254,23 @@ final class GLTexture extends GLResource implements HALTexture {
         var source = MemorySegment.ofBuffer(data);
         boolean bgra = format == Format.BGRA8;
         boolean swap = bgra && device.info.gles();
-        if (swap || !source.isNative() || stride != bytes) {
+        boolean useRowLength = !swap && source.isNative() && stride != bytes && (stride % bytesPerPixel == 0);
+        if (!useRowLength && (swap || !source.isNative() || stride != bytes)) {
             var staging = device.stage((long) bytes * h);
             copyRows(source, stride, staging, bytes, bytes, h, swap);
             source = staging;
         }
         bindForUpload();
-        gl.texSubImage2D(GL_TEXTURE_2D, 0, x, y, w, h, bgra && !swap ? GL_BGRA : externalFormat, type, source);
+        if (useRowLength) {
+            gl.pixelStorei(GL_UNPACK_ROW_LENGTH, stride / bytesPerPixel);
+            try {
+                gl.texSubImage2D(GL_TEXTURE_2D, 0, x, y, w, h, bgra ? GL_BGRA : externalFormat, type, source);
+            } finally {
+                gl.pixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+            }
+        } else {
+            gl.texSubImage2D(GL_TEXTURE_2D, 0, x, y, w, h, bgra && !swap ? GL_BGRA : externalFormat, type, source);
+        }
         gl.bindTexture(GL_TEXTURE_2D, 0);
     }
 

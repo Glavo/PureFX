@@ -44,7 +44,7 @@ final class GLSurface extends GLResource implements HALSurface {
         try {
             surface = device.platform.createSurface(handles, width, height);
         } finally {
-            device.platform.makeDeviceContextCurrent();
+            device.makeDeviceContextCurrent();
         }
     }
 
@@ -85,9 +85,14 @@ final class GLSurface extends GLResource implements HALSurface {
         if (top > 0)
             updateCaption();
         try {
-            surface.makeCurrent();
+            if (device.currentSurface != this) {
+                surface.makeCurrent();
+                device.currentSurface = this;
+                device.encoder.invalidateState();
+            }
             // A swap may discard the entire default buffer, even for partial scene repaints.
             gl.disable(GL_SCISSOR_TEST);
+            device.encoder.invalidateScissor();
             gl.bindFramebuffer(GL_READ_FRAMEBUFFER, image.readFramebuffer());
             gl.bindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
             gl.blitFramebuffer(0, image.height(), image.width(), 0, 0, 0, width, height, GL_COLOR_BUFFER_BIT,
@@ -96,10 +101,10 @@ final class GLSurface extends GLResource implements HALSurface {
                 gl.bindFramebuffer(GL_READ_FRAMEBUFFER, caption.readFramebuffer());
                 gl.blitFramebuffer(0, top, width, 0, 0, height, width, height + top, GL_COLOR_BUFFER_BIT, GL_NEAREST);
             }
-            device.checkError("Present");
+            if (GLCommandEncoder.DEBUG)
+                device.checkError("Present");
             surface.swapBuffers(vsync);
         } finally {
-            device.platform.makeDeviceContextCurrent();
             device.encoder.restoreTarget();
         }
     }
@@ -110,8 +115,9 @@ final class GLSurface extends GLResource implements HALSurface {
             if (caption != null)
                 caption.close();
         } finally {
+            if (device.currentSurface == this)
+                device.makeDeviceContextCurrent();
             surface.close();
-            device.platform.makeDeviceContextCurrent();
         }
     }
 }

@@ -25,7 +25,9 @@ import org.glavo.purefx.internal.prism.hal.*;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
+import java.util.HashMap;
 import java.util.List;
+import org.jetbrains.annotations.Nullable;
 
 import static java.lang.foreign.ValueLayout.*;
 import static org.glavo.purefx.internal.prism.hal.gl.GLBindings.*;
@@ -40,6 +42,8 @@ final class GLDevice implements HALDevice {
     final MemorySegment scratch;
     final int[] samplers = new int[4];
     final int[] vaos = new int[2];
+    private final HashMap<String, Integer> vertexShaders = new HashMap<>();
+    @Nullable GLSurface currentSurface;
 
     private final Arena arena;
     private Arena stagingArena;
@@ -138,6 +142,22 @@ final class GLDevice implements HALDevice {
         return scratch;
     }
 
+    int vertexShader(String source) {
+        Integer cached = vertexShaders.get(source);
+        if (cached != null)
+            return cached;
+        int shader = GLPipelineState.compileShader(gl, this, GL_VERTEX_SHADER, source);
+        vertexShaders.put(source, shader);
+        return shader;
+    }
+
+    void makeDeviceContextCurrent() {
+        platform.makeDeviceContextCurrent();
+        currentSurface = null;
+        if (encoder != null)
+            encoder.invalidateState();
+    }
+
     @Override
     public GPUAdapterInfo info() {
         return info;
@@ -190,6 +210,9 @@ final class GLDevice implements HALDevice {
             gl.bindVertexArray(0);
             gl.bindFramebuffer(GL_FRAMEBUFFER, 0);
             resources.close();
+            for (int shader : vertexShaders.values())
+                gl.deleteShader(shader);
+            vertexShaders.clear();
             for (int vao : vaos)
                 gl.deleteVertexArrays(1, id(vao));
             for (int sampler : samplers)
