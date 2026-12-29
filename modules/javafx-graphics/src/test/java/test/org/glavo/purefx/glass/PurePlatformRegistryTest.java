@@ -64,7 +64,7 @@ class PurePlatformRegistryTest {
         PurePlatformRegistry.validateDesktop("win32", "Windows", '\\', Map.of(), 8, true);
         PurePlatformRegistry.validateDesktop("win32", "Windows", '\\', Map.of(), 4, true);
         for (String os : List.of("Linux", "FreeBSD", "OpenBSD", "NetBSD", "DragonFly", "SunOS", "illumos",
-                "Haiku", "Redox")) {
+                "Haiku", "Redox", "AIX", "GNU", "GNU/Hurd")) {
             assertEquals("xdg", PurePlatformRegistry.defaultPlatform(os, '/'));
             for (String variable : List.of("DISPLAY", "WAYLAND_DISPLAY", "WAYLAND_SOCKET"))
                 PurePlatformRegistry.validateDesktop("xdg", os, '/', Map.of(variable, "display"), 8, false);
@@ -74,6 +74,7 @@ class PurePlatformRegistryTest {
         assertUnavailable("win32", "Windows", 4, false, "stdcall");
         assertUnavailable("xdg", "Linux", 8, false, "WAYLAND_DISPLAY");
         assertUnavailable("xdg", "FreeBSD", 4, false, "64-bit");
+        assertUnavailable("xdg", "GNU", 4, false, "64-bit");
         assertUnavailable("unsupported", "Other", 8, false, "Other");
         assertUnavailable("xdg", "Other", 8, false, "Unknown Unix ABI");
     }

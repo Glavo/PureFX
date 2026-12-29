@@ -31,7 +31,7 @@ PureFX discovers Glass hosts through an AOT-friendly registry and `ServiceLoader
 
 ### XDG (`xdg` — Unix desktops)
 
-Unix hosts other than macOS default to XDG. The desktop requires a 64-bit JVM with native FFM support and a known `poll()` ABI. Linux and FreeBSD are the primary targets. OpenBSD, NetBSD, DragonFly BSD, SunOS (including illumos), Haiku and Redox have experimental ABI mappings. These mappings do not imply a working JDK port or a native desktop backend. Haiku and Redox require an X11 or Wayland compatibility layer and use ordinary XCB transfers on X11.
+Unix hosts other than macOS default to XDG. The desktop requires a 64-bit JVM with native FFM support and a known `poll()` ABI. Linux and FreeBSD are the primary targets. OpenBSD, NetBSD, DragonFly BSD, SunOS (including illumos), AIX, GNU Hurd, Haiku and Redox have experimental ABI mappings. These mappings do not imply a working JDK port or a native desktop backend. Haiku and Redox require an X11 or Wayland compatibility layer and use ordinary XCB transfers on X11.
 
 For other LP64 ports, implement `org.glavo.purefx.spi.UnixABIProvider` in a module that requires `javafx.graphics` and register it with `provides org.glavo.purefx.spi.UnixABIProvider with ...`. Classpath providers use `META-INF/services/org.glavo.purefx.spi.UnixABIProvider`. Built-in profiles take precedence. The first provider matching `os.name` supplies the process ABI. Unknown hosts fail before the event loop starts.
 

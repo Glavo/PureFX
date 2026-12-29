@@ -63,6 +63,28 @@ public class UnixABITest {
     }
 
     @Test
+    void aixUsesHighPollBitsAndPrivateIPCKeys() {
+        check("AIX", 4, 11, 0x502);
+        var abi = UnixABI.forOS("aix");
+        assertEquals(32768, abi.descriptors().pipeBuf());
+        assertEquals(2, abi.poll().output());
+        assertEquals(0x2000 | 0x4000 | 0x8000, abi.poll().disconnect());
+        assertEquals(new SystemV(4, -1, 020000, 0), abi.systemV().orElseThrow());
+    }
+
+    @Test
+    void hurdUsesMachErrorsAndMappingFlags() {
+        for (String name : List.of("GNU", "GNU/Hurd", "GNU Hurd", "Hurd"))
+            check(name, 8, 0x40000023, 0x33);
+        var abi = UnixABI.forOS("GNU");
+        assertEquals(0x40000004, abi.eintr());
+        assertEquals(512, abi.descriptors().pipeBuf());
+        assertEquals(6, abi.sharedMemory().readWrite());
+        assertEquals(0x10, abi.sharedMemory().mapShared());
+        assertEquals(0, abi.sharedMemory().memfdCloexec());
+    }
+
+    @Test
     void haikuUsesLibrootErrorsAndDistinctPollMasks() {
         check("Haiku", 8, Integer.MIN_VALUE + 11, 0x302);
         var abi = UnixABI.forOS("HaikuOS");
