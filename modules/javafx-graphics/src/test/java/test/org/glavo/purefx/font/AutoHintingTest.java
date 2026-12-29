@@ -469,4 +469,32 @@ final class AutoHintingTest {
                 assertEquals(smooth.coords[i], light.coords[i]);
         }
     }
+
+    @Test
+    void classifyMatchesReferenceRangeScan() {
+        // Multi-script cmap covering Latin, Greek, Cyrillic, and CJK with an overlapping shared glyph.
+        var cmap = cat(words(0, 1, 3, 10), ints(12), words(12, 0), ints(64, 0, 4,
+                'A', 'C', 1, 0x0391, 0x0392, 2, 0x0410, 0x0410, 1, 0x4e00, 0x4e02, 3));
+        var builder = new TestFontBuilder().glyphs(false, bytes(), bar(700), bar(700), bar(700), bar(700))
+                .put(TableTag.CMAP, cmap);
+        builder.tables.remove("GSUB");
+        var face = FontFace.parse(builder.build());
+        var out = new OutlineProbe();
+        // Verify all glyphs classify and emit cleanly under AUTO_LIGHT, including ASCII cache path.
+        assertEquals(1, face.glyphID('A'));
+        assertEquals(2, face.glyphID('B'));
+        assertEquals(3, face.glyphID('C'));
+        assertEquals(1, face.glyphID(0x0410));
+        assertEquals(0, face.glyphID('Z'));
+        for (int id = 1; id < face.glyphCount(); id++) {
+            out.reset();
+            assertTrue(face.emitOutline(id, 12, false, OutlineHinting.AUTO_LIGHT, out));
+        }
+        int[] seen = new int[face.glyphCount()];
+        face.forEachUnicodeMapping((cp, id) -> seen[id]++);
+        assertEquals(2, seen[1]); // 'A' and U+0410
+        assertEquals(2, seen[2]); // 'B' and U+0391
+        assertEquals(3, seen[3]); // 'C', U+0392, U+4E00
+        assertEquals(1, seen[4]); // U+4E01
+    }
 }

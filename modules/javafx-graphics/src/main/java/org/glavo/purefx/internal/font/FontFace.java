@@ -698,6 +698,18 @@ public final class FontFace {
         return java.util.Map.copyOf(cmap.unicodeMappingsForGlyphs(wanted, glyphCount));
     }
 
+    /// Receiver for mapped Unicode scalar values and their glyph IDs.
+    @FunctionalInterface
+    public interface GlyphMappingConsumer {
+        /// Accepts one mapped Unicode scalar and its non-zero glyph ID.
+        void accept(int codepoint, int glyphID);
+    }
+
+    /// Visits every mapped Unicode scalar and its non-zero glyph ID in cmap precedence order.
+    public void forEachUnicodeMapping(GlyphMappingConsumer consumer) {
+        cmap.forEachMapped(glyphCount, consumer::accept);
+    }
+
     /// Uses the default mapping for unknown variation sequences.
     public int glyphID(int codepoint, int variationSelector) {
         return index(cmap.glyph(codepoint, variationSelector), glyphCount);

@@ -554,23 +554,99 @@ public enum AutoHintScript {
         this.samples = samples;
     }
 
-    /// Assigns each glyph its script in the low eleven bits and the scalar for mark adjustments above it.
-    public static int @Unmodifiable [] classify(FontFace face,
-            java.util.function.IntPredicate adjusted) {
-        var scripts = SCRIPTS;
-        int[] result = new int[face.glyphCount()];
-        java.util.Arrays.fill(result, -1);
-        // One glyph can represent several scalars. Script priority precedes scalar order.
-        for (var script : scripts) {
+    /// Sorted disjoint scalar ranges mapped to `(rangeOrder << 11) | scriptOrdinal`.
+    private static final int @Unmodifiable [] RANGE_STARTS;
+    private static final int @Unmodifiable [] RANGE_ENDS;
+    private static final int @Unmodifiable [] RANGE_PRIORITY;
+
+    static {
+        // Expand overlapping ranges in script-then-range priority order into sorted disjoint intervals.
+        java.util.ArrayList<int[]> raw = new java.util.ArrayList<>();
+        int order = 0;
+        for (var script : SCRIPTS) {
             int[] ranges = script.ranges;
+            int ordinal = script.ordinal();
             for (int i = 0; i < ranges.length; i += 2) {
-                for (int cp = ranges[i]; cp <= ranges[i + 1]; cp++) {
-                    int id = face.glyphID(cp);
-                    if (id != 0 && result[id] == -1)
-                        result[id] = cp << 11 | script.ordinal();
+                raw.add(new int[] { ranges[i], ranges[i + 1], (order++ << 11) | ordinal });
+            }
+        }
+        // Build unique sorted cut points [start, end + 1).
+        int[] points = new int[raw.size() * 2];
+        for (int i = 0; i < raw.size(); i++) {
+            points[i * 2] = raw.get(i)[0];
+            points[i * 2 + 1] = raw.get(i)[1] + 1;
+        }
+        java.util.Arrays.sort(points);
+        int unique = 0;
+        for (int p : points) {
+            if (unique == 0 || p != points[unique - 1])
+                points[unique++] = p;
+        }
+        java.util.ArrayList<Integer> starts = new java.util.ArrayList<>();
+        java.util.ArrayList<Integer> ends = new java.util.ArrayList<>();
+        java.util.ArrayList<Integer> priorities = new java.util.ArrayList<>();
+        for (int i = 0; i + 1 < unique; i++) {
+            int lo = points[i];
+            int hi = points[i + 1] - 1;
+            int best = -1;
+            for (int[] entry : raw) {
+                if (entry[0] <= lo && hi <= entry[1]) {
+                    if (best == -1 || entry[2] < best)
+                        best = entry[2];
+                }
+            }
+            if (best != -1) {
+                if (!ends.isEmpty() && ends.getLast() + 1 == lo && priorities.getLast() == best) {
+                    ends.set(ends.size() - 1, hi);
+                } else {
+                    starts.add(lo);
+                    ends.add(hi);
+                    priorities.add(best);
                 }
             }
         }
+        RANGE_STARTS = starts.stream().mapToInt(Integer::intValue).toArray();
+        RANGE_ENDS = ends.stream().mapToInt(Integer::intValue).toArray();
+        RANGE_PRIORITY = priorities.stream().mapToInt(Integer::intValue).toArray();
+    }
+
+    private static int rangeIndex(int cp) {
+        int lo = 0, hi = RANGE_STARTS.length;
+        while (lo < hi) {
+            int mid = (lo + hi) >>> 1;
+            if (cp < RANGE_STARTS[mid])
+                hi = mid;
+            else if (cp > RANGE_ENDS[mid])
+                lo = mid + 1;
+            else
+                return mid;
+        }
+        return -1;
+    }
+
+    /// Assigns each glyph its script in the low eleven bits and the scalar for mark adjustments above it.
+    public static int @Unmodifiable [] classify(FontFace face,
+            java.util.function.IntPredicate adjusted) {
+        int glyphCount = face.glyphCount();
+        int[] result = new int[glyphCount];
+        int[] bestRangeOrder = new int[glyphCount];
+        java.util.Arrays.fill(result, -1);
+        java.util.Arrays.fill(bestRangeOrder, Integer.MAX_VALUE);
+        // One glyph can represent several scalars. Script and range priority precedes scalar order.
+        face.forEachUnicodeMapping((cp, id) -> {
+            if (id == 0 || id >= glyphCount)
+                return;
+            int idx = rangeIndex(cp);
+            if (idx < 0)
+                return;
+            int packed = RANGE_PRIORITY[idx];
+            int order = packed >>> 11;
+            int currentOrder = bestRangeOrder[id];
+            if (order < currentOrder || (order == currentOrder && cp < (result[id] >>> 11))) {
+                bestRangeOrder[id] = order;
+                result[id] = cp << 11 | (packed & 0x7ff);
+            }
+        });
         var substitutions = face.gsub();
         if (substitutions != null)
             new SubstitutionScripts(substitutions, result, adjusted).assign(face);
