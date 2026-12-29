@@ -67,7 +67,8 @@ public class GenAllDecoraShaders {
                     .filter(file -> file.startsWith(prefix) && file.endsWith("Peer.java"))
                     .sorted()
                     .map(file -> file.substring(prefix.length(), file.length() - "Peer.java".length()))
-                    .map(name -> "            case \"" + name + "\" -> new " + prefix + name + "Peer(context, renderer, id);")
+                    .map(name -> "                case \"" + name + "\": return new " + prefix + name
+                            + "Peer(context, renderer, id);")
                     .collect(Collectors.joining("\n"));
         }
     }
@@ -112,17 +113,29 @@ public class GenAllDecoraShaders {
                     }
 
                     public static EffectPeer<?> software(FilterContext context, Renderer renderer, String id) {
-                        return switch (id) {
-                %s
-                            default -> null;
-                        };
+                        return (EffectPeer<?>) Software.create(context, renderer, id);
                     }
 
                     public static EffectPeer<?> shader(FilterContext context, Renderer renderer, String name, String id) {
-                        return switch (name) {
+                        return (EffectPeer<?>) Shader.create(context, renderer, name, id);
+                    }
+
+                    private static final class Software {
+                        private static Object create(FilterContext context, Renderer renderer, String id) {
+                            switch (id) {
                 %s
-                            default -> null;
-                        };
+                                default: return null;
+                            }
+                        }
+                    }
+
+                    private static final class Shader {
+                        private static Object create(FilterContext context, Renderer renderer, String name, String id) {
+                            switch (name) {
+                %s
+                                default: return null;
+                            }
+                        }
                     }
                 }
                 """.formatted(CompileLinearConvolve.MAX_COMPILED_KERNEL_SIZE,
