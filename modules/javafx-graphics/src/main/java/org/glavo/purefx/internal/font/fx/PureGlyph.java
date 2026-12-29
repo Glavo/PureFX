@@ -67,7 +67,7 @@ public final class PureGlyph implements Glyph {
     static Path2D contour(FontFace face, int code, float size, boolean flipY) {
         var path = new Outline();
         if (face.hasTrueTypeOutlines() || face.hasCFFOutlines()) {
-            face.emitOutline(code, size, flipY, path);
+            face.emitOutline(code, size, flipY, path, SCRATCH.get());
         }
         return path;
     }

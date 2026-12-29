@@ -111,8 +111,14 @@ public final class FontFace {
     /// Cached palette view populated lazily so parse tolerates stub CPAL tables.
     private volatile @Nullable ColorPalette cachedPalette;
 
-    /// Long metric counts.
-    private final int hCount, vCount;
+    /// Long metric counts and cached header fields.
+    private final int hCount, vCount, headFlags, indexToLocFormat;
+
+    /// Cached presence of TrueType global hinting tables (`fpgm` or `prep`).
+    private final boolean hasFpgmOrPrep;
+
+    /// Cached horizontal advances in design units, filled lazily (`Integer.MIN_VALUE` means unset).
+    private volatile int @Nullable [] advanceCache;
 
     /// Borrowed compact outlines, interpreted only on demand.
     private final @Nullable MemorySegment cff;
@@ -157,6 +163,9 @@ public final class FontFace {
         this.directory = directory;
         this.faceIndex = faceIndex;
         var head = required(HEAD);
+        headFlags = u16(head, 16);
+        indexToLocFormat = s16(head, 50);
+        hasFpgmOrPrep = hasTable(FPGM) || hasTable(PREP);
         int units = u16(head, 18);
         require(units >= 16 && units <= 16384);
         glyphCount = u16(required(MAXP), 4);
@@ -250,6 +259,9 @@ public final class FontFace {
         cachedPalette = source.cachedPalette;
         hCount = source.hCount;
         vCount = source.vCount;
+        headFlags = source.headFlags;
+        indexToLocFormat = source.indexToLocFormat;
+        hasFpgmOrPrep = source.hasFpgmOrPrep;
         cff = source.cff;
         gasp = source.gasp;
         definition = source.definition;
@@ -453,7 +465,40 @@ public final class FontFace {
 
     /// A CFF or CFF2 table is present.
     public boolean hasCFFOutlines() {
-        return hasTable(CFF) || hasTable(CFF2);
+        return cff != null;
+    }
+
+    /// Cached `head.indexToLocFormat` value.
+    public short indexToLocFormat() {
+        return (short) indexToLocFormat;
+    }
+
+    /// Cached `hhea.numberOfHMetrics` value.
+    public int numHMetrics() {
+        return hCount;
+    }
+
+    /// Whether the face contains a `kern` table.
+    public boolean hasKernTable() {
+        return kern != null;
+    }
+
+    /// Whether the face carries TrueType `fpgm` or `prep` tables.
+    boolean hasFpgmOrPrep() {
+        return hasFpgmOrPrep;
+    }
+
+    /// Whether any color or bitmap artwork table is present.
+    public boolean hasColorTables() {
+        return colr != null || svg != null || sbix != null || cbdt != null;
+    }
+
+    /// Returns `[xMin, yMin, xMax, yMax]` in design units for non-variable, non-color simple TrueType glyphs.
+    public int @Nullable [] simpleGlyphBoundingBox(int glyphID) {
+        if (outlines == null || !coords.isDefault() || hasColorArtwork(glyphID))
+            return null;
+        int[] box = new int[4];
+        return outlines.simpleControlBox(glyphID, box) ? box : null;
     }
 
     /// Whether the font contains a BASE table.
@@ -718,8 +763,19 @@ public final class FontFace {
     /// Horizontal advance in design units, honoring TrueType component metric inheritance.
     public int horizontalAdvance(int glyphID) {
         Objects.checkIndex(glyphID, glyphCount);
+        int[] cache = advanceCache;
+        if (cache == null) {
+            cache = new int[glyphCount];
+            java.util.Arrays.fill(cache, Integer.MIN_VALUE);
+            advanceCache = cache;
+        }
+        int cached = cache[glyphID];
+        if (cached != Integer.MIN_VALUE)
+            return cached;
         int source = horizontalMetricSource(glyphID);
-        return u16(horizontal, 4 * Math.min(source, hCount - 1)) + adjustment(source, false, false);
+        int value = u16(horizontal, 4 * Math.min(source, hCount - 1)) + adjustment(source, false, false);
+        cache[glyphID] = value;
+        return value;
     }
 
     /// TrueType component supplying both horizontal phantom points.
@@ -963,7 +1019,7 @@ public final class FontFace {
         if (outlines == null)
             return false;
         if (origin.instructionStatus == 0)
-            origin.instructionStatus = hasTable(FPGM) || hasTable(PREP) || hasTable(CVT)
+            origin.instructionStatus = hasFpgmOrPrep || hasTable(CVT)
                     || outlines.hasInstructions() ? 1 : -1;
         return origin.instructionStatus > 0;
     }
@@ -1078,7 +1134,7 @@ public final class FontFace {
         }
         if (raster) {
             float fallbackSize = hinting != OutlineHinting.NONE && outlines != null
-                    && (u16(required(HEAD), 16) & 8) != 0 ? Math.max(1f, Math.round(fontSize)) : fontSize;
+                    && (headFlags & 8) != 0 ? Math.max(1f, Math.round(fontSize)) : fontSize;
             return emitUnhintedRasterOutline(glyphID, fallbackSize, sink, scratch);
         }
         return emitOutline(glyphID, fontSize, flipY, sink, scratch);

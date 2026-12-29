@@ -138,6 +138,24 @@ final class TrueType {
         }
     }
 
+    /// Returns true when the glyph has a non-variable simple `glyf` record and writes `[xMin, yMin, xMax, yMax]`.
+    boolean simpleControlBox(int glyph, int[] out) {
+        if (gvar != null)
+            return false;
+        long start = location(glyph), end = location(glyph + 1);
+        if (end == start) {
+            out[0] = out[1] = out[2] = out[3] = 0;
+            return true;
+        }
+        if (end - start < 10 || s16(glyf, start) < 0)
+            return false;
+        out[0] = s16(glyf, start + 2);
+        out[1] = s16(glyf, start + 4);
+        out[2] = s16(glyf, start + 6);
+        out[3] = s16(glyf, start + 8);
+        return true;
+    }
+
     /// Returns the stored left edge without decoding an outline, or zero for empty glyphs.
     int xMin(int glyph) {
         long start = location(glyph);
@@ -266,8 +284,7 @@ final class TrueType {
         boolean fitted;
         try {
             decode(glyph, 0, s, face);
-            fitted = allowUninstructed || hint.instructed
-                    || face.hasTable(TableTag.FPGM) || face.hasTable(TableTag.PREP);
+            fitted = allowUninstructed || hint.instructed || face.hasFpgmOrPrep();
         } catch (HintFailure ignored) {
             fitted = false;
         } finally {

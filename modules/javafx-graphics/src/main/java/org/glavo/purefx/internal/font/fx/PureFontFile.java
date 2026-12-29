@@ -103,12 +103,12 @@ public final class PureFontFile extends PrismFontFile {
 
     @Override
     public short getIndexToLocFormat() {
-        return (short) s16(face.tableData(TableTag.HEAD), 50);
+        return face.indexToLocFormat();
     }
 
     @Override
     public int getNumHMetrics() {
-        return u16(face.tableData(TableTag.HHEA), 34);
+        return face.numHMetrics();
     }
 
     @Override
@@ -125,11 +125,16 @@ public final class PureFontFile extends PrismFontFile {
 
     @Override
     public boolean isColorGlyph(int code) {
-        return code >= 0 && code < face.glyphCount() && face.hasColorArtwork(code);
+        return face.hasColorTables() && code >= 0 && code < face.glyphCount() && face.hasColorArtwork(code);
     }
 
     @Override
     protected int[] createGlyphBoundingBox(int code) {
+        if (code >= 0 && code < face.glyphCount()) {
+            int[] simple = face.simpleGlyphBoundingBox(code);
+            if (simple != null)
+                return simple;
+        }
         var b = PureGlyph.bounds(face, code, face.unitsPerEm());
         return new int[] { (int) Math.floor(b.getMinX()), (int) Math.floor(-b.getMaxY()),
             (int) Math.ceil(b.getMaxX()), (int) Math.ceil(-b.getMinY()) };

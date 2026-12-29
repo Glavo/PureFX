@@ -360,7 +360,7 @@ public abstract class PrismFontFile implements FontResource, FontConstants {
         return strike;
     }
 
-    HashMap<Integer, int[]> bbCache = null;
+    java.util.concurrent.ConcurrentHashMap<Integer, int[]> bbCache = null;
     static final int[] EMPTY_BOUNDS = new int[4];
 
     protected abstract int[] createGlyphBoundingBox(int gc);
@@ -374,14 +374,21 @@ public abstract class PrismFontFile implements FontResource, FontConstants {
             retArr[0] = retArr[1] = retArr[2] = retArr[3] = 0;
             return retArr;
         }
-        if (bbCache == null) {
-            bbCache = new HashMap<>();
+        var cache = bbCache;
+        if (cache == null) {
+            synchronized (this) {
+                cache = bbCache;
+                if (cache == null) {
+                    cache = new java.util.concurrent.ConcurrentHashMap<>();
+                    bbCache = cache;
+                }
+            }
         }
-        int[] bb = bbCache.get(gc);
+        int[] bb = cache.get(gc);
         if (bb == null) {
             bb = createGlyphBoundingBox(gc);
             if (bb == null) bb = EMPTY_BOUNDS;
-            bbCache.put(gc, bb);
+            cache.put(gc, bb);
         }
         float scale = size / getUnitsPerEm();
         retArr[0] = bb[0] * scale;

@@ -53,7 +53,7 @@ final class GlyphMapper {
     /// Returns whether the input can use a direct horizontal monospace grid.
     static boolean grid(String text, int start, int end, FontFace face, TextStyle style) {
         if (!face.style().monospace() || face.gsub() != null || face.gpos() != null
-                || face.hasTable(TableTag.KERN) && ShapingPlan.kernEnabled(style))
+                || face.hasKernTable() && ShapingPlan.kernEnabled(style))
             return false;
         for (int i = 0; i < style.features().size(); i++) {
             if (style.features().get(i).value() != 0)

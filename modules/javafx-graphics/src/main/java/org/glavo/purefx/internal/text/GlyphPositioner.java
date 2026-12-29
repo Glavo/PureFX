@@ -117,7 +117,7 @@ final class GlyphPositioner implements GPOSTable.MarkBaseSink, ContextMatcher.Ac
             selection = null;
         }
         if ((!vertical || style.textOrientation() != TextOrientation.UPRIGHT)
-                && (gpos == null || !plan.hasKern) && kernEnabled(style) && face.hasTable(TableTag.KERN)) {
+                && (gpos == null || !plan.hasKern) && kernEnabled(style) && face.hasKernTable()) {
             legacyKern(b, face, rtl);
         }
         float bold = font.syntheticBold() ? Math.max(0.5f, style.fontSize() * 0.03f) : 0;
