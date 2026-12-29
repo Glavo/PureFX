@@ -58,16 +58,17 @@ export function createInput(send) {
     }
 
     let composing = false, clipboard, copying = false;
-    input.oncompositionstart = () => {
+    input.addEventListener("compositionstart", () => {
         composing = true;
         send({type: "ime", action: "START_COMPOSITION", id, text: ""});
-    };
-    input.oncompositionupdate = event => send({type: "ime", action: "UPDATE_PREEDIT", id, text: event.data});
-    input.oncompositionend = event => {
+    });
+    input.addEventListener("compositionupdate", event =>
+        send({type: "ime", action: "UPDATE_PREEDIT", id, text: event.data}));
+    input.addEventListener("compositionend", event => {
         composing = false;
         send({type: "ime", action: event.data ? "COMMIT" : "CANCEL", id, text: event.data});
         input.value = "";
-    };
+    });
     input.onbeforeinput = event => {
         if (composing || event.isComposing) return;
         if (event.inputType === "insertText" && event.data) {
