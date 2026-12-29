@@ -119,7 +119,7 @@ final class BytecodeChecks {
 
     // New binding sites need a review of cache ownership and callback lifetime.
     private static final Set<String> LINK_SITES = Set.of(
-            "win32/internal/Call.lambda$resolve",
+            "win32/internal/Call.downcall",
             "win32/internal/DialogMethod$Native.lambda$static",
             "win32/internal/UIAMethod$Native.lambda$static",
             "win32/internal/OLETransfer.<clinit>",

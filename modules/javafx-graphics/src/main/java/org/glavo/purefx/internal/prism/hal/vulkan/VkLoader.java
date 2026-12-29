@@ -37,8 +37,12 @@ final class VkLoader implements AutoCloseable {
     /// Dispatch and adapter records can move to the rendering thread.
     final Arena arena = Arena.ofShared();
 
-    /// Resolved signatures scoped to this device.
-    private final EnumMap<VkCall, MethodHandle> handles = new EnumMap<>(VkCall.class);
+    /// Shared cold-path spread adapters keyed by unique descriptor across all Vulkan loaders.
+    private static final java.util.concurrent.ConcurrentHashMap<FunctionDescriptor, MethodHandle> COLD_HANDLES =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    /// Cached native command pointers indexed by enum ordinal.
+    private final MemorySegment[] commandPointers = new MemorySegment[VkCall.values().length];
 
     /// Owning Vulkan instance.
     long instance;
@@ -54,8 +58,7 @@ final class VkLoader implements AutoCloseable {
         try {
             if (ADDRESS.byteSize() != 8)
                 throw new UnsupportedOperationException("64-bit Vulkan required");
-            handles.put(INSTANCE_PROC, adapt(Linker.nativeLinker().downcallHandle(
-                    library().find(INSTANCE_PROC.symbol).orElseThrow(), INSTANCE_PROC.signature)));
+            commandPointers[INSTANCE_PROC.ordinal()] = library().find(INSTANCE_PROC.symbol).orElseThrow();
             var available = extensions(0);
             for (String name : List.of("VK_KHR_surface", "VK_KHR_win32_surface", "VK_KHR_wayland_surface",
                     "VK_KHR_xcb_surface", "VK_EXT_metal_surface", "VK_KHR_portability_enumeration")) {
@@ -132,23 +135,15 @@ final class VkLoader implements AutoCloseable {
         return address;
     }
 
-    /// Binds a cold-path command handle using its cached native pointer.
-    private MethodHandle resolve(VkCall fn) {
-        return Linker.nativeLinker().downcallHandle(pointer(fn), fn.signature);
-    }
-
-    /// Creates an unbound downcall handle for a shared hot-path signature holder.
+    /// Creates an unbound downcall handle for a shared signature holder.
     private static MethodHandle resolve(FunctionDescriptor signature) {
         return Linker.nativeLinker().downcallHandle(signature);
     }
 
     /// Invokes a bound command, accepting raw handles or scoped native segments.
     long call(VkCall fn, Object... args) {
-        MethodHandle handle = handles.get(fn);
-        if (handle == null) {
-            handle = adapt(resolve(fn));
-            handles.put(fn, handle);
-        }
+        var target = pointer(fn);
+        var handle = COLD_HANDLES.computeIfAbsent(fn.signature, signature -> adapt(resolve(signature)));
         var types = fn.signature.argumentLayouts();
         if (types.size() != args.length)
             throw new IllegalArgumentException(fn.symbol);
@@ -157,7 +152,7 @@ final class VkLoader implements AutoCloseable {
                 args[k] = MemorySegment.ofAddress(n.longValue());
         }
         try {
-            Object result = (Object) handle.invokeExact(args);
+            Object result = (Object) handle.invokeExact(target, args);
             if (result instanceof MemorySegment pointer)
                 return pointer.address();
             return result == null ? 0 : ((Number) result).longValue();
@@ -287,14 +282,11 @@ final class VkLoader implements AutoCloseable {
         }
     }
 
-    /// Adapts heterogeneous ABI signatures once during symbol resolution.
+    /// Adapts heterogeneous unbound ABI signatures once per descriptor for cold-path spread dispatch.
     private static java.lang.invoke.MethodHandle adapt(java.lang.invoke.MethodHandle handle) {
-        return handle.asSpreader(Object[].class, handle.type().parameterCount())
-                .asType(java.lang.invoke.MethodType.methodType(Object.class, Object[].class));
+        return handle.asSpreader(1, Object[].class, handle.type().parameterCount() - 1)
+                .asType(java.lang.invoke.MethodType.methodType(Object.class, MemorySegment.class, Object[].class));
     }
-
-    /// Cached native command pointers indexed by enum ordinal.
-    private final MemorySegment[] commandPointers = new MemorySegment[VkCall.values().length];
 
     /// Shared lazy `static final` unbound downcall holders so HotSpot C2 constant-folds `invokeExact`.
     private static final class VkDowncall {

@@ -495,7 +495,50 @@ enum Call {
         descriptor = result == null ? FunctionDescriptor.ofVoid(arguments) : FunctionDescriptor.of(result, arguments);
     }
 
-    private record Binding(MethodHandle exact, MethodHandle spread) {}
+    /// Shared unbound downcall handle per unique descriptor; spread adapters are built lazily.
+    private static final class Signature {
+        final MethodHandle exact;
+        private volatile @Nullable MethodHandle spread;
+
+        Signature(MethodHandle exact) {
+            this.exact = exact;
+        }
+
+        MethodHandle spread() {
+            var handle = spread;
+            if (handle == null) {
+                synchronized (this) {
+                    handle = spread;
+                    if (handle == null) {
+                        handle = adapt(exact);
+                        spread = handle;
+                    }
+                }
+            }
+            return handle;
+        }
+
+        boolean hasSpread() {
+            return spread != null;
+        }
+    }
+
+    private record Binding(MemorySegment symbol, Signature signature) {}
+
+    private static final ConcurrentHashMap<FunctionDescriptor, Signature> SIGNATURES = new ConcurrentHashMap<>();
+
+    @SuppressWarnings("restricted")
+    private static MethodHandle downcall(FunctionDescriptor descriptor) {
+        WindowsABI.requireSupported();
+        var handle = Linker.nativeLinker().downcallHandle(descriptor, WindowsABI.options());
+        return ADDRESS.byteSize() == 8 ? handle
+                : MethodHandles.explicitCastArguments(handle,
+                        signature(descriptor, JAVA_LONG).toMethodType().insertParameterTypes(0, MemorySegment.class));
+    }
+
+    private static Signature sharedSignature(FunctionDescriptor descriptor) {
+        return SIGNATURES.computeIfAbsent(descriptor, d -> new Signature(downcall(d)));
+    }
 
     private static final class Libraries {
         private static final java.nio.file.Path SYSTEM = java.nio.file.Path
@@ -558,12 +601,7 @@ enum Call {
             var address = Libraries.find(this);
             if (address.isEmpty() && !optional())
                 throw new UnsatisfiedLinkError(name());
-            resolved = address.map(symbol -> {
-                var handle = Linker.nativeLinker().downcallHandle(symbol, descriptor, WindowsABI.options());
-                var exact = ADDRESS.byteSize() == 8 ? handle
-                        : MethodHandles.explicitCastArguments(handle, signature(descriptor, JAVA_LONG).toMethodType());
-                return new Binding(exact, adapt(exact));
-            });
+            resolved = address.map(symbol -> new Binding(symbol, sharedSignature(descriptor)));
         }
         return resolved;
     }
@@ -601,8 +639,8 @@ enum Call {
     @Nullable
     Object invoke(Object... arguments) {
         try {
-            var handle = binding().spread();
-            return (Object) handle.invokeExact(arguments);
+            var binding = binding();
+            return (Object) binding.signature().spread().invokeExact(binding.symbol(), arguments);
         } catch (RuntimeException | Error failure) {
             throw failure;
         } catch (Throwable failure) {
@@ -710,16 +748,26 @@ enum Call {
         throw new IllegalArgumentException(layout.toString());
     }
 
-    /// Adapts heterogeneous ABI signatures once during symbol resolution.
+    /// Adapts heterogeneous unbound ABI signatures lazily on first reflective spread invocation.
     private static java.lang.invoke.MethodHandle adapt(java.lang.invoke.MethodHandle handle) {
-        return handle.asSpreader(Object[].class, handle.type().parameterCount())
-                .asType(java.lang.invoke.MethodType.methodType(Object.class, Object[].class));
+        return handle.asSpreader(1, Object[].class, handle.type().parameterCount() - 1)
+                .asType(java.lang.invoke.MethodType.methodType(Object.class, MemorySegment.class, Object[].class));
+    }
+
+    MethodHandle exactHandle() {
+        return binding().signature().exact;
+    }
+
+    boolean hasSpreadAdapter() {
+        var opt = lookup();
+        return opt.isPresent() && opt.get().signature().hasSpread();
     }
 
     /// Fixed signature for `MonitorFromPoint(POINT, DWORD)`.
     MemorySegment exactPointer(MemorySegment a0, int a1) {
         try {
-            return (MemorySegment) binding().exact().invokeExact(a0, a1);
+            var binding = binding();
+            return (MemorySegment) binding.signature().exact.invokeExact(binding.symbol(), a0, a1);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -728,7 +776,8 @@ enum Call {
     /// Fixed message-loop signature for TranslateMessage GetCursorPos.
     int exactInt(MemorySegment a0) {
         try {
-            return (int) binding().exact().invokeExact(a0);
+            var binding = binding();
+            return (int) binding.signature().exact.invokeExact(binding.symbol(), a0);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -743,7 +792,8 @@ enum Call {
     /// Fixed message-loop signature for GetClientRect ScreenToClient.
     int exactInt(MemorySegment a0, MemorySegment a1) {
         try {
-            return (int) binding().exact().invokeExact(a0, a1);
+            var binding = binding();
+            return (int) binding.signature().exact.invokeExact(binding.symbol(), a0, a1);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -758,7 +808,8 @@ enum Call {
     /// Fixed message-loop signature for GetMessageW.
     int exactInt(MemorySegment a0, MemorySegment a1, int a2, int a3) {
         try {
-            return (int) binding().exact().invokeExact(a0, a1, a2, a3);
+            var binding = binding();
+            return (int) binding.signature().exact.invokeExact(binding.symbol(), a0, a1, a2, a3);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -767,7 +818,8 @@ enum Call {
     /// Fixed message-loop signature for PeekMessageW.
     int exactInt(MemorySegment a0, MemorySegment a1, int a2, int a3, int a4) {
         try {
-            return (int) binding().exact().invokeExact(a0, a1, a2, a3, a4);
+            var binding = binding();
+            return (int) binding.signature().exact.invokeExact(binding.symbol(), a0, a1, a2, a3, a4);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -776,7 +828,8 @@ enum Call {
     /// Fixed message-loop signature for DispatchMessageW.
     long exactLong(MemorySegment a0) {
         try {
-            return (long) binding().exact().invokeExact(a0);
+            var binding = binding();
+            return (long) binding.signature().exact.invokeExact(binding.symbol(), a0);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -785,7 +838,8 @@ enum Call {
     /// Fixed message-loop signature for DefWindowProcW.
     long exactLong(MemorySegment a0, int a1, long a2, long a3) {
         try {
-            return (long) binding().exact().invokeExact(a0, a1, a2, a3);
+            var binding = binding();
+            return (long) binding.signature().exact.invokeExact(binding.symbol(), a0, a1, a2, a3);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -794,7 +848,8 @@ enum Call {
     /// Fixed message-loop signature for PostMessageW.
     int exactInt(MemorySegment a0, int a1, long a2, long a3) {
         try {
-            return (int) binding().exact().invokeExact(a0, a1, a2, a3);
+            var binding = binding();
+            return (int) binding.signature().exact.invokeExact(binding.symbol(), a0, a1, a2, a3);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -809,7 +864,8 @@ enum Call {
     /// Fixed message-loop signature for SetTimer.
     long exactLong(MemorySegment a0, long a1, int a2, MemorySegment a3) {
         try {
-            return (long) binding().exact().invokeExact(a0, a1, a2, a3);
+            var binding = binding();
+            return (long) binding.signature().exact.invokeExact(binding.symbol(), a0, a1, a2, a3);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }
@@ -818,7 +874,8 @@ enum Call {
     /// Fixed message-loop signature for KillTimer.
     int exactInt(MemorySegment a0, long a1) {
         try {
-            return (int) binding().exact().invokeExact(a0, a1);
+            var binding = binding();
+            return (int) binding.signature().exact.invokeExact(binding.symbol(), a0, a1);
         } catch (Throwable failure) {
             throw new IllegalStateException(name(), failure);
         }

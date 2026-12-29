@@ -231,4 +231,14 @@ class Win32HostTest {
             child.close();
         }
     }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void sharesUnboundDowncallHandlesAndDefersSpreadAdapters() {
+        assumeTrue(WindowsABI.isSupported());
+        assertTrue(Win32CallShim.currentThreadId() != 0);
+        assertTrue(Win32CallShim.dpiForSystem() > 0);
+        assertTrue(Win32CallShim.sameExactHandleForZeroArgIntCalls());
+        assertTrue(Win32CallShim.killTimerExactHasNoSpreadAdapter());
+    }
 }
