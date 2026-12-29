@@ -29,6 +29,7 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+import org.glavo.purefx.internal.PureFXCache;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
 
@@ -133,22 +134,9 @@ public final class ProgramBinaryCache {
         return !"false".equalsIgnoreCase(System.getProperty("purefx.gl.pipelineCache", "true"));
     }
 
-    /// Resolves the cache directory from `-Dpurefx.gl.pipelineCacheDir` or user cache location.
+    /// Resolves the cache directory from `-Dpurefx.gl.pipelineCacheDir`, `-Djavafx.cachedir`, or `~/.openjfx/purefx/cache/gl-programs`.
     private static @Nullable Path resolveDirectory() {
-        @Nullable
-        String explicit = System.getProperty("purefx.gl.pipelineCacheDir");
-        if (explicit != null && !explicit.isBlank()) {
-            try {
-                return Path.of(explicit);
-            } catch (java.nio.file.InvalidPathException invalid) {
-                return null;
-            }
-        }
-        @Nullable
-        String home = System.getProperty("user.home");
-        if (home == null || home.isBlank())
-            return null;
-        return Path.of(home, ".cache", "purefx", "gl-programs");
+        return PureFXCache.resolveDirectory("purefx.gl.pipelineCacheDir", "gl-programs");
     }
 
     /// Lowercase SHA-256 hex digest of UTF-8 input.

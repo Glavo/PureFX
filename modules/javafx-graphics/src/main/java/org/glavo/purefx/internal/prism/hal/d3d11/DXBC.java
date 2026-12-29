@@ -20,6 +20,7 @@
 
 package org.glavo.purefx.internal.prism.hal.d3d11;
 
+import org.glavo.purefx.internal.PureFXCache;
 import org.glavo.purefx.internal.prism.shader.PureShaderCatalog;
 import org.jetbrains.annotations.Nullable;
 
@@ -128,9 +129,9 @@ final class DXBC {
         if (!Boolean.parseBoolean(System.getProperty("purefx.d3d11.shaderCache", "true")))
             return null;
         try {
-            var dir = System.getProperty("purefx.d3d11.shaderCacheDir");
-            var root = dir == null ? Path.of(System.getProperty("user.home"), ".cache", "purefx", "dxbc")
-                    : Path.of(dir);
+            var root = PureFXCache.resolveDirectory("purefx.d3d11.shaderCacheDir", "dxbc");
+            if (root == null)
+                return null;
             var token = "v1/" + compiler + "/" + flags + "/" + entry + "/" + profile + "/" + source;
             var sha = SHA256.get();
             sha.reset();

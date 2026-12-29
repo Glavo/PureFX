@@ -117,4 +117,5 @@
 --add-exports javafx.graphics/org.glavo.purefx.internal.prism.hal.d3d11=ALL-UNNAMED
 --add-exports javafx.graphics/org.glavo.purefx.internal.prism.hal.vulkan=ALL-UNNAMED
 --add-exports javafx.graphics/org.glavo.purefx.internal.prism.hal.metal=ALL-UNNAMED
+--add-exports javafx.graphics/org.glavo.purefx.internal=ALL-UNNAMED
 --add-exports javafx.graphics/org.glavo.purefx.internal.prism=ALL-UNNAMED

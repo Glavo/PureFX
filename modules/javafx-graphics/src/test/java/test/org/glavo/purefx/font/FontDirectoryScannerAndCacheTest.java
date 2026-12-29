@@ -228,6 +228,7 @@ class FontDirectoryScannerAndCacheTest {
         var tempCache = root.resolve("custom/font-index.bin");
         var prevEnabled = System.getProperty("purefx.font.indexCache");
         var prevFile = System.getProperty("purefx.font.indexCacheFile");
+        var prevJavafxCache = System.getProperty("javafx.cachedir");
         try {
             System.setProperty("purefx.font.indexCache", "false");
             System.setProperty("purefx.font.indexCacheFile", tempCache.toString());
@@ -243,9 +244,19 @@ class FontDirectoryScannerAndCacheTest {
             assertFalse(configured.hasReadableCache());
             assertEquals(1, configured.scan(dir).size());
             assertTrue(configured.hasReadableCache());
+
+            var jfxCache = root.resolve("jfx-cache");
+            System.clearProperty("purefx.font.indexCacheFile");
+            System.setProperty("javafx.cachedir", jfxCache.toString());
+            var fallback = FontIndexCache.systemDefault();
+            assertTrue(fallback.isEnabled());
+            assertFalse(fallback.hasReadableCache());
+            assertEquals(1, fallback.scan(dir).size());
+            assertTrue(Files.exists(jfxCache.resolve("purefx").resolve("font").resolve("font-index.bin")));
         } finally {
             restoreProperty("purefx.font.indexCache", prevEnabled);
             restoreProperty("purefx.font.indexCacheFile", prevFile);
+            restoreProperty("javafx.cachedir", prevJavafxCache);
         }
     }
 

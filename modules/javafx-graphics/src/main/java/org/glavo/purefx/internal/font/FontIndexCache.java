@@ -20,6 +20,7 @@
 
 package org.glavo.purefx.internal.font;
 
+import org.glavo.purefx.internal.PureFXCache;
 import org.glavo.purefx.internal.font.FontDirectoryScanner.Entry;
 import java.io.*;
 import java.nio.file.*;
@@ -63,28 +64,11 @@ public final class FontIndexCache {
         this.cacheFile = cacheFile == null ? null : cacheFile.toAbsolutePath().normalize();
     }
 
-    /// Per-user system font index, configurable via `purefx.font.indexCache` and `purefx.font.indexCacheFile`.
+    /// Per-user system font index, configurable via `purefx.font.indexCache`, `purefx.font.indexCacheFile`, and `javafx.cachedir`.
     public static FontIndexCache systemDefault() {
         if (!Boolean.parseBoolean(System.getProperty("purefx.font.indexCache", "true")))
             return new FontIndexCache(null);
-        @Nullable
-        String explicit = System.getProperty("purefx.font.indexCacheFile");
-        if (explicit != null && !explicit.isBlank()) {
-            try {
-                return new FontIndexCache(Path.of(explicit));
-            } catch (InvalidPathException ignored) {
-                return new FontIndexCache(null);
-            }
-        }
-        @Nullable
-        String home = System.getProperty("user.home");
-        if (home == null || home.isBlank())
-            return new FontIndexCache(null);
-        try {
-            return new FontIndexCache(Path.of(home, ".cache", "purefx", "font-index.bin"));
-        } catch (InvalidPathException ignored) {
-            return new FontIndexCache(null);
-        }
+        return new FontIndexCache(PureFXCache.resolveFile("purefx.font.indexCacheFile", "font", "font-index.bin"));
     }
 
     /// Returns whether this cache is configured with a backing file path.

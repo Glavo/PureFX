@@ -20,6 +20,9 @@
 
 package org.glavo.purefx.internal.prism.hal.vulkan;
 
+import org.glavo.purefx.internal.PureFXCache;
+import org.jetbrains.annotations.Nullable;
+
 import java.io.IOException;
 import java.lang.foreign.MemorySegment;
 import java.nio.ByteBuffer;
@@ -59,15 +62,12 @@ final class PipelineCacheFile {
     }
 
     /// A sandbox lacking a writable user directory can always compile from scratch.
-    private static Path cachePath(String file) {
+    private static @Nullable Path cachePath(String file) {
         try {
             if (!Boolean.parseBoolean(System.getProperty("purefx.vulkan.pipelineCache", "true")))
                 return null;
-            String dir = System.getProperty("purefx.vulkan.pipelineCacheDir");
-            if (dir != null)
-                return Path.of(dir).resolve(file);
-            String home = System.getProperty("user.home");
-            return home == null ? null : Path.of(home, ".cache", "purefx", "vulkan", file);
+            Path dir = PureFXCache.resolveDirectory("purefx.vulkan.pipelineCacheDir", "vulkan");
+            return dir == null ? null : dir.resolve(file);
         } catch (InvalidPathException | SecurityException ignored) {
             return null;
         }
