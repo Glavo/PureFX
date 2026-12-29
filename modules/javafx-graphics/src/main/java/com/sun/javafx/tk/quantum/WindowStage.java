@@ -554,6 +554,11 @@ public class WindowStage extends GlassStage {
             // and its owner is being closed.
             if (platformWindow != null) {
                 platformWindow.setVisible(visible);
+                // Hiding a popup can retire its surface before the scene is detached.
+                // Publish the change to queued painters under the same render lock.
+                if (!visible && getViewScene() != null) {
+                    getViewScene().updateSceneState();
+                }
             }
             super.setVisible(visible);
             return null;
