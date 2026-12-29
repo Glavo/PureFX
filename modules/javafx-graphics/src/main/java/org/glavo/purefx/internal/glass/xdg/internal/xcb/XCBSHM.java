@@ -113,7 +113,7 @@ final class XCBSHM implements AutoCloseable {
         long size = 4L * width * height;
         if (pixels.byteSize() < size && !attach(size))
             return false;
-        XDGSurface.copyPixels(source, pixels, width, damage);
+        XDGSurface.copyPixels(source, pixels, width, damage, api.format.order());
         for (var r : damage.rects()) {
             if (!checked(extension.i("xcb_shm_put_image_checked", api.connection, window, gc, width, height,
                     r.x(), r.y(), r.width(), r.height(), r.x(), r.y(), depth, 2, 0, segment, 0)))

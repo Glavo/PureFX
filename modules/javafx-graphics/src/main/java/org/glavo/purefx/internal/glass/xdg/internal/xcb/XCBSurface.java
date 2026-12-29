@@ -127,7 +127,7 @@ abstract class XCBSurface extends XDGSurface {
     protected long presentPixels(MemorySegment pixels, int width, int height, IntDamageRegion area) {
         if (area.isEmpty())
             return 0;
-        if (depth != 24 && depth != 32)
+        if (!api.format.supports(depth))
             throw new UnsupportedOperationException("XCB needs a 32-bpp visual");
         if (shaped) {
             if (shape == null || shape.width != width || shape.height != height)
@@ -155,7 +155,8 @@ abstract class XCBSurface extends XDGSurface {
     /// Uploads a single rectangle within the server's maximum request length.
     private void upload(MemorySegment pixels, int width, IntRect damage, int depth, int max) {
         try (var a = Arena.ofConfined()) {
-            boolean direct = pixels.isNative() && damage.width() == width && 4L * width <= max;
+            boolean direct = api.format.acceptsBGRA() && pixels.isNative()
+                    && damage.width() == width && 4L * width <= max;
             var scratch = direct ? MemorySegment.NULL
                     : a.allocate(Math.min(max, 4L * damage.width() * damage.height()), 4);
             for (int x = damage.x(); x < damage.right();) {
@@ -165,8 +166,8 @@ abstract class XCBSurface extends XDGSurface {
                     int rows = Math.min(damage.bottom() - y, max / stride);
                     if (!direct) {
                         for (int i = 0; i < rows; i++) {
-                            MemorySegment.copy(pixels, ((long) (y + i) * width + x) * 4,
-                                    scratch, (long) i * stride, stride);
+                            api.format.pack(pixels, ((long) (y + i) * width + x) * 4,
+                                    scratch, (long) i * stride, w);
                         }
                     }
                     var bytes = direct ? pixels.asSlice((long) y * stride, (long) rows * stride) : scratch;

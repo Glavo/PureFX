@@ -92,7 +92,7 @@ final class XCBAPI implements AutoCloseable {
 
     /// Reusable extension key.
     private final MemorySegment shape;
-    final boolean standardBitmap;
+    final XCBPixelFormat format;
 
     /// Connects to DISPLAY and locates the selected screen in the setup reply.
     XCBAPI() {
@@ -104,15 +104,15 @@ final class XCBAPI implements AutoCloseable {
             try {
                 check();
                 var setup = x.p("xcb_get_setup", connection).reinterpret(40);
-                // LSB-first depth-one pixmaps with 32-bit padded scanlines.
-                standardBitmap = u8(setup, 30) == 0 && u8(setup, 31) == 0 && u8(setup, 33) == 32;
                 minKeycode = u8(setup, 34);
                 maxKeycode = u8(setup, 35);
                 int n = lease.screen();
                 if (n < 0 || n >= u8(setup, 28))
                     throw new IllegalStateException("Unknown X screen");
-                int offset = 40 + ((u16(setup, 24) + 3) & ~3) + 8 * u8(setup, 29);
+                int offset = 40 + ((u16(setup, 24) + 3) & ~3);
                 var data = setup.reinterpret(8L + 4L * u16(setup, 6));
+                format = new XCBPixelFormat(data, offset);
+                offset += 8 * u8(setup, 29);
                 for (int i = 0; i < n; i++)
                     offset += x.i("xcb_screen_sizeof", data.asSlice(offset));
                 screen = data.asSlice(offset, x.i("xcb_screen_sizeof", data.asSlice(offset)));
@@ -135,6 +135,8 @@ final class XCBAPI implements AutoCloseable {
 
     /// Only a compositing manager can blend the extra channel of a depth-32 TrueColor window.
     int findArgbVisual() {
+        if (!format.supports(32))
+            return 0;
         int selection = atom("_NET_WM_CM_S" + lease.screen());
         var owner = reply("get_selection_owner", request("get_selection_owner", selection));
         try {

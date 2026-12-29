@@ -48,7 +48,7 @@ public record XCBScreenCapture(DisplayTopologyCapability topology) implements Sc
         return CompletableFuture.supplyAsync(() -> r.isEmpty() ? null : capture(r, d.scaleFactor()));
     }
 
-    /// Only standard little-endian depth 24/32 visuals with four bytes per pixel are supported.
+    /// Only standard depth 24/32 visuals with four bytes per pixel are supported.
     private static @Nullable CapturedFrame capture(IntRect r, float scale) {
         try (var api = new XCBAPI()) {
             var reply = api.reply("get_image",
@@ -56,16 +56,16 @@ public record XCBScreenCapture(DisplayTopologyCapability topology) implements Sc
             try {
                 int depth = XCBAPI.u8(reply, 1);
                 long n = (long) r.width() * r.height();
-                if (depth != 24 && depth != 32 || Integer.toUnsignedLong(reply.get(ValueLayout.JAVA_INT, 4)) != n)
+                if (!api.format.supports(depth) || Integer.toUnsignedLong(reply.get(ValueLayout.JAVA_INT, 4)) != n)
                     return null;
                 var pixels = reply.reinterpret(32 + 4 * n).asSlice(32);
-                for (long i = 0; i < n; i++) {
-                    long off = i * 4L;
-                    pixels.set(ValueLayout.JAVA_INT_UNALIGNED, off,
-                            pixels.get(ValueLayout.JAVA_INT_UNALIGNED, off) | 0xFF000000);
-                }
                 var frame = CapturedFrame.allocate(r.width(), r.height(), true, scale);
-                frame.pixels().copyFrom(pixels);
+                try {
+                    api.format.capture(pixels, frame.pixels(), n);
+                } catch (Throwable error) {
+                    frame.close();
+                    throw error;
+                }
                 return frame;
             } finally {
                 api.free(reply);

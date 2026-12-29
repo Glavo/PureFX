@@ -28,6 +28,9 @@ import org.glavo.purefx.internal.glass.spi.ime.*;
 import org.glavo.purefx.internal.glass.spi.surface.*;
 
 import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
+import java.nio.ByteOrder;
+import java.nio.IntBuffer;
 import java.util.Map;
 
 final class DesktopView extends View {
@@ -36,6 +39,8 @@ final class DesktopView extends View {
     private boolean editing;
     private int buttons;
     private int lastWidth, lastHeight;
+    private static final ValueLayout.OfInt BGRA = ValueLayout.JAVA_INT_UNALIGNED.withOrder(ByteOrder.LITTLE_ENDIAN);
+    private ByteOrder previousOrder;
     private int[] previous;
     private boolean forceFull;
     private double totalScale = 1, totalAngle;
@@ -148,14 +153,18 @@ final class DesktopView extends View {
         try (var frame = display.acquireFrame(width, height)) {
             if (frame == null)
                 return;
-            var src = MemorySegment.ofBuffer(pixels.getPixels());
+            var buffer = pixels.getPixels();
+            var src = MemorySegment.ofBuffer(buffer);
+            // Byte buffers contain BGRA bytes. Integer buffers contain packed ARGB words.
+            var order = buffer instanceof IntBuffer ints ? ints.order() : ByteOrder.LITTLE_ENDIAN;
+            var pixel = ValueLayout.JAVA_INT_UNALIGNED.withOrder(order);
             int stride = width * 4;
             if (frame.width() != width || frame.height() != height)
                 return;
             var destination = frame.pixels();
             // QueuedPixelSource can drop intermediate frames. Compare against the last submitted image.
             boolean resized = previous == null || width != lastWidth || height != lastHeight;
-            boolean full = resized || forceFull;
+            boolean full = resized || forceFull || previousOrder != order;
             if (resized)
                 previous = new int[Math.multiplyExact(width, height)];
             var saved = MemorySegment.ofArray(previous);
@@ -176,8 +185,8 @@ final class DesktopView extends View {
                     if (mismatch >= 0) {
                         int end = width;
                         while (end > mismatch / 4
-                                && saved.getAtIndex(java.lang.foreign.ValueLayout.JAVA_INT, y * width + end - 1) == src
-                                        .getAtIndex(java.lang.foreign.ValueLayout.JAVA_INT_UNALIGNED,
+                                && saved.getAtIndex(ValueLayout.JAVA_INT, y * width + end - 1) == src
+                                        .getAtIndex(ValueLayout.JAVA_INT_UNALIGNED,
                                                 y * width + end - 1))
                             end--;
                         left = Math.min(left, (int) (mismatch / 4));
@@ -194,23 +203,22 @@ final class DesktopView extends View {
             int copyRight = partialCopy ? right : width;
             int copyTop = partialCopy ? top : 0;
             int copyBottom = partialCopy ? bottom : height;
-            long copyRowBytes = (long) (copyRight - copyLeft) * 4;
             if (frame.bgraOrder()) {
                 if (!partialCopy && frame.strideBytes() == stride) {
-                    MemorySegment.copy(src, 0, destination, 0, saved.byteSize());
+                    MemorySegment.copy(src, pixel, 0, destination, BGRA, 0, previous.length);
                 } else {
                     for (int y = copyTop; y < copyBottom; y++) {
-                        MemorySegment.copy(src, (long) y * stride + copyLeft * 4L,
-                                destination, (long) y * frame.strideBytes() + copyLeft * 4L, copyRowBytes);
+                        MemorySegment.copy(src, pixel, (long) y * stride + copyLeft * 4L,
+                                destination, BGRA, (long) y * frame.strideBytes() + copyLeft * 4L,
+                                copyRight - copyLeft);
                     }
                 }
             } else {
                 for (int y = copyTop; y < copyBottom; y++) {
                     long dstRow = (long) y * frame.strideBytes();
                     for (int x = copyLeft; x < copyRight; x++) {
-                        int color = src.getAtIndex(java.lang.foreign.ValueLayout.JAVA_INT_UNALIGNED, y * width + x);
-                        destination.set(java.lang.foreign.ValueLayout.JAVA_INT_UNALIGNED,
-                                dstRow + x * 4L,
+                        int color = src.getAtIndex(pixel, y * width + x);
+                        destination.set(BGRA, dstRow + x * 4L,
                                 color & 0xff00ff00 | color >>> 16 & 255 | (color & 255) << 16);
                     }
                 }
@@ -226,6 +234,7 @@ final class DesktopView extends View {
                 }
             }
             forceFull = false;
+            previousOrder = order;
             lastWidth = width;
             lastHeight = height;
         }

@@ -27,6 +27,7 @@ import org.jetbrains.annotations.NotNullByDefault;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 
+import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 
 /// One-bit window coverage for X11 screens without alpha compositing.
@@ -35,16 +36,16 @@ final class XCBWindowShape {
     final int width;
     final int height;
     private final int stride;
-    private final int[] mask;
-    private final int[] colors;
+    private final byte[] mask;
+    private final MemorySegment colors;
     private boolean changed = true;
 
     XCBWindowShape(int width, int height) {
         this.width = width;
         this.height = height;
-        stride = (width + 31) / 32;
-        mask = new int[Math.multiplyExact(stride, height)];
-        colors = new int[Math.multiplyExact(width, height)];
+        stride = (width + 31) / 32 * 4;
+        mask = new byte[Math.multiplyExact(stride, height)];
+        colors = MemorySegment.ofArray(new int[Math.multiplyExact(width, height)]);
     }
 
     MemorySegment update(XCBAPI api, int window, MemorySegment pixels, IntDamageRegion damage) {
@@ -52,17 +53,17 @@ final class XCBWindowShape {
             for (int y = r.y(); y < r.bottom(); y++) {
                 for (int x = r.x(); x < r.right(); x++) {
                     int i = y * width + x;
-                    int pixel = pixels.getAtIndex(JAVA_INT, i);
+                    int pixel = pixels.getAtIndex(XCBPixelFormat.BGRA, i);
                     // Keep pixels at or above half coverage. Visible pixels need straight RGB.
-                    int word = y * stride + (x >>> 5);
-                    int bit = 1 << (x & 31);
+                    int index = y * stride + api.format.bitmapByte(x);
+                    int bit = api.format.bitmapBit(x);
                     boolean visible = (pixel >>> 24) >= 128;
-                    int value = visible ? mask[word] | bit : mask[word] & ~bit;
-                    if (value != mask[word]) {
-                        mask[word] = value;
+                    byte value = (byte) (visible ? mask[index] | bit : mask[index] & ~bit);
+                    if (value != mask[index]) {
+                        mask[index] = value;
                         changed = true;
                     }
-                    colors[i] = visible ? PixelUtils.PretoNonPre(pixel) : 0;
+                    colors.setAtIndex(XCBPixelFormat.BGRA, i, visible ? PixelUtils.PretoNonPre(pixel) : 0);
                 }
             }
         }
@@ -70,7 +71,7 @@ final class XCBWindowShape {
             apply(api, window);
             changed = false;
         }
-        return MemorySegment.ofArray(colors);
+        return colors;
     }
 
     private void apply(XCBAPI api, int window) {
@@ -79,13 +80,12 @@ final class XCBWindowShape {
         api.request("create_pixmap", 1, bitmap, window, width, height);
         try (var arena = Arena.ofConfined()) {
             api.request("create_gc", gc, bitmap, 0, MemorySegment.NULL);
-            int rowBytes = stride * 4;
-            int limit = Math.max(1, api.maxBytes / rowBytes);
-            var data = arena.allocateFrom(JAVA_INT, mask);
+            int limit = Math.max(1, api.maxBytes / stride);
+            var data = arena.allocateFrom(JAVA_BYTE, mask);
             for (int y = 0; y < height; y += limit) {
                 int rows = Math.min(height - y, limit);
                 api.request("put_image", 2, bitmap, gc, width, rows, 0, y, 0, 1,
-                        rows * rowBytes, data.asSlice((long) y * rowBytes));
+                        rows * stride, data.asSlice((long) y * stride));
             }
             // ShapeMask sets the bounding shape independently of the input region.
             var request = arena.allocate(20, 4);

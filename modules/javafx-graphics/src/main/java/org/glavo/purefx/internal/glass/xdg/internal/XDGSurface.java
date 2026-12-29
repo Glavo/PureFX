@@ -27,6 +27,8 @@ import org.glavo.purefx.internal.glass.base.geometry.*;
 import org.glavo.purefx.internal.glass.spi.surface.*;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
+import java.nio.ByteOrder;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -376,14 +378,22 @@ public abstract class XDGSurface implements Surface, SoftwarePresentCapability, 
 
     /// Copies packed BGRA bands between equally sized images and reports the transferred bytes.
     public static long copyPixels(MemorySegment source, MemorySegment target, int width, IntDamageRegion area) {
+        return copyPixels(source, target, width, area, ByteOrder.LITTLE_ENDIAN);
+    }
+
+    /// Writes BGRA bytes as packed ARGB words in the destination's image order.
+    public static long copyPixels(MemorySegment source, MemorySegment target, int width, IntDamageRegion area,
+                                  ByteOrder order) {
+        var bgra = ValueLayout.JAVA_INT_UNALIGNED.withOrder(ByteOrder.LITTLE_ENDIAN);
+        var pixel = ValueLayout.JAVA_INT_UNALIGNED.withOrder(order);
         long bytes = area.totalPixels() * 4L;
         if (bytes == target.byteSize()) {
-            MemorySegment.copy(source, 0, target, 0, bytes);
+            MemorySegment.copy(source, bgra, 0, target, pixel, 0, bytes / 4);
         } else {
             for (var r : area.rects()) {
                 for (int y = r.y(); y < r.bottom(); y++) {
                     long offset = ((long) y * width + r.x()) * 4L;
-                    MemorySegment.copy(source, offset, target, offset, r.width() * 4L);
+                    MemorySegment.copy(source, bgra, offset, target, pixel, offset, r.width());
                 }
             }
         }
