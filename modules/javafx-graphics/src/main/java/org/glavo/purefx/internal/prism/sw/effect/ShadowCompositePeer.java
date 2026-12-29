@@ -134,30 +134,56 @@ public final class ShadowCompositePeer extends JSWEffectPeer<RenderState> implem
         int y0 = index / columns * TILE;
         int x1 = Math.min(width, x0 + TILE);
         int y1 = Math.min(height, y0 + TILE);
-        for (int y = y0; y < y1; y++) {
-            int offset = y * stride;
-            for (int x = x0; x < x1; x++) {
-                int base = bottom.sample(x, y);
-                if (invert) {
+        if (invert) {
+            for (int y = y0; y < y1; y++) {
+                int offset = y * stride;
+                for (int x = x0; x < x1; x++) {
+                    int base = bottom.sample(x, y);
                     output[offset + x] = (255 - (base >>> 24)) * 0x01010101;
-                } else {
+                }
+            }
+        } else if (atop) {
+            for (int y = y0; y < y1; y++) {
+                int offset = y * stride;
+                for (int x = x0; x < x1; x++) {
+                    int base = bottom.sample(x, y);
                     int overlay = top.sample(x, y);
-                    output[offset + x] = compose(base, overlay, atop);
+                    output[offset + x] = overlay == 0 || base == 0 ? base : composeAtop(base, overlay);
+                }
+            }
+        } else {
+            for (int y = y0; y < y1; y++) {
+                int offset = y * stride;
+                for (int x = x0; x < x1; x++) {
+                    int base = bottom.sample(x, y);
+                    int overlay = top.sample(x, y);
+                    output[offset + x] = overlay == 0 ? base : composeOver(base, overlay);
                 }
             }
         }
     }
 
-    private static int compose(int base, int overlay, boolean atop) {
-        if (overlay == 0 || (atop && base == 0)) {
-            return base;
-        }
+    // Exact equivalent of (value + 127) / 255 for all value in [0, 65025].
+    private static int div255Round(int value) {
+        int t = value + 128;
+        return (t + (t >>> 8)) >>> 8;
+    }
+
+    private static int composeAtop(int base, int overlay) {
         int inverse = 255 - (overlay >>> 24);
-        int coverage = atop ? base >>> 24 : 255;
-        int a = atop ? coverage : (overlay >>> 24) + ((base >>> 24) * inverse + 127) / 255;
-        int r = (((overlay >>> 16) & 255) * coverage + ((base >>> 16) & 255) * inverse + 127) / 255;
-        int g = (((overlay >>> 8) & 255) * coverage + ((base >>> 8) & 255) * inverse + 127) / 255;
-        int b = ((overlay & 255) * coverage + (base & 255) * inverse + 127) / 255;
+        int coverage = base >>> 24;
+        int r = div255Round(((overlay >>> 16) & 255) * coverage + ((base >>> 16) & 255) * inverse);
+        int g = div255Round(((overlay >>> 8) & 255) * coverage + ((base >>> 8) & 255) * inverse);
+        int b = div255Round((overlay & 255) * coverage + (base & 255) * inverse);
+        return (coverage << 24) | (r << 16) | (g << 8) | b;
+    }
+
+    private static int composeOver(int base, int overlay) {
+        int inverse = 255 - (overlay >>> 24);
+        int a = (overlay >>> 24) + div255Round((base >>> 24) * inverse);
+        int r = div255Round(((overlay >>> 16) & 255) * 255 + ((base >>> 16) & 255) * inverse);
+        int g = div255Round(((overlay >>> 8) & 255) * 255 + ((base >>> 8) & 255) * inverse);
+        int b = div255Round((overlay & 255) * 255 + (base & 255) * inverse);
         return (a << 24) | (r << 16) | (g << 8) | b;
     }
 

@@ -49,6 +49,13 @@ public abstract class JSWEffectPeer<T extends RenderState> extends EffectPeer<T>
         fvals[FVALS_A] += ((pixel >>> 24)       ) * mul;
     }
 
+    private static void laccumRaw(int pixel, float mul, float fvals[]) {
+        fvals[FVALS_R] += ((pixel >>  16) & 0xff) * mul;
+        fvals[FVALS_G] += ((pixel >>   8) & 0xff) * mul;
+        fvals[FVALS_B] += ((pixel       ) & 0xff) * mul;
+        fvals[FVALS_A] += ((pixel >>> 24)       ) * mul;
+    }
+
     protected final void lsample(int img[],
                                  float floc_x, float floc_y,
                                  int w, int h, int scan,
@@ -97,7 +104,6 @@ public abstract class JSWEffectPeer<T extends RenderState> extends EffectPeer<T>
                                       int w, int h, int scan,
                                       float factor, float fvals[])
     {
-        factor *= 255f;
         // If we subtract 0.5 then floc_xy could go negative and the
         // integer cast will not perform a true floor operation so
         // instead we add 0.5 and then iloc_xy will be off by 1
@@ -115,18 +121,18 @@ public abstract class JSWEffectPeer<T extends RenderState> extends EffectPeer<T>
             float fract = fpix_x * fpix_y;
             if (ipix_y < h) {
                 if (ipix_x < w) {
-                    laccum(img[offset], fract * factor, fvals);
+                    laccumRaw(img[offset], fract * factor, fvals);
                 }
                 if (ipix_x > 0) {
-                    laccum(img[offset-1], (fpix_y - fract) * factor, fvals);
+                    laccumRaw(img[offset-1], (fpix_y - fract) * factor, fvals);
                 }
             }
             if (ipix_y > 0) {
                 if (ipix_x < w) {
-                    laccum(img[offset-scan], (fpix_x - fract) * factor, fvals);
+                    laccumRaw(img[offset-scan], (fpix_x - fract) * factor, fvals);
                 }
                 if (ipix_x > 0) {
-                    laccum(img[offset-scan-1], (1f - fpix_x - fpix_y + fract) * factor, fvals);
+                    laccumRaw(img[offset-scan-1], (1f - fpix_x - fpix_y + fract) * factor, fvals);
                 }
             }
         }
