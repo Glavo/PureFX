@@ -45,6 +45,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.RunnableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
@@ -186,6 +187,9 @@ public final class Win32EventLoop implements HostEventLoop, AutoCloseable {
 
     /// Guards against recursive pump entry.
     private boolean running;
+
+    // A nested loop must unwind before dispatching the next item in a batch.
+    private BooleanSupplier activeLoop = () -> true;
 
     /// Nesting level of synchronous native entries.
     private int callbackDepth;
@@ -471,7 +475,7 @@ public final class Win32EventLoop implements HostEventLoop, AutoCloseable {
         }
         // Only drain multiple tasks on the last pending WAKEUP so intervening WM_* messages run first.
         int budget = remaining == 0 ? Math.min(Math.max(1, tasks.size()), 64) : 1;
-        for (int i = 0; i < budget && !closed; i++) {
+        for (int i = 0; i < budget && !closed && activeLoop.getAsBoolean(); i++) {
             @Nullable
             Runnable task = tasks.poll();
             if (task == null)
@@ -578,7 +582,7 @@ public final class Win32EventLoop implements HostEventLoop, AutoCloseable {
             return;
         drainingAlarms = true;
         try {
-            for (int i = 0; i < 256 && !exitRequested && !closed; i++) {
+            for (int i = 0; i < 256 && !exitRequested && !closed && activeLoop.getAsBoolean(); i++) {
                 @Nullable
                 var task = alarms.pollDue(System.nanoTime());
                 if (task == null)
@@ -649,7 +653,7 @@ public final class Win32EventLoop implements HostEventLoop, AutoCloseable {
 
     /// A bounded burst gives both queued input and animation an opportunity to progress.
     private void serviceMessages(MemorySegment msg, int last) {
-        for (int n = 0; n < SYSTEM_BURST && !exitRequested; n++) {
+        for (int n = 0; n < SYSTEM_BURST && !exitRequested && activeLoop.getAsBoolean(); n++) {
             if (PeekMessageW.exactInt(msg, NULL, 0, last, 1) == 0)
                 return;
             if (msg.get(JAVA_INT, CURRENT.ptrSize) == 0x0012) { // WM_QUIT bypasses the filter.
@@ -679,8 +683,10 @@ public final class Win32EventLoop implements HostEventLoop, AutoCloseable {
     }
 
     @Override
-    public void runNestedLoop(java.util.function.BooleanSupplier active) {
+    public void runNestedLoop(BooleanSupplier active) {
         requireOpen();
+        BooleanSupplier previous = activeLoop;
+        activeLoop = active;
         boolean resumeAlarms = drainingAlarms;
         try (var temp = Arena.ofConfined()) {
             if (resumeAlarms) {
@@ -711,6 +717,7 @@ public final class Win32EventLoop implements HostEventLoop, AutoCloseable {
                     serviceMessages(msg, SYSTEM_LAST);
             }
         } finally {
+            activeLoop = previous;
             drainingAlarms = resumeAlarms;
         }
     }

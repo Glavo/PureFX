@@ -162,6 +162,32 @@ class Win32HostTest {
 
     @Test
     @EnabledOnOs(OS.WINDOWS)
+    void nestedLoopReturnsBeforeTheNextBatchedTask() {
+        assumeTrue(WindowsABI.isSupported());
+        try (var host = new Win32PlatformHost()) {
+            var loop = host.eventLoop();
+            var steps = new ArrayList<Integer>();
+            // Saturate the mailbox so the exit and following task share a wakeup.
+            for (int i = 0; i < 254; i++) {
+                loop.post(() -> {});
+            }
+            loop.post(() -> {
+                loop.runNestedLoop(steps::isEmpty);
+                steps.add(2);
+            });
+            loop.post(() -> steps.add(1));
+            loop.post(() -> {
+                steps.add(3);
+                loop.requestExit();
+            });
+            loop.scheduleAt(System.nanoTime() + 5_000_000_000L, loop::requestExit);
+            loop.runLoop();
+            assertEquals(List.of(1, 2, 3), steps);
+        }
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
     void hiddenWindowAcceptsFramesAndNestedEventsWithoutOwningApplicationExit() {
         assumeTrue(WindowsABI.isSupported());
         try (var host = new Win32PlatformHost()) {
