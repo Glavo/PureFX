@@ -45,6 +45,11 @@ public interface SoftwareFrame extends AutoCloseable {
     /// True for BGRA, false for RGBA.
     boolean bgraOrder();
 
+    /// True when the acquired buffer still contains undamaged pixels from the previous presented frame.
+    default boolean retainsPreviousPixels() {
+        return false;
+    }
+
     /// Surface-local frame identifier.
     long frameID();
 

@@ -144,6 +144,9 @@ final class DIBPresenter implements SoftwarePresentCapability, AutoCloseable {
         /// Original bitmap to restore before deletion.
         final MemorySegment previous;
 
+        /// True after a full-surface present has initialized every pixel in this bitmap.
+        boolean initialized;
+
         /// Allocates a 32-bit BI_RGB section with top-to-bottom rows.
         Bitmap(MemorySegment hwnd, int width, int height) {
             this.width = width;
@@ -263,6 +266,12 @@ final class DIBPresenter implements SoftwarePresentCapability, AutoCloseable {
             return true;
         }
 
+        /// Retained DIB sections keep undamaged pixels across presents after an initial full upload.
+        @Override
+        public boolean retainsPreviousPixels() {
+            return buffer.initialized;
+        }
+
         /// Per-window frame number.
         @Override
         public long frameID() {
@@ -304,13 +313,17 @@ final class DIBPresenter implements SoftwarePresentCapability, AutoCloseable {
                     var blend = scope.allocateFrom(JAVA_BYTE, (byte) 0, (byte) 0, (byte) 255, (byte) 1);
                     UpdateLayeredWindow.check(window.hwnd, NULL, NULL, size, buffer.dc, origin, 0, blend, 2); // ULW_ALPHA
                     lastPresentFull = true;
+                    buffer.initialized = true;
                     return;
                 }
                 var dc = GetDC.handle(window.presentationHandle());
                 try {
                     buffer.blit(dc, window.presentationHandle(), x, y, w, h);
-                    lastPresentFull = physicalDamage == null
+                    boolean full = physicalDamage == null
                             || (x == 0 && y == 0 && w == buffer.width && h == buffer.height);
+                    lastPresentFull = full;
+                    if (full)
+                        buffer.initialized = true;
                 } finally {
                     ReleaseDC.check(window.presentationHandle(), dc);
                 }

@@ -49,11 +49,8 @@ public final class XDGEventLoop implements HostEventLoop, AutoCloseable {
         if (closed || exiting)
             return () -> {
             };
-        boolean earlier = deadlineNanos < alarms.first();
-        var cancel = alarms.add(deadlineNanos, task);
-        if (earlier && running)
-            wakeUp();
-        return cancel;
+        // Always called on the platform thread; poll() recomputes timeout() before sleeping.
+        return alarms.add(deadlineNanos, task);
     }
 
     /// XDG LP64 libc contracts.
@@ -144,13 +141,14 @@ public final class XDGEventLoop implements HostEventLoop, AutoCloseable {
             throw new IllegalStateException("Not on the XDG platform thread");
     }
 
-    /// Publishes work before signaling the pipe.
+    /// Publishes work before signaling the pipe when called off the platform thread.
     @Override
     public synchronized void post(Runnable task) {
         if (exiting || closed)
             return;
         tasks.add(task);
-        wakeUp();
+        if (!isPlatformThread())
+            wakeUp();
     }
 
     /// Coalesces concurrent wakeups until the reader drains the pipe.

@@ -201,6 +201,9 @@ public final class MacOSObjC {
         /// Selector table.
         static final Map<String, MemorySegment> SELECTORS = new ConcurrentHashMap<>();
 
+        /// Objective-C class cache.
+        static final Map<String, MemorySegment> CLASSES = new ConcurrentHashMap<>();
+
         /// Loaded system exports.
         static final SymbolLookup SYMBOLS;
 
@@ -265,7 +268,13 @@ public final class MacOSObjC {
 
     /// Objective-C class.
     public static MemorySegment cls(String name) {
-        return lookup("objc_getClass", name);
+        var cached = Native.CLASSES.get(name);
+        if (cached != null)
+            return cached;
+        var resolved = lookup("objc_getClass", name);
+        if (resolved.address() != 0)
+            Native.CLASSES.putIfAbsent(name, resolved);
+        return resolved;
     }
 
     /// Interned selector.

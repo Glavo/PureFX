@@ -37,6 +37,7 @@ final class DesktopView extends View {
     private int buttons;
     private int lastWidth, lastHeight;
     private int[] previous;
+    private boolean forceFull;
     private double totalScale = 1, totalAngle;
 
     @Override
@@ -93,6 +94,9 @@ final class DesktopView extends View {
         ime = null;
         owner = null;
         previous = null;
+        forceFull = false;
+        lastWidth = 0;
+        lastHeight = 0;
     }
 
     @Override
@@ -128,7 +132,7 @@ final class DesktopView extends View {
 
     void repaint() {
         if (owner != null) {
-            previous = null;
+            forceFull = true;
             notifyRepaint(0, 0, getWidth(), getHeight());
         }
     }
@@ -150,49 +154,78 @@ final class DesktopView extends View {
                 return;
             var destination = frame.pixels();
             // QueuedPixelSource can drop intermediate frames. Compare against the last submitted image.
-            boolean full = previous == null || width != lastWidth || height != lastHeight;
-            if (full)
+            boolean resized = previous == null || width != lastWidth || height != lastHeight;
+            boolean full = resized || forceFull;
+            if (resized)
                 previous = new int[Math.multiplyExact(width, height)];
             var saved = MemorySegment.ofArray(previous);
-            int top = height, bottom = 0, left = width, right = 0;
-            for (int y = 0; y < height; y++) {
-                long start = (long) y * stride;
-                long mismatch = full ? 0
-                        : MemorySegment.mismatch(src, start, start + stride, saved, start, start + stride);
-                if (mismatch >= 0) {
-                    int end = width;
-                    if (!full) {
+            int top, bottom, left, right;
+            if (full) {
+                top = 0;
+                bottom = height;
+                left = 0;
+                right = width;
+            } else {
+                top = height;
+                bottom = 0;
+                left = width;
+                right = 0;
+                for (int y = 0; y < height; y++) {
+                    long start = (long) y * stride;
+                    long mismatch = MemorySegment.mismatch(src, start, start + stride, saved, start, start + stride);
+                    if (mismatch >= 0) {
+                        int end = width;
                         while (end > mismatch / 4
                                 && saved.getAtIndex(java.lang.foreign.ValueLayout.JAVA_INT, y * width + end - 1) == src
                                         .getAtIndex(java.lang.foreign.ValueLayout.JAVA_INT_UNALIGNED,
                                                 y * width + end - 1))
                             end--;
+                        left = Math.min(left, (int) (mismatch / 4));
+                        right = Math.max(right, end);
+                        top = Math.min(top, y);
+                        bottom = y + 1;
                     }
-                    left = Math.min(left, (int) (mismatch / 4));
-                    right = Math.max(right, end);
-                    top = Math.min(top, y);
-                    bottom = y + 1;
                 }
+                if (bottom == 0)
+                    return;
             }
-            if (bottom == 0)
-                return;
+            boolean partialCopy = !full && frame.retainsPreviousPixels();
+            int copyLeft = partialCopy ? left : 0;
+            int copyRight = partialCopy ? right : width;
+            int copyTop = partialCopy ? top : 0;
+            int copyBottom = partialCopy ? bottom : height;
+            long copyRowBytes = (long) (copyRight - copyLeft) * 4;
             if (frame.bgraOrder()) {
-                if (frame.strideBytes() == stride)
+                if (!partialCopy && frame.strideBytes() == stride) {
                     MemorySegment.copy(src, 0, destination, 0, saved.byteSize());
-                else
-                    for (int y = 0; y < height; y++)
-                        MemorySegment.copy(src, (long) y * stride, destination, (long) y * frame.strideBytes(), stride);
+                } else {
+                    for (int y = copyTop; y < copyBottom; y++) {
+                        MemorySegment.copy(src, (long) y * stride + copyLeft * 4L,
+                                destination, (long) y * frame.strideBytes() + copyLeft * 4L, copyRowBytes);
+                    }
+                }
             } else {
-                for (int y = 0; y < height; y++)
-                    for (int x = 0; x < width; x++) {
+                for (int y = copyTop; y < copyBottom; y++) {
+                    long dstRow = (long) y * frame.strideBytes();
+                    for (int x = copyLeft; x < copyRight; x++) {
                         int color = src.getAtIndex(java.lang.foreign.ValueLayout.JAVA_INT_UNALIGNED, y * width + x);
                         destination.set(java.lang.foreign.ValueLayout.JAVA_INT_UNALIGNED,
-                                (long) y * frame.strideBytes() + x * 4,
+                                dstRow + x * 4L,
                                 color & 0xff00ff00 | color >>> 16 & 255 | (color & 255) << 16);
                     }
+                }
             }
             frame.present(new IntRect(left, top, right - left, bottom - top));
-            saved.copyFrom(src.asSlice(0, saved.byteSize()));
+            if (full) {
+                saved.copyFrom(src.asSlice(0, saved.byteSize()));
+            } else {
+                long dirtyBytes = (long) (right - left) * 4;
+                for (int y = top; y < bottom; y++) {
+                    long offset = (long) y * stride + left * 4L;
+                    MemorySegment.copy(src, offset, saved, offset, dirtyBytes);
+                }
+            }
+            forceFull = false;
             lastWidth = width;
             lastHeight = height;
         }

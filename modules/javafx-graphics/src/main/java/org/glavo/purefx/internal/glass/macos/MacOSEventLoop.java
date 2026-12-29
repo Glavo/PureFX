@@ -95,8 +95,12 @@ final class MacOSEventLoop implements HostEventLoop {
         if (exit)
             return;
         queue.add(new Task(due, task));
-        wakeUp();
+        if (!isPlatformThread())
+            wakeUp();
     }
+
+    /// Retained run-loop mode string reused across event loop turns.
+    private MemorySegment defaultMode = NULL;
 
     /// Includes a cancellable alarm in the next AppKit wait.
     @Override
@@ -108,7 +112,6 @@ final class MacOSEventLoop implements HostEventLoop {
             };
         var entry = new Task(deadlineNanos, task);
         queue.add(entry);
-        wakeUp();
         return () -> {
             entry.cancelled = true;
             queue.remove(entry);
@@ -176,8 +179,10 @@ final class MacOSEventLoop implements HostEventLoop {
                 var date = task == null ? ptr(cls("NSDate"), "distantFuture")
                         : msg("pd", cls("NSDate"), "dateWithTimeIntervalSinceNow:",
                                 Math.max(0d, ((double) task.due - System.nanoTime()) * 1e-9));
+                if (defaultMode.address() == 0)
+                    defaultMode = ptr(str("kCFRunLoopDefaultMode"), "retain");
                 var event = (MemorySegment) msg("plppb", app, "nextEventMatchingMask:untilDate:inMode:dequeue:",
-                        -1L, date, str("kCFRunLoopDefaultMode"), (byte) 1);
+                        -1L, date, defaultMode, (byte) 1);
                 if (event.address() != 0) {
                     if (number(event, "type") == 15 && (short) msg("s", event, "subtype") == WAKE_SUBTYPE
                             && number(event, "data1") == WAKE_DATA) {
