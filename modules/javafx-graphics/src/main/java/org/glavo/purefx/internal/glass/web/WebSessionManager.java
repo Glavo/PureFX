@@ -149,10 +149,10 @@ final class WebSessionManager implements WebServer.Listener {
         send(peer, Map.of("type", "role", "active", true));
         host.viewport(members.get(peer));
         host.appearance(members.get(peer));
-        if (host.focused != null)
-            host.focused.editor.synchronize();
-        if (host.focused != null)
+        if (host.focused != null) {
             send(peer, Map.of("type", "focus", "id", host.focused.id));
+            host.focused.editor.synchronize();
+        }
     }
 
     boolean online() {
