@@ -51,8 +51,11 @@ final class Win32DPI {
 
     /// Uses the screen DC on systems without a process DPI query.
     static int system() {
-        if (OVERRIDE > 0)
-            return OVERRIDE;
+        return OVERRIDE > 0 ? OVERRIDE : nativeSystem();
+    }
+
+    /// System metrics are independent of the JavaFX UI scale override.
+    static int nativeSystem() {
         if (GetDpiForSystem.available()) {
             int dpi = GetDpiForSystem.number();
             if (dpi > 0)

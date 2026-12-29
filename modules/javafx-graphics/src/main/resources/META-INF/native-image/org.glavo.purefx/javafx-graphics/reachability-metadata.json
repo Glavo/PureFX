@@ -361,6 +361,7 @@
       {"returnType": "char", "parameterTypes": ["void*", "void*"]},
       {"returnType": "char", "parameterTypes": []},
       {"returnType": "double", "parameterTypes": ["void*", "void*"]},
+      {"returnType": "double", "parameterTypes": ["void*"]},
       {"returnType": "float", "parameterTypes": ["void*", "void*"]},
       {"returnType": "int", "parameterTypes": ["int", "int", "int"], "options": {"firstVariadicArg": 2}},
       {"returnType": "int", "parameterTypes": ["int", "int", "void*", "int"]},

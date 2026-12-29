@@ -55,10 +55,8 @@ public final class Win32Appearance implements SystemAppearanceCapability {
             return null;
         try (var arena = Arena.ofConfined()) {
             var metrics = arena.allocate(NON_CLIENT_METRICS);
-            if (!readMetrics(metrics, (int) metrics.byteSize())
-                    && !readMetrics(metrics, (int) NON_CLIENT_METRICS.byteOffset(groupElement("iPaddedBorderWidth")))) {
+            if (!readMetrics(metrics))
                 return null;
-            }
             var font = groupElement("lfMessageFont");
             var face = groupElement("lfFaceName");
             long offset = NON_CLIENT_METRICS.byteOffset(font, face);
@@ -68,6 +66,29 @@ public final class Win32Appearance implements SystemAppearanceCapability {
         } catch (LinkageError | UnsupportedOperationException unavailable) {
             return null;
         }
+    }
+
+    /// Returns the message font height in logical pixels.
+    public static float messageFontSize() {
+        if (!WindowsABI.isSupported() || !Win32Appearance.class.getModule().isNativeAccessEnabled())
+            return 13f;
+        try (var arena = Arena.ofConfined()) {
+            var metrics = arena.allocate(NON_CLIENT_METRICS);
+            if (readMetrics(metrics)) {
+                long offset = NON_CLIENT_METRICS.byteOffset(groupElement("lfMessageFont"), groupElement("lfHeight"));
+                int height = metrics.get(JAVA_INT, offset);
+                if (height < 0)
+                    return -height * (96f / Win32DPI.nativeSystem());
+            }
+        } catch (LinkageError | UnsupportedOperationException unavailable) {
+            return 13f;
+        }
+        return 13f;
+    }
+
+    private static boolean readMetrics(MemorySegment metrics) {
+        return readMetrics(metrics, (int) metrics.byteSize())
+                || readMetrics(metrics, (int) NON_CLIENT_METRICS.byteOffset(groupElement("iPaddedBorderWidth")));
     }
 
     private static boolean readMetrics(MemorySegment metrics, int size) {

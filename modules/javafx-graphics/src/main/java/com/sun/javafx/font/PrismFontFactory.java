@@ -38,6 +38,8 @@ import java.util.Locale;
 import com.sun.javafx.PlatformUtil;
 import com.sun.javafx.text.GlyphLayout;
 import org.glavo.purefx.internal.font.fx.PureFontFactory;
+import org.glavo.purefx.internal.glass.macos.internal.MacOSFontDiscovery;
+import org.glavo.purefx.internal.glass.win32.internal.Win32Appearance;
 
 public abstract class PrismFontFactory implements FontFactory {
 
@@ -1315,8 +1317,13 @@ public abstract class PrismFontFactory implements FontFactory {
 
     private static float systemFontSize;
 
+    private static final class DefaultFontSize {
+        static final float VALUE = isWindows ? Win32Appearance.messageFontSize()
+                : isMacOSX ? MacOSFontDiscovery.systemFontSize() : 13f;
+    }
+
     public static float getSystemFontSize() {
-        return systemFontSize > 0 ? systemFontSize : 13f;
+        return systemFontSize > 0 ? systemFontSize : DefaultFontSize.VALUE;
     }
 
     public abstract FontFallbackInfo getFallbacks(FontResource primaryResource);

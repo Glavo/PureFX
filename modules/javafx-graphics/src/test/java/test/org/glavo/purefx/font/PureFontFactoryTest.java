@@ -21,6 +21,8 @@
 package test.org.glavo.purefx.font;
 
 import com.sun.javafx.font.FontResource;
+import com.sun.javafx.font.PrismFontFactory;
+import org.glavo.purefx.internal.glass.macos.internal.MacOSFontDiscovery;
 import org.glavo.purefx.internal.ffi.win32.WindowsABI;
 import org.glavo.purefx.internal.font.FontCollection;
 import org.glavo.purefx.internal.font.FontDirectoryScanner;
@@ -51,6 +53,15 @@ import static test.org.glavo.purefx.font.WebFontDecoderTest.*;
 
 class PureFontFactoryTest {
     private final PureFontFactory factory = new PureFontFactory(List.of());
+
+    @Test
+    void systemFontSizeUsesDesktopMetrics() {
+        assumeTrue(System.getProperty("com.sun.javafx.fontSize") == null);
+        float expected = PrismFontFactory.isWindows ? Win32Appearance.messageFontSize()
+                : PrismFontFactory.isMacOSX ? MacOSFontDiscovery.systemFontSize() : 13f;
+        assertTrue(expected > 0 && Float.isFinite(expected));
+        assertEquals(expected, PrismFontFactory.getSystemFontSize());
+    }
 
     @Test
     void embeddedContainers(@TempDir Path directory) throws IOException {

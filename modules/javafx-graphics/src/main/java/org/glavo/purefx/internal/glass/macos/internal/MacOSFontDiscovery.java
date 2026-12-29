@@ -160,13 +160,35 @@ public final class MacOSFontDiscovery {
         return 5;
     }
 
+    private static boolean available() {
+        return System.getProperty("os.name", "").startsWith("Mac") && ADDRESS.byteSize() == 8
+                && MacOSFontDiscovery.class.getModule().isNativeAccessEnabled();
+    }
+
+    public static float systemFontSize() {
+        if (!available())
+            return 13f;
+        try {
+            var font = (MemorySegment) Native.CT_UI_FONT.invokeExact(CT_UI_FONT_SYSTEM, 0.0, NULL);
+            if (font.equals(NULL))
+                return 13f;
+            try {
+                float size = (float) (double) Native.CT_FONT_SIZE.invokeExact(font);
+                return size > 0 && Float.isFinite(size) ? size : 13f;
+            } finally {
+                Native.CF_RELEASE.invokeExact(font);
+            }
+        } catch (VirtualMachineError fatal) {
+            throw fatal;
+        } catch (Throwable unavailable) {
+            return 13f;
+        }
+    }
+
     /// Queries macOS CoreText for installed fonts and cascade fallbacks without opening font files.
     public static @Nullable Result discover() {
-        String os = System.getProperty("os.name", "");
-        if (!os.startsWith("Mac") || ADDRESS.byteSize() != 8
-                || !MacOSFontDiscovery.class.getModule().isNativeAccessEnabled()) {
+        if (!available())
             return null;
-        }
         try (var arena = Arena.ofConfined()) {
             return read(arena);
         } catch (VirtualMachineError fatal) {
@@ -418,6 +440,7 @@ public final class MacOSFontDiscovery {
                 FunctionDescriptor.of(ADDRESS, ADDRESS, ADDRESS));
         static final MethodHandle CT_UI_FONT = link(CT, "CTFontCreateUIFontForLanguage",
                 FunctionDescriptor.of(ADDRESS, JAVA_INT, JAVA_DOUBLE, ADDRESS));
+        static final MethodHandle CT_FONT_SIZE = link(CT, "CTFontGetSize", FunctionDescriptor.of(JAVA_DOUBLE, ADDRESS));
         static final MethodHandle CT_FONT_COPY_ATTR = link(CT, "CTFontCopyAttribute",
                 FunctionDescriptor.of(ADDRESS, ADDRESS, ADDRESS));
         static final @Nullable MethodHandle CT_CASCADE_LIST = CT.find("CTFontCopyDefaultCascadeListForLanguages")
