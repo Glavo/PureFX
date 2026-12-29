@@ -30,8 +30,6 @@ import java.lang.foreign.SymbolLookup;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -308,15 +306,7 @@ public final class MediaSystemABI {
             try {
                 return Optional.of(SymbolLookup.libraryLookup(name, Arena.global()));
             } catch (IllegalArgumentException | IllegalCallerException | UnsatisfiedLinkError ignored) {
-                if (!name.startsWith("/") && isLinuxOrBSD()) {
-                    Path bsd = Path.of("/usr/local/lib", name);
-                    if (Files.isRegularFile(bsd)) {
-                        try {
-                            return Optional.of(SymbolLookup.libraryLookup(bsd, Arena.global()));
-                        } catch (IllegalArgumentException | IllegalCallerException | UnsatisfiedLinkError ignored2) {
-                        }
-                    }
-                }
+                // Try the next library name.
             }
         }
         return Optional.empty();

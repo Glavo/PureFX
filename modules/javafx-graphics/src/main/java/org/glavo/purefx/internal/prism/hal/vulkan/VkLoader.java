@@ -20,6 +20,8 @@
 
 package org.glavo.purefx.internal.prism.hal.vulkan;
 
+import org.glavo.purefx.internal.ffi.NativeLibraries;
+
 import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import java.nio.file.Path;
@@ -90,17 +92,13 @@ final class VkLoader implements AutoCloseable {
     private SymbolLookup library() {
         if (WINDOWS)
             return windows("vulkan-1.dll");
-        for (String name : System.getProperty("os.name").startsWith("Mac")
-                ? List.of("libvulkan.1.dylib", "libMoltenVK.dylib")
-                : List.of("libvulkan.so.1", "libvulkan.so",
-                        "/usr/local/lib/libvulkan.so.1", "/usr/local/lib/libvulkan.so")) {
-            try {
-                return SymbolLookup.libraryLookup(name, arena);
-            } catch (IllegalArgumentException missing) {
-                // Continue to the alternate system library.
-            }
+        try {
+            return NativeLibraries.load(arena, System.getProperty("os.name").startsWith("Mac")
+                    ? List.of("libvulkan.1.dylib", "libMoltenVK.dylib")
+                    : List.of("libvulkan.so.1", "libvulkan.so"));
+        } catch (IllegalArgumentException missing) {
+            throw new UnsupportedOperationException("No system Vulkan loader", missing);
         }
-        throw new UnsupportedOperationException("No system Vulkan loader");
     }
 
     /// Restricts DLL resolution to System32.

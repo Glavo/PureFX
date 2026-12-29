@@ -62,10 +62,10 @@ public record FontConfig(List<Entry> faces, Map<String, String> families, List<F
     private static final int MAX_FAMILY_NAMES = 256;
 
     /// Queries the system fontconfig database directly when native access is granted.
-    public static FontConfig query(boolean freeBSD) {
+    public static FontConfig query() {
         if (FontConfig.class.getModule().isNativeAccessEnabled()) {
             try (Arena arena = Arena.ofConfined()) {
-                return new Query(arena, freeBSD).read();
+                return new Query(arena).read();
             } catch (VirtualMachineError fatal) {
                 throw fatal;
             } catch (Throwable unavailable) {
@@ -146,10 +146,9 @@ public record FontConfig(List<Entry> faces, Map<String, String> families, List<F
         private final MemorySegment output;
         private final MemorySegment intOutput;
 
-        Query(Arena arena, boolean freeBSD) {
+        Query(Arena arena) {
             this.arena = arena;
-            library = SymbolLookup.libraryLookup(freeBSD ? "/usr/local/lib/libfontconfig.so" : "libfontconfig.so.1",
-                    arena);
+            library = NativeLibraries.load(arena, List.of("libfontconfig.so.1", "libfontconfig.so"));
             getString = function("FcPatternGetString",
                     FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_INT, ADDRESS));
             getInteger = function("FcPatternGetInteger",

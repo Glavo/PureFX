@@ -20,13 +20,14 @@
 
 package org.glavo.purefx.internal.prism.hal.gl;
 
+import org.glavo.purefx.internal.ffi.NativeLibraries;
 import org.glavo.purefx.internal.glass.PurePlatformRegistry;
 import org.glavo.purefx.internal.glass.xdg.internal.XDGConnection;
-import org.glavo.purefx.internal.glass.xdg.internal.XDGCall;
 import org.glavo.purefx.internal.glass.spi.surface.NativeHandleCapability;
 import org.glavo.purefx.internal.glass.spi.surface.NativeSurfaceKind;
 import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
+import java.util.List;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
 import static java.lang.foreign.ValueLayout.*;
@@ -147,8 +148,10 @@ final class EGLPlatform implements GLPlatform {
                 : 0;
         this.gles = gles;
         var global = Arena.global();
-        var egl = library("libEGL.so.1", global);
-        fallbackLib = loadOptional(gles ? "libGLESv2.so.2" : "libGL.so.1", global);
+        var egl = NativeLibraries.load(global, List.of("libEGL.so.1", "libEGL.so"));
+        fallbackLib = loadOptional(global, gles
+                ? List.of("libGLESv2.so.2", "libGLESv2.so")
+                : List.of("libGL.so.1", "libGL.so"));
 
         eglGetDisplay = bind(egl, "eglGetDisplay", FunctionDescriptor.of(ADDRESS, ADDRESS));
         eglGetPlatformDisplay = bindOptional(egl, "eglGetPlatformDisplay",
@@ -569,7 +572,8 @@ final class EGLPlatform implements GLPlatform {
         }
 
         private static final class Holder {
-            static final WaylandEGL INSTANCE = new WaylandEGL(library("libwayland-egl.so.1", Arena.global()));
+            static final WaylandEGL INSTANCE = new WaylandEGL(
+                    NativeLibraries.load(Arena.global(), List.of("libwayland-egl.so.1", "libwayland-egl.so")));
         }
 
         static WaylandEGL load() {
@@ -601,19 +605,9 @@ final class EGLPlatform implements GLPlatform {
         }
     }
 
-    private static SymbolLookup library(String name, Arena arena) {
+    private static @Nullable SymbolLookup loadOptional(Arena arena, List<String> names) {
         try {
-            return SymbolLookup.libraryLookup(name, arena);
-        } catch (IllegalArgumentException unavailable) {
-            if (!XDGCall.bsd())
-                throw unavailable;
-            return SymbolLookup.libraryLookup("/usr/local/lib/" + name, arena);
-        }
-    }
-
-    private static @Nullable SymbolLookup loadOptional(String name, Arena arena) {
-        try {
-            return library(name, arena);
+            return NativeLibraries.load(arena, names);
         } catch (IllegalArgumentException unavailable) {
             return null;
         }

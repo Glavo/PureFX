@@ -150,7 +150,7 @@ record PureSystemFontDiscovery(
                         Map.of(), List.of(), List.of(), true);
             }
         } else if (OS.equals("linux") || OS.equals("freebsd")) {
-            var config = FontConfig.query(OS.equals("freebsd"));
+            var config = FontConfig.query();
             if (!config.faces().isEmpty()) {
                 var fallbacks = config.fallbacks().stream()
                         .map(fb -> new FallbackEntry(fb.name(), fb.path()))

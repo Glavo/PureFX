@@ -20,6 +20,8 @@
 
 package org.glavo.purefx.internal.glass.xdg.internal;
 
+import org.glavo.purefx.internal.ffi.NativeLibraries;
+
 import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import java.util.*;
@@ -74,18 +76,7 @@ public final class XDGCall {
 
     /// Opens the first installed ABI, preferring versioned shared objects.
     public static XDGCall loadAny(Arena arena, List<String> candidates, Map<String, String> signatures) {
-        var paths = new ArrayList<>(candidates);
-        if (bsd())
-            for (String file : candidates)
-                paths.add("/usr/local/lib/" + file);
-        for (String name : paths) {
-            try {
-                return new XDGCall(SymbolLookup.libraryLookup(name, arena), signatures);
-            } catch (IllegalArgumentException | UnsatisfiedLinkError ignored) {
-                // Try the next soname.
-            }
-        }
-        throw new IllegalArgumentException("No installed library among " + candidates);
+        return new XDGCall(NativeLibraries.load(arena, candidates), signatures);
     }
 
     /// Allocates a close-on-exec pipe or releases both ends on error.
