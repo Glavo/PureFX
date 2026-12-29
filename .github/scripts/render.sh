@@ -5,6 +5,10 @@ gradle=(bash .github/scripts/gradle.sh --configuration-cache --max-workers=1 --c
 profiles=(sw "$BACKEND")
 full=${FULL_SYSTEM_TESTS:-false}
 if [[ $RUNNER_OS == Linux ]]; then
+    if [[ ${RUNNER_ENVIRONMENT:-} == github-hosted ]]; then
+        # Skip hardware probing on hosted runners while exercising the Prism GL pipeline.
+        export LIBGL_ALWAYS_SOFTWARE=true
+    fi
     export XDG_RUNTIME_DIR="$RUNNER_TEMP/xdg"
     mkdir -m 700 "$XDG_RUNTIME_DIR"
     export DISPLAY=:99
