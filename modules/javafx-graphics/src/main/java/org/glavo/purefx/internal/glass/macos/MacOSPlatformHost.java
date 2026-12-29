@@ -22,6 +22,7 @@ package org.glavo.purefx.internal.glass.macos;
 
 import org.jetbrains.annotations.*;
 import org.glavo.purefx.internal.glass.DesktopRobotInput;
+import org.glavo.purefx.internal.glass.macos.internal.MacOSMenuShortcut;
 import org.glavo.purefx.internal.glass.spi.clipboard.DataTransfer;
 import org.glavo.purefx.internal.glass.spi.host.*;
 import org.glavo.purefx.internal.glass.spi.surface.*;
@@ -52,6 +53,9 @@ public final class MacOSPlatformHost implements PlatformHost {
     /// Independent of window lifetimes.
     final MemorySegment screenObserver;
     private final MemorySegment previousMenu;
+    private final MemorySegment defaultMenu;
+    private final @Nullable String bundleName;
+    private String applicationName;
 
     /// Live windows and panels.
     final Set<MacOSSurface> surfaces = new LinkedHashSet<>();
@@ -104,13 +108,20 @@ public final class MacOSPlatformHost implements PlatformHost {
             MacOSClasses.install();
             screenObserver = ptr(cls("PureFXScreenObserver"), "new");
             previousMenu = ptr(ptr(app, "mainMenu"), "retain");
-            var bar = ptr(cls("NSMenu"), "new");
-            menu(bar, "PureFX", "About PureFX", "orderFrontStandardAboutPanel:", "", "Hide PureFX", "hide:", "h",
-                    "Quit PureFX", "quitRequested:", "q");
-            menu(bar, "Edit", "Cut", "cut:", "x", "Copy", "copy:", "c", "Paste", "paste:", "v", "Select All",
-                    "selectAll:", "a");
-            send(app, "setMainMenu:", bar);
-            send(bar, "release");
+            var bundle = ptr(cls("NSBundle"), "mainBundle");
+            var displayName = ptr(bundle, "objectForInfoDictionaryKey:", str("CFBundleDisplayName"));
+            if (displayName.address() == 0)
+                displayName = ptr(bundle, "objectForInfoDictionaryKey:", str("CFBundleName"));
+            bundleName = displayName.address() == 0 ? null : text(displayName);
+            applicationName = Objects.requireNonNullElse(bundleName, "java");
+            defaultMenu = ptr(cls("NSMenu"), "new");
+            menu(defaultMenu, applicationName, applicationCommands(applicationName));
+            menu(defaultMenu, "Edit", List.of(
+                    new MenuCommand("Cut", "cut:", "Cmd+X"),
+                    new MenuCommand("Copy", "copy:", "Cmd+C"),
+                    new MenuCommand("Paste", "paste:", "Cmd+V"),
+                    new MenuCommand("Select All", "selectAll:", "Cmd+A")));
+            send(app, "setMainMenu:", defaultMenu);
             send(app, "finishLaunching");
             desktop = new MacOSDesktop(this);
             MacOSClasses.SCREEN_OBSERVERS.put(screenObserver.address(), this);
@@ -124,14 +135,62 @@ public final class MacOSPlatformHost implements PlatformHost {
         }
     }
 
-    /// Adds responder-chain commands.
-    private void menu(MemorySegment bar, String title, String... items) {
+    public @Nullable String bundleName() {
+        return bundleName;
+    }
+
+    public void setApplicationName(String name) {
+        if (name.equals(applicationName))
+            return;
+        try (var scope = pool()) {
+            // A custom menu bar copies the application menu and restores the original on removal.
+            var active = ptr(loop.app, "mainMenu");
+            renameApplication(defaultMenu, name);
+            if (active.address() != defaultMenu.address())
+                renameApplication(active, name);
+            applicationName = name;
+        }
+    }
+
+    private void renameApplication(MemorySegment bar, String name) {
+        var item = ptr(ptr(bar, "itemArray"), "firstObject");
+        var menu = ptr(item, "submenu");
+        send(item, "setTitle:", str(name));
+        send(menu, "setTitle:", str(name));
+        for (String prefix : List.of("About ", "Hide ", "Quit ")) {
+            var command = ptr(menu, "itemWithTitle:", str(prefix + applicationName));
+            send(command, "setTitle:", str(prefix + name));
+        }
+    }
+
+    public record MenuCommand(String title, String selector, String shortcut) {
+        private static final MenuCommand SEPARATOR = new MenuCommand("", "", "");
+    }
+
+    public static List<MenuCommand> applicationCommands(String name) {
+        return List.of(
+                new MenuCommand("About " + name, "orderFrontStandardAboutPanel:", ""),
+                MenuCommand.SEPARATOR,
+                new MenuCommand("Hide " + name, "hide:", "Cmd+H"),
+                new MenuCommand("Hide Others", "hideOtherApplications:", "Cmd+Option+H"),
+                new MenuCommand("Show All", "unhideAllApplications:", ""),
+                MenuCommand.SEPARATOR,
+                new MenuCommand("Quit " + name, "quitRequested:", "Cmd+Q"));
+    }
+
+    private void menu(MemorySegment bar, String title, List<MenuCommand> items) {
         var item = ptr(bar, "addItemWithTitle:action:keyEquivalent:", str(title), NULL, str(""));
         var menu = ptr(ptr(cls("NSMenu"), "alloc"), "initWithTitle:", str(title));
-        for (int i = 0; i < items.length; i += 3) {
+        for (var entry : items) {
+            if (entry == MenuCommand.SEPARATOR) {
+                send(menu, "addItem:", ptr(cls("NSMenuItem"), "separatorItem"));
+                continue;
+            }
+            var key = MacOSMenuShortcut.parse(entry.shortcut());
             var command = ptr(menu, "addItemWithTitle:action:keyEquivalent:",
-                    str(items[i]), sel(items[i + 1]), str(items[i + 2]));
-            if (items[i + 1].equals("quitRequested:"))
+                    str(entry.title()), sel(entry.selector()), str(key.key()));
+            msg("vl", command, "setKeyEquivalentModifierMask:", key.modifiers());
+            if (entry.selector().equals("quitRequested:"))
                 send(command, "setTarget:", screenObserver);
         }
         send(item, "setSubmenu:", menu);
@@ -245,6 +304,7 @@ public final class MacOSPlatformHost implements PlatformHost {
             if (ptr(loop.app, "delegate").address() == screenObserver.address())
                 send(loop.app, "setDelegate:", NULL);
             send(loop.app, "setMainMenu:", previousMenu);
+            send(defaultMenu, "release");
             send(previousMenu, "release");
             MacOSClasses.SCREEN_OBSERVERS.remove(screenObserver.address());
             send(screenObserver, "release");

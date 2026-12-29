@@ -48,6 +48,22 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class MacOSHostTest {
     @Test
+    void applicationMenuUsesTheGlassNameAndStandardCommands() {
+        var commands = MacOSPlatformHost.applicationCommands("Sample App");
+        assertEquals(List.of("About Sample App", "", "Hide Sample App", "Hide Others", "Show All", "", "Quit Sample App"),
+                commands.stream().map(MacOSPlatformHost.MenuCommand::title).toList());
+        assertEquals(List.of("orderFrontStandardAboutPanel:", "", "hide:", "hideOtherApplications:",
+                        "unhideAllApplications:", "", "quitRequested:"),
+                commands.stream().map(MacOSPlatformHost.MenuCommand::selector).toList());
+        long command = 1L << 20;
+        long option = 1L << 19;
+        assertEquals(new MacOSMenuShortcut("h", command), MacOSMenuShortcut.parse(commands.get(2).shortcut()));
+        assertEquals(new MacOSMenuShortcut("h", command | option), MacOSMenuShortcut.parse(commands.get(3).shortcut()));
+        assertEquals(new MacOSMenuShortcut("", 0), MacOSMenuShortcut.parse(commands.get(4).shortcut()));
+        assertEquals(new MacOSMenuShortcut("q", command), MacOSMenuShortcut.parse(commands.getLast().shortcut()));
+    }
+
+    @Test
     void dispatchesAggregateAndScalarResultsByArchitecture() {
         for (String cpu : List.of("amd64", "x86_64")) {
             for (String code : List.of("R", "RRp", "V"))

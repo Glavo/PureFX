@@ -59,6 +59,13 @@ final class DesktopApplication extends HeadlessApplication {
     org.glavo.purefx.internal.glass.spi.clipboard.DataTransfer dropData;
 
     @Override
+    public void setName(String name) {
+        super.setName(name);
+        if (host instanceof MacOSPlatformHost mac)
+            mac.setApplicationName(getName());
+    }
+
+    @Override
     public void installDefaultMenus(MenuBar bar) {
         if (host instanceof MacOSPlatformHost)
             bar.add(createMenu(getName()));
@@ -100,6 +107,7 @@ final class DesktopApplication extends HeadlessApplication {
                 switch (desktop) {
                     case Win32PlatformHost win -> win.setUncaughtUpcallHandler(Application::reportException);
                     case MacOSPlatformHost mac -> {
+                        setName(mac.bundleName());
                         mac.setUncaughtUpcallHandler(Application::reportException);
                         mac.setQuitHandler(this::notifyWillQuit);
                     }
