@@ -42,6 +42,9 @@ public interface PureWebEngineProvider {
 
     static PureWebEngineProvider select() {
         String requested = System.getProperty("purefx.web.backend", "auto").strip().toLowerCase(Locale.ROOT);
+        var iframe = new WebIframeProvider();
+        if ((requested.equals("auto") || requested.equals("iframe")) && iframe.available())
+            return iframe;
         Stream<PureWebEngineProvider> builtins = Stream.concat(
                 Stream.of(new org.glavo.purefx.internal.web.jcef.JCEFProvider()),
                 org.glavo.purefx.internal.web.system.SystemProvider.providers());

@@ -20,7 +20,13 @@
 
 package test.web;
 
+import java.util.ArrayList;
+import java.util.Map;
 import java.util.concurrent.Callable;
+import java.util.concurrent.atomic.AtomicReference;
+import javafx.scene.Scene;
+import javafx.stage.Stage;
+import org.glavo.purefx.internal.glass.web.bridge.WebBridge;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import javafx.application.Platform;
@@ -114,6 +120,71 @@ class WebEngineTest {
             return control;
         });
         assertEquals("<b>test</b>", fx(editor::getHtmlText));
+    }
+
+    @Test void iframeNavigationAndReconnection() throws Exception {
+        var events = new ArrayList<Map<String, Object>>();
+        var status = new AtomicReference<String>();
+        var stage = fx(Stage::new);
+        try {
+            fx(() -> {
+                WebBridge.install(event -> {
+                    events.add(event);
+                    if ("evaluate".equals(event.get("action"))) {
+                        WebBridge.receive(Map.of("type", "iframeMessage", "action", "result", "id", event.get("id"),
+                                "revision", event.get("revision"), "request", event.get("request"), "result", "d42"));
+                    }
+                }, bytes -> fail("Unexpected binary message"));
+                String backend = System.setProperty("purefx.web.backend", "auto");
+                String platform = System.setProperty("glass.platform", "web");
+                WebView view;
+                try {
+                    view = new WebView();
+                } finally {
+                    System.setProperty("glass.platform", platform);
+                    System.setProperty("purefx.web.backend", backend);
+                }
+                var engine = view.getEngine();
+                engine.setOnStatusChanged(event -> status.set(event.getData()));
+                engine.loadContent("<b>inline</b>");
+                stage.setScene(new Scene(view, 320, 180));
+                stage.show();
+                WebBridge.reset();
+                var frame = events.getLast();
+                assertEquals("load", frame.get("action"));
+                assertEquals("<b>inline</b>", frame.get("html"));
+                assertTrue((double) frame.get("width") > 0);
+                WebBridge.receive(Map.of("type", "iframeMessage", "action", "loaded", "id", frame.get("id"),
+                        "revision", frame.get("revision"), "title", "Inline"));
+                WebBridge.receive(Map.of("type", "iframeMessage", "action", "message", "id", frame.get("id"),
+                        "revision", frame.get("revision"), "channel", "status", "payload", "Ready"));
+                return null;
+            });
+            fx(() -> {
+                var engine = ((WebView) stage.getScene().getRoot()).getEngine();
+                assertEquals("Ready", status.get());
+                assertEquals("Inline", engine.getTitle());
+                assertEquals(State.SUCCEEDED, engine.getLoadWorker().getState());
+                assertEquals(42, engine.executeScript("6 * 7"));
+                engine.load("https://example.org");
+                assertEquals("https://example.org", events.getLast().get("url"));
+                assertThrows(JSException.class, () -> engine.executeScript("document.title"));
+                engine.load("file:///document.html");
+                assertEquals(State.FAILED, engine.getLoadWorker().getState());
+                stage.hide();
+                assertEquals("remove", events.getLast().get("action"));
+                events.clear();
+                WebBridge.reset();
+                assertTrue(events.isEmpty());
+                return null;
+            });
+        } finally {
+            fx(() -> {
+                stage.hide();
+                WebBridge.close();
+                return null;
+            });
+        }
     }
 
     @Test void unavailable() throws Exception {

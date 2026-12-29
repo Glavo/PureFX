@@ -1,2 +1,3 @@
 --add-exports=javafx.web/org.glavo.purefx.internal.web=ALL-UNNAMED
 --add-exports=javafx.web/org.glavo.purefx.internal.web.system=ALL-UNNAMED
+--add-exports=javafx.graphics/org.glavo.purefx.internal.glass.web.bridge=ALL-UNNAMED
