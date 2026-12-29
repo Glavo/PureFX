@@ -56,7 +56,7 @@ git tag -a v27.0.1.1-pure.1 -m "PureFX 27.0.1.1-pure.1"
 git push origin v27.0.1.1-pure.1
 ```
 
-The [release workflow](../.github/workflows/release.yml) runs [verification](../.github/workflows/verify.yml), signs the Central bundle, and checks the archives. It stages the SDK, JMODs, and SHA-256 checksums in a GitHub draft, publishes automatically to Maven Central, then makes the draft public once Central reports `PUBLISHED`.
+The [release workflow](../.github/workflows/release.yml) runs independently of [CI](../.github/workflows/verify.yml). It validates the tag, signs the Central bundle, and checks the archives. It stages the SDK, JMODs, and SHA-256 checksums in a GitHub draft, publishes automatically to Maven Central, then makes the draft public once Central reports `PUBLISHED`.
 
 ### Recovering a release
 
