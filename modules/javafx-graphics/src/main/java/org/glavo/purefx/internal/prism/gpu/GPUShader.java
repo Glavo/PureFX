@@ -21,6 +21,7 @@
 package org.glavo.purefx.internal.prism.gpu;
 
 import com.sun.prism.ps.Shader;
+import org.glavo.purefx.internal.prism.hal.HALPipelineState;
 import org.glavo.purefx.internal.prism.shader.PureShaderLayout;
 
 import java.nio.ByteBuffer;
@@ -31,12 +32,18 @@ final class GPUShader implements Shader {
     private final GPUContext context;
     final PureShaderLayout layout;
     final ByteBuffer params;
+    private final FloatBuffer floatParams;
+    private final IntBuffer intParams;
+    HALPipelineState pipeline;
+    int version = 1;
     private boolean disposed;
 
     GPUShader(GPUContext context, PureShaderLayout layout) {
         this.context = context;
         this.layout = layout;
         params = GPUContext.bytes(layout.byteSize());
+        floatParams = params.asFloatBuffer();
+        intParams = params.asIntBuffer();
     }
 
     @Override
@@ -53,6 +60,7 @@ final class GPUShader implements Shader {
     @Override
     public void dispose() {
         disposed = true;
+        pipeline = null;
     }
 
     @Override
@@ -70,56 +78,66 @@ final class GPUShader implements Shader {
     @Override
     public void setConstant(int id, int a) {
         params.putInt(offset(id), a);
+        version++;
     }
 
     @Override
     public void setConstant(int id, int a, int b) {
         int o = offset(id);
         params.putInt(o, a).putInt(o + 4, b);
+        version++;
     }
 
     @Override
     public void setConstant(int id, int a, int b, int c) {
         int o = offset(id);
         params.putInt(o, a).putInt(o + 4, b).putInt(o + 8, c);
+        version++;
     }
 
     @Override
     public void setConstant(int id, int a, int b, int c, int d) {
         int o = offset(id);
         params.putInt(o, a).putInt(o + 4, b).putInt(o + 8, c).putInt(o + 12, d);
+        version++;
     }
 
     @Override
     public void setConstant(int id, float a) {
         params.putFloat(offset(id), a);
+        version++;
     }
 
     @Override
     public void setConstant(int id, float a, float b) {
         int o = offset(id);
         params.putFloat(o, a).putFloat(o + 4, b);
+        version++;
     }
 
     @Override
     public void setConstant(int id, float a, float b, float c) {
         int o = offset(id);
         params.putFloat(o, a).putFloat(o + 4, b).putFloat(o + 8, c);
+        version++;
     }
 
     @Override
     public void setConstant(int id, float a, float b, float c, float d) {
         int o = offset(id);
         params.putFloat(o, a).putFloat(o + 4, b).putFloat(o + 8, c).putFloat(o + 12, d);
+        version++;
     }
 
     @Override
     public void setConstants(int id, IntBuffer buf, int off, int count) {
-        params.asIntBuffer().put(offset(id) / 4, buf, buf.position() + off * 4, count * 4);
+        intParams.put(offset(id) / 4, buf, buf.position() + off * 4, count * 4);
+        version++;
     }
 
     @Override
     public void setConstants(int id, FloatBuffer buf, int off, int count) {
-        params.asFloatBuffer().put(offset(id) / 4, buf, buf.position() + off * 4, count * 4);
+        floatParams.put(offset(id) / 4, buf, buf.position() + off * 4, count * 4);
+        version++;
     }
 }

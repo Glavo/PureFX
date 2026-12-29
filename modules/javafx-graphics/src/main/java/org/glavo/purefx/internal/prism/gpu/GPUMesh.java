@@ -25,10 +25,13 @@ import com.sun.prism.impl.Disposer;
 import org.glavo.purefx.internal.prism.hal.HALBuffer;
 import org.glavo.purefx.internal.prism.hal.HALDevice;
 
+import java.nio.ByteOrder;
+
 import static org.glavo.purefx.internal.prism.hal.HALBuffer.Kind.*;
 
 final class GPUMesh extends BaseMesh {
     private static int count;
+    private final GPUContext context;
     private final HALDevice device;
     private final Buffers buffers;
     private int indexCount;
@@ -51,9 +54,10 @@ final class GPUMesh extends BaseMesh {
         }
     }
 
-    GPUMesh(HALDevice device) {
+    GPUMesh(GPUContext context) {
         super(new Buffers());
-        this.device = device;
+        this.context = context;
+        this.device = context.device;
         buffers = (Buffers) disposerRecord;
         count++;
     }
@@ -84,7 +88,7 @@ final class GPUMesh extends BaseMesh {
                 buffers.indices.close();
             buffers.indices = device.createBuffer(INDEX, iBytes);
         }
-        var data = GPUContext.bytes(Math.max(vBytes, iBytes));
+        var data = context.scratchBuffer(Math.max(vBytes, iBytes)).order(ByteOrder.nativeOrder());
         data.asFloatBuffer().put(vertices, 0, length);
         buffers.vertices.upload(data.limit(vBytes));
         data.clear().limit(iBytes);

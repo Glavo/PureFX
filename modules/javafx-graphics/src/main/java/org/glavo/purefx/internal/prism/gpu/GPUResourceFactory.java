@@ -169,7 +169,7 @@ public final class GPUResourceFactory extends BaseShaderFactory {
 
     @Override
     public Mesh createMesh() {
-        return new GPUMesh(device);
+        return new GPUMesh(context);
     }
 
     @Override

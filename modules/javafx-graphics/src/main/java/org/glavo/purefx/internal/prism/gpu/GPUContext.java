@@ -34,6 +34,8 @@ import com.sun.prism.ps.Shader;
 import org.glavo.purefx.internal.prism.hal.*;
 import org.glavo.purefx.internal.prism.shader.PureShaderLayout;
 
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.HashMap;
@@ -43,11 +45,13 @@ import static org.glavo.purefx.internal.prism.hal.HALPipelineState.*;
 
 final class GPUContext extends BaseShaderContext {
     private static final int QUADS = 4096;
+    private static final int MAX_SCRATCH_BYTES = 16 << 20;
     private final State state = new State();
     final HALDevice device;
     final HALCommandEncoder encoder;
     private final HashMap<String, HALPipelineState> pipelines = new HashMap<>();
     private final ByteBuffer staging = bytes(QUADS * 4 * 32);
+    private final MemorySegment stagingSegment = MemorySegment.ofBuffer(staging);
     private final HALBuffer vertices, indices;
     private final HALBuffer[] uniforms = new HALBuffer[2];
     private final GPUTexture[] textures = new GPUTexture[4];
@@ -57,6 +61,11 @@ final class GPUContext extends BaseShaderContext {
     final GeneralTransform3D world = new GeneralTransform3D();
     final Vec3d eye = new Vec3d();
     private final ByteBuffer transform = bytes(64);
+    private int transformVersion = 1;
+    private int uploadedTransformVersion;
+    private GPUShader uploadedFragmentShader;
+    private int uploadedFragmentVersion;
+    private ByteBuffer scratchBuffer;
     private GPURenderTarget target;
     private Rectangle clip;
     private Blend blend = Blend.SRC_OVER;
@@ -65,6 +74,24 @@ final class GPUContext extends BaseShaderContext {
 
     static ByteBuffer bytes(int n) {
         return ByteBuffer.allocateDirect(n).order(ByteOrder.nativeOrder());
+    }
+
+    private static int nextPowerOfTwo(int value) {
+        if (value <= 1)
+            return 1;
+        int high = Integer.highestOneBit(value - 1);
+        return high >= (1 << 30) ? value : high << 1;
+    }
+
+    ByteBuffer scratchBuffer(int size) {
+        if (size > MAX_SCRATCH_BYTES)
+            return ByteBuffer.allocateDirect(size).order(ByteOrder.LITTLE_ENDIAN);
+        if (scratchBuffer == null || scratchBuffer.capacity() < size) {
+            int capacity = Math.max(4096, Math.min(MAX_SCRATCH_BYTES, nextPowerOfTwo(size)));
+            scratchBuffer = ByteBuffer.allocateDirect(capacity).order(ByteOrder.LITTLE_ENDIAN);
+        }
+        scratchBuffer.order(ByteOrder.LITTLE_ENDIAN).clear().limit(size);
+        return scratchBuffer;
     }
 
     GPUContext(Screen screen, GPUResourceFactory factory, HALDevice device) {
@@ -128,6 +155,7 @@ final class GPUContext extends BaseShaderContext {
             scratch.mul(xform);
         scratch.mul(getPerspectiveTransformNoClone());
         matrix(transform, 0, scratch, false);
+        transformVersion++;
     }
 
     static void matrix(ByteBuffer data, int offset, GeneralTransform3D matrix, boolean transpose) {
@@ -186,26 +214,52 @@ final class GPUContext extends BaseShaderContext {
         encoder.blit(src.handle(), dst.handle(), sx, sy, sx1, sy1, dx, dy, dx1, dy1);
     }
 
-    private void uniform(int slot, ByteBuffer data) {
-        if (data.remaining() == 0)
+    private void uniform(int slot, ByteBuffer data, boolean dirty) {
+        int remaining = data.remaining();
+        if (remaining == 0)
             return;
         var buffer = uniforms[slot];
-        if (buffer == null || buffer.capacity() < data.remaining()) {
+        if (buffer == null || buffer.capacity() < remaining) {
             if (buffer != null)
                 buffer.close();
-            uniforms[slot] = buffer = device.createBuffer(UNIFORM, data.remaining());
+            int capacity = Math.max(256, nextPowerOfTwo(remaining));
+            uniforms[slot] = buffer = device.createBuffer(UNIFORM, capacity);
+            dirty = true;
         }
-        buffer.upload(data);
+        if (dirty)
+            buffer.upload(data);
         encoder.bindUniform(slot, buffer);
     }
 
     void bind(PureShaderLayout fragment, Layout layout, ByteBuffer vertexData, ByteBuffer fragmentData,
             GPUTexture[] images, Cull cull, boolean wireframe) {
-        var pipeline = pipelines.computeIfAbsent(fragment.name(),
-                name -> device.createPipeline(layout == Layout.QUAD ? "PrismVertex" : "PhongVertex", name, layout));
+        boolean quad = layout == Layout.QUAD && shader != null && shader.layout == fragment;
+        HALPipelineState pipeline = quad ? shader.pipeline : null;
+        if (pipeline == null) {
+            pipeline = pipelines.computeIfAbsent(fragment.name(),
+                    name -> device.createPipeline(layout == Layout.QUAD ? "PrismVertex" : "PhongVertex", name, layout));
+            if (quad)
+                shader.pipeline = pipeline;
+        }
         encoder.bindPipeline(pipeline, layout == Layout.MESH ? Blend.SRC_OVER : blend, depth, cull, wireframe);
-        uniform(0, vertexData);
-        uniform(1, fragmentData);
+        if (quad) {
+            boolean vertexDirty = uploadedTransformVersion != transformVersion;
+            uniform(0, vertexData, vertexDirty);
+            uploadedTransformVersion = transformVersion;
+            boolean fragmentDirty = uploadedFragmentShader != shader || uploadedFragmentVersion != shader.version;
+            uniform(1, fragmentData, fragmentDirty);
+            if (fragmentData.remaining() > 0) {
+                uploadedFragmentShader = shader;
+                uploadedFragmentVersion = shader.version;
+            }
+        } else {
+            // Invalidate quad uniform tracking so the next quad draw re-uploads its constants.
+            uploadedTransformVersion = 0;
+            uploadedFragmentShader = null;
+            uploadedFragmentVersion = 0;
+            uniform(0, vertexData, true);
+            uniform(1, fragmentData, true);
+        }
         for (int i = 0; i < fragment.samplers().size(); i++) {
             if (fragment.samplers().get(i).isEmpty())
                 continue;
@@ -221,13 +275,24 @@ final class GPUContext extends BaseShaderContext {
 
     @Override
     protected void renderQuads(float[] coords, byte[] colors, int count) {
-        staging.clear();
+        long pos = 0;
         for (int v = 0, i = 0; v < count; v++) {
-            staging.putFloat(coords[i++]).putFloat(coords[i++]).putFloat(coords[i++]);
-            staging.put(colors, 4 * v, 4);
-            staging.putFloat(coords[i++]).putFloat(coords[i++]).putFloat(coords[i++]).putFloat(coords[i++]);
+            stagingSegment.set(ValueLayout.JAVA_FLOAT_UNALIGNED, pos, coords[i++]);
+            stagingSegment.set(ValueLayout.JAVA_FLOAT_UNALIGNED, pos + 4, coords[i++]);
+            stagingSegment.set(ValueLayout.JAVA_FLOAT_UNALIGNED, pos + 8, coords[i++]);
+            int c = v * 4;
+            stagingSegment.set(ValueLayout.JAVA_BYTE, pos + 12, colors[c]);
+            stagingSegment.set(ValueLayout.JAVA_BYTE, pos + 13, colors[c + 1]);
+            stagingSegment.set(ValueLayout.JAVA_BYTE, pos + 14, colors[c + 2]);
+            stagingSegment.set(ValueLayout.JAVA_BYTE, pos + 15, colors[c + 3]);
+            stagingSegment.set(ValueLayout.JAVA_FLOAT_UNALIGNED, pos + 16, coords[i++]);
+            stagingSegment.set(ValueLayout.JAVA_FLOAT_UNALIGNED, pos + 20, coords[i++]);
+            stagingSegment.set(ValueLayout.JAVA_FLOAT_UNALIGNED, pos + 24, coords[i++]);
+            stagingSegment.set(ValueLayout.JAVA_FLOAT_UNALIGNED, pos + 28, coords[i++]);
+            pos += 32;
         }
-        vertices.upload(staging.flip());
+        staging.limit((int) pos).position(0);
+        vertices.upload(staging);
         bind(shader.layout, Layout.QUAD, transform, shader.params, textures, Cull.NONE, false);
         encoder.drawIndexed(vertices, indices, 0, count / 4 * 6, false);
     }
@@ -237,6 +302,10 @@ final class GPUContext extends BaseShaderContext {
         if (isDisposed())
             return;
         super.dispose();
+        uploadedTransformVersion = 0;
+        uploadedFragmentShader = null;
+        uploadedFragmentVersion = 0;
+        scratchBuffer = null;
         for (var pipeline : pipelines.values())
             pipeline.close();
         pipelines.clear();

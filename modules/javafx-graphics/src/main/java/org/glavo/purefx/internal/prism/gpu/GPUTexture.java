@@ -114,13 +114,15 @@ class GPUTexture extends BaseTexture<GPUTexture.Storage> {
             stride = scan;
         } else {
             stride = width * (format == PixelFormat.FLOAT_XYZW ? 16 : 4);
-            data = convert(buffer, format, start, scan, stride, width, height);
+            data = convert(context, buffer, format, start, scan, stride, width, height);
         }
         handle().upload(dx + getContentX(), dy + getContentY(), width, height, data, stride);
     }
 
-    static ByteBuffer convert(Buffer src, PixelFormat format, int start, int scan, int stride, int width, int height) {
-        var bytes = ByteBuffer.allocateDirect(Math.multiplyExact(height, stride)).order(ByteOrder.LITTLE_ENDIAN);
+    static ByteBuffer convert(GPUContext context, Buffer src, PixelFormat format,
+            int start, int scan, int stride, int width, int height) {
+        int size = Math.multiplyExact(height, stride);
+        var bytes = context.scratchBuffer(size);
         if (src instanceof IntBuffer ints) {
             var out = bytes.asIntBuffer();
             for (int y = 0; y < height; y++)
@@ -131,13 +133,28 @@ class GPUTexture extends BaseTexture<GPUTexture.Storage> {
                 out.put(y * width * 4, floats, src.position() + (start + y * scan) / 4, width * 4);
         } else {
             var in = (ByteBuffer) src;
-            for (int y = 0; y < height; y++) {
-                int offset = src.position() + start + y * scan;
-                for (int x = 0; x < width; x++) {
-                    byte r = in.get(offset++);
-                    byte g = format == PixelFormat.BYTE_RGB ? in.get(offset++) : r;
-                    byte b = format == PixelFormat.BYTE_RGB ? in.get(offset++) : r;
-                    bytes.put(b).put(g).put(r).put((byte) 255);
+            boolean rgb = format == PixelFormat.BYTE_RGB;
+            if (in.hasArray()) {
+                byte[] array = in.array();
+                int base = in.arrayOffset() + src.position() + start;
+                for (int y = 0; y < height; y++) {
+                    int offset = base + y * scan;
+                    for (int x = 0; x < width; x++) {
+                        byte r = array[offset++];
+                        byte g = rgb ? array[offset++] : r;
+                        byte b = rgb ? array[offset++] : r;
+                        bytes.put(b).put(g).put(r).put((byte) 255);
+                    }
+                }
+            } else {
+                for (int y = 0; y < height; y++) {
+                    int offset = src.position() + start + y * scan;
+                    for (int x = 0; x < width; x++) {
+                        byte r = in.get(offset++);
+                        byte g = rgb ? in.get(offset++) : r;
+                        byte b = rgb ? in.get(offset++) : r;
+                        bytes.put(b).put(g).put(r).put((byte) 255);
+                    }
                 }
             }
             bytes.flip();

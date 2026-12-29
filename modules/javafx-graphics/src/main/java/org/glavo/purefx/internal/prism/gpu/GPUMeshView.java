@@ -27,10 +27,12 @@ import com.sun.prism.MeshView;
 import org.glavo.purefx.internal.prism.hal.HALPipelineState.Cull;
 import org.glavo.purefx.internal.prism.hal.HALPipelineState.Layout;
 import org.glavo.purefx.internal.prism.shader.PureShaderCatalog;
+import org.glavo.purefx.internal.prism.shader.PureShaderLayout;
 
 import java.nio.ByteBuffer;
 
 final class GPUMeshView implements MeshView {
+    private static final PureShaderLayout[] PHONG_SHADERS = new PureShaderLayout[64];
     private final GPUContext context;
     private final GPUMesh mesh;
     private final GeneralTransform3D matrix = new GeneralTransform3D();
@@ -105,14 +107,27 @@ final class GPUMeshView implements MeshView {
         vector(3, (float) eye.x, (float) eye.y, (float) eye.z, 1);
         try {
             material.lockTextureMaps();
-            var data = fragment.asFloatBuffer();
-            data.put(0, material.diffuse);
-            if (material.specularSet || (material.mask & 2) != 0)
-                data.put(4, material.specular);
-            else
+            float[] diffuse = material.diffuse;
+            fragment.putFloat(0, diffuse[0]).putFloat(4, diffuse[1])
+                    .putFloat(8, diffuse[2]).putFloat(12, diffuse[3]);
+            if (material.specularSet || (material.mask & 2) != 0) {
+                float[] specular = material.specular;
+                fragment.putFloat(16, specular[0]).putFloat(20, specular[1])
+                        .putFloat(24, specular[2]).putFloat(28, specular[3]);
+            } else {
                 vector(1, 0, 0, 0, 1);
+            }
             int count = Integer.SIZE - Integer.numberOfLeadingZeros(enabled);
-            var shader = PureShaderCatalog.get("Phong" + count + "_" + material.mask);
+            int mask = material.mask;
+            PureShaderLayout shader;
+            if (count >= 0 && count < 4 && mask >= 0 && mask < 16) {
+                int slot = (count << 4) | mask;
+                shader = PHONG_SHADERS[slot];
+                if (shader == null)
+                    PHONG_SHADERS[slot] = shader = PureShaderCatalog.get("Phong" + count + "_" + mask);
+            } else {
+                shader = PureShaderCatalog.get("Phong" + count + "_" + mask);
+            }
             context.bind(shader, Layout.MESH, vertex, fragment, material.textures, cull, wireframe);
             mesh.draw();
         } finally {

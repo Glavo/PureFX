@@ -90,9 +90,16 @@ final class GPURenderTarget extends GPUTexture implements RTTexture, ReadbackRen
         Objects.checkFromIndexSize(y, height, getPhysicalHeight());
         context.flushVertexBuffer();
         int length = Math.multiplyExact(width * 4, height);
-        var data = ByteBuffer.allocateDirect(length).order(ByteOrder.LITTLE_ENDIAN);
+        if (pixels instanceof ByteBuffer bytes && bytes.isDirect() && !bytes.isReadOnly()
+                && bytes.capacity() >= length) {
+            bytes.clear().limit(length);
+            context.encoder.readback(handle(), x, y, width, height, bytes, width * 4);
+            bytes.position(0).limit(length);
+            return true;
+        }
+        var data = context.scratchBuffer(length);
         context.encoder.readback(handle(), x, y, width, height, data, width * 4);
-        data.clear();
+        data.position(0).limit(length);
         pixels.clear();
         if (pixels instanceof IntBuffer ints)
             ints.put(data.asIntBuffer());
