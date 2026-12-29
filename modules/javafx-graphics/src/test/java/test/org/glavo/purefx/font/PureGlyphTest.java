@@ -142,6 +142,24 @@ class PureGlyphTest {
     }
 
     @Test
+    void symmetricSmoothingDoesNotForceGridFittingAtScaledSize() {
+        var program = bytes(0, 0xb1, 0, 64, 0x48);
+        var ranges = words(1, 3, 8, 0x0e, 16, 0x07, 65535, 0x0b);
+        var face = font(TrueTypeHintingVMTest.font(program).put(GASP, ranges));
+        var plain = font(TrueTypeHintingVMTest.font(program).put(GASP, words(1, 1, 65535, 0)));
+        var tx = BaseTransform.getScaleInstance(1.5, 1.5);
+        Glyph scaled = face.getStrike(14, tx, FontResource.AA_GREYSCALE).getGlyph(0);
+        Glyph expected = plain.getStrike(14, tx, FontResource.AA_GREYSCALE).getGlyph(0);
+        assertArrayEquals(expected.getPixelData(), scaled.getPixelData());
+        assertEquals(expected.getOriginY(), scaled.getOriginY());
+        assertEquals(expected.getAdvance(), scaled.getAdvance());
+        var identity = BaseTransform.IDENTITY_TRANSFORM;
+        Glyph fitted = face.getStrike(14, identity, FontResource.AA_GREYSCALE).getGlyph(0);
+        Glyph unhinted = plain.getStrike(14, identity, FontResource.AA_GREYSCALE).getGlyph(0);
+        assertFalse(Arrays.equals(unhinted.getPixelData(), fitted.getPixelData()));
+    }
+
+    @Test
     void automaticFittingUsesTheBearingWithoutMovingTheDesignOutline() {
         var glyph = glyph(new TestFontBuilder());
         assertEquals(0, glyph.getBBox().getMinX());
