@@ -36,14 +36,34 @@ import static org.glavo.purefx.internal.prism.hal.d3d11.Call.*;
 import static org.glavo.purefx.internal.prism.hal.d3d11.COM.*;
 
 /// One immediate D3D context. Bindings are applied at draw time so clears and transfers preserve pass state.
-final class Encoder implements HALCommandEncoder {
+final class Encoder implements HALCommandEncoder, AutoCloseable {
     private final D3D11Device device;
     private final MemorySegment context;
     private final MemorySegment args = Arena.ofAuto().allocate(64, 8);
+    private final MemorySegment argsOffset8 = args.asSlice(8, 4);
+    private final MemorySegment argsOffset12 = args.asSlice(12, 4);
+    private final MemorySegment argsSamplers = args.asSlice(4 * ADDRESS.byteSize(), 4 * ADDRESS.byteSize());
     private final MemorySegment nullViews = Arena.ofAuto().allocate(32, 8);
     private final D3D11Texture[] images = new D3D11Texture[4];
     private final int[] samplers = new int[4];
     private final D3D11Buffer[] constants = new D3D11Buffer[2];
+
+    private final MemorySegment[] boundCB = { NULL, NULL };
+    private final D3D11Texture[] boundSrvTex = new D3D11Texture[4];
+    private final MemorySegment[] boundSrv = { NULL, NULL, NULL, NULL };
+    private final int[] boundSampler = { -1, -1, -1, -1 };
+    private D3D11Texture boundRtvTex;
+    private MemorySegment boundRtv = NULL;
+    private MemorySegment boundDsv = NULL;
+    private int boundVx = -1, boundVy, boundVw, boundVh;
+    private int boundLeft = -1, boundTop, boundRight, boundBottom;
+    private int boundRaster = -1, boundBlend = -1, boundDepth = -1;
+    private D3D11Program boundProgram;
+    private boolean boundTopology;
+    private MemorySegment boundVb = NULL;
+    private int boundVbStride, boundVbOffset;
+    private MemorySegment boundIb = NULL;
+    private int boundIbFormat, boundIbOffset;
 
     private D3D11Texture target;
     private D3D11Program pipeline;
@@ -51,6 +71,7 @@ final class Encoder implements HALCommandEncoder {
     private int depth, raster;
     private int vx, vy, vw, vh, left, top, right, bottom;
     private Transfer transfer;
+    private COM syncQuery;
 
     Encoder(D3D11Device device) {
         this.device = device;
@@ -63,12 +84,52 @@ final class Encoder implements HALCommandEncoder {
         return image;
     }
 
+    private void unbindShaderResources() {
+        PSSetShaderResources.run(context, 0, 4, nullViews);
+        for (int i = 0; i < boundSrv.length; i++) {
+            boundSrv[i] = NULL;
+            boundSrvTex[i] = null;
+        }
+    }
+
+    private void unbindTargetsAndResources() {
+        unbindShaderResources();
+        if (boundRtv.address() != 0 || boundDsv.address() != 0) {
+            OMSetRenderTargets.run(context, 0, NULL, NULL);
+            boundRtv = NULL;
+            boundDsv = NULL;
+            boundRtvTex = null;
+        }
+    }
+
+    private void unbindIfSampled(D3D11Texture image) {
+        for (int i = 0; i < boundSrvTex.length; i++) {
+            if (boundSrvTex[i] == image) {
+                unbindShaderResources();
+                return;
+            }
+        }
+    }
+
     void forget(D3D11Texture texture) {
-        if (target == texture)
+        boolean affected = false;
+        if (target == texture) {
             target = null;
+            affected = true;
+        }
+        if (boundRtvTex == texture)
+            affected = true;
         for (int i = 0; i < images.length; i++)
             if (images[i] == texture)
                 images[i] = null;
+        for (int i = 0; i < boundSrvTex.length; i++) {
+            if (boundSrvTex[i] == texture) {
+                affected = true;
+                break;
+            }
+        }
+        if (affected)
+            unbindTargetsAndResources();
     }
 
     private void requireTarget() {
@@ -83,6 +144,8 @@ final class Encoder implements HALCommandEncoder {
         image.renderView();
         if (depth)
             image.depthView();
+        if (boundRtvTex != image)
+            unbindIfSampled(image);
         target = image;
         viewport(0, 0, target.width(), target.height());
         disableScissor();
@@ -92,7 +155,7 @@ final class Encoder implements HALCommandEncoder {
     public void endRenderPass() {
         device.resources.checkOpen();
         target = null;
-        OMSetRenderTargets.run(context, 0, NULL, NULL);
+        unbindTargetsAndResources();
     }
 
     @Override
@@ -127,6 +190,7 @@ final class Encoder implements HALCommandEncoder {
         if (left == right || top == bottom)
             return;
         if (left == 0 && top == 0 && right == target.width() && bottom == target.height()) {
+            unbindIfSampled(target);
             args.set(JAVA_FLOAT, 0, red);
             args.set(JAVA_FLOAT, 4, green);
             args.set(JAVA_FLOAT, 8, blue);
@@ -168,46 +232,103 @@ final class Encoder implements HALCommandEncoder {
         constants[slot] = data;
     }
 
-    private void bind(MemorySegment output, MemorySegment zBuffer, D3D11Program program,
+    private void bind(D3D11Texture outputTex, MemorySegment output, MemorySegment zBuffer, D3D11Program program,
             Blend mode, int depth, int raster, int x, int y, int w, int h,
             int left, int top, int right, int bottom) {
-        args.set(ADDRESS, 0, output);
-        OMSetRenderTargets.run(context, 1, args, zBuffer);
-        args.set(JAVA_FLOAT, 0, x);
-        args.set(JAVA_FLOAT, 4, y);
-        args.set(JAVA_FLOAT, 8, w);
-        args.set(JAVA_FLOAT, 12, h);
-        args.set(JAVA_FLOAT, 16, 0);
-        args.set(JAVA_FLOAT, 20, 1);
-        RSSetViewports.run(context, 1, args);
-        args.set(JAVA_INT, 0, left);
-        args.set(JAVA_INT, 4, top);
-        args.set(JAVA_INT, 8, right);
-        args.set(JAVA_INT, 12, bottom);
-        RSSetScissorRects.run(context, 1, args);
-        RSSetState.run(context, device.rasters[raster]);
-        OMSetBlendState.run(context, device.blends[mode.ordinal()], NULL, -1);
-        OMSetDepthStencilState.run(context, device.depths[depth], 0);
-        VSSetShader.run(context, program.vertex.code, NULL, 0);
-        PSSetShader.run(context, program.pixel.ptr(), NULL, 0);
-        IASetInputLayout.run(context, program.vertex.input);
-        IASetPrimitiveTopology.run(context, 4); // TRIANGLELIST
+        if (output.address() != boundRtv.address() || zBuffer.address() != boundDsv.address()) {
+            if (outputTex != null)
+                unbindIfSampled(outputTex);
+            else
+                unbindShaderResources();
+            args.set(ADDRESS, 0, output);
+            OMSetRenderTargets.run(context, 1, args, zBuffer);
+            boundRtvTex = outputTex;
+            boundRtv = output;
+            boundDsv = zBuffer;
+        }
+        if (x != boundVx || y != boundVy || w != boundVw || h != boundVh) {
+            args.set(JAVA_FLOAT, 0, x);
+            args.set(JAVA_FLOAT, 4, y);
+            args.set(JAVA_FLOAT, 8, w);
+            args.set(JAVA_FLOAT, 12, h);
+            args.set(JAVA_FLOAT, 16, 0);
+            args.set(JAVA_FLOAT, 20, 1);
+            RSSetViewports.run(context, 1, args);
+            boundVx = x;
+            boundVy = y;
+            boundVw = w;
+            boundVh = h;
+        }
+        if (left != boundLeft || top != boundTop || right != boundRight || bottom != boundBottom) {
+            args.set(JAVA_INT, 0, left);
+            args.set(JAVA_INT, 4, top);
+            args.set(JAVA_INT, 8, right);
+            args.set(JAVA_INT, 12, bottom);
+            RSSetScissorRects.run(context, 1, args);
+            boundLeft = left;
+            boundTop = top;
+            boundRight = right;
+            boundBottom = bottom;
+        }
+        if (raster != boundRaster) {
+            RSSetState.run(context, device.rasters[raster]);
+            boundRaster = raster;
+        }
+        int blendOrdinal = mode.ordinal();
+        if (blendOrdinal != boundBlend) {
+            OMSetBlendState.run(context, device.blends[blendOrdinal], NULL, -1);
+            boundBlend = blendOrdinal;
+        }
+        if (depth != boundDepth) {
+            OMSetDepthStencilState.run(context, device.depths[depth], 0);
+            boundDepth = depth;
+        }
+        if (program != boundProgram) {
+            if (boundProgram == null || program.vertex != boundProgram.vertex) {
+                VSSetShader.run(context, program.vertex.code, NULL, 0);
+                IASetInputLayout.run(context, program.vertex.input);
+            }
+            PSSetShader.run(context, program.pixel.ptr(), NULL, 0);
+            boundProgram = program;
+        }
+        if (!boundTopology) {
+            IASetPrimitiveTopology.run(context, 4); // TRIANGLELIST
+            boundTopology = true;
+        }
     }
 
-    private void draw(int stride, D3D11Buffer vertices, D3D11Buffer indices, int offset, int count, boolean wide) {
-        args.set(ADDRESS, 0, vertices.ptr(device, HALBuffer.Kind.VERTEX));
-        args.set(JAVA_INT, 8, stride);
-        args.set(JAVA_INT, 12, 0);
-        IASetVertexBuffers.run(context, 0, 1, args, args.asSlice(8), args.asSlice(12));
-        IASetIndexBuffer.run(context, indices.ptr(device, HALBuffer.Kind.INDEX), wide ? 42 : 57, offset);
+    private void draw(int stride, D3D11Buffer vertices, int vertexOffset,
+            D3D11Buffer indices, int offset, int count, boolean wide) {
+        var vb = vertices.ptr(device, HALBuffer.Kind.VERTEX);
+        if (vb.address() != boundVb.address() || stride != boundVbStride || vertexOffset != boundVbOffset) {
+            args.set(ADDRESS, 0, vb);
+            args.set(JAVA_INT, 8, stride);
+            args.set(JAVA_INT, 12, vertexOffset);
+            IASetVertexBuffers.run(context, 0, 1, args, argsOffset8, argsOffset12);
+            boundVb = vb;
+            boundVbStride = stride;
+            boundVbOffset = vertexOffset;
+        }
+        var ib = indices.ptr(device, HALBuffer.Kind.INDEX);
+        int format = wide ? 42 : 57;
+        if (ib.address() != boundIb.address() || format != boundIbFormat || offset != boundIbOffset) {
+            IASetIndexBuffer.run(context, ib, format, offset);
+            boundIb = ib;
+            boundIbFormat = format;
+            boundIbOffset = offset;
+        }
         DrawIndexed.run(context, count, 0, 0);
-        PSSetShaderResources.run(context, 0, 4, nullViews);
-        OMSetRenderTargets.run(context, 0, NULL, NULL);
     }
 
     @Override
     public void drawIndexed(HALBuffer vertices, HALBuffer indices, int offset,
             int count, boolean wide) {
+        drawIndexed(vertices, 0, indices, offset, count, wide);
+    }
+
+    @Override
+    public void drawIndexed(HALBuffer vertices, int vertexOffset, HALBuffer indices,
+            int offset, int count, boolean wide) {
         requireTarget();
         if (pipeline == null)
             throw new IllegalStateException("Missing shader program");
@@ -216,22 +337,43 @@ final class Encoder implements HALCommandEncoder {
         Objects.checkFromIndexSize(offset, Math.multiplyExact(count, bytes), ((D3D11Buffer) indices).size);
         if (offset % bytes != 0)
             throw new IllegalArgumentException("Misaligned index offset");
-        bind(target.renderView(), depth == 0 ? NULL : target.depthView(), pipeline,
+        bind(target, target.renderView(), depth == 0 ? NULL : target.depthView(), pipeline,
                 blend, depth, raster, vx, vy, vw, vh, left, top, right, bottom);
         for (int i = 0; i < constants.length; i++) {
             if (constants[i] == null)
                 continue;
-            args.set(ADDRESS, 0, constants[i].uniform(device, i));
-            (i == 0 ? VSSetConstantBuffers : PSSetConstantBuffers).run(context, i, 1, args);
+            var cb = constants[i].uniform(device, i);
+            if (cb.address() != boundCB[i].address()) {
+                args.set(ADDRESS, 0, cb);
+                (i == 0 ? VSSetConstantBuffers : PSSetConstantBuffers).run(context, i, 1, args);
+                boundCB[i] = cb;
+            }
         }
+        boolean srvDirty = false;
+        boolean samplerDirty = false;
         for (int i = 0; i < images.length; i++) {
             var image = images[i];
-            args.setAtIndex(ADDRESS, i, image == null || image == target ? NULL : image.sampled());
-            args.setAtIndex(ADDRESS, 4 + i, device.samplers[samplers[i]]);
+            var srvTex = image == null || image == target ? null : image;
+            var srv = srvTex == null ? NULL : srvTex.sampled();
+            args.setAtIndex(ADDRESS, i, srv);
+            if (srv.address() != boundSrv[i].address() || srvTex != boundSrvTex[i]) {
+                boundSrv[i] = srv;
+                boundSrvTex[i] = srvTex;
+                srvDirty = true;
+            }
+            int sampler = samplers[i];
+            args.setAtIndex(ADDRESS, 4 + i, device.samplers[sampler]);
+            if (sampler != boundSampler[i]) {
+                boundSampler[i] = sampler;
+                samplerDirty = true;
+            }
         }
-        PSSetShaderResources.run(context, 0, 4, args);
-        PSSetSamplers.run(context, 0, 4, args.asSlice(4 * ADDRESS.byteSize()));
-        draw(pipeline.vertex.stride, (D3D11Buffer) vertices, (D3D11Buffer) indices, offset, count, wide);
+        if (srvDirty)
+            PSSetShaderResources.run(context, 0, 4, args);
+        if (samplerDirty)
+            PSSetSamplers.run(context, 0, 4, argsSamplers);
+        draw(pipeline.vertex.stride, (D3D11Buffer) vertices, vertexOffset,
+                (D3D11Buffer) indices, offset, count, wide);
         target.dirty = true;
     }
 
@@ -248,32 +390,46 @@ final class Encoder implements HALCommandEncoder {
 
     void present(D3D11Texture source, MemorySegment output, MemorySegment view, int width, int height) {
         source.require(device);
+        unbindTargetsAndResources();
         if (source.format() == HALTexture.Format.BGRA8 && source.width() == width && source.height() == height) {
             CopyResource.run(context, output, source.readImage());
         } else {
-            transfer().draw(view, NULL, width, height, source, -1, false,
+            transfer().draw(null, view, NULL, width, height, source, -1, false,
                     0, 0, source.width(), source.height(), 0, 0, width, height);
         }
     }
 
     @Override
     public void readback(HALTexture source, int x, int y, int w, int h, ByteBuffer data, int stride) {
-        texture(source).read(x, y, w, h, data, stride);
+        var image = texture(source);
+        if (boundRtvTex == image)
+            unbindTargetsAndResources();
+        image.read(x, y, w, h, data, stride);
     }
 
     @Override
     public void sync() {
         device.resources.checkOpen();
-        try (var arena = Arena.ofConfined();
-                var query = create(CreateQuery, device.ptr(), ints(arena, 0, 0))) {
-            End.run(context, query.ptr());
-            Flush.run(context);
-            long deadline = System.nanoTime() + 10_000_000_000L;
-            while (GetData.checked(GetData.result(context, query.ptr(), NULL, 0, 0)) == 1) {
-                if (System.nanoTime() > deadline)
-                    throw new IllegalStateException("D3D11 query timeout");
-                LockSupport.parkNanos(100_000);
+        if (syncQuery == null) {
+            try (var arena = Arena.ofConfined()) {
+                syncQuery = create(CreateQuery, device.ptr(), ints(arena, 0, 0));
             }
+        }
+        End.run(context, syncQuery.ptr());
+        Flush.run(context);
+        long deadline = System.nanoTime() + 10_000_000_000L;
+        while (GetData.checked(GetData.result(context, syncQuery.ptr(), NULL, 0, 0)) == 1) {
+            if (System.nanoTime() > deadline)
+                throw new IllegalStateException("D3D11 query timeout");
+            LockSupport.parkNanos(100_000);
+        }
+    }
+
+    @Override
+    public void close() {
+        if (syncQuery != null) {
+            syncQuery.close();
+            syncQuery = null;
         }
     }
 
@@ -305,11 +461,11 @@ final class Encoder implements HALCommandEncoder {
 
         void draw(D3D11Texture dst, D3D11Texture src, int color, boolean clearDepth,
                 int sx0, int sy0, int sx1, int sy1, int dx0, int dy0, int dx1, int dy1) {
-            draw(dst.renderView(), clearDepth ? dst.depthView() : NULL, dst.width(), dst.height(),
+            draw(dst, dst.renderView(), clearDepth ? dst.depthView() : NULL, dst.width(), dst.height(),
                     src, color, clearDepth, sx0, sy0, sx1, sy1, dx0, dy0, dx1, dy1);
         }
 
-        void draw(MemorySegment view, MemorySegment zView, int width, int height,
+        void draw(D3D11Texture dst, MemorySegment view, MemorySegment zView, int width, int height,
                 D3D11Texture src, int color, boolean clearDepth,
                 int sx0, int sy0, int sx1, int sy1, int dx0, int dy0, int dx1, int dy1) {
             data.clear();
@@ -323,17 +479,30 @@ final class Encoder implements HALCommandEncoder {
                 data.putLong(0);
             }
             vertices.upload(data.flip());
-            bind(view, zView, src == null ? fill : copy, Blend.SRC, clearDepth ? 2 : 0,
+            bind(dst, view, zView, src == null ? fill : copy, Blend.SRC, clearDepth ? 2 : 0,
                     0, 0, 0, width, height, 0, 0, width, height);
-            args.set(ADDRESS, 0, matrix.uniform(device, 0));
-            VSSetConstantBuffers.run(context, 0, 1, args);
-            if (src != null) {
-                args.set(ADDRESS, 0, src.sampled());
-                PSSetShaderResources.run(context, 0, 1, args);
-                args.set(ADDRESS, 0, device.samplers[0]);
-                PSSetSamplers.run(context, 0, 1, args);
+            var cb = matrix.uniform(device, 0);
+            if (cb.address() != boundCB[0].address()) {
+                args.set(ADDRESS, 0, cb);
+                VSSetConstantBuffers.run(context, 0, 1, args);
+                boundCB[0] = cb;
             }
-            Encoder.this.draw(32, vertices, indices, 0, 6, false);
+            if (src != null) {
+                var srv = src.sampled();
+                if (srv.address() != boundSrv[0].address() || boundSrvTex[0] != src) {
+                    args.set(ADDRESS, 0, srv);
+                    PSSetShaderResources.run(context, 0, 1, args);
+                    boundSrv[0] = srv;
+                    boundSrvTex[0] = src;
+                }
+                if (boundSampler[0] != 0) {
+                    args.set(ADDRESS, 0, device.samplers[0]);
+                    PSSetSamplers.run(context, 0, 1, args);
+                    boundSampler[0] = 0;
+                }
+            }
+            Encoder.this.draw(32, vertices, 0, indices, 0, 6, false);
+            unbindTargetsAndResources();
         }
     }
 }

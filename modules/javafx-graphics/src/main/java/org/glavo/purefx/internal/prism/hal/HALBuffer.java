@@ -34,6 +34,13 @@ public interface HALBuffer extends AutoCloseable {
     /// Replaces the active data with the remaining bytes, preserving the source position.
     void upload(ByteBuffer data);
 
+    /// Uploads the remaining bytes at the given byte offset, preserving the source position.
+    default void upload(ByteBuffer data, int dstOffset, boolean discard) {
+        if (dstOffset != 0)
+            throw new UnsupportedOperationException("Non-zero buffer upload offset unsupported");
+        upload(data);
+    }
+
     @Override
     void close();
 }

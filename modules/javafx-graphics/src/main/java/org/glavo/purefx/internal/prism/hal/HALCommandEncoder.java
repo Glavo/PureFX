@@ -47,6 +47,14 @@ public interface HALCommandEncoder {
     /// Index offsets are bytes. Use unsigned 16-bit or 32-bit indices.
     void drawIndexed(HALBuffer vertices, HALBuffer indices, int offset, int count, boolean index32);
 
+    /// Draws indexed primitives starting at a vertex buffer byte offset.
+    default void drawIndexed(HALBuffer vertices, int vertexOffset, HALBuffer indices,
+            int offset, int count, boolean index32) {
+        if (vertexOffset != 0)
+            throw new UnsupportedOperationException("Non-zero vertex buffer offset unsupported");
+        drawIndexed(vertices, indices, offset, count, index32);
+    }
+
     /// Both rectangles are expressed as endpoint pairs.
     void blit(HALTexture source, HALTexture destination, int sx0, int sy0, int sx1, int sy1,
             int dx0, int dy0, int dx1, int dy1);

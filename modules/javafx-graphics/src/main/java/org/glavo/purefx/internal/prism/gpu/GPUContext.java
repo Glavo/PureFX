@@ -53,6 +53,7 @@ final class GPUContext extends BaseShaderContext {
     private final ByteBuffer staging = bytes(QUADS * 4 * 32);
     private final MemorySegment stagingSegment = MemorySegment.ofBuffer(staging);
     private final HALBuffer vertices, indices;
+    private int vertexCursor;
     private final HALBuffer[] uniforms = new HALBuffer[2];
     private final GPUTexture[] textures = new GPUTexture[4];
     private final boolean[] quadLinearFiltering = new boolean[textures.length];
@@ -98,7 +99,10 @@ final class GPUContext extends BaseShaderContext {
         super(screen, factory, QUADS);
         this.device = device;
         encoder = device.encoder();
-        vertices = device.createBuffer(VERTEX, staging.capacity());
+        int vertexCapacity = device.supportsStreamingVertexOffset()
+                ? staging.capacity() * 4
+                : staging.capacity();
+        vertices = device.createBuffer(VERTEX, vertexCapacity);
         indices = device.createBuffer(INDEX, QUADS * 12);
         for (int v = 0; v < QUADS * 4; v += 4) {
             staging.putShort((short) v).putShort((short) (v + 1)).putShort((short) (v + 2))
@@ -291,10 +295,23 @@ final class GPUContext extends BaseShaderContext {
             stagingSegment.set(ValueLayout.JAVA_FLOAT_UNALIGNED, pos + 28, coords[i++]);
             pos += 32;
         }
-        staging.limit((int) pos).position(0);
-        vertices.upload(staging);
+        int byteCount = (int) pos;
+        staging.limit(byteCount).position(0);
+        int vertexOffset = 0;
+        if (device.supportsStreamingVertexOffset()) {
+            if (vertexCursor + byteCount > vertices.capacity()) {
+                vertexCursor = 0;
+                vertices.upload(staging, 0, true);
+            } else {
+                vertexOffset = vertexCursor;
+                vertices.upload(staging, vertexOffset, vertexOffset == 0);
+            }
+            vertexCursor += byteCount;
+        } else {
+            vertices.upload(staging);
+        }
         bind(shader.layout, Layout.QUAD, transform, shader.params, textures, Cull.NONE, false);
-        encoder.drawIndexed(vertices, indices, 0, count / 4 * 6, false);
+        encoder.drawIndexed(vertices, vertexOffset, indices, 0, count / 4 * 6, false);
     }
 
     @Override
@@ -302,6 +319,7 @@ final class GPUContext extends BaseShaderContext {
         if (isDisposed())
             return;
         super.dispose();
+        vertexCursor = 0;
         uploadedTransformVersion = 0;
         uploadedFragmentShader = null;
         uploadedFragmentVersion = 0;

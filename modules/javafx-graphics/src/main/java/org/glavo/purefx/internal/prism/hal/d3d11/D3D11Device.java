@@ -48,6 +48,9 @@ final class D3D11Device implements HALDevice {
     final MemorySegment[] blends = new MemorySegment[HALPipelineState.Blend.values().length];
     final MemorySegment[] rasters = new MemorySegment[6];
     final MemorySegment[] depths = new MemorySegment[3];
+    final MemorySegment box = Arena.ofAuto().allocate(24, 4);
+    private @Nullable Arena stagingArena;
+    private MemorySegment staging = MemorySegment.NULL;
     private final boolean warp;
     private boolean closed;
 
@@ -157,6 +160,27 @@ final class D3D11Device implements HALDevice {
     }
 
     @Override
+    public boolean supportsStreamingVertexOffset() {
+        return true;
+    }
+
+    MemorySegment stage(long size) {
+        if (staging.byteSize() < size) {
+            var next = Arena.ofConfined();
+            try {
+                staging = next.allocate(Math.max(65536, size), 16);
+            } catch (RuntimeException | Error failure) {
+                next.close();
+                throw failure;
+            }
+            if (stagingArena != null)
+                stagingArena.close();
+            stagingArena = next;
+        }
+        return staging.asSlice(0, size);
+    }
+
+    @Override
     public HALCommandEncoder encoder() {
         return commands;
     }
@@ -222,9 +246,16 @@ final class D3D11Device implements HALDevice {
         closed = true;
         prewarmedSolidColor = null;
         try {
+            if (commands != null)
+                commands.close();
             ClearState.run(context());
             resources.close();
         } finally {
+            if (stagingArena != null) {
+                stagingArena.close();
+                stagingArena = null;
+                staging = MemorySegment.NULL;
+            }
             for (var state : states.reversed())
                 state.close();
             immediate.close();

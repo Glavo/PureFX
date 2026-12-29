@@ -33,6 +33,9 @@ public interface HALDevice extends AutoCloseable {
     /// Changes when previously rendered pixels can no longer be assumed intact.
     default long cacheGeneration() { return 0; }
 
+    /// Whether dynamic vertex uploads support non-zero offsets without discarding earlier slices.
+    default boolean supportsStreamingVertexOffset() { return false; }
+
     HALTexture createTexture(HALTexture.Format format, int width, int height, boolean renderTarget,
             int samples);
 

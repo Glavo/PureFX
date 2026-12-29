@@ -178,13 +178,20 @@ final class D3D11Texture extends D3D11Resource implements HALTexture {
         long length = (long) (h - 1) * stride + bytes;
         if (stride < bytes || data.remaining() < length)
             throw new IllegalArgumentException("Invalid texture upload");
-        try (var arena = Arena.ofConfined()) {
-            var src = MemorySegment.ofBuffer(data).asSlice(0, length);
-            if (!src.isNative())
-                src = arena.allocate(length).copyFrom(src);
-            var box = ints(arena, x, y, 0, x + w, y + h, 1);
-            UpdateSubresource.run(device.context(), image.ptr(), 0, box, src, stride, 0);
+        var src = MemorySegment.ofBuffer(data).asSlice(0, length);
+        if (!src.isNative()) {
+            var staging = device.stage(length);
+            staging.copyFrom(src);
+            src = staging;
         }
+        var box = device.box;
+        box.set(JAVA_INT, 0, x);
+        box.set(JAVA_INT, 4, y);
+        box.set(JAVA_INT, 8, 0);
+        box.set(JAVA_INT, 12, x + w);
+        box.set(JAVA_INT, 16, y + h);
+        box.set(JAVA_INT, 20, 1);
+        UpdateSubresource.run(device.context(), image.ptr(), 0, box, src, stride, 0);
     }
 
     void read(int x, int y, int w, int h, ByteBuffer data, int stride) {

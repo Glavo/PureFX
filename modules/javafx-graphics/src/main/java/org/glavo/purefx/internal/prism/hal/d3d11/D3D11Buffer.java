@@ -37,6 +37,8 @@ final class D3D11Buffer extends D3D11Resource implements HALBuffer {
     private final Kind kind;
     private final MemorySegment constants;
     private final MemorySegment mapping = Arena.ofAuto().allocate(16, 8);
+    private boolean dirty = true;
+    private int uploadedSlot = -1;
     int size;
 
     D3D11Buffer(D3D11Device device, Kind kind, int capacity) {
@@ -77,28 +79,49 @@ final class D3D11Buffer extends D3D11Resource implements HALBuffer {
 
     @Override
     public void upload(ByteBuffer data) {
+        upload(data, 0, true);
+    }
+
+    @Override
+    public void upload(ByteBuffer data, int dstOffset, boolean discard) {
         require(device);
-        if (data.remaining() > capacity)
+        int remaining = data.remaining();
+        if (dstOffset < 0 || remaining < 0 || (long) dstOffset + remaining > capacity)
             throw new IllegalArgumentException("Buffer upload exceeds capacity");
         var source = MemorySegment.ofBuffer(data);
-        size = data.remaining();
-        if (constants != null)
+        if (constants != null) {
+            if (dstOffset != 0)
+                throw new UnsupportedOperationException("Uniform buffers require offset 0");
+            size = remaining;
             constants.copyFrom(source);
+            dirty = true;
+            return;
+        }
+        if (discard && dstOffset == 0)
+            size = remaining;
         else
-            write(source, false);
+            size = Math.max(size, dstOffset + remaining);
+        if (remaining == 0)
+            return;
+        write(source, dstOffset, !discard && dstOffset > 0, false);
     }
 
     MemorySegment uniform(D3D11Device owner, int slot) {
         var result = ptr(owner, Kind.UNIFORM);
-        write(constants, slot == 0);
+        if (dirty || uploadedSlot != slot) {
+            write(constants, 0, false, slot == 0);
+            dirty = false;
+            uploadedSlot = slot;
+        }
         return result;
     }
 
-    private void write(MemorySegment data, boolean vertexParams) {
-        Map.check(device.context(), buffer.ptr(), 0, 4, 0, mapping); // WRITE_DISCARD
+    private void write(MemorySegment data, int dstOffset, boolean noOverwrite, boolean vertexParams) {
+        int mapType = noOverwrite ? 5 : 4; // WRITE_NO_OVERWRITE : WRITE_DISCARD
+        Map.check(device.context(), buffer.ptr(), 0, mapType, 0, mapping);
         try {
-            var dest = mapped(mapping, data.byteSize());
-            dest.copyFrom(data);
+            var dest = mapped(mapping, (long) dstOffset + data.byteSize());
+            MemorySegment.copy(data, 0, dest, dstOffset, data.byteSize());
             if (vertexParams && size >= 64) {
                 // Convert Prism's top row at -w and depth [-w,w] to the D3D clip volume.
                 for (int i = 0; i < 16; i += 4) {
