@@ -43,6 +43,7 @@ public final class PurePlatformRegistry {
             case "windows" -> "win32";
             case "macosx" -> "macos";
             case "linux", "gtk" -> "xdg";
+            case "sdl3" -> "sdl";
             default -> name;
         };
     }
@@ -60,6 +61,8 @@ public final class PurePlatformRegistry {
             return "win32";
         if (os.startsWith("Mac"))
             return "macos";
+        if (os.equalsIgnoreCase("Haiku") || os.equalsIgnoreCase("HaikuOS") || os.equalsIgnoreCase("Haiku OS"))
+            return "sdl";
         return separator == '/' ? "xdg" : "unsupported";
     }
 
@@ -74,7 +77,7 @@ public final class PurePlatformRegistry {
                 return provider.createFactory();
         }
         switch (name) {
-            case "win32", "xdg", "macos", "unsupported" -> validateDesktop(name);
+            case "win32", "xdg", "macos", "sdl", "unsupported" -> validateDesktop(name);
             default -> throw new IllegalArgumentException("Unknown glass.platform: " + platform);
         }
         return new DesktopFactory(name);
@@ -87,7 +90,13 @@ public final class PurePlatformRegistry {
 
     public static void validateDesktop(String name, String os, char separator, long pointerSize,
                                        boolean windowsAbiSupported) {
-        if ("unsupported".equals(name) || !name.equals(defaultPlatform(os, separator)))
+        if ("sdl".equals(name)) {
+            if (pointerSize != 8)
+                throw unsupported("SDL desktop requires a 64-bit JVM");
+            return;
+        }
+        String platform = defaultPlatform(os, separator);
+        if ("unsupported".equals(name) || !name.equals(platform) && !("xdg".equals(name) && "sdl".equals(platform)))
             throw unsupported("Glass platform " + name + " is unavailable on " + os);
         if ("win32".equals(name) && !windowsAbiSupported)
             throw unsupported("32-bit Windows desktop requires Encore JDK"

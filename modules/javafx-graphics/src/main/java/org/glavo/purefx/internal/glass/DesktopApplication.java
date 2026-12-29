@@ -26,6 +26,7 @@ import com.sun.glass.ui.headless.HeadlessApplication;
 import com.sun.javafx.application.preferences.PreferenceMapping;
 import javafx.scene.paint.Color;
 import org.glavo.purefx.internal.glass.macos.MacOSPlatformHost;
+import org.glavo.purefx.internal.glass.sdl.SDLPlatformHost;
 import org.glavo.purefx.internal.glass.spi.dialog.*;
 import org.glavo.purefx.internal.glass.spi.host.*;
 import org.glavo.purefx.internal.glass.web.WebPlatformHost;
@@ -87,6 +88,23 @@ final class DesktopApplication extends HeadlessApplication {
         Object result;
     }
 
+    private PlatformHost createSDLHost() {
+        try {
+            return new SDLPlatformHost();
+        } catch (RuntimeException | LinkageError failure) {
+            if (!System.getProperty("glass.platform", "").isBlank()) {
+                throw new UnsupportedOperationException("Cannot initialize SDL3 video", failure);
+            }
+            // Preserve the XDG compatibility path on Haiku installations without SDL3.
+            try {
+                return XDGPlatformHost.create();
+            } catch (RuntimeException | LinkageError fallback) {
+                fallback.addSuppressed(failure);
+                throw fallback;
+            }
+        }
+    }
+
     @Override
     protected void runLoop(Runnable launchable) {
         embedded = Boolean.getBoolean("javafx.embed.isEventThread")
@@ -98,6 +116,7 @@ final class DesktopApplication extends HeadlessApplication {
                 case "win32" -> new Win32PlatformHost();
                 case "macos" -> new MacOSPlatformHost();
                 case "xdg" -> XDGPlatformHost.create();
+                case "sdl" -> createSDLHost();
                 case "web" -> new WebPlatformHost();
                 default -> throw new AssertionError(platform);
             };
@@ -150,7 +169,7 @@ final class DesktopApplication extends HeadlessApplication {
                     throw failure;
             }
         };
-        if (platform.equals("macos"))
+        if (platform.equals("macos") || platform.equals("sdl") && MacOSPlatformHost.isAvailable())
             MacOSPlatformHost.runOnMainThread(run);
         else
             Thread.ofPlatform().stackSize(8L << 20).name("Glass " + platform).start(run);
@@ -365,7 +384,7 @@ final class DesktopApplication extends HeadlessApplication {
 
     @Override
     protected boolean _supportsExtendedWindows() {
-        return host != null;
+        return host != null && !(host instanceof SDLPlatformHost);
     }
 
     @Override

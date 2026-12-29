@@ -75,6 +75,10 @@ tasks.test {
     inputs.property("vkProfile", providers.environmentVariable("PUREFX_TEST_VK").orElse(""))
     inputs.property("dxProfile", providers.environmentVariable("PUREFX_TEST_D3D11").orElse(""))
     inputs.property("gpuProfile", providers.environmentVariable("PUREFX_TEST_GL").orElse(""))
+    inputs.property("sdlProfile", providers.environmentVariable("PUREFX_TEST_SDL").orElse(""))
+    if (providers.environmentVariable("PUREFX_TEST_SDL").orNull == "1") {
+        environment("SDL_VIDEO_DRIVER", "dummy")
+    }
     jvmArgs("--enable-native-access=javafx.graphics,ALL-UNNAMED")
     systemProperty("javafx.toolkit", "test.com.sun.javafx.pgstub.StubToolkit")
 }

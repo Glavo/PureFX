@@ -10,6 +10,7 @@ This document covers PureFX's Glass windowing hosts, browser host, and pure-Java
 | Windows x86 (Encore JDK) | `win32` (FFM + `stdcall`) | OpenGL 3.3, D3D11 (Vista SP2+), SW |
 | Linux / FreeBSD (Wayland & X11) | `xdg` (FFM, zero GTK) | Vulkan, OpenGL 3.3, GLES 3.0, SW |
 | macOS (ARM64 & x64) | `macos` (FFM ObjC/AppKit) | Metal (10.11+), OpenGL 3.3, SW |
+| Haiku and other 64-bit desktops with SDL 3.2+ | `sdl` (FFM, experimental) | SW |
 | Any OS (offscreen) | `headless` | SW |
 | Any OS (browser) | `web` | WebGL 2, SW (Canvas 2D) |
 
@@ -17,7 +18,7 @@ This document covers PureFX's Glass windowing hosts, browser host, and pure-Java
 
 PureFX discovers Glass hosts through an AOT-friendly registry and `ServiceLoader` instead of `Class.forName`. Use `-Dglass.platform=...` (case-insensitive) to override selection:
 
-- Built-in hosts: `win32`, `xdg`, `macos`, `headless`, and `web`.
+- Built-in hosts: `win32`, `xdg`, `macos`, `sdl`, `headless`, and `web`.
 - Upstream compatibility aliases: `windows` → `win32`, `macosx` → `macos`, `linux` / `gtk` → `xdg`.
 - **Fail-fast policy**: When `-Dglass.platform` is unset, PureFX selects the native desktop host and never falls back silently to `headless` or `web` if no display is available or a 32-bit JVM lacks Encore `stdcall` support. Pass `-Dglass.platform=headless` or `-Dglass.platform=web` explicitly when running without a desktop display.
 
@@ -29,9 +30,19 @@ PureFX discovers Glass hosts through an AOT-friendly registry and `ServiceLoader
 - Supports Win32 IME, OLE clipboard and drag-and-drop, and GDI DIB presentation for `SWPipeline`.
 - On 32-bit x86 Windows, requires an [Encore JDK](https://github.com/Glavo/encore-jdk) providing `stdcall` FFM support; non-Encore 32-bit JVMs fail fast unless `headless` or `web` is selected explicitly.
 
+### SDL3
+
+Use `-Dglass.platform=sdl` (alias `sdl3`) with a 64-bit JDK and SDL 3.2 or later in the SDL3 series. Install SDL separately and make its shared library available to the system loader. PureFX looks for `SDL3.dll` on Windows, `libSDL3.0.dylib` or `libSDL3.dylib` on macOS, and `libSDL3.so.0` or `libSDL3.so` on other hosts. The default Prism pipeline is `sw`.
+
+Haiku tries SDL3 first. If initialization fails, automatic selection retries the XDG compatibility host. Explicit `-Dglass.platform=sdl` and `-Dglass.platform=xdg` keep startup on the requested host. Other desktops retain their usual defaults.
+
+The SDL host owns the video event queue. It supports software window surfaces, popups, keyboard and mouse input, text composition, system cursors, and text clipboard exchange. Driver support varies. Transparent windows, native file choosers, drag and drop, and GPU presentation are not implemented on this host.
+
+Set `PUREFX_TEST_SDL=1` and run `./gradlew :javafx-graphics:test --tests 'test.org.glavo.purefx.glass.sdl.*'` to exercise the installed SDL3 library with its dummy video driver.
+
 ### XDG (`xdg` — Unix desktops)
 
-Unix hosts other than macOS default to XDG. The desktop requires a 64-bit JVM with native FFM support and a known `poll()` ABI. Linux and FreeBSD are the primary targets. OpenBSD, NetBSD, DragonFly BSD, SunOS (including illumos), AIX, GNU Hurd, Haiku and Redox have experimental ABI mappings. These mappings do not imply a working JDK port or a native desktop backend. Haiku and Redox require an X11 or Wayland compatibility layer and use ordinary XCB transfers on X11.
+Unix hosts other than macOS and Haiku default to XDG. This host requires a 64-bit JVM with native FFM support and a known `poll()` ABI. Linux and FreeBSD are the primary targets. OpenBSD, NetBSD, DragonFly BSD, SunOS (including illumos), AIX, GNU Hurd, Haiku and Redox have experimental ABI mappings. These mappings do not imply a working JDK port or a native desktop backend. XDG on Haiku and Redox requires an X11 or Wayland compatibility layer and uses ordinary XCB transfers on X11.
 
 For other LP64 ports, implement `org.glavo.purefx.spi.UnixABIProvider` in a module that requires `javafx.graphics` and register it with `provides org.glavo.purefx.spi.UnixABIProvider with ...`. Classpath providers use `META-INF/services/org.glavo.purefx.spi.UnixABIProvider`. Built-in profiles take precedence. The first provider matching `os.name` supplies the process ABI. Unknown hosts fail before the event loop starts.
 

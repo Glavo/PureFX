@@ -64,7 +64,7 @@ class PurePlatformRegistryTest {
         PurePlatformRegistry.validateDesktop("win32", "Windows", '\\', 8, true);
         PurePlatformRegistry.validateDesktop("win32", "Windows", '\\', 4, true);
         for (String os : List.of("Linux", "FreeBSD", "OpenBSD", "NetBSD", "DragonFly", "SunOS", "illumos",
-                "Haiku", "Redox", "AIX", "GNU", "GNU/Hurd")) {
+                "Redox", "AIX", "GNU", "GNU/Hurd")) {
             assertEquals("xdg", PurePlatformRegistry.defaultPlatform(os, '/'));
             PurePlatformRegistry.validateDesktop("xdg", os, '/', 8, false);
         }
@@ -82,6 +82,19 @@ class PurePlatformRegistryTest {
                 () -> PurePlatformRegistry.validateDesktop(platform, os, '/', size, abi));
         assertTrue(error.getMessage().contains(reason));
         assertTrue(error.getMessage().contains("-Dglass.platform=headless"));
+    }
+
+    @Test
+    void haikuDefaultsToSDLAndCanStillSelectXDG() {
+        for (String os : List.of("Haiku", "HaikuOS", "Haiku OS")) {
+            assertEquals("sdl", PurePlatformRegistry.defaultPlatform(os, '/'));
+            PurePlatformRegistry.validateDesktop("sdl", os, '/', 8, false);
+            PurePlatformRegistry.validateDesktop("xdg", os, '/', 8, false);
+        }
+        assertEquals("sdl", PurePlatformRegistry.normalize(" SDL3 "));
+        assertEquals(List.of("sw"), PurePipelineRegistry.order("sdl", 8, null));
+        PurePlatformRegistry.validateDesktop("sdl", "Other", '/', 8, false);
+        assertUnavailable("sdl", "Haiku", 4, false, "64-bit");
     }
 
     @Test

@@ -175,7 +175,7 @@ final class ForeignMetadata {
 
     private void literals() throws Exception {
         var direct = Pattern.compile("FunctionDescriptor\\.of(Void)?\\(([^()]*)\\)");
-        for (String file : List.of("ffi/FontConfig", "glass/macos/internal/MacOSFontDiscovery",
+        for (String file : List.of("ffi/FontConfig", "glass/macos/internal/MacOSFontDiscovery", "glass/sdl/SDL",
                 "prism/hal/gl/GLBindings", "prism/hal/gl/WGLPlatform", "prism/hal/gl/EGLPlatform")) {
             var matcher = direct.matcher(Files.readString(sources.resolve(file + ".java")));
             while (matcher.find()) {
