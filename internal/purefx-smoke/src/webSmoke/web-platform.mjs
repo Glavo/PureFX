@@ -174,7 +174,11 @@ async function exercise(mode, insecure) {
             const rgb = (x, y) => context.getImageData(x, y, 1, 1).data;
             const green = rgb(305, 175), red = rgb(45, 160), blue = rgb(210, 160), orange = rgb(490, 185);
             const edge = rgb(78, 308)[0], blend = rgb(150, 308), light = rgb(246, 308);
-            return rgb(54, 308)[0] < 15 && edge > 140 && edge < 240 && rgb(89, 308)[0] > 235
+            const mark = context.getImageData(303, 303, 12, 12).data;
+            let ink = 0;
+            for (let i = 0; i < mark.length; i += 4)
+                if (mark[i] < 140 && mark[i + 3] === 255) ink++;
+            return ink > 6 && ink < 110 && rgb(54, 308)[0] < 15 && edge > 140 && edge < 240 && rgb(89, 308)[0] > 235
                 && blend[0] < 15 && blend[1] > 240 && blend[2] < 15
                 && light.slice(0, 3).every(value => value >= 115 && value <= 140)
                 && green[1] > 240 && green[0] < 20 && red[0] > 180 && blue[2] > 180

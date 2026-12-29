@@ -143,7 +143,10 @@ public final class WebPlatformProbe {
         lighting.setSpecularConstant(0);
         lit.setEffect(lighting);
         lit.relocate(224, 286);
-        root.getChildren().addAll(text, open, label, gradient, canvas, scene, snapshot, files, save, blur, blend, lit);
+        var check = new CheckBox("Selected");
+        check.setSelected(true);
+        check.relocate(300, 300);
+        root.getChildren().addAll(text, open, label, gradient, canvas, scene, snapshot, files, save, blur, blend, lit, check);
         stage.setScene(new Scene(root, 640, 360, Color.WHITE));
         stage.setTitle("PureFX test");
         stage.show();
