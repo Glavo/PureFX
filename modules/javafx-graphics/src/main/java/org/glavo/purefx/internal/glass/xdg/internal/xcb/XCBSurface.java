@@ -47,6 +47,8 @@ abstract class XCBSurface extends XDGSurface {
     /// Drawing context.
     private final int gc;
     private final int depth;
+    private final boolean shaped;
+    private @Nullable XCBWindowShape shape;
     private @Nullable XCBSHM shm;
 
     /// Per-window drop transaction.
@@ -76,6 +78,7 @@ abstract class XCBSurface extends XDGSurface {
         api = host.api;
         boolean argb = transparent && host.supportsTransparentWindows();
         depth = argb ? 32 : u8(api.screen, 38);
+        shaped = transparent && host.usesWindowShape();
         id = api.id();
         gc = api.id();
         shm = XCBSHM.open(api);
@@ -126,6 +129,11 @@ abstract class XCBSurface extends XDGSurface {
             return 0;
         if (depth != 24 && depth != 32)
             throw new UnsupportedOperationException("XCB needs a 32-bpp visual");
+        if (shaped) {
+            if (shape == null || shape.width != width || shape.height != height)
+                shape = new XCBWindowShape(width, height);
+            pixels = shape.update(api, id, pixels, area);
+        }
         if (shm != null) {
             try {
                 if (shm.put(id, gc, pixels, width, height, depth, area))
@@ -194,8 +202,7 @@ abstract class XCBSurface extends XDGSurface {
     @Override
     protected void inputChanged(@Nullable @Unmodifiable List<Rect> rectangles) {
         regions = rectangles;
-        var ext = api.x.p("xcb_get_extension_data", api.connection, api.shape);
-        if (ext.equals(MemorySegment.NULL) || u8(ext.reinterpret(32), 8) == 0)
+        if (!api.hasShape())
             return;
         var size = metrics().logicalSize();
         var bounds = new Rect(0, 0, size.width(), size.height());
@@ -214,16 +221,7 @@ abstract class XCBSurface extends XDGSurface {
                 bytes.set(JAVA_SHORT, offset + 6, (short) (Math.round(r.maxY() * host.scale) - y));
                 offset += 8;
             }
-            var request = a.allocate(24, 8);
-            request.set(JAVA_LONG, 0, 1);
-            request.set(ADDRESS, 8, api.shape);
-            request.set(JAVA_BYTE, 16, (byte) 1);
-            request.set(JAVA_BYTE, 17, (byte) 1);
-            // XCB reserves the preceding two iovecs for request headers.
-            var iov = a.allocate(48, 8).asSlice(32);
-            iov.set(ADDRESS, 0, bytes);
-            iov.set(JAVA_LONG, 8, bytes.byteSize());
-            api.request("send_request", 0, iov, request);
+            api.sendShape(a, 1, bytes);
         }
     }
 
@@ -341,6 +339,7 @@ abstract class XCBSurface extends XDGSurface {
 
     @Override
     protected void trim() {
+        shape = null;
         if (shm != null)
             shm.close();
     }

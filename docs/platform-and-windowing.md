@@ -68,7 +68,7 @@ PureFX completely drops GTK (`native-glass/gtk`), targeting XDG desktop standard
   - Modern desktop extensions (probed dynamically): `xdg_decoration_unstable_v1` (SSD when supported), `wp_fractional_scale_v1` + `wp_viewporter` (crisp fractional HiDPI), `zwp_text_input_v3` (native IME), `wp_cursor_shape_v1`, `xdg_activation_v1`.
   - **Client-Side Decorations (CSD)**: On compositors without server-side decorations (e.g., GNOME Mutter) and for JavaFX's `StageStyle.EXTENDED`, PureFX renders lightweight pure-Java window decorations and drives interactive move/resize (`xdg_toplevel.move` / `resize`).
 - **X11 Support**:
-  - Transparent stages and popups require a compositing manager and a 32-bit TrueColor visual at startup. Other windows use the root visual.
+  - Transparent stages and popups use per-pixel alpha with a compositing manager and a 32-bit TrueColor visual at startup. Otherwise, X11 SHAPE can clip pixels below 50% opacity. This fallback has hard edges and does not advertise full transparency support.
   - Direct `libxcb` + `libxkbcommon` (`xcb-xkb`, `xcb-randr`, `xcb-icccm`, `xcb-ewmh`, `xcb-sync`, `xcb-present`/MIT-SHM).
   - Supports multi-monitor RandR topology, EWMH window states, `Xdnd` drag-and-drop, ICCCM clipboard selections, and IME via D-Bus IBus/Fcitx5 (with minimal XIM fallback where required).
 - **Pure-Java D-Bus Integration**:

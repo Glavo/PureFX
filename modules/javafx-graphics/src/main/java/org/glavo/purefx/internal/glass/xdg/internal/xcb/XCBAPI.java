@@ -91,7 +91,8 @@ final class XCBAPI implements AutoCloseable {
     final int maxBytes;
 
     /// Reusable extension key.
-    final MemorySegment shape;
+    private final MemorySegment shape;
+    final boolean standardBitmap;
 
     /// Connects to DISPLAY and locates the selected screen in the setup reply.
     XCBAPI() {
@@ -103,6 +104,8 @@ final class XCBAPI implements AutoCloseable {
             try {
                 check();
                 var setup = x.p("xcb_get_setup", connection).reinterpret(40);
+                // LSB-first depth-one pixmaps with 32-bit padded scanlines.
+                standardBitmap = u8(setup, 30) == 0 && u8(setup, 31) == 0 && u8(setup, 33) == 32;
                 minKeycode = u8(setup, 34);
                 maxKeycode = u8(setup, 35);
                 int n = lease.screen();
@@ -156,6 +159,24 @@ final class XCBAPI implements AutoCloseable {
             }
         }
         return 0;
+    }
+
+    boolean hasShape() {
+        var ext = x.p("xcb_get_extension_data", connection, shape);
+        return !ext.equals(NULL) && u8(ext.reinterpret(32), 8) != 0;
+    }
+
+    void sendShape(Arena a, int opcode, MemorySegment bytes) {
+        var request = a.allocate(24, 8);
+        request.set(JAVA_LONG, 0, 1);
+        request.set(ADDRESS, 8, shape);
+        request.set(JAVA_BYTE, 16, (byte) opcode);
+        request.set(JAVA_BYTE, 17, (byte) 1);
+        // XCB reserves the preceding two iovecs for request headers.
+        var iov = a.allocate(48, 8).asSlice(32);
+        iov.set(ADDRESS, 0, bytes);
+        iov.set(JAVA_LONG, 8, bytes.byteSize());
+        request("send_request", 0, iov, request);
     }
 
     /// Reads a protocol byte.

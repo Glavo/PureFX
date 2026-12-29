@@ -282,7 +282,7 @@ public abstract class Window {
             Application app = Application.GetApplication();
             boolean supported = (styleMask & POPUP) != 0
                     ? app.supportsTransparentPopups() : app.supportsTransparentWindows();
-            if (!supported) {
+            if (!supported && !app.supportsShapedWindows()) {
                 styleMask &= ~TRANSPARENT;
             }
         }

@@ -672,6 +672,11 @@ public abstract class Application {
         return _supportsTransparentWindows();
     }
 
+    /// Whether transparent windows can use a binary shape without full alpha compositing.
+    protected boolean supportsShapedWindows() {
+        return false;
+    }
+
     protected boolean supportsTransparentPopups() {
         return supportsTransparentWindows();
     }

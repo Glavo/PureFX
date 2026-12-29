@@ -380,8 +380,13 @@ final class DesktopApplication extends HeadlessApplication {
     }
 
     @Override
+    protected boolean supportsShapedWindows() {
+        return host instanceof XDGPlatformHost xdg && xdg.usesWindowShape();
+    }
+
+    @Override
     public boolean shouldUpdateWindow() {
-        return host instanceof Win32PlatformHost;
+        return host instanceof Win32PlatformHost || supportsShapedWindows();
     }
 
     @Override
