@@ -35,6 +35,7 @@ import javafx.scene.shape.Box;
 import javafx.scene.shape.Rectangle;
 import javafx.scene.transform.Rotate;
 import javafx.stage.Modality;
+import javafx.stage.Popup;
 import javafx.stage.Stage;
 import javafx.stage.FileChooser;
 
@@ -71,10 +72,29 @@ public final class WebPlatformProbe {
             close.setOnAction(_ -> dialog.close());
             dialog.setScene(new Scene(new javafx.scene.layout.StackPane(close), 240, 100));
             dialog.showAndWait();
+            // Applications may restore a saved desktop position after showing a window.
+            stage.setX(350);
+            stage.setY(150);
             stage.sizeToScene();
             if (stage.getScene().getWidth() != stage.getWidth() || stage.getScene().getHeight() != stage.getHeight())
                 throw new AssertionError("The primary scene must fill the browser viewport after sizeToScene");
             stage.setTitle("Returned");
+        });
+        var select = new Button("Select");
+        select.relocate(640, 100);
+        select.setPrefSize(90, 36);
+        select.setOnAction(_ -> {
+            var anchor = select.localToScreen(0, select.getHeight());
+            var popup = new Popup();
+            popup.setAutoFix(false);
+            var option = new Button("Choose");
+            option.setPrefSize(90, 36);
+            option.setOnAction(event -> {
+                popup.hide();
+                stage.setTitle("Selected");
+            });
+            popup.getContent().add(option);
+            popup.show(select, anchor.getX(), anchor.getY());
         });
         var label = new Label("PureFX   \u6d4b\u8bd5\u6587\u672c   \u65e5\u672c\u8a9e");
         label.relocate(24, 76);
@@ -150,7 +170,7 @@ public final class WebPlatformProbe {
         check.setSelected(true);
         check.setCache(true);
         check.relocate(300, 300);
-        root.getChildren().addAll(text, open, label, gradient, canvas, scene, snapshot, files, save, blur, blend, lit, check);
+        root.getChildren().addAll(text, open, select, label, gradient, canvas, scene, snapshot, files, save, blur, blend, lit, check);
         stage.setScene(new Scene(root, 640, 360, Color.WHITE));
         stage.setTitle("PureFX test");
         stage.show();

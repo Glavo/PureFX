@@ -242,6 +242,15 @@ async function exercise(mode, insecure) {
         })()`);
         await click(...point);
         await wait('document.title === "Returned"', "showAndWait return");
+        await click(685, 118);
+        await wait('document.querySelectorAll(".window:not([hidden])").length === 2', "anchored popup");
+        const anchor = await evaluate(`(() => {
+            const rect = document.querySelectorAll(".window:not([hidden]) canvas")[1].getBoundingClientRect();
+            return [rect.x, rect.y];
+        })()`);
+        assert.deepEqual(anchor, [640, 136], "Popup must follow the button after a rejected window move");
+        await click(685, 154);
+        await wait('document.title === "Selected"', "popup selection");
         await click(455, 40);
         await wait('document.title === "Snapshot OK"', "pixel readback");
         await writeFile(join(directory, "upload.txt"), "PureFX upload");
