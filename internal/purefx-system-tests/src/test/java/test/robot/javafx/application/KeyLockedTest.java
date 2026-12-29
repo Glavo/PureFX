@@ -35,8 +35,11 @@ import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicBoolean;
 import javafx.application.Platform;
+import javafx.scene.Group;
+import javafx.scene.Scene;
 import javafx.scene.input.KeyCode;
 import javafx.scene.robot.Robot;
+import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -55,7 +58,22 @@ public class KeyLockedTest {
     @BeforeAll
     public static void initFX() throws Exception {
         Platform.setImplicitExit(false);
-        Util.startup(startupLatch, startupLatch::countDown);
+        Util.startup(startupLatch, () -> {
+            if (Util.isOnWayland()) {
+                // The compositor sends the initial modifier mask on keyboard focus.
+                Stage stage = new Stage();
+                stage.setScene(new Scene(new Group(), 200, 100));
+                stage.focusedProperty().addListener((obs, oldValue, focused) -> {
+                    if (focused) {
+                        Platform.runLater(startupLatch::countDown);
+                    }
+                });
+                stage.show();
+                stage.requestFocus();
+            } else {
+                startupLatch.countDown();
+            }
+        });
 
         if (PlatformUtil.isWindows()) {
             Util.runAndWait(() -> robot = new Robot());
