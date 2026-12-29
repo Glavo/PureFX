@@ -20,6 +20,8 @@
 
 package org.glavo.purefx.internal.media.system;
 
+import org.glavo.purefx.internal.interop.UnixLibraryNames;
+
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.GroupLayout;
@@ -302,7 +304,7 @@ public final class MediaSystemABI {
 
     /// Attempts to load the first available shared library or macOS framework without throwing.
     public static Optional<SymbolLookup> tryLoadLibrary(String... candidates) {
-        for (String name : candidates) {
+        for (String name : UnixLibraryNames.candidates(List.of(candidates))) {
             try {
                 return Optional.of(SymbolLookup.libraryLookup(name, Arena.global()));
             } catch (IllegalArgumentException | IllegalCallerException | UnsatisfiedLinkError ignored) {

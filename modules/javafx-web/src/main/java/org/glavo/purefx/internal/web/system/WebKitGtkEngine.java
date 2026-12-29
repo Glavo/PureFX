@@ -22,6 +22,7 @@ package org.glavo.purefx.internal.web.system;
 
 import org.glavo.purefx.internal.web.*;
 import org.glavo.purefx.internal.interop.NativeViewHost;
+import org.glavo.purefx.internal.interop.UnixLibraryNames;
 import java.lang.foreign.*;
 import java.lang.invoke.MethodHandles;
 import java.net.URI;
@@ -115,6 +116,17 @@ public final class WebKitGtkEngine implements WebViewEngine {
         this.loop = loop;
     }
 
+    private static SymbolLookup library(String... names) {
+        for (String name : UnixLibraryNames.candidates(List.of(names))) {
+            try {
+                return SymbolLookup.libraryLookup(name, Arena.global());
+            } catch (IllegalArgumentException | UnsatisfiedLinkError missing) {
+                // Try the next compatible name.
+            }
+        }
+        throw new IllegalArgumentException("Cannot load any of " + List.of(names));
+    }
+
     /// Probes only the native X11 stack, without starting GTK.
     public static synchronized boolean available() {
         if (libraries != null)
@@ -122,13 +134,13 @@ public final class WebKitGtkEngine implements WebViewEngine {
         try {
             SymbolLookup lookup;
             try {
-                lookup = SymbolLookup.libraryLookup("libwebkit2gtk-4.1.so.0", Arena.global());
+                lookup = library("libwebkit2gtk-4.1.so.0", "libwebkit2gtk-4.1.so");
                 gtk4 = false;
             } catch (IllegalArgumentException | UnsatisfiedLinkError missing) {
-                lookup = SymbolLookup.libraryLookup("libwebkitgtk-6.0.so.4", Arena.global());
+                lookup = library("libwebkitgtk-6.0.so.4", "libwebkitgtk-6.0.so");
                 gtk4 = true;
             }
-            lookup = lookup.or(SymbolLookup.libraryLookup("libX11.so.6", Arena.global()));
+            lookup = lookup.or(library("libX11.so.6", "libX11.so"));
             if (lookup.find("webkit_web_view_evaluate_javascript").isEmpty()
                     || lookup.find(gtk4 ? "gdk_x11_surface_get_xid" : "gdk_x11_window_get_xid").isEmpty())
                 return false;

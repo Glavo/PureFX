@@ -37,7 +37,7 @@ For other LP64 ports, implement `org.glavo.purefx.spi.UnixABIProvider` in a modu
 
 Use the target C headers for errno values, pipe flags and limits, pollfd layout, and shared memory. Leave `systemV` empty to use ordinary XCB transfers. Providers require the existing LP64 function signatures and a compatible Wayland or X11 client library.
 
-PureFX resolves shared libraries by name through the system loader. Libraries installed in nonstandard directories must be on its search path.
+PureFX resolves shared libraries by name through the system loader. On AIX, it also tries matching archive members such as `libxcb.a(libxcb.so.1)`. Libraries installed in nonstandard directories must be on the loader search path.
 
 - **Session selection**: Glass and EGL share `-Dpurefx.xdg.backend=auto` by default. They try Wayland when `WAYLAND_SOCKET` or `WAYLAND_DISPLAY` is set, then X11 when `DISPLAY` is set. Neither requires `XDG_SESSION_TYPE`. Setting `wayland` or `x11` restricts selection to that protocol.
 - **Wayland**: Direct `libwayland-client` bindings supporting HiDPI fractional scaling, server-side and client-side decorations (including `StageStyle.EXTENDED`), `text-input-v3` IME, clipboard, and drag-and-drop.

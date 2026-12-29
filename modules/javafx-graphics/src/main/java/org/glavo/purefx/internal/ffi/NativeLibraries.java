@@ -20,6 +20,8 @@
 
 package org.glavo.purefx.internal.ffi;
 
+import org.glavo.purefx.internal.interop.UnixLibraryNames;
+
 import java.lang.foreign.Arena;
 import java.lang.foreign.SymbolLookup;
 import java.util.List;
@@ -30,6 +32,7 @@ public final class NativeLibraries {
     /// Tries library names in order using the system loader's search path.
     @SuppressWarnings("restricted")
     public static SymbolLookup load(Arena arena, List<String> names) {
+        names = UnixLibraryNames.candidates(names);
         IllegalArgumentException failure = null;
         for (String name : names) {
             try {

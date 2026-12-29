@@ -21,6 +21,7 @@
 package test.org.glavo.purefx.ffi;
 
 import org.glavo.purefx.internal.ffi.NativeLibraries;
+import org.glavo.purefx.internal.interop.UnixLibraryNames;
 import org.junit.jupiter.api.Test;
 
 import java.lang.foreign.Arena;
@@ -30,12 +31,26 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class NativeLibrariesTest {
     @Test
+    void aixLooksForMatchingArchiveMembersBeforeGenericOnes() {
+        var names = List.of("libxcb.so.1", "libxcb.so");
+        assertEquals(List.of("libxcb.so.1", "libxcb.a(libxcb.so.1)", "libxcb.so", "libxcb.a(libxcb.so)",
+                "libxcb.a(shr_64.o)", "libxcb.a(shr64.o)", "libxcb.a(shr.o)"),
+                UnixLibraryNames.candidates("AIX", names));
+        assertEquals(names, UnixLibraryNames.candidates("GNU", names));
+        var explicit = List.of("/opt/libfoo.so", "libfoo.a(shr.o)", "libfoo.software");
+        assertEquals(explicit, UnixLibraryNames.candidates("AIX", explicit));
+        assertEquals(List.of("libavcodec.so.61", "libavcodec.a(libavcodec.so.61)"),
+                UnixLibraryNames.candidates("AIX", List.of("libavcodec.so.61")));
+    }
+
+    @Test
     void reportsEveryMissingCandidateInOrder() {
         var names = List.of("libpurefx-missing.so.1", "libpurefx-missing.so");
         try (Arena arena = Arena.ofConfined()) {
             var error = assertThrows(IllegalArgumentException.class, () -> NativeLibraries.load(arena, names));
-            assertTrue(error.getMessage().contains(names.toString()));
-            assertEquals(names.size(), error.getSuppressed().length);
+            var candidates = UnixLibraryNames.candidates(names);
+            assertTrue(error.getMessage().contains(candidates.toString()));
+            assertEquals(candidates.size(), error.getSuppressed().length);
         }
     }
 }
