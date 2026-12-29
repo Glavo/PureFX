@@ -25,6 +25,7 @@ import java.util.Arrays;
 /// Four 64-bit command masks per tile preserve painter order without per-tile lists.
 final class TileBins implements PureRasterWorkers.Task {
     static final int SIZE = 32;
+    static final int PARALLEL_TILES = 64;
     static final int CAPACITY = 256;
     private static final int WORDS = CAPACITY / Long.SIZE;
     private int columns;
@@ -65,7 +66,7 @@ final class TileBins implements PureRasterWorkers.Task {
             }
         }
         try {
-            if (count < 64 || PureRasterWorkers.lanes() == 1) {
+            if (count < PARALLEL_TILES || PureRasterWorkers.lanes() == 1) {
                 for (int n = 0; n < count; n++)
                     run(n);
             } else {

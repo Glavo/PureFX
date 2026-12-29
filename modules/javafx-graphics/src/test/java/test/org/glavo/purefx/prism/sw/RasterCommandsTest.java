@@ -208,6 +208,27 @@ class RasterCommandsTest {
     }
 
     @Test
+    void solidRoundRectanglesMatchConstantGradientsAcrossTileEdges() {
+        var solid = target(205, 139);
+        var gradient = target(205, 139);
+        var red = new LinearGradient(0, 0, 205, 0, null, false, Gradient.PAD,
+                List.of(new Stop(Color.RED, 0), new Stop(Color.RED, 1)));
+        for (var mode : List.of(CompositeMode.SRC, CompositeMode.SRC_OVER, CompositeMode.CLEAR)) {
+            for (var output : List.of(solid, gradient)) {
+                var g = output.createGraphics();
+                g.clear(Color.BLUE);
+                g.setCompositeMode(mode);
+                g.setExtraAlpha(.7f);
+                g.setPaint(output == solid ? Color.RED : red);
+                g.fillRoundRect(1.25f, 2.5f, 201.5f, 134, 78, 40);
+                g.setStroke(new BasicStroke(5, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 1));
+                g.drawRoundRect(16, 15, 168, 107, 35, 56);
+            }
+            assertArrayEquals(gradient.getPixels(), solid.getPixels(), mode.toString());
+        }
+    }
+
+    @Test
     void roundShapesHaveAntialiasedEdgesAndHollowStrokes() {
         var target = target(64, 16);
         Graphics g = target.createGraphics();
@@ -470,6 +491,32 @@ class RasterCommandsTest {
         damage.add(64, 0, 65, 1);
         damage.copyTo(bounds);
         assertEquals(new Rectangle(64, 0, 1, 1), bounds);
+    }
+
+    @Test
+    void singleImageStripsMatchTiledDrawsWithDifferentStrides() {
+        int width = 283;
+        int height = 265;
+        var input = target(width + 5, height + 3);
+        int[] pixels = input.getPixels();
+        for (int i = 0; i < pixels.length; i++) {
+            pixels[i] = scaleChannels(0xff26b97a, i & 255);
+        }
+        var whole = target(width, height);
+        var tiled = target(width, height);
+        var g = whole.createGraphics();
+        var reference = tiled.createGraphics();
+        for (var graphics : List.of(g, reference)) {
+            graphics.clear(Color.BLUE);
+            graphics.sync();
+            graphics.setExtraAlpha(.6f);
+            graphics.setClipRect(new Rectangle(3, 4, width - 6, height - 8));
+            graphics.drawTexture(input, -2, -1, width + 5, height + 3);
+        }
+        // Keep both commands in the same batch to exercise tile binning.
+        reference.setPaint(Color.TRANSPARENT);
+        reference.fillRect(5, 5, 1, 1);
+        assertArrayEquals(tiled.getPixels(), whole.getPixels());
     }
 
     @Test

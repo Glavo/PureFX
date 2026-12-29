@@ -27,8 +27,10 @@ final class ARGB {
     private ARGB() {}
 
     static int scale(int color, int alpha) {
-        if (alpha == 255)
-            return color;
+        return alpha == 255 ? color : multiply(color, alpha);
+    }
+
+    private static int multiply(int color, int alpha) {
         int rb = (color & 0xff00ff) * alpha + 0x800080;
         int ag = (color >>> 8 & 0xff00ff) * alpha + 0x800080;
         rb = (rb + (rb >>> 8 & 0xff00ff)) >>> 8 & 0xff00ff;
@@ -39,6 +41,11 @@ final class ARGB {
     static int over(int src, int dst) {
         int a = src >>> 24;
         return a == 255 ? src : src + scale(dst, 255 - a);
+    }
+
+    static int over(int src, int dst, int opacity) {
+        int scaled = multiply(src, opacity);
+        return scaled + multiply(dst, 255 - (scaled >>> 24));
     }
 
     static int lerp(int a, int b, int weight) {

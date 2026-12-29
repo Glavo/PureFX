@@ -27,7 +27,7 @@ import java.util.Arrays;
 import static org.glavo.purefx.internal.prism.sw.TileBins.CAPACITY;
 
 /// A render target owns its commands. A batch never retains unlocked texture wrappers.
-final class RasterCommands implements SWContext.Batch {
+final class RasterCommands implements SWContext.Batch, PureRasterWorkers.Task {
     private static final int RECT = 0, ROUND = 1, PATH = 2, GLYPH = 3;
     private static final ThreadLocal<byte[]> STRIP = ThreadLocal
             .withInitial(() -> new byte[TileBins.SIZE * TileBins.SIZE]);
@@ -134,6 +134,15 @@ final class RasterCommands implements SWContext.Batch {
             if (size == 1 && left[0] == 0 && right[0] == stride && paints[0].solid() && replaces(0)) {
                 Arrays.fill(pixels, top[0] * stride, bottom[0] * stride,
                         modes[0] == CompositeMode.CLEAR ? 0 : paints[0].color);
+            } else if (size == 1 && kind[0] == RECT && aligned[0]) {
+                // Keep long scanlines intact when there is no command overlap to resolve.
+                int rows = bottom[0] - top[0];
+                int area = (right[0] - left[0]) * rows;
+                if (area < TileBins.PARALLEL_TILES * TileBins.SIZE * TileBins.SIZE || PureRasterWorkers.lanes() == 1) {
+                    render(0, left[0], top[0], right[0], bottom[0]);
+                } else {
+                    PureRasterWorkers.run(Math.ceilDiv(rows, TileBins.SIZE), this);
+                }
             } else {
                 context.bins.render(this, stride, target.getPhysicalHeight());
             }
@@ -148,6 +157,12 @@ final class RasterCommands implements SWContext.Batch {
         }
     }
 
+    @Override
+    public void run(int index) {
+        int y = top[0] + index * TileBins.SIZE;
+        render(0, left[0], y, right[0], Math.min(y + TileBins.SIZE, bottom[0]));
+    }
+
     boolean replaces(int i) {
         if (kind[i] != RECT || !aligned[i])
             return false;
@@ -155,19 +170,30 @@ final class RasterCommands implements SWContext.Batch {
                 modes[i] == CompositeMode.SRC_OVER && paints[i].solid() && paints[i].color >>> 24 == 255;
     }
 
+    private boolean coversTile(int i, int l, int t, int r, int b) {
+        if (kind[i] == RECT && aligned[i]) {
+            return true;
+        }
+        if (kind[i] != ROUND || inset[i] > 0 || l < x0[i] || r > x1[i] || t < y0[i] || b > y1[i]) {
+            return false;
+        }
+        // The two central strips cannot intersect any rounded corner.
+        return (l >= x0[i] + rx[i] && r <= x1[i] - rx[i])
+                || (t >= y0[i] + ry[i] && b <= y1[i] - ry[i]);
+    }
+
     void render(int i, int l, int t, int r, int b) {
         RasterPaint paint = paints[i];
         CompositeMode mode = modes[i];
-        if (kind[i] == RECT && aligned[i]) {
-            if (paint.solid() && (mode == CompositeMode.SRC_OVER || replaces(i))) {
+        if (coversTile(i, l, t, r, b)) {
+            if (paint.solid() && (mode == CompositeMode.SRC_OVER || mode == CompositeMode.SRC
+                    || mode == CompositeMode.CLEAR)) {
                 int c = mode == CompositeMode.CLEAR ? 0 : paint.color;
                 if (mode == CompositeMode.SRC_OVER && c >>> 24 != 255) {
                     if (c == 0)
                         return;
                     for (int y = t; y < b; y++) {
-                        int end = y * stride + r;
-                        for (int p = y * stride + l; p < end; p++)
-                            pixels[p] = ARGB.over(c, pixels[p]);
+                        fillOver(pixels, y * stride + l, r - l, c);
                     }
                 } else {
                     for (int y = t; y < b; y++)
@@ -185,14 +211,7 @@ final class RasterCommands implements SWContext.Batch {
                     for (int y = t; y < b; y++) {
                         int pos = (y + sy) * src.stride + l + sx;
                         int dest = y * stride + l;
-                        if (mode == CompositeMode.SRC && opacity == 255) {
-                            System.arraycopy(src.pixels, pos, pixels, dest, r - l);
-                        } else {
-                            for (int x = l; x < r; x++, dest++) {
-                                int c = ARGB.scale(src.pixels[pos++], opacity);
-                                pixels[dest] = mode == CompositeMode.SRC ? c : ARGB.over(c, pixels[dest]);
-                            }
-                        }
+                        drawRow(src.pixels, pos, pixels, dest, r - l, mode, opacity);
                     }
                     return;
                 }
@@ -239,6 +258,32 @@ final class RasterCommands implements SWContext.Batch {
                 }
                 if (coverage != 0)
                     pixels[pos] = ARGB.blend(mode, paint.sample(x + .5, y + .5), pixels[pos], coverage);
+            }
+        }
+    }
+
+    private static void fillOver(int[] dst, int offset, int length, int color) {
+        for (int i = 0; i < length; i++) {
+            dst[offset + i] = ARGB.over(color, dst[offset + i]);
+        }
+    }
+
+    private static void drawRow(int[] src, int s, int[] dst, int d, int length, CompositeMode mode, int opacity) {
+        if (mode == CompositeMode.SRC) {
+            if (opacity == 255) {
+                System.arraycopy(src, s, dst, d, length);
+            } else {
+                for (int i = 0; i < length; i++) {
+                    dst[d + i] = ARGB.scale(src[s + i], opacity);
+                }
+            }
+        } else if (opacity == 255) {
+            for (int i = 0; i < length; i++) {
+                dst[d + i] = ARGB.over(src[s + i], dst[d + i]);
+            }
+        } else {
+            for (int i = 0; i < length; i++) {
+                dst[d + i] = ARGB.over(src[s + i], dst[d + i], opacity);
             }
         }
     }
