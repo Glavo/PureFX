@@ -186,7 +186,7 @@ public final class XDGKeyboard implements AutoCloseable {
         int code = evdev + 8;
         if (xkb == null || state.equals(NULL))
             return XDGKeymap.x11Key(code, 0, rawMask, down);
-        int vk = XDGKeymap.keysym(keysym(code));
+        int vk = XDGKeymap.keyCode(keysym(code), evdev);
         @Nullable
         String text = null;
         if (down && (modifiers & 14) == 0) {
@@ -198,7 +198,7 @@ public final class XDGKeyboard implements AutoCloseable {
             }
         }
         return new HostKeyEvent(down ? HostKeyAction.DOWN : HostKeyAction.UP,
-                XDGKeymap.glassKey(vk != 0 ? vk : XDGKeymap.evdev(evdev)), evdev, text, modifiers, System.nanoTime());
+                vk, evdev, text, modifiers, System.nanoTime());
     }
 
     /// Retires a previous layout before a replacement.

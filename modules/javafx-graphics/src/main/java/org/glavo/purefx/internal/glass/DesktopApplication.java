@@ -31,6 +31,7 @@ import org.glavo.purefx.internal.glass.spi.host.*;
 import org.glavo.purefx.internal.glass.web.WebPlatformHost;
 import org.glavo.purefx.internal.glass.win32.Win32PlatformHost;
 import org.glavo.purefx.internal.glass.win32.internal.Win32Robot;
+import org.glavo.purefx.internal.glass.win32.internal.WindowInput;
 import org.glavo.purefx.internal.glass.xdg.XDGDisplayBackend;
 import org.glavo.purefx.internal.glass.xdg.XDGPlatformHost;
 
@@ -376,8 +377,8 @@ final class DesktopApplication extends HeadlessApplication {
 
     @Override
     protected int _getKeyCodeForChar(char c, int hint) {
-        char upper = Character.toUpperCase(c);
-        return upper >= 'A' && upper <= 'Z' || upper >= '0' && upper <= '9' ? upper : hint;
+        return host instanceof Win32PlatformHost
+                ? WindowInput.keyForChar(c, hint) : DesktopKeymap.keyForChar(c, hint);
     }
 
     @Override

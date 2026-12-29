@@ -22,6 +22,7 @@ package org.glavo.purefx.internal.glass.xdg.internal;
 
 import org.glavo.purefx.internal.glass.spi.surface.HostKeyAction;
 import com.sun.glass.events.KeyEvent;
+import org.glavo.purefx.internal.glass.DesktopKeymap;
 import org.glavo.purefx.internal.glass.spi.surface.HostKeyEvent;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
@@ -143,10 +144,19 @@ public final class XDGKeymap {
         };
     }
 
+    static int keyCode(int sym, int scan) {
+        int vk = keysym(sym);
+        if (vk != 0)
+            return glassKey(vk);
+        if (sym >= 0x21 && sym <= 0x7e)
+            return DesktopKeymap.keyForChar((char) sym, 0);
+        int index = printableIndex(scan);
+        return index < 0 ? glassKey(evdev(scan)) : DesktopKeymap.keyForChar(PLAIN.charAt(index), 0);
+    }
+
     /// Converts X keycodes and a state-selected keysym, or zero for the US fallback.
     public static HostKeyEvent x11Key(int code, int sym, int state, boolean down) {
         int scan = code - 8;
-        int vk = keysym(sym);
         int mask = modifiers(state);
         int cp = (sym >>> 24) == 1 ? sym & 0xffffff : sym <= 255 ? sym : 0;
         @Nullable
@@ -159,7 +169,7 @@ public final class XDGKeymap {
                 text = Character.toString(cp);
         }
         return new HostKeyEvent(down ? HostKeyAction.DOWN : HostKeyAction.UP,
-                glassKey(vk == 0 ? evdev(scan) : vk), scan, text, mask, System.nanoTime());
+                keyCode(sym, scan), scan, text, mask, System.nanoTime());
     }
 
     /// Applies Shift and Caps Lock only to printable keys.
@@ -170,13 +180,17 @@ public final class XDGKeymap {
         }
         if (vk == 32)
             return " ";
-        int index = switch (code) {
+        int index = printableIndex(code);
+        return index < 0 ? null : Character.toString(((state & 1) == 0 ? PLAIN : UPPER).charAt(index));
+    }
+
+    private static int printableIndex(int code) {
+        return switch (code) {
             case 26, 27 -> code - 14;
             case 39, 40, 41 -> code - 25;
             case 43 -> 17;
             case 51, 52, 53 -> code - 33;
             default -> code >= 2 && code <= 13 ? code - 2 : -1;
         };
-        return index < 0 ? null : Character.toString(((state & 1) == 0 ? PLAIN : UPPER).charAt(index));
     }
 }

@@ -134,6 +134,17 @@ public final class WindowInput {
         }
     }
 
+    /// Resolves against the same keyboard layout and virtual keys as WM_KEYDOWN.
+    public static int keyForChar(char c, int hint) {
+        if (c == 0x7f)
+            return KeyCode.DELETE.getCode();
+        if (hint >= KeyCode.NUMPAD0.getCode() && hint <= KeyCode.DIVIDE.getCode()
+                && c != 0 && MapVirtualKeyW.number(hint, 2) == c)
+            return hint;
+        int vk = VkKeyScanW.number((short) c) & 0xff;
+        return vk == 0xff || vk == 0 ? KeyCode.UNDEFINED.getCode() : glassKey(vk);
+    }
+
     /// Most Glass codes coincide with Windows virtual keys, except punctuation and navigation.
     public static int glassKey(int vk) {
         if (vk >= 0x7c && vk <= 0x87)

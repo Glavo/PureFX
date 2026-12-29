@@ -319,6 +319,8 @@ enum Call {
 
     /// Reads modifier key state.
     GetKeyState(JAVA_SHORT, JAVA_INT),
+    VkKeyScanW(JAVA_SHORT, JAVA_SHORT),
+    MapVirtualKeyW(JAVA_INT, JAVA_INT, JAVA_INT),
 
     /// Creates a memory DC.
     CreateCompatibleDC(ADDRESS, ADDRESS),

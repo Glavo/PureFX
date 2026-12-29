@@ -459,6 +459,7 @@
       {"returnType": "long long", "parameterTypes": ["void*", "void*"]},
       {"returnType": "long long", "parameterTypes": ["void*"]},
       {"returnType": "short", "parameterTypes": ["int"]},
+      {"returnType": "short", "parameterTypes": ["short"]},
       {"returnType": "short", "parameterTypes": ["void*", "void*"]},
       {"returnType": "short", "parameterTypes": ["void*"]},
       {"returnType": "struct(double, double)", "parameterTypes": ["void*", "void*", "struct(double, double)", "void*"]},
