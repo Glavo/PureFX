@@ -42,7 +42,10 @@ public final class WebGL2Pipeline extends GPUPipeline {
     }
 
     public boolean select(boolean webgl) {
-        if (!webgl && !software) {
+        // Existing scene peers can retain render targets from the selected factory.
+        if (selected)
+            return software || webgl;
+        if (!webgl) {
             if (!PrismSettings.tryOrder.contains("sw"))
                 return false;
             System.getLogger("org.glavo.purefx.web").log(System.Logger.Level.INFO,

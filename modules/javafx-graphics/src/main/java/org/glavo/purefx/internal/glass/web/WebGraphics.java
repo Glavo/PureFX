@@ -62,7 +62,7 @@ final class WebGraphics implements WebGL2Transport {
         disconnected(peer);
     }
 
-    void disconnected(WebSocketPeer peer) {
+    private void disconnected(WebSocketPeer peer) {
         Request current = request;
         if (current != null && current.peer == peer)
             current.response.completeExceptionally(new IllegalStateException("WebGL 2 browser disconnected"));
@@ -124,7 +124,8 @@ final class WebGraphics implements WebGL2Transport {
             clients.forEach((target, client) -> {
                 if (!client.behind && (!client.waiting || packet[1] == 0)) {
                     client.waiting = false;
-                    target.sendBinary(packet);
+                    if (!target.sendBinary(packet) && target == peer)
+                        disconnected(peer);
                 }
             });
         }

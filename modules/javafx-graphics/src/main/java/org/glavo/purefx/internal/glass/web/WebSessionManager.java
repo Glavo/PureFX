@@ -200,12 +200,13 @@ final class WebSessionManager implements WebServer.Listener {
 
     @Override
     public void onClose(WebSocketPeer peer) {
-        graphics.disconnected(peer);
+        graphics.remove(peer);
         host.eventLoop().post(() -> {
             if (members.remove(peer) == null)
                 return;
             for (var window : host.windows.values())
                 window.frames.detach(peer);
+            // A queued hello may have registered the peer after the socket closed.
             graphics.remove(peer);
             if (controller == peer) {
                 controller = null;

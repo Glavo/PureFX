@@ -183,6 +183,7 @@ function connect() {
     };
     connection.onclose = () => {
         socket = null;
+        gpu = null;
         active = false;
         status.textContent = "Reconnecting…";
         status.hidden = false;
