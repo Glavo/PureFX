@@ -29,6 +29,7 @@ import java.util.Objects;
 import static org.glavo.purefx.internal.prism.hal.webgl2.WebGL2Batch.*;
 
 final class WebGL2Texture extends WebGL2Resource implements HALTexture {
+    private static final int TILE_SIZE = 32;
     private final Format format;
     private final int width, height, pixelSize;
     private byte[] pixels;
@@ -91,6 +92,34 @@ final class WebGL2Texture extends WebGL2Resource implements HALTexture {
         }
     }
 
+    byte[] region(int x, int y, int w, int h) {
+        var packet = new WebGL2Batch();
+        packet.command(UPLOAD, id, x, y, w, h);
+        packet.integer(w * h * pixelSize);
+        for (int i = 0; i < h; i++)
+            packet.write(pixels, ((y + i) * width + x) * pixelSize, w * pixelSize);
+        return packet.toByteArray();
+    }
+
+    private void capture(int x, int y, int w, int h, boolean before) {
+        for (int top = y / TILE_SIZE * TILE_SIZE; top < y + h; top += TILE_SIZE) {
+            for (int left = x / TILE_SIZE * TILE_SIZE; left < x + w; left += TILE_SIZE) {
+                int tw = Math.min(TILE_SIZE, width - left);
+                int th = Math.min(TILE_SIZE, height - top);
+                var packet = device.history.tile(this, left, top, tw, th);
+                if (packet == null)
+                    return;
+                if (!before) {
+                    int stride = tw * pixelSize;
+                    int offset = packet.length - th * stride;
+                    for (int row = 0; row < th; row++)
+                        System.arraycopy(pixels, ((top + row) * width + left) * pixelSize,
+                                packet, offset + row * stride, stride);
+                }
+            }
+        }
+    }
+
     @Override
     public void upload(int x, int y, int w, int h, ByteBuffer data, int stride) {
         id(device);
@@ -103,6 +132,9 @@ final class WebGL2Texture extends WebGL2Resource implements HALTexture {
         var out = device.batch();
         if (pixels == null)
             pixels = new byte[width * height * pixelSize];
+        boolean tracked = device.history.tracksUpload(id, rowSize * h);
+        if (tracked)
+            capture(x, y, w, h, true);
         var source = data.duplicate().order(ByteOrder.LITTLE_ENDIAN);
         var shadow = ByteBuffer.wrap(pixels).order(ByteOrder.LITTLE_ENDIAN);
         if (out != null) {
@@ -119,5 +151,7 @@ final class WebGL2Texture extends WebGL2Resource implements HALTexture {
             if (out != null)
                 out.write(pixels, to, rowSize);
         }
+        if (tracked)
+            capture(x, y, w, h, false);
     }
 }

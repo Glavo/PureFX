@@ -21,6 +21,7 @@
 package org.glavo.purefx.internal.prism.hal.webgl2;
 
 import java.util.ArrayDeque;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.function.Predicate;
@@ -29,11 +30,18 @@ import java.util.function.Predicate;
 /// Retain a bounded command history for these targets without GPU round trips.
 final class WebGL2History {
     private static final int LIMIT = 16 * 1024 * 1024;
+    private static final int[] NO_DEPENDENCIES = {};
     private final ArrayDeque<Entry> entries = new ArrayDeque<>();
     private final LinkedHashMap<Integer, byte[]> retired = new LinkedHashMap<>();
+    private final HashSet<Integer> sampled = new HashSet<>();
+    private final HashMap<Integer, HashMap<Integer, byte[]>> pending = new HashMap<>();
     private int bytes;
 
-    private record Entry(int target, int[] dependencies, byte[] packet) {
+    private record Entry(int target, int[] dependencies, byte[] packet, byte[] previous) {
+        int size() {
+            return packet.length + (previous == null ? 0 : previous.length);
+        }
+
         boolean uses(int id) {
             for (int dependency : dependencies)
                 if (dependency == id)
@@ -43,9 +51,45 @@ final class WebGL2History {
     }
 
     void remember(int target, WebGL2Batch batch, int... dependencies) {
-        var entry = new Entry(target, dependencies, batch.toByteArray());
+        for (int id : dependencies) {
+            if (id != 0) {
+                sampled.add(id);
+                pending.remove(id);
+            }
+        }
+        append(new Entry(target, dependencies, batch.toByteArray(), null));
+    }
+
+    boolean tracksUpload(int id, int length) {
+        if (!sampled.contains(id))
+            return false;
+        if (length > LIMIT / 2) {
+            remove(entry -> entry.target == id || entry.uses(id));
+            return false;
+        }
+        return true;
+    }
+
+    // Repeated writes between two retained draws only need the first and last tile.
+    byte[] tile(WebGL2Texture texture, int x, int y, int w, int h) {
+        int id = texture.id;
+        if (!sampled.contains(id))
+            return null;
+        var tiles = pending.computeIfAbsent(id, _ -> new HashMap<>());
+        int key = y * texture.width() + x;
+        var packet = tiles.get(key);
+        if (packet == null) {
+            var previous = texture.region(x, y, w, h);
+            packet = previous.clone();
+            tiles.put(key, packet);
+            append(new Entry(id, NO_DEPENDENCIES, packet, previous));
+        }
+        return packet;
+    }
+
+    private void append(Entry entry) {
         entries.addLast(entry);
-        bytes += entry.packet.length;
+        bytes += entry.size();
         trim();
     }
 
@@ -57,7 +101,7 @@ final class WebGL2History {
     // Keep its definition under the original ID only for the duration of replay.
     void release(WebGL2Resource resource) {
         int id = resource.id;
-        if (entries.stream().noneMatch(entry -> entry.uses(id))) {
+        if (!sampled.contains(id)) {
             clear(id);
             return;
         }
@@ -76,8 +120,11 @@ final class WebGL2History {
     private void trim() {
         if (bytes <= LIMIT)
             return;
-        while (bytes > LIMIT && !entries.isEmpty())
-            bytes -= entries.removeFirst().packet.length;
+        while (bytes > LIMIT && !entries.isEmpty()) {
+            var oldest = entries.removeFirst();
+            pending.remove(oldest.target);
+            bytes -= oldest.size();
+        }
         prune();
     }
 
@@ -85,23 +132,40 @@ final class WebGL2History {
         if (entries.removeIf(entry -> {
             if (!filter.test(entry))
                 return false;
-            bytes -= entry.packet.length;
+            pending.remove(entry.target);
+            bytes -= entry.size();
             return true;
         }))
             prune();
     }
 
-    // Traverse dependencies in reverse execution order. A retired render target
-    // only needs the commands preceding its last use by another retained draw.
     private void prune() {
-        if (retired.isEmpty())
-            return;
+        if (!retired.isEmpty())
+            pruneRetired();
+
+        // Only changes following a retained read need to be undone on replay.
+        sampled.clear();
+        entries.removeIf(entry -> {
+            if (entry.previous != null && !sampled.contains(entry.target)) {
+                pending.remove(entry.target);
+                bytes -= entry.size();
+                return true;
+            }
+            for (int id : entry.dependencies)
+                if (id != 0)
+                    sampled.add(id);
+            return false;
+        });
+    }
+
+    // A retired target only needs the draws preceding its last retained use.
+    private void pruneRetired() {
         var needed = new HashSet<Integer>();
         var iterator = entries.descendingIterator();
         while (iterator.hasNext()) {
             var entry = iterator.next();
-            if (retired.containsKey(entry.target) && !needed.contains(entry.target)) {
-                bytes -= entry.packet.length;
+            if (entry.previous == null && retired.containsKey(entry.target) && !needed.contains(entry.target)) {
+                bytes -= entry.size();
                 iterator.remove();
             } else {
                 for (int id : entry.dependencies)
@@ -120,6 +184,14 @@ final class WebGL2History {
     boolean replay(WebGL2Batch out) {
         for (var packet : retired.values())
             out.write(packet, 1, packet.length - 1);
+        // Definitions contain the latest pixels. Undo overlapping uploads in reverse
+        // order, then replay each update between the draws that sampled the texture.
+        var iterator = entries.descendingIterator();
+        while (iterator.hasNext()) {
+            var previous = iterator.next().previous;
+            if (previous != null)
+                out.write(previous, 1, previous.length - 1);
+        }
         for (var entry : entries)
             out.write(entry.packet, 1, entry.packet.length - 1);
         for (int id : retired.keySet())
@@ -130,6 +202,8 @@ final class WebGL2History {
     void reset() {
         entries.clear();
         retired.clear();
+        sampled.clear();
+        pending.clear();
         bytes = 0;
     }
 }

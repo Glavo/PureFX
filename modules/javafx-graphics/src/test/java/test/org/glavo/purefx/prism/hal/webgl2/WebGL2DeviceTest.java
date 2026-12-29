@@ -237,6 +237,7 @@ class WebGL2DeviceTest {
             encoder.endRenderPass();
 
             uniform.upload(ByteBuffer.allocate(64));
+            sampled.upload(0, 0, 1, 1, ByteBuffer.wrap(new byte[] { 17 }), 1);
             uniform.close();
             sampled.close();
             unused.close();
@@ -263,6 +264,8 @@ class WebGL2DeviceTest {
             assertEquals(0, bytes(data)[0]);
             check(data, 1, 5, 2, 1, 1);
             check(data, 2, 5, 0, 0, 1, 1);
+            assertArrayEquals(new byte[] { 17 }, bytes(data));
+            check(data, 2, 5, 0, 0, 1, 1);
             assertArrayEquals(new byte[] { 42 }, bytes(data));
             check(data, 8, 1, 0);
             check(data, 14, 7, 1, 0, 0, 0);
@@ -274,6 +277,8 @@ class WebGL2DeviceTest {
             assertEquals(9, bytes(data)[0]);
             check(data, 17, 2, 3, 0, 3, 2);
             check(data, 9);
+            check(data, 2, 5, 0, 0, 1, 1);
+            assertArrayEquals(new byte[] { 17 }, bytes(data));
             check(data, 7, 4);
             check(data, 7, 5);
 
@@ -284,6 +289,88 @@ class WebGL2DeviceTest {
             WebGL2Provider.requestReplay();
             encoder.sync();
             assertArrayEquals(new byte[] { 71, 0 }, connection.packets.getLast());
+        }
+    }
+
+    @Test
+    void replaysOverlappingTextureUploadsBetweenCachedBlits() {
+        connection.online = false;
+        try (var device = open()) {
+            var source = device.createTexture(HALTexture.Format.R8, 3, 2, false, 1);
+            var target = device.createTexture(HALTexture.Format.R8, 3, 2, true, 1);
+            var encoder = device.encoder();
+            source.upload(0, 0, 3, 2, ByteBuffer.wrap(new byte[] { 1, 2, 3, 4, 5, 6 }), 3);
+            encoder.blit(source, target, 0, 0, 3, 1, 0, 0, 3, 1);
+            source.upload(1, 0, 1, 1, ByteBuffer.wrap(new byte[] { 13 }), 1);
+            source.upload(1, 0, 2, 2, ByteBuffer.wrap(new byte[] { 7, 8, 0, 9, 10 }), 3);
+            encoder.blit(source, target, 0, 1, 3, 2, 0, 1, 3, 2);
+            source.upload(0, 1, 2, 1, ByteBuffer.wrap(new byte[] { 11, 12 }), 2);
+            connection.online = true;
+            encoder.sync();
+
+            var data = ByteBuffer.wrap(connection.packets.getFirst());
+            check(data, 71);
+            check(data, 0);
+            check(data, 1, 1, 2, 3, 2);
+            check(data, 2, 1, 0, 0, 3, 2);
+            assertArrayEquals(new byte[] { 1, 7, 8, 11, 12, 10 }, bytes(data));
+            check(data, 1, 2, 2, 3, 2);
+            check(data, 2, 1, 0, 0, 3, 2);
+            assertArrayEquals(new byte[] { 1, 7, 8, 4, 9, 10 }, bytes(data));
+            check(data, 2, 1, 0, 0, 3, 2);
+            assertArrayEquals(new byte[] { 1, 2, 3, 4, 5, 6 }, bytes(data));
+            check(data, 18, 1, 2, 0, 0, 3, 1, 0, 0, 3, 1);
+            check(data, 2, 1, 0, 0, 3, 2);
+            assertArrayEquals(new byte[] { 1, 7, 8, 4, 9, 10 }, bytes(data));
+            check(data, 18, 1, 2, 0, 1, 3, 2, 0, 1, 3, 2);
+            check(data, 2, 1, 0, 0, 3, 2);
+            assertArrayEquals(new byte[] { 1, 7, 8, 11, 12, 10 }, bytes(data));
+            assertFalse(data.hasRemaining());
+
+            target.close();
+            WebGL2Provider.requestReplay();
+            encoder.sync();
+            data = ByteBuffer.wrap(connection.packets.getLast());
+            check(data, 71);
+            check(data, 0);
+            check(data, 1, 1, 2, 3, 2);
+            check(data, 2, 1, 0, 0, 3, 2);
+            assertArrayEquals(new byte[] { 1, 7, 8, 11, 12, 10 }, bytes(data));
+            assertFalse(data.hasRemaining());
+        }
+    }
+
+    @Test
+    void restoresBothSidesOfATileBoundaryAfterRepeatedWrites() {
+        connection.online = false;
+        try (var device = open()) {
+            var mask = device.createTexture(HALTexture.Format.R8, 33, 1, false, 1);
+            var target = device.createTexture(HALTexture.Format.R8, 2, 1, true, 1);
+            var encoder = device.encoder();
+            mask.upload(31, 0, 2, 1, ByteBuffer.wrap(new byte[] { 7, 8 }), 2);
+            encoder.blit(mask, target, 31, 0, 33, 1, 0, 0, 2, 1);
+            for (int i = 0; i < 100; i++)
+                mask.upload(31, 0, 2, 1, ByteBuffer.wrap(new byte[] { (byte) i, (byte) (i + 1) }), 2);
+            connection.online = true;
+            encoder.sync();
+
+            var data = ByteBuffer.wrap(connection.packets.getFirst());
+            check(data, 71);
+            check(data, 0);
+            check(data, 1, 1, 2, 33, 1);
+            check(data, 2, 1, 0, 0, 33, 1);
+            bytes(data);
+            check(data, 1, 2, 2, 2, 1);
+            check(data, 2, 1, 32, 0, 1, 1);
+            assertEquals(8, bytes(data)[0]);
+            check(data, 2, 1, 0, 0, 32, 1);
+            assertEquals(7, bytes(data)[31]);
+            check(data, 18, 1, 2, 31, 0, 33, 1, 0, 0, 2, 1);
+            check(data, 2, 1, 0, 0, 32, 1);
+            assertEquals(99, bytes(data)[31]);
+            check(data, 2, 1, 32, 0, 1, 1);
+            assertEquals(100, bytes(data)[0]);
+            assertFalse(data.hasRemaining());
         }
     }
 
