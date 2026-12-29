@@ -25,40 +25,17 @@ import com.sun.media.jfxmedia.MediaException;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.SymbolLookup;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import org.glavo.purefx.internal.media.PureMediaBackend;
 import org.glavo.purefx.internal.media.PureMediaDecoder;
 import org.glavo.purefx.internal.media.PureMediaSource;
-import org.glavo.purefx.internal.media.PureMediaUtils;
 
 import static java.lang.foreign.MemorySegment.NULL;
 import static org.glavo.purefx.internal.media.system.MediaSystemABI.*;
 
-/// Optional system FFmpeg dynamic probe fallback (read-only zero-bundle check).
+/// Detected FFmpeg library versions. The probe provides no playback capabilities.
 @SuppressWarnings("restricted")
-public final class FFmpegBackend implements PureMediaBackend {
-    private static final List<String> CONTENT_TYPES = List.of(
-            PureMediaUtils.CONTENT_TYPE_MP4,
-            PureMediaUtils.CONTENT_TYPE_M4A,
-            PureMediaUtils.CONTENT_TYPE_M4V,
-            PureMediaUtils.CONTENT_TYPE_MPA,
-            PureMediaUtils.CONTENT_TYPE_MP3,
-            PureMediaUtils.CONTENT_TYPE_WAV,
-            PureMediaUtils.CONTENT_TYPE_AIFF);
-
-    private final SymbolLookup avFormat;
-    private final SymbolLookup avCodec;
-    private final int formatMajor;
-    private final int codecMajor;
-
-    private FFmpegBackend(SymbolLookup avFormat, SymbolLookup avCodec, int formatMajor, int codecMajor) {
-        this.avFormat = avFormat;
-        this.avCodec = avCodec;
-        this.formatMajor = formatMajor;
-        this.codecMajor = codecMajor;
-    }
-
+public record FFmpegBackend(int formatMajorVersion, int codecMajorVersion) implements PureMediaBackend {
     public static Optional<PureMediaBackend> create() {
         Optional<SymbolLookup> fmt;
         Optional<SymbolLookup> cod;
@@ -97,15 +74,7 @@ public final class FFmpegBackend implements PureMediaBackend {
         if (fMajor < 59 || fMajor > 61 || cMajor < 59 || cMajor > 61) {
             return Optional.empty();
         }
-        return Optional.of(new FFmpegBackend(fmt.get(), cod.get(), fMajor, cMajor));
-    }
-
-    public int formatMajorVersion() {
-        return formatMajor;
-    }
-
-    public int codecMajorVersion() {
-        return codecMajor;
+        return Optional.of(new FFmpegBackend(fMajor, cMajor));
     }
 
     @Override
@@ -115,25 +84,24 @@ public final class FFmpegBackend implements PureMediaBackend {
 
     @Override
     public List<String> supportedContentTypes() {
-        return CONTENT_TYPES;
+        return List.of();
     }
 
     @Override
     public boolean supportsContentType(String contentType) {
-        return CONTENT_TYPES.contains(contentType.toLowerCase(Locale.ROOT));
+        return false;
     }
 
     @Override
     public boolean supportsProtocol(String protocol) {
-        return "file".equalsIgnoreCase(protocol) || "http".equalsIgnoreCase(protocol)
-                || "https".equalsIgnoreCase(protocol);
+        return false;
     }
 
     @Override
     public PureMediaDecoder openDecoder(PureMediaSource source) throws MediaException {
         throw new MediaException(
-                "System FFmpeg fallback detected (libavformat " + formatMajor + ", libavcodec " + codecMajor
-                        + "), but full struct-layout decoding is deferred; install Media Foundation / AVFoundation / GStreamer 1.0.",
+                "FFmpeg detected (libavformat " + formatMajorVersion + ", libavcodec " + codecMajorVersion
+                        + "). Playback requires Media Foundation, AVFoundation or GStreamer 1.0.",
                 null, MediaError.ERROR_LOCATOR_UNSUPPORTED_MEDIA_FORMAT);
     }
 }

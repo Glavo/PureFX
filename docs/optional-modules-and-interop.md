@@ -127,7 +127,7 @@ or a comma-separated fallback list). Defaults are `mf,wav,ffmpeg` on Windows,
 | `avfoundation` | macOS 10.9+ (`AVFoundation`, `CoreMedia`, `CoreVideo`) | Architecture-aware `objc_msgSend_stret` dispatch for `CMTime`/`CMTimeRange` on x86_64 |
 | `gstreamer` | Linux / FreeBSD system GStreamer 1.0 (`libgstreamer-1.0.so.0`, `libgstapp-1.0.so.0`, `libgobject-2.0.so.0`, `libglib-2.0.so.0`) | `appsink` pull pipeline; never starts a GLib/GTK main loop |
 | `wav` | Built-in pure Java | Uncompressed PCM 8/16/24/32-bit, IEEE Float 32/64-bit, `WAVE_FORMAT_EXTENSIBLE`, AIFF/AIFC (`NONE`/`sowt`/`fl32`/`fl64`), ID3v2 tag reader |
-| `ffmpeg` | Optional system `libavformat`/`libavcodec`/`libavutil`/`libswscale`/`libswresample` | Probe-only placeholder (currently reports `MEDIA_UNSUPPORTED`) |
+| `ffmpeg` | Optional system `libavformat`/`libavcodec`/`libavutil`/`libswscale`/`libswresample` | Version probe only. Playback skips this entry and can use a later decoder. |
 | `synthetic` | Built-in pure Java (`synthetic://`) | Deterministic audio/video generator for headless CI and smoke tests |
 
 `-Dpurefx.media.audio` selects audio output (`auto`, `null`, `wasapi`, `waveout`,

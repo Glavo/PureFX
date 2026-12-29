@@ -22,12 +22,23 @@ package test.media;
 
 import java.nio.charset.StandardCharsets;
 import javafx.scene.media.Media;
+import org.glavo.purefx.internal.media.system.FFmpegBackend;
 import org.glavo.purefx.internal.media.system.MediaSystemABI;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class MediaSystemABITest {
+    @Test void detectedFFmpegDoesNotAdvertisePlayback() {
+        var probe = new FFmpegBackend(61, 61);
+        assertTrue(probe.supportedContentTypes().isEmpty());
+        assertFalse(probe.supportsContentType("audio/x-wav"));
+        assertFalse(probe.supportsContentType("video/mp4"));
+        assertFalse(probe.supportsProtocol("file"));
+        assertFalse(probe.supportsProtocol("http"));
+        assertFalse(probe.supportsProtocol("https"));
+    }
+
     @Test void foreignMetadataMatchesRegisteredSignatures() throws Exception {
         String path = "/META-INF/native-image/org.glavo.purefx/javafx-media/reachability-metadata.json";
         try (var stream = Media.class.getResourceAsStream(path)) {
