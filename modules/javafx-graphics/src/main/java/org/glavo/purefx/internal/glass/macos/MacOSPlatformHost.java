@@ -104,7 +104,7 @@ public final class MacOSPlatformHost implements PlatformHost {
             throw new IllegalStateException("AppKit requires the process main thread");
         try (var scope = pool()) {
             var app = ptr(cls("NSApplication"), "sharedApplication");
-            loop = new MacOSEventLoop(app);
+            loop = new MacOSEventLoop(app, this::report);
             msg("bl", app, "setActivationPolicy:", 0L);
             MacOSClasses.install();
             screenObserver = ptr(cls("PureFXScreenObserver"), "new");

@@ -25,6 +25,8 @@ import org.glavo.purefx.internal.glass.spi.host.*;
 import java.lang.foreign.*;
 import java.util.*;
 import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Consumer;
 import static java.lang.foreign.MemorySegment.NULL;
 import static org.glavo.purefx.internal.glass.macos.internal.MacOSObjC.*;
 import static org.glavo.purefx.internal.glass.macos.internal.MacOSStructs.*;
@@ -36,6 +38,10 @@ final class MacOSEventLoop implements HostEventLoop {
     /// Deadline on the host monotonic clock.
     @NotNullByDefault
     private static final class Task implements Comparable<Task> {
+        // System.nanoTime() can return the same deadline for successive runLater calls.
+        private static final AtomicLong NEXT_SEQUENCE = new AtomicLong();
+        private final long sequence = NEXT_SEQUENCE.getAndIncrement();
+
         /// Timestamp in the host time domain.
         private final long due;
 
@@ -54,7 +60,8 @@ final class MacOSEventLoop implements HostEventLoop {
         /// Orders native waits by monotonic timestamp.
         @Override
         public int compareTo(Task other) {
-            return Long.compare(due, other.due);
+            int order = Long.compare(due, other.due);
+            return order != 0 ? order : Long.compare(sequence, other.sequence);
         }
     }
 
@@ -66,6 +73,7 @@ final class MacOSEventLoop implements HostEventLoop {
 
     /// Shared application.
     final MemorySegment app;
+    private final Consumer<Throwable> report;
 
     /// One outstanding synthetic wakeup at most.
     private final java.util.concurrent.atomic.AtomicBoolean signaled = new java.util.concurrent.atomic.AtomicBoolean();
@@ -83,8 +91,9 @@ final class MacOSEventLoop implements HostEventLoop {
     private volatile boolean exit;
 
     /// Initializes on the first thread.
-    MacOSEventLoop(MemorySegment app) {
+    MacOSEventLoop(MemorySegment app, Consumer<Throwable> report) {
         this.app = app;
+        this.report = report;
     }
 
     /// Reports thread ownership.
@@ -174,7 +183,7 @@ final class MacOSEventLoop implements HostEventLoop {
                         try {
                             task.body.run();
                         } catch (Throwable failure) {
-                            failure.printStackTrace();
+                            report.accept(failure);
                         }
                     }
                 }
