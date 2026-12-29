@@ -46,6 +46,13 @@ final class SWPresentable extends SWRTTexture implements Presentable {
     }
 
     @Override
+    public SWGraphics createGraphics() {
+        var graphics = super.createGraphics();
+        graphics.scale(getPixelScaleFactorX(), getPixelScaleFactorY());
+        return graphics;
+    }
+
+    @Override
     public boolean prepare(Rectangle dirty) {
         if (state.isViewClosed())
             return false;
