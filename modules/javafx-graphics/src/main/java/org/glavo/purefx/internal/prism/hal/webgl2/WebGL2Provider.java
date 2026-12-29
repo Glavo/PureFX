@@ -26,12 +26,17 @@ import org.glavo.purefx.internal.prism.hal.HALProvider;
 
 public final class WebGL2Provider implements HALProvider {
     // A new session invalidates command buffers even when the transport is shared.
-    record Session(WebGL2Transport transport) {}
+    record Session(WebGL2Transport transport, long generation) {}
 
-    static volatile Session session = new Session(null);
+    static volatile Session session = new Session(null, 0);
+
+    /// A new generation has no pixels from the previous browser frame.
+    public static long generation() {
+        return session.generation();
+    }
 
     public static synchronized void setTransport(WebGL2Transport transport) {
-        session = new Session(transport);
+        session = new Session(transport, session.generation() + 1);
     }
 
     /// Schedule a resource reset on the render thread before the next frame.

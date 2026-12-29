@@ -30,12 +30,15 @@ import static com.sun.javafx.logging.PulseLogger.PULSE_LOGGING_ENABLED;
 import com.sun.prism.Graphics;
 import com.sun.prism.GraphicsPipeline;
 import com.sun.prism.impl.Disposer;
+import org.glavo.purefx.internal.prism.gpu.WebGL2Pipeline;
+import org.glavo.purefx.internal.prism.hal.webgl2.WebGL2Provider;
 
 /**
  * The PresentingPainter is used when we are rendering to the main screen.
  * UploadingPainter is used when we need to render into an offscreen buffer.
  */
 final class PresentingPainter extends ViewPainter {
+    private long webGeneration;
 
     PresentingPainter(ViewScene view) {
         super(view);
@@ -65,9 +68,14 @@ final class PresentingPainter extends ViewPainter {
             sceneState.lock();
             locked = true;
 
-            if (GraphicsPipeline.getPipeline() instanceof org.glavo.purefx.internal.prism.gpu.WebGL2Pipeline web) {
+            if (GraphicsPipeline.getPipeline() instanceof WebGL2Pipeline web) {
                 if (!web.selected())
                     return;
+                long generation = WebGL2Provider.generation();
+                if (webGeneration != generation) {
+                    webGeneration = generation;
+                    freshBackBuffer = true;
+                }
                 if (factory != null && factory != GraphicsPipeline.getDefaultResourceFactory()) {
                     disposePresentable();
                     factory = null;
