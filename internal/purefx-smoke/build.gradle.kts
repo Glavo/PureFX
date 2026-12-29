@@ -25,11 +25,17 @@ plugins {
     id("purefx.native-smoke")
 }
 
+val webSmoke = sourceSets.create("webSmoke")
+
 dependencies {
     implementation(project(":javafx-controls"))
     compileOnly(project(":javafx-swing"))
     compileOnly(project(":javafx-swt"))
     compileOnly(libs.swt) { isTransitive = false }
+
+    add(webSmoke.implementationConfigurationName, project(":javafx-controls"))
+    add(webSmoke.implementationConfigurationName, project(":javafx-web"))
+    add(webSmoke.implementationConfigurationName, project(":javafx-media"))
 }
 
 val app = sourceSets.main.get()
@@ -42,6 +48,17 @@ app.resources.apply {
 val probe = "org.glavo.purefx.smoke.SnapshotProbe"
 val flags = listOf("-Djavafx.toolkit=quantum", "-Dglass.platform=headless", "-Dprism.order=sw")
 val snapshots = layout.buildDirectory.dir("snapshots")
+
+tasks.register<Exec>("webPlatformSmoke") {
+    group = "verification"
+    description = "Exercise the web host in headless Chromium using Node.js"
+    dependsOn(app.runtimeClasspath, webSmoke.runtimeClasspath)
+    val launcher = javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(25)) }
+    executable("node")
+    args("src/webSmoke/web-platform.mjs", launcher.get().executablePath.asFile,
+        app.runtimeClasspath.asPath, layout.buildDirectory.dir("webSmoke").get().asFile, webSmoke.runtimeClasspath.asPath)
+    timeout.set(Duration.ofMinutes(4))
+}
 
 for (threads in listOf(1, 4)) {
     val directory = snapshots.map { it.dir("threads-$threads") }
