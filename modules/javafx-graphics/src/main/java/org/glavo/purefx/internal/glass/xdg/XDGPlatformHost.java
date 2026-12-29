@@ -21,6 +21,7 @@
 package org.glavo.purefx.internal.glass.xdg;
 
 import com.sun.glass.events.KeyEvent;
+import org.glavo.purefx.internal.glass.PurePlatformRegistry;
 import org.glavo.purefx.internal.glass.xdg.internal.portal.PortalDesktopLaunch;
 import org.glavo.purefx.internal.glass.xdg.internal.*;
 import org.glavo.purefx.internal.glass.xdg.internal.wayland.WaylandHost;
@@ -78,14 +79,6 @@ public final class XDGPlatformHost implements PlatformHost {
         }
     }
 
-    private static boolean available() {
-        String os = System.getProperty("os.name");
-        return java.lang.foreign.ValueLayout.ADDRESS.byteSize() == 8
-                && ("Linux".equalsIgnoreCase(os) || "FreeBSD".equalsIgnoreCase(os))
-                && (!System.getenv().getOrDefault("WAYLAND_DISPLAY", "").isBlank()
-                        || !System.getenv().getOrDefault("DISPLAY", "").isBlank());
-    }
-
     /// Prefers Wayland, then X11.
     public XDGPlatformHost() {
         this(XDGDisplayBackend.AUTO);
@@ -94,9 +87,7 @@ public final class XDGPlatformHost implements PlatformHost {
     /// Explicit protocols never fall back to a different window system.
     public XDGPlatformHost(XDGDisplayBackend backend) {
         Objects.requireNonNull(backend);
-        if (!available()) {
-            throw new UnsupportedOperationException("Requires 64-bit XDG and WAYLAND_DISPLAY or DISPLAY");
-        }
+        PurePlatformRegistry.validateDesktop("xdg");
         loop = new XDGEventLoop();
         @Nullable
         XDGDisplay connected = null;

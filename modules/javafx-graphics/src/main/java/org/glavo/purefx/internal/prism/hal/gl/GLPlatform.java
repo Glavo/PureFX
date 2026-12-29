@@ -20,6 +20,7 @@
 
 package org.glavo.purefx.internal.prism.hal.gl;
 
+import org.glavo.purefx.internal.glass.PurePlatformRegistry;
 import org.glavo.purefx.internal.glass.spi.surface.NativeHandleCapability;
 import java.lang.foreign.MemorySegment;
 import org.jetbrains.annotations.NotNullByDefault;
@@ -30,7 +31,7 @@ import org.jetbrains.annotations.Nullable;
 interface GLPlatform extends AutoCloseable {
     static GLPlatform open(boolean gles, @Nullable NativeHandleCapability target) {
         String os = System.getProperty("os.name");
-        if (os.equals("Linux") || os.equals("FreeBSD"))
+        if ("xdg".equals(PurePlatformRegistry.defaultPlatform()))
             return EGLPlatform.open(gles, target);
         if (!gles && os.startsWith("Windows"))
             return WGLPlatform.open();

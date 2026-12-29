@@ -29,9 +29,11 @@ PureFX discovers Glass hosts through an AOT-friendly registry and `ServiceLoader
 - Supports Win32 IME, OLE clipboard and drag-and-drop, and GDI DIB presentation for `SWPipeline`.
 - On 32-bit x86 Windows, requires an [Encore JDK](https://github.com/Glavo/encore-jdk) providing `stdcall` FFM support; non-Encore 32-bit JVMs fail fast unless `headless` or `web` is selected explicitly.
 
-### XDG (`xdg` — Linux & FreeBSD)
+### XDG (`xdg` — Unix desktops)
 
-PureFX removes GTK entirely and targets XDG desktop protocols directly over a portable POSIX `poll()` loop:
+Unix hosts other than macOS default to XDG. The desktop requires a 64-bit JVM with native FFM support and a known `poll()` ABI. Linux and FreeBSD are the primary targets. OpenBSD, NetBSD, DragonFly BSD and SunOS (including illumos) have experimental ABI mappings.
+
+PureFX resolves shared libraries by name through the system loader. Libraries installed in nonstandard directories must be on its search path.
 
 - **Session selection**: With `-Dpurefx.xdg.backend=auto` (default), tries Wayland (`WAYLAND_DISPLAY`) before X11 (`DISPLAY`). Setting `wayland` or `x11` restricts selection to that protocol.
 - **Wayland**: Direct `libwayland-client` bindings supporting HiDPI fractional scaling, server-side and client-side decorations (including `StageStyle.EXTENDED`), `text-input-v3` IME, clipboard, and drag-and-drop.
@@ -92,5 +94,5 @@ PureFX replaces native font engines (`DirectWrite`, `CoreText`, `FreeType`, `Pan
 - **System font discovery**:
   - **Windows**: System and user `Fonts` directories plus Windows registry font/fallback links.
   - **macOS**: Standard system and user `Library/Fonts` paths with Apple UI font aliases.
-  - **Linux / FreeBSD**: FFM lookup via `libfontconfig` when available, with pure-Java XDG font directory scan fallback.
+  - **Unix desktops**: FFM lookup via `libfontconfig` when available, with pure-Java XDG font directory scan fallback.
   - **Headless / Web**: Explicit `Font.loadFont(...)` and system/configured font directories.

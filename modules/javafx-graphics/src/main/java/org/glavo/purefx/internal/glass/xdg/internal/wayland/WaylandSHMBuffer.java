@@ -20,6 +20,7 @@
 
 package org.glavo.purefx.internal.glass.xdg.internal.wayland;
 
+import org.glavo.purefx.internal.ffi.UnixABI;
 import org.glavo.purefx.internal.glass.base.geometry.*;
 import org.glavo.purefx.internal.glass.xdg.internal.*;
 import org.glavo.purefx.internal.glass.spi.surface.*;
@@ -99,7 +100,7 @@ final class WaylandSHMBuffer implements AutoCloseable {
                     return fd;
             }
             var name = scratch.allocateFrom("/purefx-" + UUID.randomUUID());
-            int fd = libc.i("shm_open", name, XDGCall.shmFlags(System.getProperty("os.name")), 0600);
+            int fd = libc.i("shm_open", name, UnixABI.current().shmFlags(), 0600);
             if (fd < 0)
                 throw new IllegalStateException("Cannot allocate shm");
             if (libc.i("shm_unlink", name) != 0) {

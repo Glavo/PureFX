@@ -23,8 +23,10 @@ package org.glavo.purefx.internal.glass;
 import com.sun.glass.ui.PlatformFactory;
 import com.sun.glass.ui.headless.HeadlessPlatformFactory;
 
+import org.glavo.purefx.internal.ffi.UnixABI;
 import org.glavo.purefx.internal.ffi.win32.WindowsABI;
 
+import java.io.File;
 import java.util.Locale;
 import java.util.Map;
 import java.util.ServiceLoader;
@@ -51,17 +53,15 @@ public final class PurePlatformRegistry {
     }
 
     public static String defaultPlatform() {
-        return defaultPlatform(System.getProperty("os.name"));
+        return defaultPlatform(System.getProperty("os.name"), File.separatorChar);
     }
 
-    public static String defaultPlatform(String os) {
+    public static String defaultPlatform(String os, char separator) {
         if (os.startsWith("Windows"))
             return "win32";
         if (os.startsWith("Mac"))
             return "macos";
-        if ("Linux".equalsIgnoreCase(os) || "FreeBSD".equalsIgnoreCase(os))
-            return "xdg";
-        return "unsupported";
+        return separator == '/' ? "xdg" : "unsupported";
     }
 
     public static PlatformFactory create(String platform) {
@@ -75,16 +75,20 @@ public final class PurePlatformRegistry {
                 return provider.createFactory();
         }
         switch (name) {
-            case "win32", "xdg", "macos", "unsupported" -> validateDesktop(name, System.getProperty("os.name"),
-                    System.getenv(), pointerSize(), !"win32".equals(name) || WindowsABI.isSupported());
+            case "win32", "xdg", "macos", "unsupported" -> validateDesktop(name);
             default -> throw new IllegalArgumentException("Unknown glass.platform: " + platform);
         }
         return new DesktopFactory(name);
     }
 
-    public static void validateDesktop(String name, String os, Map<String, String> env, long pointerSize,
-                                       boolean windowsAbiSupported) {
-        if ("unsupported".equals(name) || !name.equals(defaultPlatform(os)))
+    public static void validateDesktop(String name) {
+        validateDesktop(name, System.getProperty("os.name"), File.separatorChar, System.getenv(), pointerSize(),
+                !"win32".equals(name) || WindowsABI.isSupported());
+    }
+
+    public static void validateDesktop(String name, String os, char separator, Map<String, String> env,
+                                       long pointerSize, boolean windowsAbiSupported) {
+        if ("unsupported".equals(name) || !name.equals(defaultPlatform(os, separator)))
             throw unsupported("Glass platform " + name + " is unavailable on " + os);
         if ("win32".equals(name) && !windowsAbiSupported)
             throw unsupported("32-bit Windows desktop requires Encore JDK"
@@ -92,6 +96,11 @@ public final class PurePlatformRegistry {
         if ("xdg".equals(name)) {
             if (pointerSize != 8)
                 throw unsupported("XDG desktop requires a 64-bit JVM");
+            try {
+                UnixABI.forOS(os);
+            } catch (UnsupportedOperationException ex) {
+                throw unsupported(ex.getMessage());
+            }
             if (env.getOrDefault("WAYLAND_DISPLAY", "").isBlank() && env.getOrDefault("DISPLAY", "").isBlank())
                 throw unsupported("Unable to open Wayland or X11 display (WAYLAND_DISPLAY and DISPLAY are unset)");
         }

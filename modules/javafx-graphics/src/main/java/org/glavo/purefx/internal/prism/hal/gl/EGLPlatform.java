@@ -32,7 +32,7 @@ import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
 import static java.lang.foreign.ValueLayout.*;
 
-/// Linux / BSD EGL platform glue supporting OpenGL ES 3.0 and Desktop OpenGL 3.3 Core across
+/// XDG EGL platform glue supporting OpenGL ES 3.0 and Desktop OpenGL 3.3 Core across
 /// Wayland, X11/XCB, and headless Mesa Surfaceless/PBuffer sessions.
 @NotNullByDefault
 final class EGLPlatform implements GLPlatform {

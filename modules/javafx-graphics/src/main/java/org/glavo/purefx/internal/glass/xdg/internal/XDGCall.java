@@ -21,6 +21,7 @@
 package org.glavo.purefx.internal.glass.xdg.internal;
 
 import org.glavo.purefx.internal.ffi.NativeLibraries;
+import org.glavo.purefx.internal.ffi.UnixABI;
 
 import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
@@ -54,24 +55,14 @@ public final class XDGCall {
     /// Process ABI, independent of the vendor libc soname.
     public static XDGCall libc(Map<String, String> signatures) {
         var functions = new HashMap<>(signatures);
-        if (functions.containsKey("poll") && bsd())
-            functions.put("poll", "ipii");
+        if (functions.containsKey("poll"))
+            functions.put("poll", UnixABI.current().pollSignature());
         return new XDGCall(Linker.nativeLinker().defaultLookup(), functions);
     }
 
     /// Returns the desktop user's real UID for EXTERNAL authentication.
     public static int uid() {
         return libc(Map.of("getuid", "i")).i("getuid");
-    }
-
-    /// BSD uses unsigned int nfds_t and a different EAGAIN value.
-    public static boolean bsd() {
-        return System.getProperty("os.name").toLowerCase(Locale.ROOT).contains("bsd");
-    }
-
-    /// O_RDWR | O_CREAT | O_EXCL for an unlink-on-open shared mapping.
-    public static int shmFlags(String os) {
-        return os.toLowerCase(Locale.ROOT).contains("bsd") ? 0xa02 : 0xc2;
     }
 
     /// Opens the first installed ABI, preferring versioned shared objects.

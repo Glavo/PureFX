@@ -6,7 +6,7 @@
 
 1. **Zero bundled native binaries**: No JNI libraries, C/C++ build toolchains, or platform-specific Maven classifiers. OS windowing, GPU, and system calls go directly to pre-installed OS libraries via `java.lang.foreign`.
 2. **Pure-Java graphics, typography, and codecs**: Font parsing, OpenType shaping and layout, JPEG/PNG/GIF/BMP decoding, build-time shader compilation, Decora software effects, and the software rasterizer are implemented in Java.
-3. **Zero GTK on XDG systems**: Linux and FreeBSD bind directly to Wayland, X11/XCB, `libxkbcommon`, POSIX `poll()`, and a pure-Java D-Bus client.
+3. **Zero GTK on XDG systems**: Unix desktops using XDG bind directly to Wayland, X11/XCB, `libxkbcommon`, POSIX `poll()`, and a pure-Java D-Bus client.
 4. **Java 25 LTS baseline**: All modules compile with `--release 25` on Gradle 9, even as PureFX tracks newer upstream OpenJFX releases.
 5. **AOT-ready and minimal footprint**:
    - Backend discovery uses static registries and constant-literal `ServiceLoader` lookups instead of `Class.forName`.

@@ -149,7 +149,7 @@ record PureSystemFontDiscovery(
                         FontDirectoryScanner.scan(systemDirectories().toArray(Path[]::new)),
                         Map.of(), List.of(), List.of(), true);
             }
-        } else if (OS.equals("linux") || OS.equals("freebsd")) {
+        } else {
             var config = FontConfig.query();
             if (!config.faces().isEmpty()) {
                 var fallbacks = config.fallbacks().stream()
@@ -161,10 +161,6 @@ record PureSystemFontDiscovery(
                         FontDirectoryScanner.scan(systemDirectories().toArray(Path[]::new)),
                         Map.of());
             }
-        } else {
-            base = new PureSystemFontDiscovery(
-                    FontDirectoryScanner.scan(systemDirectories().toArray(Path[]::new)),
-                    Map.of());
         }
         return withCustomEntries(base, custom);
     }

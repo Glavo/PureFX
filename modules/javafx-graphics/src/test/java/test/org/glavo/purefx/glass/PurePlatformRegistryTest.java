@@ -51,32 +51,35 @@ class PurePlatformRegistryTest {
     }
 
     @Test
-    void defaultsDependOnlyOnTheOperatingSystem() {
-        assertEquals("win32", PurePlatformRegistry.defaultPlatform("Windows 11"));
-        assertEquals("macos", PurePlatformRegistry.defaultPlatform("Mac OS X"));
-        assertEquals("xdg", PurePlatformRegistry.defaultPlatform("Linux"));
-        assertEquals("xdg", PurePlatformRegistry.defaultPlatform("FreeBSD"));
-        assertEquals("unsupported", PurePlatformRegistry.defaultPlatform("Other"));
+    void unixFileSystemsSelectXDGExceptOnMacOS() {
+        assertEquals("win32", PurePlatformRegistry.defaultPlatform("Windows 11", '\\'));
+        assertEquals("macos", PurePlatformRegistry.defaultPlatform("Mac OS X", '/'));
+        assertEquals("xdg", PurePlatformRegistry.defaultPlatform("Other", '/'));
+        assertEquals("unsupported", PurePlatformRegistry.defaultPlatform("Other", '\\'));
         assertEquals(PurePlatformRegistry.defaultPlatform(), PurePlatformRegistry.resolvePlatform(null));
     }
 
     @Test
     void desktopRequiresHostSupport() {
-        PurePlatformRegistry.validateDesktop("win32", "Windows", Map.of(), 8, true);
-        PurePlatformRegistry.validateDesktop("win32", "Windows", Map.of(), 4, true);
-        for (String variable : List.of("DISPLAY", "WAYLAND_DISPLAY"))
-            PurePlatformRegistry.validateDesktop("xdg", "Linux", Map.of(variable, "display"), 8, false);
+        PurePlatformRegistry.validateDesktop("win32", "Windows", '\\', Map.of(), 8, true);
+        PurePlatformRegistry.validateDesktop("win32", "Windows", '\\', Map.of(), 4, true);
+        for (String os : List.of("Linux", "FreeBSD", "OpenBSD", "NetBSD", "DragonFly", "SunOS", "illumos")) {
+            assertEquals("xdg", PurePlatformRegistry.defaultPlatform(os, '/'));
+            for (String variable : List.of("DISPLAY", "WAYLAND_DISPLAY"))
+                PurePlatformRegistry.validateDesktop("xdg", os, '/', Map.of(variable, "display"), 8, false);
+        }
 
         assertUnavailable("win32", "Linux", 8, true, "Linux");
         assertUnavailable("win32", "Windows", 4, false, "stdcall");
         assertUnavailable("xdg", "Linux", 8, false, "WAYLAND_DISPLAY");
         assertUnavailable("xdg", "FreeBSD", 4, false, "64-bit");
         assertUnavailable("unsupported", "Other", 8, false, "Other");
+        assertUnavailable("xdg", "Other", 8, false, "Unknown Unix ABI");
     }
 
     private static void assertUnavailable(String platform, String os, long size, boolean abi, String reason) {
         var error = assertThrows(UnsupportedOperationException.class,
-                () -> PurePlatformRegistry.validateDesktop(platform, os, Map.of(), size, abi));
+                () -> PurePlatformRegistry.validateDesktop(platform, os, '/', Map.of(), size, abi));
         assertTrue(error.getMessage().contains(reason));
         assertTrue(error.getMessage().contains("-Dglass.platform=headless"));
     }
@@ -88,7 +91,7 @@ class PurePlatformRegistryTest {
         assertEquals(List.of("sw"), PurePipelineRegistry.order("web", 8, "sw"));
         assertEquals(List.of("webgl2"), PurePipelineRegistry.order("web", 8, "webgl2"));
         for (String os : List.of("Windows", "Linux", "Mac OS X", "FreeBSD", "Other"))
-            assertNotEquals("web", PurePlatformRegistry.defaultPlatform(os));
+            assertNotEquals("web", PurePlatformRegistry.defaultPlatform(os, '/'));
     }
 
     @Test

@@ -20,6 +20,7 @@
 
 package org.glavo.purefx.internal.glass.xdg.internal.wayland;
 
+import org.glavo.purefx.internal.ffi.UnixABI;
 import org.glavo.purefx.internal.glass.base.geometry.*;
 import org.glavo.purefx.internal.glass.xdg.internal.*;
 import org.glavo.purefx.internal.glass.spi.clipboard.DataTransfer;
@@ -383,7 +384,7 @@ public final class WaylandHost implements XDGDisplay {
             check(client.i("wl_display_dispatch_pending", display));
         if (client.i("wl_display_flush", display) >= 0)
             return false;
-        if (XDGCall.errno() == (XDGCall.bsd() ? 35 : 11))
+        if (XDGCall.errno() == UnixABI.current().eagain())
             return true;
         client.v("wl_display_cancel_read", display);
         throw new IllegalStateException("Wayland flush failed");
