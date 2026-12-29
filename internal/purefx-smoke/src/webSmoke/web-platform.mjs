@@ -127,6 +127,23 @@ async function exercise(mode, insecure) {
         await page("Page.setInterceptFileChooserDialog", {enabled: true});
         if (mode === "webgl2") {
             await page("Page.addScriptToEvaluateOnNewDocument", {source: `
+                window.resets = 0;
+                window.WebSocket = class extends WebSocket {
+                    constructor(...args) {
+                        super(...args);
+                        this.addEventListener("message", ({data}) => {
+                            if (data instanceof ArrayBuffer) {
+                                const packet = new Uint8Array(data);
+                                if (packet[0] === 71 && packet[1] === 0) window.resets++;
+                            }
+                        });
+                    }
+                    send(data) {
+                        if (window.held && typeof data === "string" && JSON.parse(data).type === "gpuAck")
+                            window.held.push(() => super.send(data));
+                        else super.send(data);
+                    }
+                };
                 const getContext = HTMLCanvasElement.prototype.getContext;
                 HTMLCanvasElement.prototype.getContext = function (...args) {
                     const context = getContext.apply(this, args);
@@ -186,6 +203,20 @@ async function exercise(mode, insecure) {
         })()`;
         await wait(ready, mode + " canvas, gradient, effects and 3D pixels");
         assert.equal(await evaluate("isSecureContext"), !insecure);
+        if (mode === "webgl2") {
+            // Hold two frame acknowledgements while the viewport keeps changing.
+            await evaluate("window.initialResets = resets; window.held = []");
+            for (const width of [790, 780, 770, 800]) {
+                await page("Emulation.setDeviceMetricsOverride", {width, height: 500, deviceScaleFactor: 1, mobile: false});
+                await wait(`document.querySelector(".window").clientWidth === ${width}`, "viewport resize");
+                if (width === 790 || width === 780)
+                    await wait(`held.length >= ${width === 790 ? 1 : 2}`, "outstanding WebGL frames");
+            }
+            assert.equal(await evaluate("held.length"), 2);
+            await evaluate("held.splice(0).forEach(ack => ack()); window.held = null");
+            await wait(ready, "latest frame after delayed acknowledgements");
+            assert.equal(await evaluate("resets"), await evaluate("initialResets"));
+        }
         await click(70, 40);
         for (const type of ["keyDown", "keyUp"])
             await page("Input.dispatchKeyEvent", {type, key: "a", code: "KeyA", windowsVirtualKeyCode: 65, text: "a"});

@@ -27,6 +27,7 @@ import org.glavo.purefx.internal.prism.hal.webgl2.WebGL2Transport;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.concurrent.*;
 
@@ -42,6 +43,7 @@ final class WebGraphics implements WebGL2Transport {
 
     private final WebPlatformHost host;
     private final Map<WebSocketPeer, Client> clients = new LinkedHashMap<>();
+    private final LinkedHashSet<Integer> deferred = new LinkedHashSet<>();
     private volatile Request request;
 
     WebGraphics(WebPlatformHost host) {
@@ -68,7 +70,24 @@ final class WebGraphics implements WebGL2Transport {
             current.response.completeExceptionally(new IllegalStateException("WebGL 2 browser disconnected"));
     }
 
-    void replay() {
+    // Skip the paint before it mutates GPU resources. Dropping a completed
+    // command batch would require a full session reset on the next animation pulse.
+    @Override
+    public synchronized boolean deferFrame(long window) {
+        if (clients.isEmpty())
+            return false;
+        for (var client : clients.values()) {
+            if (!client.behind && client.sent - client.confirmed < 2) {
+                deferred.remove((int) window);
+                return false;
+            }
+        }
+        deferred.add((int) window);
+        return true;
+    }
+
+    synchronized void replay() {
+        deferred.clear();
         WebGL2Provider.requestReplay();
         host.eventLoop().post(() -> {
             for (var window : java.util.List.copyOf(host.windows.values())) {
@@ -87,6 +106,16 @@ final class WebGraphics implements WebGL2Transport {
             client.behind = false;
             client.waiting = true;
             replay();
+        } else if (!client.behind && !deferred.isEmpty()) {
+            var pending = java.util.List.copyOf(deferred);
+            deferred.clear();
+            host.eventLoop().post(() -> {
+                for (int id : pending) {
+                    var window = host.windows.get(id);
+                    if (window != null && window.listener != null)
+                        window.listener.onPaintRequested();
+                }
+            });
         }
     }
 
@@ -102,7 +131,7 @@ final class WebGraphics implements WebGL2Transport {
         clients.forEach((peer, client) -> {
             if (client.behind)
                 return;
-            if (client.sent - client.confirmed >= 2) {
+            if (frame && client.sent - client.confirmed >= 2) {
                 client.behind = true;
                 return;
             }

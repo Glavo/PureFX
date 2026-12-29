@@ -24,6 +24,11 @@ package org.glavo.purefx.internal.prism.hal.webgl2;
 public interface WebGL2Transport {
     boolean connected();
 
+    /// Arrange another paint when the browser has room for a frame.
+    default boolean deferFrame(long window) {
+        return false;
+    }
+
     void send(byte[] packet);
 
     /// Submits a batch ending with PRESENT for frame pacing.

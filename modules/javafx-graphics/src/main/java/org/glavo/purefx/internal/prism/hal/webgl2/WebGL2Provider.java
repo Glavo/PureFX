@@ -35,6 +35,11 @@ public final class WebGL2Provider implements HALProvider {
         return session.generation();
     }
 
+    public static boolean deferFrame(long window) {
+        var transport = session.transport();
+        return transport != null && transport.deferFrame(window);
+    }
+
     public static synchronized void setTransport(WebGL2Transport transport) {
         session = new Session(transport, session.generation() + 1);
     }

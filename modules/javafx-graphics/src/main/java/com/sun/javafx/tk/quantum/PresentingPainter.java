@@ -71,6 +71,9 @@ final class PresentingPainter extends ViewPainter {
             if (GraphicsPipeline.getPipeline() instanceof WebGL2Pipeline web) {
                 if (!web.selected())
                     return;
+                if (web.isHardwareAccelerated() && sceneState.getNativeSurface() != null
+                        && WebGL2Provider.deferFrame(sceneState.getNativeSurface().nativeWindowHandle()))
+                    return;
                 long generation = WebGL2Provider.generation();
                 if (webGeneration != generation) {
                     webGeneration = generation;
