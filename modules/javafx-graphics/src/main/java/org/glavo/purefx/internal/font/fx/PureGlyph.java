@@ -47,14 +47,15 @@ public final class PureGlyph implements Glyph {
     private final boolean color;
     private final int phases;
     private GlyphMask[] cache;
+    private Path2D baseOutline;
     private com.sun.prism.paint.Color cachedForeground;
     private int originX, originY, width, height;
 
     PureGlyph(PureFontStrike strike, int code, int phases) {
         this.strike = strike;
         this.code = code;
-        this.phases = phases;
         color = strike.getFontResource().isColorGlyph(code);
+        this.phases = color ? 1 : phases;
     }
 
     private static final class Outline extends Path2D implements GlyphOutlineSink {
@@ -211,8 +212,9 @@ public final class PureGlyph implements Glyph {
         GlyphMask current = cache[phase];
         if (current == null) {
             current = rasterize((float) phase / phases, foreground);
-            // Large glyphs are already cached by the rendering pipeline.
-            if (current.pixels().length <= 4096)
+            // Large glyphs are already cached by the rendering pipeline; allow larger color emoji bitmaps.
+            int limit = color ? 65536 : 4096;
+            if (current.pixels().length <= limit)
                 cache[phase] = current;
         }
         originX = current.x();
@@ -224,6 +226,12 @@ public final class PureGlyph implements Glyph {
 
     // Fit only device masks. Layout, vector outlines and advances stay in design space.
     private Path2D rasterOutline(FontFace face, float size, Affine transform) {
+        if (phases > 1 && baseOutline != null) {
+            var copy = new Path2D(baseOutline);
+            if (transform.m02() != 0)
+                copy.transform(BaseTransform.getTranslateInstance(transform.m02(), 0));
+            return copy;
+        }
         float ppem = size * transform.m11();
         boolean upright = transform.m01() == 0 && transform.m10() == 0 && ppem > 0;
         if (upright && transform.m00() == transform.m11() && ppem <= 128
@@ -235,6 +243,8 @@ public final class PureGlyph implements Glyph {
                     mode = face.hasNativeHints() ? OutlineHinting.SMOOTH : OutlineHinting.AUTO_LIGHT;
                 }
                 face.emitRasterOutline(code, ppem, mode, path, SCRATCH.get());
+                if (phases > 1)
+                    baseOutline = new Path2D(path);
                 if (transform.m02() != 0) {
                     path.transform(BaseTransform.getTranslateInstance(transform.m02(), 0));
                 }
@@ -244,10 +254,15 @@ public final class PureGlyph implements Glyph {
             }
         }
         Path2D path = contour(face, code, size, true);
-        path.transform(GlyphMask.transform(transform));
+        path.transform(GlyphMask.transform(new Affine(transform.m00(), transform.m01(), 0,
+                transform.m10(), transform.m11(), 0)));
         if (upright && ppem <= 32 && GlyphMask.fits(path.getBounds())) {
-            return VerticalAutoHinter.fit(path, face.metrics(), ppem);
+            path = VerticalAutoHinter.fit(path, face.metrics(), ppem);
         }
+        if (phases > 1)
+            baseOutline = new Path2D(path);
+        if (transform.m02() != 0)
+            path.transform(BaseTransform.getTranslateInstance(transform.m02(), 0));
         return path;
     }
 
@@ -269,11 +284,12 @@ public final class PureGlyph implements Glyph {
             }
         }
         Path2D path = rasterOutline(face, size, transform);
-        if (!GlyphMask.fits(path.getBounds()))
+        var bounds = path.getBounds();
+        if (!GlyphMask.fits(bounds))
             return GlyphMask.EMPTY;
         if (isLCDGlyph())
             return GlyphMask.lcd(path, BGR);
-        GlyphMask mask = GlyphMask.coverage(path);
+        GlyphMask mask = GlyphMask.coverage(path, bounds);
         return color ? mask.tinted(paint.getIntArgbPre()) : mask;
     }
 }

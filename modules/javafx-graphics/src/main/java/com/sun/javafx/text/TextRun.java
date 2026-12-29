@@ -50,6 +50,8 @@ public class TextRun implements GlyphList {
     private float ascent, descent, leading;
     int flags = 0;
     int slot = 0;
+    // Cached color-glyph check for the current shaped glyphs: 0=unknown, 1=none, 2=present.
+    private byte colorGlyphState;
 
     final static int FLAGS_TAB              = 1 << 0;
     final static int FLAGS_LINEBREAK        = 1 << 1;
@@ -397,6 +399,7 @@ public class TextRun implements GlyphList {
         this.charIndices = indices;
         this.advances = null;
         this.carets = null;
+        this.colorGlyphState = 0;
     }
 
     public void shape(int[] glyphs, float[] pos, int[] indices, float[] advances, float[] carets) {
@@ -496,6 +499,16 @@ public class TextRun implements GlyphList {
         return 0;
     }
 
+    @Override
+    public boolean hasColorGlyphs(com.sun.javafx.font.FontResource font) {
+        byte state = colorGlyphState;
+        if (state != 0)
+            return state == 2;
+        boolean found = GlyphList.super.hasColorGlyphs(font);
+        colorGlyphState = (byte) (found ? 2 : 1);
+        return found;
+    }
+
     private void reset() {
         positions = null;
         advances = null;
@@ -505,6 +518,7 @@ public class TextRun implements GlyphList {
         width = -1;
         ascent = descent = leading = 0;
         glyphCount = 0;
+        colorGlyphState = 0;
     }
 
     public TextRun split(int offset) {

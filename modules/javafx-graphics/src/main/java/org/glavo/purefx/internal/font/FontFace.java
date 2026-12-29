@@ -120,6 +120,9 @@ public final class FontFace {
     /// Cached horizontal advances in design units, filled lazily (`Integer.MIN_VALUE` means unset).
     private volatile int @Nullable [] advanceCache;
 
+    /// Cached CFF header and top-dictionary offsets shared across all glyphs and variations.
+    private volatile @Nullable CFF.Metadata cffMetadata;
+
     /// Borrowed compact outlines, interpreted only on demand.
     private final @Nullable MemorySegment cff;
 
@@ -925,6 +928,23 @@ public final class FontFace {
         return emitOutline(glyphID, fontSize, flipY, sink, new GlyphOutlineScratch());
     }
 
+    /// Returns cached CFF top-dictionary metadata when the table has a valid header.
+    private @Nullable CFF.Metadata cffMetadata(CFF interpreter, MemorySegment table) {
+        if (!coords.isDefault())
+            return null;
+        var meta = origin.cffMetadata;
+        if (meta == null) {
+            synchronized (origin) {
+                meta = origin.cffMetadata;
+                if (meta == null) {
+                    meta = interpreter.parseMetadata(table);
+                    origin.cffMetadata = meta;
+                }
+            }
+        }
+        return meta;
+    }
+
     /// Streams a scaled outline, optionally reflecting Y for screen coordinates.
     /// Reuse scratch across sequential calls to avoid allocations after capacity warmup.
     public boolean emitOutline(int glyphID, float fontSize, boolean flipY, GlyphOutlineSink sink,
@@ -936,7 +956,8 @@ public final class FontFace {
                 throw new UnsupportedFontException("No supported outlines");
             if (scratch.cff == null)
                 scratch.cff = new CFF();
-            return scratch.cff.emit(cff, glyphID, fontSize, flipY, sink, coords, null, OutlineHinting.NONE, 0);
+            return scratch.cff.emit(cff, cffMetadata(scratch.cff, cff), glyphID, fontSize, flipY, sink, coords, null,
+                    OutlineHinting.NONE, 0);
         }
         return outlines.emit(glyphID, scale, flipY, sink, scratch);
     }
@@ -958,7 +979,8 @@ public final class FontFace {
                 throw new UnsupportedFontException("No supported outlines");
             if (scratch.cff == null)
                 scratch.cff = new CFF();
-            return scratch.cff.emit(cff, glyphID, unitsPerEm(), true, sink, coords, null, OutlineHinting.NONE, scale);
+            return scratch.cff.emit(cff, cffMetadata(scratch.cff, cff), glyphID, unitsPerEm(), true, sink, coords,
+                    null, OutlineHinting.NONE, scale);
         }
         return outlines.emitUnhintedRasterOutline(this, glyphID, scale, sink, scratch);
     }
@@ -1106,7 +1128,8 @@ public final class FontFace {
                 scratch.cffHints = new CFFHintMap();
             // Native smooth masks and LIGHT share the device grid even without declared stems.
             var mode = raster && hinting == OutlineHinting.SMOOTH ? OutlineHinting.AUTO_LIGHT : hinting;
-            return scratch.cff.emit(cff, glyphID, fontSize, flipY, sink, coords, scratch.cffHints, mode, 0);
+            return scratch.cff.emit(cff, cffMetadata(scratch.cff, cff), glyphID, fontSize, flipY, sink, coords,
+                    scratch.cffHints, mode, 0);
         }
         if (hinting == OutlineHinting.AUTO_LIGHT) {
             Objects.checkIndex(glyphID, glyphCount);

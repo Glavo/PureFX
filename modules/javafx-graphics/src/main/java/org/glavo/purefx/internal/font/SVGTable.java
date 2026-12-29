@@ -44,32 +44,42 @@ final class SVGTable {
     /// The last document is commonly shared by consecutive glyphs.
     private volatile @Nullable SVGGlyphDocument recent;
 
-    private int first = -1;
-    private int last = -1;
-    private @Nullable SVGDocument.OpenTypeGlyphs index;
-    private int lastGlyph = -1;
-    private @Nullable SVGDocument artwork;
+    /// Bounded LRU of parsed XML glyph indices keyed by document startGlyphID.
+    private final java.util.LinkedHashMap<Integer, SVGDocument.OpenTypeGlyphs> indexCache =
+            new java.util.LinkedHashMap<>(16, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(java.util.Map.Entry<Integer, SVGDocument.OpenTypeGlyphs> eldest) {
+                    return size() > 8;
+                }
+            };
 
-    /// Retains one XML index and the last compiled glyph across strikes, transforms and palettes.
+    /// Bounded LRU of compiled SVG glyph documents keyed by glyph ID.
+    private final java.util.LinkedHashMap<Integer, SVGDocument> artworkCache =
+            new java.util.LinkedHashMap<>(32, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(java.util.Map.Entry<Integer, SVGDocument> eldest) {
+                    return size() > 64;
+                }
+            };
+
+    /// Retains bounded LRU caches of parsed XML indices and compiled glyphs across strikes and palettes.
     synchronized @Nullable SVGDocument artwork(int glyph) {
-        if (glyph < first || glyph > last) {
-            var document = find(glyph);
-            if (document == null) {
-                return null;
-            }
-            first = document.startGlyphID();
-            last = document.endGlyphID();
-            index = null;
-            artwork = null;
-            lastGlyph = -1;
+        var cached = artworkCache.get(glyph);
+        if (cached != null)
+            return cached;
+        var document = find(glyph);
+        if (document == null)
+            return null;
+        int key = document.startGlyphID();
+        var index = indexCache.get(key);
+        if (index == null) {
             index = new SVGDocument.OpenTypeGlyphs(document.xmlUtf8(), SVGParseOptions.DEFAULT);
+            indexCache.put(key, index);
         }
-        if (index != null && glyph != lastGlyph) {
-            lastGlyph = glyph;
-            artwork = null;
-            artwork = index.glyph(glyph);
-        }
-        return artwork;
+        var doc = index.glyph(glyph);
+        if (doc != null)
+            artworkCache.put(glyph, doc);
+        return doc;
     }
 
     /// Validates all directory offsets before admitting lookups.

@@ -289,13 +289,13 @@ final class CFF {
         return wide ? u16(data, p + 4) : u8(data, p + 2);
     }
 
-    /// Opens an outline, resolving subroutine indices without creating table slices.
-    boolean emit(MemorySegment table, int glyph, float size, boolean flip, GlyphOutlineSink sink,
-            VariationCoordinates coords, @Nullable CFFHintMap map, OutlineHinting hinting, int rasterScale) {
-        this.rasterScale = rasterScale;
-        flipY = flip;
-        smoothGrid = false;
-        this.coords = coords;
+    /// Cached table header and top-level dictionary offsets shared across glyphs of one CFF table.
+    record Metadata(boolean modern, long global, long chars, long fdArray, long select, long store,
+            long privateStart, long privateSize, boolean hasTopMatrix,
+            double ma, double mb, double mc, double md, double mtx, double mty, int vs) {}
+
+    /// Parses header and top dictionary boundaries once so glyph calls skip INDEX scanning.
+    Metadata parseMetadata(MemorySegment table) {
         data = table;
         try {
             modern = u8(data, 0) == 2;
@@ -303,14 +303,13 @@ final class CFF {
             long header = u8(data, 2);
             require(header >= (modern ? 5 : 4));
             global = local = chars = fdArray = select = store = privateStart = privateSize = 0;
-            a = size;
-            d = flip ? -size : size;
-            x = y = tx = ty = b = c = 0;
-            vs = stems = 0;
-            seed = glyph + 1;
-            java.util.Arrays.fill(transientValues, 0);
-            open = drawing = drawn = pendingReturn = matrix = false;
-            width = !modern;
+            a = 1;
+            d = 1;
+            b = c = tx = ty = 0;
+            vs = 0;
+            matrix = false;
+            hints = null;
+            coords = VariationCoordinates.DEFAULT;
             if (modern) {
                 pos = header;
                 global = end = header + u16(data, 3);
@@ -325,6 +324,81 @@ final class CFF {
             boundary(global, count(global));
             dict();
             require(fdArray >= 0 && select >= 0 && (select == 0 || fdArray != 0));
+            return new Metadata(modern, global, chars, fdArray, select, store,
+                    privateStart, privateSize, matrix, a, b, c, d, tx, ty, vs);
+        } finally {
+            data = MemorySegment.NULL;
+            coords = VariationCoordinates.DEFAULT;
+        }
+    }
+
+    /// Opens an outline, resolving subroutine indices without creating table slices.
+    boolean emit(MemorySegment table, int glyph, float size, boolean flip, GlyphOutlineSink sink,
+            VariationCoordinates coords, @Nullable CFFHintMap map, OutlineHinting hinting, int rasterScale) {
+        return emit(table, null, glyph, size, flip, sink, coords, map, hinting, rasterScale);
+    }
+
+    /// Opens an outline using cached top-dictionary metadata when available.
+    boolean emit(MemorySegment table, @Nullable Metadata meta, int glyph, float size, boolean flip,
+            GlyphOutlineSink sink, VariationCoordinates coords, @Nullable CFFHintMap map,
+            OutlineHinting hinting, int rasterScale) {
+        this.rasterScale = rasterScale;
+        flipY = flip;
+        smoothGrid = false;
+        this.coords = coords;
+        data = table;
+        try {
+            if (meta == null) {
+                modern = u8(data, 0) == 2;
+                require(modern || u8(data, 0) == 1);
+                long header = u8(data, 2);
+                require(header >= (modern ? 5 : 4));
+                global = local = chars = fdArray = select = store = privateStart = privateSize = 0;
+                a = size;
+                d = flip ? -size : size;
+                tx = ty = b = c = 0;
+                vs = 0;
+                matrix = false;
+                if (modern) {
+                    pos = header;
+                    global = end = header + u16(data, 3);
+                } else {
+                    int off = u8(data, 3);
+                    require(off >= 1 && off <= 4 && count(header) == 1);
+                    long top = boundary(header, 1);
+                    select(top, 0);
+                    long strings = boundary(top, count(top));
+                    global = boundary(strings, count(strings));
+                }
+                boundary(global, count(global));
+                dict();
+                require(fdArray >= 0 && select >= 0 && (select == 0 || fdArray != 0));
+            } else {
+                modern = meta.modern;
+                global = meta.global;
+                chars = meta.chars;
+                fdArray = meta.fdArray;
+                select = meta.select;
+                store = meta.store;
+                privateStart = meta.privateStart;
+                privateSize = meta.privateSize;
+                matrix = meta.hasTopMatrix;
+                vs = meta.vs;
+                local = 0;
+                double sy = flip ? -size : size;
+                a = size * meta.ma;
+                b = sy * meta.mb;
+                c = size * meta.mc;
+                d = sy * meta.md;
+                tx = size * meta.mtx;
+                ty = sy * meta.mty;
+            }
+            x = y = 0;
+            stems = 0;
+            seed = glyph + 1;
+            java.util.Arrays.fill(transientValues, 0);
+            open = drawing = drawn = pendingReturn = false;
+            width = !modern;
             if (fdArray != 0) {
                 select(fdArray, fd(glyph));
                 dict();

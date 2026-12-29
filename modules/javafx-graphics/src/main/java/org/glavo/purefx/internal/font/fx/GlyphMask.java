@@ -45,6 +45,10 @@ record GlyphMask(int x, int y, int stride, int height, byte[] pixels) {
         RectBounds bounds = path.getBounds();
         if (!fits(bounds))
             return EMPTY;
+        return coverage(path, bounds);
+    }
+
+    static GlyphMask coverage(Path2D path, RectBounds bounds) {
         var mask = ShapeUtil.rasterizeShape(path, null, bounds, BaseTransform.IDENTITY_TRANSFORM, true, true);
         int width = mask.getWidth();
         int height = mask.getHeight();
@@ -58,20 +62,26 @@ record GlyphMask(int x, int y, int stride, int height, byte[] pixels) {
 
     static GlyphMask lcd(Path2D path, boolean bgr) {
         path.transform(BaseTransform.getScaleInstance(3, 1));
-        GlyphMask mask = coverage(path);
-        if (mask == EMPTY)
+        var maskData = ShapeUtil.rasterizeShape(path, null, path.getBounds(),
+                BaseTransform.IDENTITY_TRANSFORM, true, true);
+        int mw = maskData.getWidth();
+        int mh = maskData.getHeight();
+        if (mw == 1 && mh == 1 && maskData.getMaskBuffer().get(0) == 0)
             return EMPTY;
+        int mx = maskData.getOriginX();
+        int my = maskData.getOriginY();
+        var src = maskData.getMaskBuffer();
         // Include one filter tap on either side and align to whole device pixels.
-        int left = Math.floorDiv(mask.x - 1, 3);
-        int right = Math.ceilDiv(mask.x + mask.stride + 1, 3);
+        int left = Math.floorDiv(mx - 1, 3);
+        int right = Math.ceilDiv(mx + mw + 1, 3);
         int stride = 3 * (right - left);
-        byte[] output = new byte[stride * mask.height];
-        for (int y = 0; y < mask.height; y++) {
-            int row = y * mask.stride;
-            int offset = mask.x - 3 * left;
+        byte[] output = new byte[stride * mh];
+        for (int y = 0; y < mh; y++) {
+            int row = y * mw;
+            int offset = mx - 3 * left;
             int prev = 0, value = 0;
-            for (int i = -1; i <= mask.stride; i++) {
-                int next = i + 1 >= mask.stride ? 0 : mask.pixels[row + i + 1] & 255;
+            for (int i = -1; i <= mw; i++) {
+                int next = i + 1 >= mw ? 0 : src.get(row + i + 1) & 255;
                 int x = i + offset;
                 if (bgr)
                     x += 2 - 2 * (x % 3);
@@ -80,7 +90,7 @@ record GlyphMask(int x, int y, int stride, int height, byte[] pixels) {
                 value = next;
             }
         }
-        return new GlyphMask(left, mask.y, stride, mask.height, output);
+        return new GlyphMask(left, my, stride, mh, output);
     }
 
     GlyphMask tinted(int foreground) {
