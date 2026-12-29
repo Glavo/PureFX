@@ -26,66 +26,149 @@ import org.glavo.purefx.internal.prism.hal.HALPipelineState.Cull;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.Arrays;
 import java.util.Objects;
 
 import static java.lang.Float.floatToRawIntBits;
 import static org.glavo.purefx.internal.prism.hal.webgl2.WebGL2Batch.*;
 
 final class WebGL2Encoder implements HALCommandEncoder {
+    private static final int SCISSOR_UNKNOWN = -1;
+    private static final int SCISSOR_DISABLED = 0;
+    private static final int SCISSOR_ENABLED = 1;
+
     private final WebGL2Device device;
     private WebGL2Texture target;
     private boolean depth;
-    private int[] viewport;
-    private int[] scissor;
+    private boolean hasViewport;
+    private int vx, vy, vw, vh;
+    private boolean hasScissor;
+    private int sx, sy, sw, sh;
+    private boolean sentViewport;
+    private int sentVx, sentVy, sentVw, sentVh;
+    private int sentScissorMode = SCISSOR_UNKNOWN;
+    private int sentSx, sentSy, sentSw, sentSh;
+
     private WebGL2PipelineState pipeline;
-    private int[] pipelineState;
+    private Blend pipelineBlend;
+    private boolean pipelineDepth;
+    private Cull pipelineCull;
+    private boolean pipelineWireframe;
+    private int sentPipelineId = -1;
+    private Blend sentPipelineBlend;
+    private boolean sentPipelineDepth;
+    private Cull sentPipelineCull;
+    private boolean sentPipelineWireframe;
+
     private final WebGL2Buffer[] uniforms = new WebGL2Buffer[2];
+    private final int[] sentUniformIds = new int[uniforms.length];
     private final WebGL2Texture[] textures = new WebGL2Texture[15];
     private final int[] sampling = new int[textures.length];
+    private final int[] sentTextureIds = new int[textures.length];
+    private final int[] sentSampling = new int[textures.length];
     private int request;
 
     WebGL2Encoder(WebGL2Device device) {
         this.device = device;
+        resetSentState();
+    }
+
+    private void resetSentState() {
+        sentViewport = false;
+        sentScissorMode = SCISSOR_UNKNOWN;
+        sentPipelineId = -1;
+        sentPipelineBlend = null;
+        sentPipelineDepth = false;
+        sentPipelineCull = null;
+        sentPipelineWireframe = false;
+        Arrays.fill(sentUniformIds, -1);
+        Arrays.fill(sentTextureIds, -1);
+        Arrays.fill(sentSampling, 0);
     }
 
     // Prism may reuse a pass and bindings across multiple presents.
     void restore(WebGL2Batch out) {
+        resetSentState();
         restore(out, false);
     }
 
     private void restore(WebGL2Batch out, boolean draw) {
         restoreTarget(out);
-        if (pipeline != null)
-            out.command(PIPELINE, pipelineState);
-        for (int i = 0; i < uniforms.length; i++)
-            if (uniforms[i] != null)
+        if (!draw) {
+            if (hasViewport) {
+                sentViewport = true;
+                sentVx = vx;
+                sentVy = vy;
+                sentVw = vw;
+                sentVh = vh;
+            }
+            if (hasScissor) {
+                sentScissorMode = SCISSOR_ENABLED;
+                sentSx = sx;
+                sentSy = sy;
+                sentSw = sw;
+                sentSh = sh;
+            }
+        }
+        if (pipeline != null) {
+            out.command(PIPELINE, pipeline.id, pipelineBlend.ordinal(), pipelineDepth ? 1 : 0,
+                    pipelineCull.ordinal(), pipelineWireframe ? 1 : 0);
+            if (!draw) {
+                sentPipelineId = pipeline.id;
+                sentPipelineBlend = pipelineBlend;
+                sentPipelineDepth = pipelineDepth;
+                sentPipelineCull = pipelineCull;
+                sentPipelineWireframe = pipelineWireframe;
+            }
+        }
+        for (int i = 0; i < uniforms.length; i++) {
+            if (uniforms[i] != null) {
                 out.command(UNIFORM, i, uniforms[i].id);
-        for (int i = 0; i < textures.length; i++)
-            if (draw ? pipeline.samples(i) : textures[i] != null)
-                out.command(TEXTURE_UNIT, i, textures[i] == null ? 0 : textures[i].id, sampling[i]);
+                if (!draw)
+                    sentUniformIds[i] = uniforms[i].id;
+            }
+        }
+        for (int i = 0; i < textures.length; i++) {
+            if (draw ? pipeline.samples(i) : textures[i] != null) {
+                int id = textures[i] == null ? 0 : textures[i].id;
+                out.command(TEXTURE_UNIT, i, id, sampling[i]);
+                if (!draw) {
+                    sentTextureIds[i] = id;
+                    sentSampling[i] = sampling[i];
+                }
+            }
+        }
     }
 
     private void restoreTarget(WebGL2Batch out) {
         if (target != null) {
             out.command(BEGIN, target.id, depth ? 1 : 0);
-            if (viewport != null)
-                out.command(VIEWPORT, viewport);
-            if (scissor != null)
-                out.command(SCISSOR, scissor);
+            if (hasViewport)
+                out.command(VIEWPORT, vx, vy, vw, vh);
+            if (hasScissor)
+                out.command(SCISSOR, sx, sy, sw, sh);
         }
     }
 
     void forget(WebGL2Resource resource) {
         if (target == resource)
             target = null;
-        if (pipeline == resource)
+        if (pipeline == resource) {
             pipeline = null;
-        for (int i = 0; i < uniforms.length; i++)
-            if (uniforms[i] == resource)
+            sentPipelineId = -1;
+        }
+        for (int i = 0; i < uniforms.length; i++) {
+            if (uniforms[i] == resource) {
                 uniforms[i] = null;
-        for (int i = 0; i < textures.length; i++)
-            if (textures[i] == resource)
+                sentUniformIds[i] = -1;
+            }
+        }
+        for (int i = 0; i < textures.length; i++) {
+            if (textures[i] == resource) {
                 textures[i] = null;
+                sentTextureIds[i] = -1;
+            }
+        }
     }
 
     private void requirePass() {
@@ -99,46 +182,79 @@ final class WebGL2Encoder implements HALCommandEncoder {
         device.command(BEGIN, next.id(device), depth ? 1 : 0);
         target = next;
         this.depth = depth;
-        viewport = scissor = null;
+        hasViewport = false;
+        hasScissor = false;
+        resetSentState();
     }
 
     @Override
     public void endRenderPass() {
         device.command(END);
         target = null;
+        resetSentState();
     }
 
     @Override
     public void viewport(int x, int y, int width, int height) {
         requirePass();
-        viewport = new int[] { x, y, width, height };
-        device.command(VIEWPORT, viewport);
+        hasViewport = true;
+        vx = x;
+        vy = y;
+        vw = width;
+        vh = height;
+        if (sentViewport && sentVx == x && sentVy == y && sentVw == width && sentVh == height)
+            return;
+        sentViewport = true;
+        sentVx = x;
+        sentVy = y;
+        sentVw = width;
+        sentVh = height;
+        device.command(VIEWPORT, x, y, width, height);
     }
 
     @Override
     public void scissor(int x, int y, int width, int height) {
-        scissor = new int[] { x, y, Math.max(0, width), Math.max(0, height) };
-        device.command(SCISSOR, scissor);
+        int cw = Math.max(0, width);
+        int ch = Math.max(0, height);
+        hasScissor = true;
+        sx = x;
+        sy = y;
+        sw = cw;
+        sh = ch;
+        if (sentScissorMode == SCISSOR_ENABLED && sentSx == x && sentSy == y && sentSw == cw && sentSh == ch)
+            return;
+        sentScissorMode = SCISSOR_ENABLED;
+        sentSx = x;
+        sentSy = y;
+        sentSw = cw;
+        sentSh = ch;
+        device.command(SCISSOR, x, y, cw, ch);
     }
 
     @Override
     public void disableScissor() {
-        scissor = null;
+        hasScissor = false;
+        if (sentScissorMode == SCISSOR_DISABLED)
+            return;
+        sentScissorMode = SCISSOR_DISABLED;
         device.command(DISABLE_SCISSOR);
     }
 
     @Override
     public void clear(float red, float green, float blue, float alpha, boolean depth) {
         requirePass();
-        int[] args = { floatToRawIntBits(red), floatToRawIntBits(green), floatToRawIntBits(blue),
-                floatToRawIntBits(alpha), depth ? 1 : 0 };
-        device.command(CLEAR, args);
+        int r = floatToRawIntBits(red);
+        int g = floatToRawIntBits(green);
+        int b = floatToRawIntBits(blue);
+        int a = floatToRawIntBits(alpha);
+        int d = depth ? 1 : 0;
+        device.command(CLEAR, r, g, b, a, d);
         if (!target.presented) {
-            if (scissor == null || java.util.Arrays.equals(scissor, viewport))
+            if (!hasScissor || (hasViewport && sx == vx && sy == vy && sw == vw && sh == vh))
                 device.history.clear(target.id);
-            var copy = new WebGL2Batch();
+            var copy = new WebGL2Batch(128);
             restoreTarget(copy);
-            copy.command(CLEAR, args);
+            copy.command(CLEAR, r, g, b, a, d);
             copy.command(END);
             device.history.remember(target.id, copy);
         }
@@ -147,20 +263,36 @@ final class WebGL2Encoder implements HALCommandEncoder {
     @Override
     public void bindPipeline(HALPipelineState state, Blend blend, boolean depth, Cull cull, boolean wireframe) {
         var next = (WebGL2PipelineState) state;
-        int[] args = { next.id(device), blend.ordinal(), depth ? 1 : 0, cull.ordinal(), wireframe ? 1 : 0 };
-        device.command(PIPELINE, args);
+        int id = next.id(device);
         pipeline = next;
-        pipelineState = args;
+        pipelineBlend = blend;
+        pipelineDepth = depth;
+        pipelineCull = cull;
+        pipelineWireframe = wireframe;
+        if (sentPipelineId == id && sentPipelineBlend == blend && sentPipelineDepth == depth
+                && sentPipelineCull == cull && sentPipelineWireframe == wireframe)
+            return;
+        sentPipelineId = id;
+        sentPipelineBlend = blend;
+        sentPipelineDepth = depth;
+        sentPipelineCull = cull;
+        sentPipelineWireframe = wireframe;
+        device.command(PIPELINE, id, blend.ordinal(), depth ? 1 : 0, cull.ordinal(), wireframe ? 1 : 0);
     }
 
     @Override
     public void bindTexture(int unit, HALTexture texture, boolean linear, boolean repeat) {
         Objects.checkIndex(unit, textures.length);
         var image = (WebGL2Texture) texture;
+        int id = image == null ? 0 : image.id(device);
         int flags = (linear ? 1 : 0) | (repeat ? 2 : 0);
-        device.command(TEXTURE_UNIT, unit, image == null ? 0 : image.id(device), flags);
         textures[unit] = image;
         sampling[unit] = flags;
+        if (sentTextureIds[unit] == id && sentSampling[unit] == flags)
+            return;
+        sentTextureIds[unit] = id;
+        sentSampling[unit] = flags;
+        device.command(TEXTURE_UNIT, unit, id, flags);
     }
 
     private int buffer(HALBuffer buffer, HALBuffer.Kind kind) {
@@ -172,8 +304,12 @@ final class WebGL2Encoder implements HALCommandEncoder {
     @Override
     public void bindUniform(int slot, HALBuffer buffer) {
         Objects.checkIndex(slot, uniforms.length);
-        device.command(UNIFORM, slot, buffer == null ? 0 : buffer(buffer, HALBuffer.Kind.UNIFORM));
+        int id = buffer == null ? 0 : buffer(buffer, HALBuffer.Kind.UNIFORM);
         uniforms[slot] = (WebGL2Buffer) buffer;
+        if (sentUniformIds[slot] == id)
+            return;
+        sentUniformIds[slot] = id;
+        device.command(UNIFORM, slot, id);
     }
 
     @Override
@@ -185,16 +321,16 @@ final class WebGL2Encoder implements HALCommandEncoder {
         Objects.checkFromIndexSize(offset, Math.multiplyExact(count, size), ((WebGL2Buffer) indices).size);
         if (offset % size != 0)
             throw new IllegalArgumentException("Misaligned index offset");
-        int[] args = { buffer(vertices, HALBuffer.Kind.VERTEX), buffer(indices, HALBuffer.Kind.INDEX),
-                offset, count, size };
-        device.command(DRAW, args);
+        int verticesId = buffer(vertices, HALBuffer.Kind.VERTEX);
+        int indicesId = buffer(indices, HALBuffer.Kind.INDEX);
+        device.command(DRAW, verticesId, indicesId, offset, count, size);
         if (!target.presented) {
-            var copy = new WebGL2Batch();
+            var copy = new WebGL2Batch(512);
             restore(copy, true);
             int[] dependencies = new int[3 + uniforms.length + textures.length];
             dependencies[0] = pipeline.id;
-            dependencies[1] = args[0];
-            dependencies[2] = args[1];
+            dependencies[1] = verticesId;
+            dependencies[2] = indicesId;
             // Quad indices are static. Vertices and uniforms change between draws.
             ((WebGL2Buffer) vertices).write(copy);
             for (int i = 0; i < uniforms.length; i++) {
@@ -206,7 +342,7 @@ final class WebGL2Encoder implements HALCommandEncoder {
             for (int i = 0; i < textures.length; i++)
                 if (textures[i] != null && pipeline.samples(i))
                     dependencies[3 + uniforms.length + i] = textures[i].id;
-            copy.command(DRAW, args);
+            copy.command(DRAW, verticesId, indicesId, offset, count, size);
             copy.command(END);
             device.history.remember(target.id, copy, dependencies);
         }

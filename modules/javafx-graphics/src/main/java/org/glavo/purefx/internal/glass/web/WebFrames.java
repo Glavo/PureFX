@@ -30,10 +30,24 @@ import org.glavo.purefx.internal.glass.web.net.WebSocketPeer;
 import java.nio.ByteBuffer;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
+import java.util.zip.Deflater;
 
 /// Retains a complete image for late joiners. Each observer coalesces damage independently.
 public final class WebFrames implements SoftwarePresentCapability {
+    private static final AtomicInteger ENCODER_THREADS = new AtomicInteger();
+    // Run CPU-bound zlib encoding on bounded daemon platform threads instead of virtual-thread carriers.
+    private static final ExecutorService ENCODER = Executors.newFixedThreadPool(
+            Math.min(2, Math.max(1, Runtime.getRuntime().availableProcessors())),
+            task -> {
+                var thread = new Thread(task, "PureFX-Web-Encoder-" + ENCODER_THREADS.incrementAndGet());
+                thread.setDaemon(true);
+                return thread;
+            });
+
     private final int id;
     private final Map<Object, Stream> streams = new HashMap<>();
     private long serial;
@@ -117,7 +131,7 @@ public final class WebFrames implements SoftwarePresentCapability {
             pending = null;
             var image = latest;
             int sequence = ++sent;
-            Thread.startVirtualThread(() -> {
+            ENCODER.execute(() -> {
                 try {
                     byte[] png = encode(image, damage);
                     byte[] packet = ByteBuffer.allocate(25 + png.length).put((byte) 'R').putInt(id).putInt(sequence)
@@ -147,6 +161,6 @@ public final class WebFrames implements SoftwarePresentCapability {
                     tile[c] = (byte) Math.min(255, ((tile[c] & 255) * 255 + alpha / 2) / alpha);
             }
         }
-        return GlassPNG.encode(area.width(), area.height(), tile);
+        return GlassPNG.encode(area.width(), area.height(), tile, Deflater.BEST_SPEED);
     }
 }

@@ -40,6 +40,7 @@ class WebWindowSurface implements WindowSurface, WindowPlacementCapability, Nati
     private Rect restored;
     private String title;
     private String cursor = "default";
+    private String lastCursor;
     private final boolean decorated;
     private boolean visible, closed, minimized, maximized, fullscreen, onTop;
     private boolean enabled = true, focusable = true, resizable;
@@ -104,7 +105,11 @@ class WebWindowSurface implements WindowSurface, WindowPlacementCapability, Nati
     @Override
     public void setCursor(CursorShape shape) {
         String name = shape.name().toLowerCase(Locale.ROOT);
-        cursor = name.startsWith("resize_") ? name.substring(7) + "-resize" : name.replace('_', '-');
+        String next = name.startsWith("resize_") ? name.substring(7) + "-resize" : name.replace('_', '-');
+        if (next.equals(lastCursor))
+            return;
+        lastCursor = next;
+        cursor = next;
         host.sessions.send(Map.of("type", "cursor", "id", id, "cursor", cursor));
     }
 

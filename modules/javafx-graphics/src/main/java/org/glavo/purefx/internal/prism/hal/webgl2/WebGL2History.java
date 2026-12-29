@@ -30,6 +30,7 @@ import java.util.function.Predicate;
 /// Retain a bounded command history for these targets without GPU round trips.
 final class WebGL2History {
     private static final int LIMIT = 16 * 1024 * 1024;
+    private static final int TRIM_TARGET = LIMIT * 3 / 4;
     private static final int[] NO_DEPENDENCIES = {};
     private final ArrayDeque<Entry> entries = new ArrayDeque<>();
     private final LinkedHashMap<Integer, byte[]> retired = new LinkedHashMap<>();
@@ -120,7 +121,7 @@ final class WebGL2History {
     private void trim() {
         if (bytes <= LIMIT)
             return;
-        while (bytes > LIMIT && !entries.isEmpty()) {
+        while (bytes > TRIM_TARGET && !entries.isEmpty()) {
             var oldest = entries.removeFirst();
             pending.remove(oldest.target);
             bytes -= oldest.size();

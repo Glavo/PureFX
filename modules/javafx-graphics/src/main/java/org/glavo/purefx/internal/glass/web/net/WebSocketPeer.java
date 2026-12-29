@@ -26,6 +26,7 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.SocketChannel;
 import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CharsetDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CountDownLatch;
@@ -63,6 +64,7 @@ public final class WebSocketPeer implements AutoCloseable {
     /// Completed once writeLoop finishes sending the Close frame or exits.
     private final CountDownLatch closeSent = new CountDownLatch(1);
     private final SocketChannel peer;
+    private final CharsetDecoder utf8Decoder = StandardCharsets.UTF_8.newDecoder();
     private volatile boolean stopped;
 
     WebSocketPeer(SocketChannel peer) {
@@ -191,7 +193,7 @@ public final class WebSocketPeer implements AutoCloseable {
                 close(1002);
                 return;
             }
-            StandardCharsets.UTF_8.newDecoder().decode(data);
+            utf8Decoder.reset().decode(data);
         }
         sendClose(bytes);
     }
@@ -245,7 +247,7 @@ public final class WebSocketPeer implements AutoCloseable {
                 if (messageType == 2) {
                     listener.onBinary(this, payload);
                 } else {
-                    listener.onText(this, StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(payload)).toString());
+                    listener.onText(this, utf8Decoder.reset().decode(ByteBuffer.wrap(payload)).toString());
                 }
             }
         } catch (CharacterCodingException badUtf8) {

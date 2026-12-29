@@ -93,7 +93,43 @@ final class WebGL2Device implements HALDevice {
         return batch;
     }
 
-    void command(int opcode, int... args) {
+    void command(int opcode) {
+        var out = batch();
+        if (out != null)
+            out.command(opcode);
+    }
+
+    void command(int opcode, int a) {
+        var out = batch();
+        if (out != null)
+            out.command(opcode, a);
+    }
+
+    void command(int opcode, int a, int b) {
+        var out = batch();
+        if (out != null)
+            out.command(opcode, a, b);
+    }
+
+    void command(int opcode, int a, int b, int c) {
+        var out = batch();
+        if (out != null)
+            out.command(opcode, a, b, c);
+    }
+
+    void command(int opcode, int a, int b, int c, int d) {
+        var out = batch();
+        if (out != null)
+            out.command(opcode, a, b, c, d);
+    }
+
+    void command(int opcode, int a, int b, int c, int d, int e) {
+        var out = batch();
+        if (out != null)
+            out.command(opcode, a, b, c, d, e);
+    }
+
+    void command(int opcode, int[] args) {
         var out = batch();
         if (out != null)
             out.command(opcode, args);

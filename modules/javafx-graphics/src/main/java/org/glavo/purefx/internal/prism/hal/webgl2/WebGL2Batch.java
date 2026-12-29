@@ -20,12 +20,12 @@
 
 package org.glavo.purefx.internal.prism.hal.webgl2;
 
-import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 
 /// GPU_BATCH contains a sequence of byte opcodes, big-endian 32-bit values and
 /// length-prefixed byte strings. Buffer and texture payloads use little-endian order.
-final class WebGL2Batch extends ByteArrayOutputStream {
+final class WebGL2Batch {
     static final int GPU_BATCH = 71;
     static final int RESET = 0;
     static final int TEXTURE = 1;
@@ -49,22 +49,126 @@ final class WebGL2Batch extends ByteArrayOutputStream {
     static final int PRESENT = 19;
     static final int READBACK = 20;
 
+    private byte[] buf;
+    private int count;
+
     WebGL2Batch() {
-        super(256);
-        write(GPU_BATCH);
+        this(4096);
     }
 
-    void command(int opcode, int... arguments) {
-        write(opcode);
+    WebGL2Batch(int initialCapacity) {
+        buf = new byte[Math.max(64, initialCapacity)];
+        buf[count++] = GPU_BATCH;
+    }
+
+    private void ensureCapacity(int additional) {
+        int needed = count + additional;
+        if (needed > buf.length) {
+            int grown = buf.length << 1;
+            if (grown < needed)
+                grown = needed;
+            buf = Arrays.copyOf(buf, grown);
+        }
+    }
+
+    void write(int b) {
+        ensureCapacity(1);
+        buf[count++] = (byte) b;
+    }
+
+    void write(byte[] src, int off, int len) {
+        ensureCapacity(len);
+        System.arraycopy(src, off, buf, count, len);
+        count += len;
+    }
+
+    void writeBytes(byte[] src) {
+        write(src, 0, src.length);
+    }
+
+    int size() {
+        return count;
+    }
+
+    byte[] toByteArray() {
+        return Arrays.copyOf(buf, count);
+    }
+
+    void command(int opcode) {
+        ensureCapacity(1);
+        buf[count++] = (byte) opcode;
+    }
+
+    void command(int opcode, int a) {
+        ensureCapacity(5);
+        buf[count++] = (byte) opcode;
+        putIntUnchecked(a);
+    }
+
+    void command(int opcode, int a, int b) {
+        ensureCapacity(9);
+        buf[count++] = (byte) opcode;
+        putIntUnchecked(a);
+        putIntUnchecked(b);
+    }
+
+    void command(int opcode, int a, int b, int c) {
+        ensureCapacity(13);
+        buf[count++] = (byte) opcode;
+        putIntUnchecked(a);
+        putIntUnchecked(b);
+        putIntUnchecked(c);
+    }
+
+    void command(int opcode, int a, int b, int c, int d) {
+        ensureCapacity(17);
+        buf[count++] = (byte) opcode;
+        putIntUnchecked(a);
+        putIntUnchecked(b);
+        putIntUnchecked(c);
+        putIntUnchecked(d);
+    }
+
+    void command(int opcode, int a, int b, int c, int d, int e) {
+        ensureCapacity(21);
+        buf[count++] = (byte) opcode;
+        putIntUnchecked(a);
+        putIntUnchecked(b);
+        putIntUnchecked(c);
+        putIntUnchecked(d);
+        putIntUnchecked(e);
+    }
+
+    void command(int opcode, int a, int b, int c, int d, int e, int f) {
+        ensureCapacity(25);
+        buf[count++] = (byte) opcode;
+        putIntUnchecked(a);
+        putIntUnchecked(b);
+        putIntUnchecked(c);
+        putIntUnchecked(d);
+        putIntUnchecked(e);
+        putIntUnchecked(f);
+    }
+
+    void command(int opcode, int[] arguments) {
+        ensureCapacity(1 + arguments.length * 4);
+        buf[count++] = (byte) opcode;
         for (int value : arguments)
-            integer(value);
+            putIntUnchecked(value);
     }
 
     void integer(int value) {
-        write(value >>> 24);
-        write(value >>> 16);
-        write(value >>> 8);
-        write(value);
+        ensureCapacity(4);
+        putIntUnchecked(value);
+    }
+
+    private void putIntUnchecked(int value) {
+        int i = count;
+        buf[i] = (byte) (value >>> 24);
+        buf[i + 1] = (byte) (value >>> 16);
+        buf[i + 2] = (byte) (value >>> 8);
+        buf[i + 3] = (byte) value;
+        count = i + 4;
     }
 
     void string(String value) {
