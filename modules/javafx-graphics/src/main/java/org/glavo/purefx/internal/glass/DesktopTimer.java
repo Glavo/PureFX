@@ -31,6 +31,7 @@ final class DesktopTimer extends Timer {
     private Runnable task;
     private Runnable cancel;
     private long interval;
+    private long nextDeadlineNanos;
     private boolean paused;
     private long generation;
     private long activeTick;
@@ -99,6 +100,7 @@ final class DesktopTimer extends Timer {
         if (!paused)
             return;
         paused = false;
+        nextDeadlineNanos = System.nanoTime() + interval;
         long token = ++generation;
         if (loop.isPlatformThread())
             arm(token);
@@ -108,7 +110,7 @@ final class DesktopTimer extends Timer {
 
     private synchronized void arm(long token) {
         if (generation == token)
-            cancel = loop.scheduleAt(System.nanoTime() + interval, () -> tick(token));
+            cancel = loop.scheduleAt(nextDeadlineNanos, () -> tick(token));
     }
 
     private void tick(long token) {
@@ -126,7 +128,13 @@ final class DesktopTimer extends Timer {
             synchronized (this) {
                 activeTick = 0;
                 notifyAll();
-                arm(token);
+                if (generation == token) {
+                    long now = System.nanoTime();
+                    long next = nextDeadlineNanos + interval;
+                    // Avoid burst catch-up ticks while keeping cadence fixed when callbacks stay within budget.
+                    nextDeadlineNanos = next <= now ? now + interval : next;
+                    arm(token);
+                }
             }
         }
     }

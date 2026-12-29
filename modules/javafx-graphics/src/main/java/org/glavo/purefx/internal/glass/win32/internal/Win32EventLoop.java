@@ -67,6 +67,9 @@ public final class Win32EventLoop implements HostEventLoop, AutoCloseable {
     /// Timestamp represented by the live user32 timer.
     private long armedDeadlineNanos = Long.MAX_VALUE;
 
+    /// Whether a 1 ms multimedia timer period is currently requested for short animation ticks.
+    private boolean highResolutionTimer;
+
     /// Whether an immediate drain already owns a mailbox wakeup.
     private boolean drainPosted;
 
@@ -521,12 +524,21 @@ public final class Win32EventLoop implements HostEventLoop, AutoCloseable {
         };
     }
 
+    /// Releases the 1 ms timer resolution request when no short deadline is active.
+    private void releaseTimerPeriod() {
+        if (!highResolutionTimer)
+            return;
+        highResolutionTimer = false;
+        timeEndPeriod.number(1);
+    }
+
     /// Stops periodic WM_TIMER delivery before invoking application code.
     private void disarmDeadlineTimer() {
         if (armedDeadlineNanos == Long.MAX_VALUE)
             return;
         KillTimer.exactInt(mailbox, DEADLINE_TIMER);
         armedDeadlineNanos = Long.MAX_VALUE;
+        releaseTimerPeriod();
     }
 
     /// Uses a posted task for due work and rounds future waits up to whole milliseconds.
@@ -547,6 +559,12 @@ public final class Win32EventLoop implements HostEventLoop, AutoCloseable {
                 });
             }
             return;
+        }
+        if (wait <= 100) {
+            if (!highResolutionTimer && timeBeginPeriod.number(1) == 0)
+                highResolutionTimer = true;
+        } else {
+            releaseTimerPeriod();
         }
         if (SetTimer.exactLong(mailbox, DEADLINE_TIMER, Math.min(wait, 0x7FFF_FFFE), NULL) == 0) {
             throw new IllegalStateException("Cannot arm deadline timer");
@@ -735,6 +753,7 @@ public final class Win32EventLoop implements HostEventLoop, AutoCloseable {
                 DispatchMessageW.exactLong(msg);
             }
         }
+        releaseTimerPeriod();
         if (oleReady)
             OleUninitialize.invoke();
         if (monitorWindow.address() != 0)

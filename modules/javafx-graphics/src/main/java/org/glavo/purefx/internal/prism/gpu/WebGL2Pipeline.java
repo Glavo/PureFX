@@ -76,6 +76,12 @@ public final class WebGL2Pipeline extends GPUPipeline {
     }
 
     @Override
+    public boolean isVsyncSupported() {
+        // Browser and software fallback presents are non-blocking; Quantum's pulse timer paces frames.
+        return false;
+    }
+
+    @Override
     public String getBackendName() {
         return software ? "sw" : super.getBackendName();
     }
