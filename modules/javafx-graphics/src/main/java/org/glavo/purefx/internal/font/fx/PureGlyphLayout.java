@@ -52,12 +52,71 @@ import static com.sun.javafx.scene.text.TextLayout.*;
 /// Splits on visual style, embedding level, physical face and OpenType script.
 public final class PureGlyphLayout extends GlyphLayout {
     private static final int DEFAULT_SCRIPT = TableTag.of("DFLT").value();
+    private static final int LATIN_SCRIPT = TableTag.of("latn").value();
     private static final String[] FEATURES = {
         "kern", "clig", "dlig", "hlig", "liga", "rlig", "smcp", "frac", "afrc", "zero", "swsh",
         "cswh", "salt", "nalt", "ruby", "ss01", "ss02", "ss03", "ss04", "ss05", "ss06", "ss07"
     };
+    private static final TableTag[] FEATURE_TAGS = new TableTag[FEATURES.length];
+    static {
+        for (int i = 0; i < FEATURES.length; i++)
+            FEATURE_TAGS[i] = TableTag.of(FEATURES[i]);
+    }
+    private static final java.util.WeakHashMap<CompositeFontResource, CachedChain> CHAIN_CACHE =
+            new java.util.WeakHashMap<>();
+
+    private static final class CachedChain {
+        final FontFallbackChain chain;
+        final java.util.HashMap<Long, Integer> slotByKey = new java.util.HashMap<>();
+        final java.util.HashMap<String, Integer> slotByCluster = new java.util.HashMap<>();
+
+        CachedChain(CompositeFontResource composite) {
+            this.chain = new FontFallbackChain(Math.min(composite.getNumSlots(), 255), i -> entry(composite, i));
+        }
+
+        synchronized int resolveSingle(String text, int start, int end, boolean rtl) {
+            int cp = text.codePointAt(start);
+            long key = ((long) cp << 1) | (rtl ? 1L : 0L);
+            Integer cached = slotByKey.get(key);
+            if (cached != null)
+                return cached;
+            int slot = RunShaper.slot(chain, text, start, end, rtl);
+            if (slotByKey.size() >= 1024)
+                slotByKey.clear();
+            slotByKey.put(key, slot);
+            return slot;
+        }
+
+        synchronized int resolveCluster(String text, int start, int end, boolean rtl) {
+            String key = (rtl ? "\u0001" : "\u0000") + text.substring(start, end);
+            Integer cached = slotByCluster.get(key);
+            if (cached != null)
+                return cached;
+            int slot = RunShaper.slot(chain, text, start, end, rtl);
+            if (slotByCluster.size() >= 512)
+                slotByCluster.clear();
+            slotByCluster.put(key, slot);
+            return slot;
+        }
+    }
+
+    private static CachedChain cachedChain(CompositeFontResource composite) {
+        synchronized (CHAIN_CACHE) {
+            return CHAIN_CACHE.computeIfAbsent(composite, CachedChain::new);
+        }
+    }
 
     private final RunShaper shaper = new RunShaper();
+    private final GraphemeBreaker.State graphemeState = new GraphemeBreaker.State();
+
+    private static boolean isSimpleAsciiLtr(char[] chars, int layoutDirection, TextSpan[] spans, PGFont font) {
+        if (spans != null || font == null)
+            return false;
+        if (layoutDirection == Bidi.DIRECTION_RIGHT_TO_LEFT
+                || layoutDirection == Bidi.DIRECTION_DEFAULT_RIGHT_TO_LEFT)
+            return false;
+        return font.getFeatures() == 0 && !font.getFontResource().isEmbeddedFont();
+    }
 
     @Override
     protected BitSet lineBreaks(char[] chars) {
@@ -70,8 +129,29 @@ public final class PureGlyphLayout extends GlyphLayout {
 
     @Override
     public int breakRuns(PrismTextLayout layout, char[] chars, int flags) {
+        TextSpan[] spans = layout.getTextSpans();
+        int layoutDir = layout.getDirection();
+        PGFont rootFont = spans == null ? layout.getFont() : null;
+        if (chars.length > 0 && isSimpleAsciiLtr(chars, layoutDir, spans, rootFont)) {
+            boolean ascii = true;
+            boolean hasLatin = false;
+            for (int i = 0; i < chars.length; i++) {
+                char c = chars[i];
+                if (c >= 0x80 || c == '\r' || c == '\n' || c == '\t') {
+                    ascii = false;
+                    break;
+                }
+                if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z'))
+                    hasLatin = true;
+            }
+            if (ascii) {
+                layout.addTextRun(new TextRun(0, chars.length, (byte) 0, false,
+                        hasLatin ? LATIN_SCRIPT : DEFAULT_SCRIPT, null, 0, false));
+                return flags | FLAGS_ANALYSIS_VALID;
+            }
+        }
         String text = new String(chars);
-        var direction = switch (layout.getDirection()) {
+        var direction = switch (layoutDir) {
             case Bidi.DIRECTION_LEFT_TO_RIGHT -> TextDirection.LTR;
             case Bidi.DIRECTION_RIGHT_TO_LEFT -> TextDirection.RTL;
             case Bidi.DIRECTION_DEFAULT_RIGHT_TO_LEFT ->
@@ -86,7 +166,6 @@ public final class PureGlyphLayout extends GlyphLayout {
         if (bidi.resolvedBaseDirection() == TextDirection.RTL)
             flags |= FLAGS_RTL_BASE;
 
-        TextSpan[] spans = layout.getTextSpans();
         TextSpan span = null;
         int end = 0;
         for (int i = 0; i < (spans == null ? 1 : spans.length); i++) {
@@ -108,9 +187,17 @@ public final class PureGlyphLayout extends GlyphLayout {
             int script = DEFAULT_SCRIPT;
             int slot = -1;
             byte level = 0;
+            graphemeState.reset();
+            graphemeState.accept(Character.codePointAt(chars, start, end));
             for (int p = start; p < end;) {
                 int cp = Character.codePointAt(chars, p, end);
-                int next = Math.min(end, GraphemeBreaker.nextBoundary(text, p));
+                int next = p + Character.charCount(cp);
+                while (next < end) {
+                    int nextCp = Character.codePointAt(chars, next, end);
+                    if (graphemeState.accept(nextCp))
+                        break;
+                    next += Character.charCount(nextCp);
+                }
                 byte currentLevel = bidi.levelAt(p);
                 boolean delimiter = cp == '\r' || cp == '\n' || cp == '\t';
                 if (Character.isIdeographic(cp))
@@ -170,7 +257,7 @@ public final class PureGlyphLayout extends GlyphLayout {
 
     private static final class Faces {
         private final FontResource resource;
-        private FontFallbackChain chain;
+        private CachedChain chain;
 
         Faces(FontResource resource) {
             this.resource = resource;
@@ -180,13 +267,15 @@ public final class PureGlyphLayout extends GlyphLayout {
             if (!(resource instanceof CompositeFontResource composite))
                 return 0;
             int cp = text.codePointAt(start);
-            if (start + Character.charCount(cp) == end && !UnicodeProperties.isEmojiPresentation(cp)) {
+            boolean single = start + Character.charCount(cp) == end;
+            if (single && !UnicodeProperties.isEmojiPresentation(cp)) {
                 return resource.getGlyphMapper().charToGlyph(rtl ? UnicodeProperties.bidiMirror(cp) : cp) >>> 24;
             }
-            if (chain == null) {
-                chain = new FontFallbackChain(Math.min(composite.getNumSlots(), 255), i -> entry(resource, i));
-            }
-            return RunShaper.slot(chain, text, start, end, rtl);
+            if (chain == null)
+                chain = cachedChain(composite);
+            return single
+                    ? chain.resolveSingle(text, start, end, rtl)
+                    : chain.resolveCluster(text, start, end, rtl);
         }
     }
 
@@ -201,9 +290,9 @@ public final class PureGlyphLayout extends GlyphLayout {
         var style = TextStyle.builder(FontFallbackChain.of(face), font.getSize())
                 .language(TextStyle.openTypeLanguage(Locale.getDefault()));
         int features = font.getFeatures();
-        for (int i = 0; i < FEATURES.length; i++) {
+        for (int i = 0; i < FEATURE_TAGS.length; i++) {
             if ((features & (1 << i)) != 0) {
-                style.feature(new FontFeature(TableTag.of(FEATURES[i]), 1));
+                style.feature(new FontFeature(FEATURE_TAGS[i], 1));
             }
         }
         TableTag script = run.getScript() == 0 ? UnicodeProperties.openTypeScriptTag(text.codePointAt(0))
