@@ -32,7 +32,6 @@ import org.glavo.purefx.internal.glass.web.WebPlatformHost;
 import org.glavo.purefx.internal.glass.win32.Win32PlatformHost;
 import org.glavo.purefx.internal.glass.win32.internal.Win32Robot;
 import org.glavo.purefx.internal.glass.win32.internal.WindowInput;
-import org.glavo.purefx.internal.glass.xdg.XDGDisplayBackend;
 import org.glavo.purefx.internal.glass.xdg.XDGPlatformHost;
 
 import java.io.File;
@@ -372,7 +371,7 @@ final class DesktopApplication extends HeadlessApplication {
     @Override
     protected boolean _supportsTransparentWindows() {
         return host instanceof WebPlatformHost
-                || host instanceof XDGPlatformHost xdg && xdg.activeBackend() == XDGDisplayBackend.WAYLAND;
+                || host instanceof XDGPlatformHost xdg && xdg.supportsTransparentWindows();
     }
 
     @Override

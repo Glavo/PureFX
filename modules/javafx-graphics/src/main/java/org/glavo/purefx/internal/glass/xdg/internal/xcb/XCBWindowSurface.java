@@ -182,7 +182,7 @@ final class XCBWindowSurface extends XCBSurface
     /// Sets properties and applies initial placement hints before the first map.
     XCBWindowSurface(XCBHost host, WindowDescriptor descriptor) {
         // Apply pre-map sizes synchronously, before the WM can redirect ConfigureWindow.
-        super(host, descriptor.initialLogicalSize());
+        super(host, descriptor.initialLogicalSize(), descriptor.transparent());
         api.words(id, "WM_PROTOCOLS", 4, api.atom("WM_DELETE_WINDOW"));
         if (!descriptor.decorated())
             setTitlebarMode(TitlebarMode.MERGED);

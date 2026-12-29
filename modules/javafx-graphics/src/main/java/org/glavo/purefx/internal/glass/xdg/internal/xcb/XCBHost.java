@@ -95,6 +95,13 @@ public final class XCBHost implements XDGDisplay {
         }
     }
 
+    final int argbVisual;
+    final int argbColormap;
+
+    public boolean supportsTransparentWindows() {
+        return argbColormap != 0;
+    }
+
     /// Cursor font shared across windows.
     private final int font;
 
@@ -114,6 +121,10 @@ public final class XCBHost implements XDGDisplay {
             resizeRoot(u16(api.screen, 20), u16(api.screen, 22));
             api.request("change_window_attributes", api.root, 1 << 11, api.arena.allocateFrom(JAVA_INT, 1 << 17));
             selection = new XCBSelection(this);
+            argbVisual = api.findArgbVisual();
+            argbColormap = argbVisual == 0 ? 0 : api.id();
+            if (argbColormap != 0)
+                api.request("create_colormap", 0, argbColormap, api.root, argbVisual);
             font = api.id();
             api.request("open_font", font, 6, api.arena.allocateFrom("cursor"));
         } catch (Throwable t) {
@@ -370,6 +381,8 @@ public final class XCBHost implements XDGDisplay {
                         first.addSuppressed(failure);
                 }
             }
+            if (argbColormap != 0)
+                api.request("free_colormap", argbColormap);
             selection.close();
         } finally {
             keyboard.close();

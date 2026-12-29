@@ -46,6 +46,7 @@ abstract class XCBSurface extends XDGSurface {
 
     /// Drawing context.
     private final int gc;
+    private final int depth;
     private @Nullable XCBSHM shm;
 
     /// Per-window drop transaction.
@@ -69,19 +70,26 @@ abstract class XCBSurface extends XDGSurface {
     /// Logical input clipping reapplied after a resize.
     private @Nullable @Unmodifiable List<Rect> regions;
 
-    /// Allocates an unmapped window with the root visual.
-    XCBSurface(XCBHost host, Size size) {
+    XCBSurface(XCBHost host, Size size, boolean transparent) {
         super(host.loop, size, host.scale);
         this.host = host;
         api = host.api;
+        boolean argb = transparent && host.supportsTransparentWindows();
+        depth = argb ? 32 : u8(api.screen, 38);
         id = api.id();
         gc = api.id();
         shm = XCBSHM.open(api);
         var extent = metrics().physicalSize();
         try (var a = Arena.ofConfined()) {
             int events = 0x7f | 1 << 15 | 1 << 17 | 1 << 21 | 1 << 22;
-            api.request("create_window", 0, id, api.root, 0, 0, extent.width(), extent.height(), 0,
-                    1, 0, 0xa00, a.allocateFrom(JAVA_INT, 1, events));
+            // A different depth from the root requires an explicit border pixel and colormap.
+            int mask = (1 << 9) | (1 << 11); // override redirect and event mask
+            if (argb)
+                mask |= (1 << 3) | (1 << 13);
+            var attributes = argb ? a.allocateFrom(JAVA_INT, 0, 1, events, host.argbColormap)
+                    : a.allocateFrom(JAVA_INT, 1, events);
+            api.request("create_window", depth, id, api.root, 0, 0, extent.width(), extent.height(), 0,
+                    1, argb ? host.argbVisual : 0, mask, attributes);
             api.request("create_gc", gc, id, 0, MemorySegment.NULL);
         }
         xdnd = new XCBXDND(this);
@@ -116,7 +124,6 @@ abstract class XCBSurface extends XDGSurface {
     protected long presentPixels(MemorySegment pixels, int width, int height, IntDamageRegion area) {
         if (area.isEmpty())
             return 0;
-        int depth = u8(api.screen, 38);
         if (depth != 24 && depth != 32)
             throw new UnsupportedOperationException("XCB needs a 32-bpp visual");
         if (shm != null) {

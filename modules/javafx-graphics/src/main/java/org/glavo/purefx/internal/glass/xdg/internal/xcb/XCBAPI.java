@@ -44,6 +44,7 @@ final class XCBAPI implements AutoCloseable {
             entry("xcb_get_file_descriptor", "ip"), entry("xcb_get_maximum_request_length", "ip"),
             entry("xcb_flush", "ip"), entry("xcb_poll_for_event", "pp"),
             entry("xcb_create_window", "ipbiissssssiip"), entry("xcb_destroy_window", "ipi"),
+            entry("xcb_create_colormap", "ipbiii"), entry("xcb_free_colormap", "ipi"),
             entry("xcb_set_input_focus", "ipbii"),
             entry("xcb_map_window", "ipi"), entry("xcb_unmap_window", "ipi"),
             entry("xcb_configure_window", "ipisp"), entry("xcb_change_window_attributes", "ipiip"),
@@ -111,7 +112,7 @@ final class XCBAPI implements AutoCloseable {
                 var data = setup.reinterpret(8L + 4L * u16(setup, 6));
                 for (int i = 0; i < n; i++)
                     offset += x.i("xcb_screen_sizeof", data.asSlice(offset));
-                screen = data.asSlice(offset, 40);
+                screen = data.asSlice(offset, x.i("xcb_screen_sizeof", data.asSlice(offset)));
                 root = screen.get(JAVA_INT, 0);
                 maxBytes = (int) Math.min(16 << 20,
                         Integer.toUnsignedLong(request("get_maximum_request_length")) * 4 - 32);
@@ -127,6 +128,34 @@ final class XCBAPI implements AutoCloseable {
             arena.close();
             throw t;
         }
+    }
+
+    /// Only a compositing manager can blend the extra channel of a depth-32 TrueColor window.
+    int findArgbVisual() {
+        int selection = atom("_NET_WM_CM_S" + lease.screen());
+        var owner = reply("get_selection_owner", request("get_selection_owner", selection));
+        try {
+            if (owner.get(JAVA_INT, 8) == 0)
+                return 0;
+        } finally {
+            free(owner);
+        }
+
+        // Each depth record is followed by its list of xcb_visualtype_t entries.
+        int offset = 40;
+        for (int i = 0; i < u8(screen, 39); i++) {
+            int depth = u8(screen, offset);
+            int count = u16(screen, offset + 2);
+            offset += 8;
+            for (int j = 0; j < count; j++, offset += 24) {
+                if (depth == 32 && u8(screen, offset + 4) == 4
+                        && screen.get(JAVA_INT, offset + 8) == 0xff0000
+                        && screen.get(JAVA_INT, offset + 12) == 0x00ff00
+                        && screen.get(JAVA_INT, offset + 16) == 0x0000ff)
+                    return screen.get(JAVA_INT, offset);
+            }
+        }
+        return 0;
     }
 
     /// Reads a protocol byte.

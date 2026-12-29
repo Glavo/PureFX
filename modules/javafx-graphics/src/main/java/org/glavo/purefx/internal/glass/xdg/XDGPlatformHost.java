@@ -190,6 +190,10 @@ public final class XDGPlatformHost implements PlatformHost {
         return display instanceof WaylandHost ? XDGDisplayBackend.WAYLAND : XDGDisplayBackend.X11;
     }
 
+    public boolean supportsTransparentWindows() {
+        return display instanceof WaylandHost || display instanceof XCBHost xcb && xcb.supportsTransparentWindows();
+    }
+
     /// Includes the selected window system.
     @Override
     public String name() {
