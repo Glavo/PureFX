@@ -25,6 +25,7 @@ import org.glavo.purefx.internal.glass.base.geometry.Rect;
 import org.glavo.purefx.internal.glass.spi.host.*;
 import org.glavo.purefx.internal.glass.spi.surface.WindowSurface;
 import org.glavo.purefx.internal.glass.web.net.WebServer;
+import org.glavo.purefx.internal.glass.web.bridge.WebBridge;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -53,6 +54,7 @@ public final class WebPlatformHost implements PlatformHost, DisplayTopologyCapab
         server = new WebServer(WebConfig.load(), sessions);
         try {
             server.start();
+            WebBridge.install(sessions::control, sessions::audio);
         } catch (IOException failure) {
             server.close();
             throw new UncheckedIOException("Cannot start PureFX Web host", failure);
@@ -162,6 +164,7 @@ public final class WebPlatformHost implements PlatformHost, DisplayTopologyCapab
     public void close() {
         loop.requestExit();
         server.close();
+        WebBridge.close();
         dialogs.close();
         org.glavo.purefx.internal.prism.hal.webgl2.WebGL2Provider.setTransport(null);
         for (var window : List.copyOf(windows.values()))

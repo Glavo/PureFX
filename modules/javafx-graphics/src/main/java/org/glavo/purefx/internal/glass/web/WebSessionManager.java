@@ -24,6 +24,7 @@ import com.sun.prism.GraphicsPipeline;
 import org.glavo.purefx.internal.prism.gpu.WebGL2Pipeline;
 import org.glavo.purefx.internal.prism.hal.webgl2.WebGL2Provider;
 import org.glavo.purefx.internal.glass.web.net.JsonCodec;
+import org.glavo.purefx.internal.glass.web.bridge.WebBridge;
 import org.glavo.purefx.internal.glass.web.net.WebServer;
 import org.glavo.purefx.internal.glass.web.net.WebSocketPeer;
 
@@ -98,6 +99,8 @@ final class WebSessionManager implements WebServer.Listener {
                 window.frames.attach(peer);
                 window.accessibility.attach();
             }
+            if (peer == controller)
+                WebBridge.reset();
             if (gpu) {
                 graphics.add(peer);
                 WebGL2Provider.setTransport(graphics);
@@ -125,6 +128,10 @@ final class WebSessionManager implements WebServer.Listener {
         }
         if (peer != controller)
             return;
+        if ("iframeMessage".equals(type)) {
+            WebBridge.receive(event);
+            return;
+        }
         if ("appearance".equals(type)) {
             host.appearance(event);
             return;
@@ -154,6 +161,12 @@ final class WebSessionManager implements WebServer.Listener {
 
     boolean controls(WebSocketPeer peer) {
         return peer == controller;
+    }
+
+    void audio(byte[] frame) {
+        var peer = controller;
+        if (peer != null)
+            peer.sendBinary(frame);
     }
 
     void control(Map<String, ?> message) {
@@ -199,8 +212,10 @@ final class WebSessionManager implements WebServer.Listener {
                 host.dialogs.cancel();
                 if (members.isEmpty())
                     host.windows.values().forEach(window -> window.accessibility.detach());
-                if (!members.isEmpty())
+                if (!members.isEmpty()) {
                     activate(members.keySet().iterator().next());
+                    WebBridge.reset();
+                }
             }
         });
     }

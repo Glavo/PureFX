@@ -44,6 +44,7 @@ module javafx.graphics {
     uses org.glavo.purefx.internal.prism.hal.HALProvider;
 
     exports org.glavo.purefx.internal.interop to javafx.web, javafx.media;
+    exports org.glavo.purefx.internal.glass.web.bridge to javafx.web, javafx.media;
 
     exports javafx.animation;
     exports javafx.application;

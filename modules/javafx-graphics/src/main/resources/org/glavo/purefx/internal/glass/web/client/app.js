@@ -21,6 +21,7 @@
 import {raster} from "./raster.js";
 import {createWebGL2} from "./webgl2.js";
 import {createInput} from "./input.js";
+import {createMedia} from "./media.js";
 import {createFiles} from "./files.js";
 import {project} from "./accessibility.js";
 
@@ -35,6 +36,7 @@ const status = document.querySelector("#status");
 const windows = new Map();
 const canvas = id => windows.get(id)?.querySelector("canvas");
 const input = createInput(send);
+const media = createMedia(send, id => windows.get(id));
 let socket;
 let gpu;
 let sequence = 0;
@@ -112,6 +114,8 @@ function updateWindow(state) {
 
 async function receive(data) {
     if (typeof data !== "string") {
+        if (new Uint8Array(data)[0] === 65)
+            media.audio(data);
         if (new Uint8Array(data)[0] === 71) {
             const current = gpu;
             if (await current(data) && current === gpu)
@@ -154,6 +158,7 @@ async function receive(data) {
             windows.delete(event.id);
             break;
         case "focus": input.target(event.id); break;
+        case "iframe": media.message(event); break;
         case "files": files.choose(event); break;
         case "anchor": case "cancel": case "clipboard": input.message(event); break;
         case "aria": project(event, windows.get(event.id), send); break;
@@ -181,6 +186,7 @@ function connect() {
         active = false;
         status.textContent = "Reconnecting…";
         status.hidden = false;
+        media.reset();
         windows.clear();
         desktop.replaceChildren();
         setTimeout(connect, 750);
