@@ -20,6 +20,7 @@
 
 package org.glavo.purefx.internal.glass.xdg.internal.wayland;
 
+import org.glavo.purefx.internal.ffi.UnixABI;
 import org.glavo.purefx.internal.glass.base.geometry.*;
 import org.glavo.purefx.internal.glass.xdg.internal.*;
 import org.glavo.purefx.internal.glass.spi.clipboard.*;
@@ -266,22 +267,22 @@ final class WaylandDataDevice implements ClipboardCapability {
         try (var scratch = Arena.ofConfined()) {
             var data = new ByteArrayOutputStream();
             var block = scratch.allocate(8192);
-            var poll = scratch.allocate(8, 4);
-            poll.set(JAVA_INT, 0, fd);
-            poll.set(JAVA_SHORT, 4, (short) 1);
+            var abi = UnixABI.current();
+            var poll = new PollFDs(scratch, abi.poll().layout(), 1);
+            poll.set(0, fd, abi.poll().input());
             long deadline = System.nanoTime() + 10_000_000_000L;
             while (!host.closing && System.nanoTime() < deadline && data.size() <= (32 << 20)) {
-                int ready = host.libc.i("poll", poll, 1L, 200);
+                int ready = host.libc.poll(poll, 200);
                 if (ready == 0)
                     continue;
                 if (ready < 0) {
-                    if (XDGCall.errno() == 4)
+                    if (XDGCall.errno() == abi.eintr())
                         continue;
                     break;
                 }
                 int n = (int) host.libc.l("read", fd, block, block.byteSize());
                 if (n < 0) {
-                    if (XDGCall.errno() == 4)
+                    if (XDGCall.errno() == abi.eintr())
                         continue;
                     break;
                 }
@@ -376,21 +377,21 @@ final class WaylandDataDevice implements ClipboardCapability {
             if (bytes == null || bytes.length == 0)
                 return;
             var data = scratch.allocateFrom(JAVA_BYTE, bytes);
-            var poll = scratch.allocate(8, 4);
-            poll.set(JAVA_INT, 0, fd);
-            poll.set(JAVA_SHORT, 4, (short) 4);
+            var abi = UnixABI.current();
+            var poll = new PollFDs(scratch, abi.poll().layout(), 1);
+            poll.set(0, fd, abi.poll().output());
             long deadline = System.nanoTime() + 10_000_000_000L;
             for (long at = 0; !host.closing && at < bytes.length && System.nanoTime() < deadline;) {
-                int ready = host.libc.i("poll", poll, 1L, 200);
+                int ready = host.libc.poll(poll, 200);
                 if (ready == 0)
                     continue;
                 if (ready < 0) {
-                    if (XDGCall.errno() == 4)
+                    if (XDGCall.errno() == abi.eintr())
                         continue;
                     break;
                 }
-                long n = host.libc.l("write", fd, data.asSlice(at), Math.min(4096, bytes.length - at));
-                if (n < 0 && XDGCall.errno() == 4)
+                long n = host.libc.l("write", fd, data.asSlice(at), Math.min(abi.descriptors().pipeBuf(), bytes.length - at));
+                if (n < 0 && XDGCall.errno() == abi.eintr())
                     continue;
                 if (n <= 0)
                     break;

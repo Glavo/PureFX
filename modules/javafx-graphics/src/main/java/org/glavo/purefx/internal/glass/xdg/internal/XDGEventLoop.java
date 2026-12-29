@@ -20,6 +20,7 @@
 
 package org.glavo.purefx.internal.glass.xdg.internal;
 
+import org.glavo.purefx.internal.ffi.UnixABI;
 import org.glavo.purefx.internal.glass.spi.internal.PlatformAlarms;
 import org.glavo.purefx.internal.glass.spi.host.HostEventLoop;
 import java.lang.foreign.Arena;
@@ -157,7 +158,7 @@ public final class XDGEventLoop implements HostEventLoop, AutoCloseable {
         if (closed || !signaled.compareAndSet(false, true))
             return;
         while (libc.transfer("write", wakeWrite, one, 1) < 0) {
-            if (XDGCall.errno() != 4) {
+            if (XDGCall.errno() != UnixABI.current().eintr()) {
                 signaled.set(false);
                 throw new IllegalStateException("Wake pipe write failed");
             }
@@ -205,11 +206,11 @@ public final class XDGEventLoop implements HostEventLoop, AutoCloseable {
         var driver = Objects.requireNonNull(display);
         running = true;
         try (var local = Arena.ofConfined()) {
-            var fds = local.allocate(16, 4);
+            var poll = UnixABI.current().poll();
+            var fds = new PollFDs(local, poll.layout(), 2);
             var scratch = local.allocate(JAVA_BYTE);
-            fds.set(JAVA_INT, 0, driver.fd());
-            fds.set(JAVA_INT, 8, wakeRead);
-            fds.set(JAVA_SHORT, 12, (short) 1);
+            fds.set(0, driver.fd(), poll.input());
+            fds.set(1, wakeRead, poll.input());
             while (active.getAsBoolean()) {
                 for (int n = 0; n < 256 && active.getAsBoolean(); n++) {
                     @Nullable
@@ -245,26 +246,26 @@ public final class XDGEventLoop implements HostEventLoop, AutoCloseable {
                 boolean write = driver.prepare();
                 int ready = -1, error = 0, events = 0;
                 try {
-                    fds.set(JAVA_SHORT, 4, (short) (write ? 5 : 1));
-                    ready = libc.poll(fds, 2, !singlePass && active.getAsBoolean() ? timeout() : 0);
+                    fds.events(0, write ? poll.input() | poll.output() : poll.input());
+                    ready = libc.poll(fds, !singlePass && active.getAsBoolean() ? timeout() : 0);
                     if (ready < 0)
                         error = XDGCall.errno();
                     else
-                        events = fds.get(JAVA_SHORT, 6);
+                        events = fds.revents(0);
                     // A callback may start another loop and consume the same wake byte.
-                    if (ready > 0 && (fds.get(JAVA_SHORT, 14) & 1) != 0) {
+                    if (ready > 0 && (fds.revents(1) & poll.input()) != 0) {
                         while (libc.transfer("read", wakeRead, scratch, 1) < 0) {
-                            if (XDGCall.errno() != 4)
+                            if (XDGCall.errno() != UnixABI.current().eintr())
                                 throw new IllegalStateException("Wake pipe read failed");
                         }
                         signaled.set(false);
                     }
                 } finally {
-                    driver.dispatch((events & 1) != 0, (events & 4) != 0);
+                    driver.dispatch((events & poll.input()) != 0, (events & poll.output()) != 0);
                 }
-                if (ready < 0 && error != 4)
+                if (ready < 0 && error != UnixABI.current().eintr())
                     throw new IllegalStateException("poll failed: " + error);
-                if ((events & 56) != 0)
+                if ((events & poll.disconnect()) != 0)
                     throw new IllegalStateException("XDG display disconnected");
                 if (singlePass)
                     break;

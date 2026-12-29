@@ -154,7 +154,6 @@ final class ForeignMetadata {
                 }
             }
         }
-        register("poll", (FunctionDescriptor) descriptor.invoke(null, "ipii"));
     }
 
     private static List<String> layouts(String args, String width) {

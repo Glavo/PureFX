@@ -20,48 +20,68 @@
 
 package org.glavo.purefx.internal.ffi;
 
+import org.glavo.purefx.spi.UnixABIProvider;
+import org.glavo.purefx.spi.UnixABIProvider.*;
+
 import java.util.Locale;
+import java.util.Optional;
+import java.util.ServiceLoader;
 
-/// LP64 conventions used by the XDG event loop and Wayland shared memory.
-public enum UnixABI {
-    LINUX("ipli", 11, 0x00c2),
-    BSD("ipii", 35, 0x0a02),
-    SUNOS("ipli", 11, 0x0502);
+/// Built-in LP64 profiles take precedence over external providers.
+public final class UnixABI {
+    private static final String HOST = System.getProperty("os.name");
+    private static final Descriptors LINUX_FDS = new Descriptors(2, 1, 4096);
+    private static final Descriptors BSD_FDS = new Descriptors(2, 1, 512);
+    private static final Poll POLL_LONG = new Poll(8, PollFD.STANDARD, 1, 4, 0x38);
+    private static final Poll POLL_INT = new Poll(4, PollFD.STANDARD, 1, 4, 0x38);
+    private static final Optional<SystemV> BSD_IPC = Optional.of(new SystemV(8, 0, 01000, 0));
 
-    private final String pollSignature;
-    private final int eagain;
-    private final int shmFlags;
+    private static final Profile LINUX = new Profile(4, 11, LINUX_FDS, POLL_LONG,
+            new SharedMemory(0xc2, 4, 3, 1, 1), Optional.of(new SystemV(4, 0, 01000, 0)));
+    private static final Profile FREEBSD = new Profile(4, 35, BSD_FDS, POLL_INT,
+            new SharedMemory(0xa02, 2, 3, 1, 1), BSD_IPC);
+    private static final Profile OPENBSD = new Profile(4, 35, BSD_FDS, POLL_INT,
+            new SharedMemory(0xa02, 4, 3, 1, 0), BSD_IPC);
+    private static final Profile NETBSD = new Profile(4, 35, BSD_FDS, POLL_INT,
+            new SharedMemory(0xa02, 4, 3, 1, 1), BSD_IPC);
+    private static final Profile DRAGONFLY = new Profile(4, 35, BSD_FDS, POLL_INT,
+            new SharedMemory(0xa02, 2, 3, 1, 0), BSD_IPC);
+    private static final Profile SUNOS = new Profile(4, 11, new Descriptors(2, 1, 5120), POLL_LONG,
+            new SharedMemory(0x502, 4, 3, 1, 0), Optional.of(new SystemV(4, 0, 01000, 10)));
 
-    UnixABI(String pollSignature, int eagain, int shmFlags) {
-        this.pollSignature = pollSignature;
-        this.eagain = eagain;
-        this.shmFlags = shmFlags;
+    private UnixABI() {}
+
+    private static final class Host {
+        static final Optional<Profile> PROFILE = resolve(HOST);
     }
 
-    public static UnixABI current() {
-        return forOS(System.getProperty("os.name"));
+    public static Profile current() {
+        return forOS(HOST);
     }
 
-    public static UnixABI forOS(String os) {
+    public static Profile forOS(String os) {
+        var profile = os.equals(HOST) ? Host.PROFILE : resolve(os);
+        if (profile.isEmpty())
+            throw new UnsupportedOperationException("Unknown Unix ABI on " + os);
+        return profile.get();
+    }
+
+    private static Optional<Profile> resolve(String os) {
         return switch (os.toLowerCase(Locale.ROOT)) {
-            case "linux" -> LINUX;
-            case "freebsd", "openbsd", "netbsd", "dragonfly", "dragonflybsd" -> BSD;
-            case "sunos", "solaris", "illumos" -> SUNOS;
-            default -> throw new UnsupportedOperationException("Unknown Unix ABI on " + os);
+            case "linux" -> Optional.of(LINUX);
+            case "freebsd" -> Optional.of(FREEBSD);
+            case "openbsd" -> Optional.of(OPENBSD);
+            case "netbsd" -> Optional.of(NETBSD);
+            case "dragonfly", "dragonflybsd" -> Optional.of(DRAGONFLY);
+            case "sunos", "solaris", "illumos" -> Optional.of(SUNOS);
+            default -> {
+                for (var provider : ServiceLoader.load(UnixABIProvider.class)) {
+                    var profile = provider.find(os);
+                    if (profile.isPresent())
+                        yield profile;
+                }
+                yield Optional.empty();
+            }
         };
-    }
-
-    /// The width of nfds_t varies independently of pointer size.
-    public String pollSignature() {
-        return pollSignature;
-    }
-
-    public int eagain() {
-        return eagain;
-    }
-
-    /// O_RDWR | O_CREAT | O_EXCL for shm_open.
-    public int shmFlags() {
-        return shmFlags;
     }
 }

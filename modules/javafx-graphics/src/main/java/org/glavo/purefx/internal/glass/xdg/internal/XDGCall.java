@@ -55,8 +55,12 @@ public final class XDGCall {
     /// Process ABI, independent of the vendor libc soname.
     public static XDGCall libc(Map<String, String> signatures) {
         var functions = new HashMap<>(signatures);
-        if (functions.containsKey("poll"))
-            functions.put("poll", UnixABI.current().pollSignature());
+        if (functions.containsKey("poll") && UnixABI.current().poll().countBytes() == 4)
+            functions.put("poll", "ipii");
+        if (functions.containsKey("shm_open") && UnixABI.current().sharedMemory().modeBytes() == 2)
+            functions.put("shm_open", "ipis");
+        if (functions.containsKey("shmget") && UnixABI.current().systemV().orElseThrow().keyBytes() == 8)
+            functions.put("shmget", "illi");
         return new XDGCall(Linker.nativeLinker().defaultLookup(), functions);
     }
 
@@ -72,14 +76,21 @@ public final class XDGCall {
 
     /// Allocates a close-on-exec pipe or releases both ends on error.
     public boolean pipe(MemorySegment pair) {
+        var flags = UnixABI.current().descriptors();
         if (i("pipe", pair) != 0)
             return false;
         int reader = pair.get(JAVA_INT, 0), writer = pair.get(JAVA_INT, 4);
-        if (i("fcntl", reader, 2, 1) == 0 && i("fcntl", writer, 2, 1) == 0)
-            return true;
-        i("close", reader);
-        i("close", writer);
-        return false;
+        boolean ready = false;
+        try {
+            ready = i("fcntl", reader, flags.setFD(), flags.closeOnExec()) >= 0
+                    && i("fcntl", writer, flags.setFD(), flags.closeOnExec()) >= 0;
+            return ready;
+        } finally {
+            if (!ready) {
+                i("close", reader);
+                i("close", writer);
+            }
+        }
     }
 
     /// Isolated native storage for simultaneous readers and writers.
@@ -203,8 +214,10 @@ public final class XDGCall {
         return handle != null ? handle : direct.computeIfAbsent(name, this::link);
     }
 
-    /// BSD uses a narrower descriptor count.
-    int poll(MemorySegment descriptors, int count, int timeout) {
+    /// Waits for input or output on the entire descriptor array.
+    public int poll(PollFDs fds, int timeout) {
+        var descriptors = fds.data();
+        int count = fds.count();
         try {
             var method = exact("poll");
             if ("ipii".equals(signatures.get("poll"))) {

@@ -67,7 +67,8 @@ final class WaylandSHMBuffer implements AutoCloseable {
         try {
             if (host.libc.i("ftruncate", fd, (long) bytes) != 0)
                 throw new IllegalStateException("Cannot size shm");
-            var address = host.libc.p("mmap", NULL, (long) bytes, 3, 1, fd, 0L);
+            var memory = UnixABI.current().sharedMemory();
+            var address = host.libc.p("mmap", NULL, (long) bytes, memory.readWrite(), memory.mapShared(), fd, 0L);
             if (address.address() == -1)
                 throw new IllegalStateException("Cannot map shm");
             mapping = address.reinterpret(bytes);
@@ -94,13 +95,14 @@ final class WaylandSHMBuffer implements AutoCloseable {
     /// Falls back to a private, immediately unlinked POSIX shared object.
     private static int open(XDGCall libc) {
         try (var scratch = Arena.ofConfined()) {
-            if (libc.find("memfd_create") != null) {
-                int fd = libc.i("memfd_create", scratch.allocateFrom("purefx"), 1);
+            var memory = UnixABI.current().sharedMemory();
+            if (memory.memfdCloexec() != 0 && libc.find("memfd_create") != null) {
+                int fd = libc.i("memfd_create", scratch.allocateFrom("purefx"), memory.memfdCloexec());
                 if (fd >= 0)
                     return fd;
             }
             var name = scratch.allocateFrom("/purefx-" + UUID.randomUUID());
-            int fd = libc.i("shm_open", name, UnixABI.current().shmFlags(), 0600);
+            int fd = libc.i("shm_open", name, memory.openFlags(), 0600);
             if (fd < 0)
                 throw new IllegalStateException("Cannot allocate shm");
             if (libc.i("shm_unlink", name) != 0) {

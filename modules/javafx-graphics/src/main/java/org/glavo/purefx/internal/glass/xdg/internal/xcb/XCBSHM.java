@@ -20,9 +20,11 @@
 
 package org.glavo.purefx.internal.glass.xdg.internal.xcb;
 
+import org.glavo.purefx.internal.ffi.UnixABI;
 import org.glavo.purefx.internal.glass.base.geometry.IntDamageRegion;
 import org.glavo.purefx.internal.glass.xdg.internal.XDGCall;
 import org.glavo.purefx.internal.glass.xdg.internal.XDGSurface;
+import org.glavo.purefx.spi.UnixABIProvider.SystemV;
 
 import java.lang.foreign.MemorySegment;
 import java.util.List;
@@ -36,10 +38,14 @@ final class XCBSHM implements AutoCloseable {
     private final XCBAPI api;
     private final XDGCall extension;
     private final XDGCall libc;
+    private final SystemV ipc;
     private MemorySegment pixels = NULL;
     private int segment;
 
     static XCBSHM open(XCBAPI api) {
+        var ipc = UnixABI.current().systemV();
+        if (ipc.isEmpty())
+            return null;
         try {
             var extension = XDGCall.loadAny(api.arena, List.of("libxcb-shm.so.0", "libxcb-shm.so"), Map.of(
                     "xcb_shm_attach_checked", "ipiib", "xcb_shm_detach", "ipi",
@@ -50,16 +56,22 @@ final class XCBSHM implements AutoCloseable {
             var info = api.x.p("xcb_get_extension_data", api.connection, key);
             if (info.equals(NULL) || XCBAPI.u8(info.reinterpret(32), 8) == 0)
                 return null;
-            return new XCBSHM(api, extension);
+            var libc = XDGCall.libc(Map.of("shmget", "iili", "shmat", "pipi", "shmdt", "ip", "shmctl", "iiip"));
+            for (String symbol : List.of("shmget", "shmat", "shmdt", "shmctl")) {
+                if (libc.find(symbol) == null)
+                    return null;
+            }
+            return new XCBSHM(api, extension, libc, ipc.get());
         } catch (IllegalArgumentException | LinkageError unavailable) {
             return null;
         }
     }
 
-    private XCBSHM(XCBAPI api, XDGCall extension) {
+    private XCBSHM(XCBAPI api, XDGCall extension, XDGCall libc, SystemV ipc) {
         this.api = api;
         this.extension = extension;
-        this.libc = XDGCall.libc(Map.of("shmget", "iili", "shmat", "pipi", "shmdt", "ip", "shmctl", "iiip"));
+        this.libc = libc;
+        this.ipc = ipc;
     }
 
     private boolean checked(int cookie) {
@@ -72,7 +84,7 @@ final class XCBSHM implements AutoCloseable {
 
     private boolean attach(long size) {
         close();
-        int id = libc.i("shmget", 0, size, 0600 | 01000);
+        int id = libc.i("shmget", ipc.privateKey(), size, 0600 | ipc.create());
         if (id < 0)
             return false;
         try {
@@ -91,7 +103,7 @@ final class XCBSHM implements AutoCloseable {
                     libc.i("shmdt", address);
             }
         } finally {
-            libc.i("shmctl", id, 0, NULL);
+            libc.i("shmctl", id, ipc.remove(), NULL);
         }
     }
 

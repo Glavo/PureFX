@@ -33,6 +33,10 @@ PureFX discovers Glass hosts through an AOT-friendly registry and `ServiceLoader
 
 Unix hosts other than macOS default to XDG. The desktop requires a 64-bit JVM with native FFM support and a known `poll()` ABI. Linux and FreeBSD are the primary targets. OpenBSD, NetBSD, DragonFly BSD and SunOS (including illumos) have experimental ABI mappings.
 
+For other LP64 ports, implement `org.glavo.purefx.spi.UnixABIProvider` in a module that requires `javafx.graphics` and register it with `provides org.glavo.purefx.spi.UnixABIProvider with ...`. Classpath providers use `META-INF/services/org.glavo.purefx.spi.UnixABIProvider`. Built-in profiles take precedence. The first provider matching `os.name` supplies the process ABI. Unknown hosts fail before the event loop starts.
+
+Use the target C headers for errno values, pipe flags and limits, pollfd layout, and shared memory. Leave `systemV` empty to use ordinary XCB transfers. Providers require the existing LP64 function signatures and a compatible Wayland or X11 client library.
+
 PureFX resolves shared libraries by name through the system loader. Libraries installed in nonstandard directories must be on its search path.
 
 - **Session selection**: Glass and EGL share `-Dpurefx.xdg.backend=auto` by default. They try Wayland when `WAYLAND_SOCKET` or `WAYLAND_DISPLAY` is set, then X11 when `DISPLAY` is set. Neither requires `XDG_SESSION_TYPE`. Setting `wayland` or `x11` restricts selection to that protocol.

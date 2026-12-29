@@ -353,6 +353,14 @@
   ],
   "foreign": {
     "downcalls": [
+      {
+        "returnType": "int",
+        "parameterTypes": [
+          "long long",
+          "long long",
+          "int"
+        ]
+      },
       {"returnType": "char", "parameterTypes": ["void*", "long long", "void*"]},
       {"returnType": "char", "parameterTypes": ["void*", "void*", "long long", "int"]},
       {"returnType": "char", "parameterTypes": ["void*", "void*", "long long"]},
