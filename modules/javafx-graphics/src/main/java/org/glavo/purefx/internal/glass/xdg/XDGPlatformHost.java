@@ -68,14 +68,30 @@ public final class XDGPlatformHost implements PlatformHost {
     /// Guards repeated closure.
     private boolean closed;
 
+    // Detect a missing desktop before Prism starts. Never consume an advertised WAYLAND_SOCKET here.
+    public static void checkDefaultDisplay() {
+        var backend = XDGDisplayBackend.configured();
+        if (!backend.isAdvertised(System.getenv())) {
+            try {
+                backend.acquireConnection(false).close();
+            } catch (RuntimeException | LinkageError ex) {
+                throw unavailable(backend, ex);
+            }
+        }
+    }
+
     public static XDGPlatformHost create() {
         var backend = XDGDisplayBackend.configured();
         try {
             return new XDGPlatformHost(backend);
         } catch (RuntimeException | LinkageError ex) {
-            throw new UnsupportedOperationException("Unable to open XDG display (" + backend
-                    + "); pass -Dglass.platform=headless for offscreen rendering", ex);
+            throw unavailable(backend, ex);
         }
+    }
+
+    private static UnsupportedOperationException unavailable(XDGDisplayBackend backend, Throwable cause) {
+        return new UnsupportedOperationException("Unable to open XDG display (" + backend
+                + "); pass -Dglass.platform=headless for offscreen rendering", cause);
     }
 
     /// Prefers Wayland, then X11.

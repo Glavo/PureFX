@@ -125,6 +125,8 @@ public final class MainLauncherTest {
             builder.environment().remove("DISPLAY");
             builder.environment().remove("WAYLAND_DISPLAY");
             builder.environment().remove("WAYLAND_SOCKET");
+            // A compositor can also be reached via the default wayland-0 socket.
+            builder.environment().remove("XDG_RUNTIME_DIR");
         }
         builder.redirectError(ProcessBuilder.Redirect.INHERIT);
         builder.redirectOutput(ProcessBuilder.Redirect.INHERIT);

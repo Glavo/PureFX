@@ -25,6 +25,7 @@ import com.sun.glass.ui.headless.HeadlessPlatformFactory;
 
 import org.glavo.purefx.internal.ffi.UnixABI;
 import org.glavo.purefx.internal.ffi.win32.WindowsABI;
+import org.glavo.purefx.internal.glass.xdg.XDGPlatformHost;
 
 import java.io.File;
 import java.util.Locale;
@@ -79,6 +80,9 @@ public final class PurePlatformRegistry {
         switch (name) {
             case "win32", "xdg", "macos", "sdl", "unsupported" -> validateDesktop(name);
             default -> throw new IllegalArgumentException("Unknown glass.platform: " + platform);
+        }
+        if ("xdg".equals(name)) {
+            XDGPlatformHost.checkDefaultDisplay();
         }
         return new DesktopFactory(name);
     }

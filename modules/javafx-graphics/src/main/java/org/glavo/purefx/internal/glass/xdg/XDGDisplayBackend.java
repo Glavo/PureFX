@@ -20,6 +20,8 @@
 
 package org.glavo.purefx.internal.glass.xdg;
 
+import org.glavo.purefx.internal.glass.spi.surface.NativeSurfaceKind;
+import org.glavo.purefx.internal.glass.xdg.internal.XDGConnection;
 import org.jetbrains.annotations.NotNullByDefault;
 
 import java.util.Locale;
@@ -46,6 +48,16 @@ public enum XDGDisplayBackend {
 
     public boolean prefersWayland(Map<String, String> env) {
         return this == WAYLAND || (this == AUTO && (hasWayland(env) || !hasX11(env)));
+    }
+
+    boolean isAdvertised(Map<String, String> env) {
+        return (this != X11 && hasWayland(env)) || (this != WAYLAND && hasX11(env));
+    }
+
+    public XDGConnection acquireConnection(boolean renderer) {
+        return connect(System.getenv(),
+                () -> XDGConnection.acquire(NativeSurfaceKind.WAYLAND_SURFACE, renderer),
+                () -> XDGConnection.acquire(NativeSurfaceKind.XCB_WINDOW, renderer));
     }
 
     /// Only AUTO may retry on X11. Keep both causes if neither connection succeeds.
