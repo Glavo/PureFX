@@ -76,6 +76,15 @@ val robotTests = providers.gradleProperty("purefx.robot.test").orNull == "true"
 fun systemTest(name: String, configure: Test.() -> Unit) = tasks.register<Test>(name) {
     group = "verification"
     useJUnitPlatform()
+    if (providers.environmentVariable("GITHUB_ACTIONS").orNull == "true") {
+        // Each class has its own VM. Keep the last test visible if a native loop stalls.
+        testLogging {
+            events("started", "failed")
+            exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        }
+        systemProperty("junit.jupiter.execution.timeout.default", "3m")
+        systemProperty("junit.jupiter.execution.timeout.threaddump.enabled", "true")
+    }
     testClassesDirs = tests.output.classesDirs
     classpath = paths.classes
     jvmArgumentProviders.add(ModuleArguments(modules, patches, exports))
