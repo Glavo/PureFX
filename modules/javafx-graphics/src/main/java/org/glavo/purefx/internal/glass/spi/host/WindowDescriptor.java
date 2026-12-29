@@ -28,12 +28,17 @@ import org.jetbrains.annotations.NotNullByDefault;
 @SuppressWarnings("exports")
 @NotNullByDefault
 public record WindowDescriptor(String title, Size initialLogicalSize, boolean resizable, boolean decorated,
-        WindowInitialPlacement initialPlacement) {
+        WindowInitialPlacement initialPlacement, boolean transparent) {
     /// Requires non-null descriptor components.
     public WindowDescriptor {
         Objects.requireNonNull(title);
         Objects.requireNonNull(initialLogicalSize);
         Objects.requireNonNull(initialPlacement);
+    }
+
+    public WindowDescriptor(String title, Size initialLogicalSize, boolean resizable, boolean decorated,
+            WindowInitialPlacement initialPlacement) {
+        this(title, initialLogicalSize, resizable, decorated, initialPlacement, false);
     }
 
     /// Uses cursor-display centering by default for consistent desktop ergonomics across platforms.
@@ -43,6 +48,6 @@ public record WindowDescriptor(String title, Size initialLogicalSize, boolean re
 
     /// Returns a copy with the requested initial placement policy.
     public WindowDescriptor withInitialPlacement(WindowInitialPlacement placement) {
-        return new WindowDescriptor(title, initialLogicalSize, resizable, decorated, placement);
+        return new WindowDescriptor(title, initialLogicalSize, resizable, decorated, placement, transparent);
     }
 }

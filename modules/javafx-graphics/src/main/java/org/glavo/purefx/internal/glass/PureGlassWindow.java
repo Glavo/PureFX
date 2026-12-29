@@ -88,7 +88,7 @@ public final class PureGlassWindow extends Window implements SurfaceEventListene
                 ? new DesktopPopup(parent)
                 : DesktopApplication.current().host().createWindow(new WindowDescriptor("", new Size(320, 240),
                         (mask & MAXIMIZABLE) != 0, (mask & (TITLED | EXTENDED)) != 0,
-                        WindowInitialPlacement.CENTER_PRIMARY));
+                        WindowInitialPlacement.CENTER_PRIMARY, (mask & TRANSPARENT) != 0));
         try {
             if (owner != 0)
                 surface.setOwner(owner);
