@@ -51,6 +51,9 @@ final class MacOSWindowSurface extends MacOSSurface
     /// NSWindowStyleMaskResizable.
     private static final long RESIZABLE = 1L << 3;
 
+    private float minWidth, minHeight;
+    private float maxWidth = Integer.MAX_VALUE, maxHeight = Integer.MAX_VALUE;
+
     /// Outer window frame in desktop points.
     @Override
     public Rect screenBounds() {
@@ -62,7 +65,10 @@ final class MacOSWindowSurface extends MacOSSurface
     /// Positions without activation.
     @Override
     public void setScreenBounds(Rect bounds) {
-        var r = host.displays.mapper().flip(bounds);
+        // AppKit does not enforce interactive resize limits on setFrame:display:.
+        float width = Math.max(minWidth, Math.min(bounds.width(), maxWidth));
+        float height = Math.max(minHeight, Math.min(bounds.height(), maxHeight));
+        var r = host.displays.mapper().flip(new Rect(bounds.x(), bounds.y(), width, height));
         try (var scope = pool(); var a = java.lang.foreign.Arena.ofConfined()) {
             msg("vRb", window, "setFrame:display:", org.glavo.purefx.internal.glass.macos.internal.MacOSStructs.box(
                     a, r.x(), r.y(), r.width(), r.height()), (byte) 1);
@@ -311,10 +317,14 @@ final class MacOSWindowSurface extends MacOSSurface
 
     @Override
     public void setSizeLimits(int minW, int minH, int maxW, int maxH) {
+        float scale = metrics().scaleFactor();
+        minWidth = Math.max(0, minW) / scale;
+        minHeight = Math.max(0, minH) / scale;
+        maxWidth = maxW <= 0 ? Integer.MAX_VALUE : maxW / scale;
+        maxHeight = maxH <= 0 ? Integer.MAX_VALUE : maxH / scale;
         try (var arena = Arena.ofConfined()) {
-            msg("vP", window, "setMinSize:", box(arena, Math.max(0, minW), Math.max(0, minH)));
-            msg("vP", window, "setMaxSize:", box(arena, maxW <= 0 ? Integer.MAX_VALUE : maxW,
-                    maxH <= 0 ? Integer.MAX_VALUE : maxH));
+            msg("vP", window, "setMinSize:", box(arena, minWidth, minHeight));
+            msg("vP", window, "setMaxSize:", box(arena, maxWidth, maxHeight));
         }
     }
 
