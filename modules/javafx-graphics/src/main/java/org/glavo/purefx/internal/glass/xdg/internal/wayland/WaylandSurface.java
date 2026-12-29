@@ -336,6 +336,8 @@ abstract class WaylandSurface extends XDGSurface {
     /// Releases the role before its parent.
     @Override
     protected void destroy() {
+        host.seat.surfaceClosed(this);
+        host.data.surfaceClosed(this);
         presenter.close();
         trim();
         if (ime != null)

@@ -88,6 +88,13 @@ final class WaylandDataDevice implements ClipboardCapability {
             host.listen(device, this::event);
     }
 
+    void surfaceClosed(WaylandSurface surface) {
+        if (target == surface) {
+            target = null;
+            accepted = null;
+        }
+    }
+
     /// Dispatches offers and tracks their distinct drag and selection lifetimes.
     private void event(int op, MemorySegment args) {
         switch (op) {
@@ -153,7 +160,7 @@ final class WaylandDataDevice implements ClipboardCapability {
         DropEffect effect = deliver(target, action, x, y, preview);
         if (action == DropAction.ENTER && target != null)
             effect = deliver(target, DropAction.OVER, x, y, preview);
-        if (effect == DropEffect.NONE || effect == DropEffect.LINK)
+        if (target == null || effect == DropEffect.NONE || effect == DropEffect.LINK)
             accepted = null;
         if (host.version(device) >= 3) {
             if (accepted == null)

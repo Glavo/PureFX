@@ -273,6 +273,8 @@ public abstract class XDGSurface implements Surface, SoftwarePresentCapability, 
         } finally {
             accessibility.close();
             listener = EMPTY;
+            drop = null;
+            hit = null;
             release();
             destroy();
         }

@@ -38,10 +38,13 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import test.util.Util;
+import test.util.memory.JMemoryBuddy;
 
+import java.lang.ref.WeakReference;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -138,6 +141,29 @@ class WaylandWindowTest {
     private Stage stage;
     private Popup popup;
     private Popup nextPopup;
+
+    @Test
+    void closedSurfaceReleasesWindowCallbacks() {
+        var surface = new AtomicReference<Object>();
+        var closed = new AtomicReference<WeakReference<Stage>>();
+        Util.runAndWait(() -> {
+            var window = new Stage(StageStyle.EXTENDED);
+            window.setScene(new Scene(new Group(), 160, 120));
+            window.show();
+            try {
+                var glass = (PureGlassWindow) Window.getWindowsClone().getFirst();
+                surface.set(glass.nativeSurface());
+                closed.set(new WeakReference<>(window));
+            } finally {
+                window.hide();
+            }
+        });
+
+        // A native surface can outlive the Glass window while events are pending.
+        JMemoryBuddy.assertCollectable(closed.get());
+        var peer = new WeakReference<>(surface.getAndSet(null));
+        JMemoryBuddy.assertCollectable(peer);
+    }
 
     @Test
     void closesPresentationWorkerWithSurface() {

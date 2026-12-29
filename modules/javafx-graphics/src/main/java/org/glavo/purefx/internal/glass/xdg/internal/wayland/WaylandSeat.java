@@ -135,6 +135,22 @@ final class WaylandSeat implements AutoCloseable {
             });
     }
 
+    /// A destroyed surface may never receive leave or release events.
+    void surfaceClosed(WaylandSurface surface) {
+        if (hover == surface) {
+            hover = null;
+            scroll.reset();
+            grab.leave();
+        }
+        if (grab.origin() == surface)
+            grab.reset();
+        if (focus == surface) {
+            focus = null;
+            keyboard.clearModifiers();
+        }
+        contacts.values().removeIf(contact -> contact.surface() == surface);
+    }
+
     /// Only the serial of the most recent pointer enter authorizes cursor changes.
     void cursor(WaylandSurface target, CursorShape cursor) {
         if (target != hover || pointer.address() == 0)
@@ -170,7 +186,8 @@ final class WaylandSeat implements AutoCloseable {
             if (hover != null)
                 cursor(hover, hover.cursor());
         }
-        if (hover == null || hover.isClosed())
+        var target = hover;
+        if (target == null || target.isClosed())
             return;
         int button = 0;
         HostPointerAction action;
@@ -178,25 +195,25 @@ final class WaylandSeat implements AutoCloseable {
             case 0 -> action = ENTER;
             case 1 -> {
                 if (grab.leave()) {
-                    hover.events().onPointerEvent(new HostPointerEvent(1, HostPointerKind.MOUSE, CANCEL,
-                            x, y - hover.decorationHeight(), 0, 0, 1, 0, keyboard.modifiers(), System.nanoTime()));
+                    target.events().onPointerEvent(new HostPointerEvent(1, HostPointerKind.MOUSE, CANCEL,
+                            x, y - target.decorationHeight(), 0, 0, 1, 0, keyboard.modifiers(), System.nanoTime()));
                 }
                 action = LEAVE;
             }
             case 2 -> {
                 x = fixed(a, 1);
                 y = fixed(a, 2);
-                grab.motion(hover);
+                grab.motion(target);
                 action = MOVE;
             }
             case 3 -> {
                 serial = number(a, 0);
                 button = XDGKeymap.evdevButton(number(a, 2));
                 action = number(a, 3) == 1 ? DOWN : UP;
-                if (action == DOWN && hover instanceof WaylandWindowSurface w && w.caption(serial, x, y, button))
+                if (action == DOWN && target instanceof WaylandWindowSurface w && w.caption(serial, x, y, button))
                     return;
                 if (action == DOWN)
-                    grab.press(hover, button, serial);
+                    grab.press(target, button, serial);
                 else
                     grab.release(button);
             }
@@ -222,10 +239,10 @@ final class WaylandSeat implements AutoCloseable {
                 return;
             }
         }
-        hover.events().onPointerEvent(
-                new HostPointerEvent(1, HostPointerKind.MOUSE, action, x, y - hover.decorationHeight(), 0, 0,
+        target.events().onPointerEvent(
+                new HostPointerEvent(1, HostPointerKind.MOUSE, action, x, y - target.decorationHeight(), 0, 0,
                         button, grab.buttons(), keyboard.modifiers(), System.nanoTime()));
-        if (op == 1) {
+        if (op == 1 && hover == target) {
             scroll.reset();
             hover = null;
         }
@@ -268,8 +285,9 @@ final class WaylandSeat implements AutoCloseable {
     /// Captures each contact until its up or cancellation.
     private void touch(int op, MemorySegment a) {
         if (op == 4) {
-            contacts.forEach((id, c) -> contact(id, c, CANCEL));
+            var cancelled = Map.copyOf(contacts);
             contacts.clear();
+            cancelled.forEach((id, c) -> contact(id, c, CANCEL));
         } else if (op <= 2) {
             int id = number(a, 3 - op);
             @Nullable
