@@ -62,6 +62,27 @@ public class UnixABITest {
         assertEquals(10, UnixABI.forOS("illumos").systemV().orElseThrow().remove());
     }
 
+    @Test
+    void haikuUsesLibrootErrorsAndDistinctPollMasks() {
+        check("Haiku", 8, Integer.MIN_VALUE + 11, 0x302);
+        var abi = UnixABI.forOS("HaikuOS");
+        assertEquals(Integer.MIN_VALUE + 10, abi.eintr());
+        assertEquals(4, abi.descriptors().setFD());
+        assertEquals(2, abi.poll().output());
+        assertEquals(0x04 | 0x80 | 0x1000, abi.poll().disconnect());
+        assertTrue(abi.systemV().isEmpty());
+    }
+
+    @Test
+    void redoxUsesRelibcOpenAndMappingFlags() {
+        check("Redox", 8, 11, 0x0003_0000 | 0x0200_0000 | 0x0800_0000);
+        var abi = UnixABI.forOS("Redox OS");
+        assertEquals(0x0100_0000, abi.descriptors().closeOnExec());
+        assertEquals(6, abi.sharedMemory().readWrite());
+        assertEquals(0, abi.sharedMemory().memfdCloexec());
+        assertTrue(abi.systemV().isEmpty());
+    }
+
     public static final class TestProvider implements UnixABIProvider {
         @Override
         public Optional<Profile> find(String name) {

@@ -49,6 +49,14 @@ public final class UnixABI {
     private static final Profile SUNOS = new Profile(4, 11, new Descriptors(2, 1, 5120), POLL_LONG,
             new SharedMemory(0x502, 4, 3, 1, 0), Optional.of(new SystemV(4, 0, 01000, 10)));
 
+    // Haiku's libroot uses negative status_t values for errno by default.
+    private static final Profile HAIKU = new Profile(Integer.MIN_VALUE + 10, Integer.MIN_VALUE + 11,
+            new Descriptors(4, 1, 4096), new Poll(8, PollFD.STANDARD, 1, 2, 0x1084),
+            new SharedMemory(0x302, 4, 3, 1, 0), Optional.empty());
+    // relibc represents shared segments with process-local descriptors, not X11 SHM IDs.
+    private static final Profile REDOX = new Profile(4, 11, new Descriptors(2, 0x0100_0000, 4096), POLL_LONG,
+            new SharedMemory(0x0a03_0000, 4, 6, 1, 0), Optional.empty());
+
     private UnixABI() {}
 
     private static final class Host {
@@ -74,6 +82,8 @@ public final class UnixABI {
             case "netbsd" -> Optional.of(NETBSD);
             case "dragonfly", "dragonflybsd" -> Optional.of(DRAGONFLY);
             case "sunos", "solaris", "illumos" -> Optional.of(SUNOS);
+            case "haiku", "haikuos", "haiku os" -> Optional.of(HAIKU);
+            case "redox", "redoxos", "redox os" -> Optional.of(REDOX);
             default -> {
                 for (var provider : ServiceLoader.load(UnixABIProvider.class)) {
                     var profile = provider.find(os);
