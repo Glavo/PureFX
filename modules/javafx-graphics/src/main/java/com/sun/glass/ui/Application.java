@@ -92,7 +92,7 @@ public abstract class Application {
     private boolean initialActiveEventReceived = false;
     private String initialOpenedFiles[] = null;
 
-    private static Application application;
+    private static volatile Application application;
     private static Thread eventThread;
     private static final boolean disableThreadChecks = ((Supplier<Boolean>) () -> {
         final String str =
@@ -455,13 +455,14 @@ public abstract class Application {
     abstract protected void _invokeLater(java.lang.Runnable runnable);
     /**
      * Schedule the given runnable to run on the native event loop thread
-     * some time in the future, and return immediately.
+     * some time in the future, and return immediately. Ignore requests
+     * when there is no active application.
      */
     public static void invokeLater(java.lang.Runnable runnable) {
-        if (runnable == null) {
-            return;
+        Application app = GetApplication();
+        if (app != null && runnable != null) {
+            app._invokeLater(runnable);
         }
-        GetApplication()._invokeLater(runnable);
     }
 
     protected abstract Object _enterNestedEventLoop();

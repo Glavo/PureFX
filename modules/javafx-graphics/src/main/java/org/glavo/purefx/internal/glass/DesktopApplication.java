@@ -172,6 +172,8 @@ final class DesktopApplication extends HeadlessApplication {
     }
 
     private void closeHost() {
+        // A failed event loop can reach here without a termination request.
+        terminating = true;
         try {
             host.close();
         } finally {
