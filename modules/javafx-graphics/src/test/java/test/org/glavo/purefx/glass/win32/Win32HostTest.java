@@ -173,6 +173,22 @@ class Win32HostTest {
 
     @Test
     @EnabledOnOs(OS.WINDOWS)
+    void undecoratedWindowHasNoNativeResizeFrame() {
+        assumeTrue(WindowsABI.isSupported());
+        try (var host = new Win32PlatformHost()) {
+            var window = host.createWindow(new WindowDescriptor("PureFX", new Size(320, 200), true, false));
+            assertEquals(0, window.clientX());
+            assertEquals(0, window.clientY());
+            window.setResizable(false);
+            window.setResizable(true);
+            assertEquals(0, window.clientX());
+            assertEquals(0, window.clientY());
+            window.close();
+        }
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
     void nestedLoopReturnsBeforeTheNextBatchedTask() {
         assumeTrue(WindowsABI.isSupported());
         try (var host = new Win32PlatformHost()) {

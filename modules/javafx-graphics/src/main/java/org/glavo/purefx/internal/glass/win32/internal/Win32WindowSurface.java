@@ -72,17 +72,19 @@ final class Win32WindowSurface extends Win32Surface implements WindowSurface, Wi
 
     /// Owned windows are closed before the parent HWND.
     final HashSet<Win32PopupSurface> popups = new HashSet<>();
+    private final boolean decorated;
 
     /// Creates an initially hidden client area.
     Win32WindowSurface(Win32EventLoop loop, WindowDescriptor descriptor) {
         super(loop, create(loop, descriptor));
+        decorated = descriptor.decorated();
     }
 
     /// Converts the requested logical client size into the decorated outer size and applies initial placement.
     private static MemorySegment create(Win32EventLoop loop, WindowDescriptor descriptor) {
         int style = descriptor.decorated() ? 0x00CA0000 : 0x80000000;
-        if (descriptor.resizable())
-            style |= 0x00050000;
+        if (descriptor.decorated() && descriptor.resizable())
+            style |= WS_THICKFRAME | WS_MAXIMIZEBOX;
         style |= 0x02000000; // WS_CLIPCHILDREN keeps parent painting from overdrawing native child slots.
         try (var temp = Arena.ofConfined()) {
             var placement = descriptor.initialPlacement();
@@ -281,6 +283,9 @@ final class Win32WindowSurface extends Win32Surface implements WindowSurface, Wi
     @Override
     public void setResizable(boolean value) {
         requireLive();
+        // An undecorated stage must keep its entire frame available to the scene.
+        if (!decorated)
+            return;
         int old = restoredBounds == null ? GetWindowLongW.number(hwnd, GWL_STYLE) : restoredStyle;
         int bits = WS_THICKFRAME | WS_MAXIMIZEBOX;
         int style = value ? old | bits : old & ~bits;
