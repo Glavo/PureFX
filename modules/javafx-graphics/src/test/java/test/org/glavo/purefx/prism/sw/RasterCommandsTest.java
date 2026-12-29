@@ -82,6 +82,25 @@ class RasterCommandsTest {
     }
 
     @Test
+    void deferredDrawsSurviveEffectTextureReuseAcrossScreens() {
+        var other = new SWResourceFactory(null);
+        var effect = other.createRTTexture(1, 1, WrapMode.CLAMP_TO_ZERO);
+        try {
+            var output = target(2, 1);
+            var graphics = output.createGraphics();
+            effect.getPixels()[0] = GREEN;
+            graphics.drawTexture(effect, 0, 0, 1, 1);
+            effect.getPixels()[0] = RED;
+            graphics.blit(effect, output, 0, 0, 1, 1, 1, 0, 2, 1);
+            effect.getPixels()[0] = BLUE;
+            assertArrayEquals(new int[] {GREEN, RED}, output.getPixels());
+        } finally {
+            effect.dispose();
+            other.dispose();
+        }
+    }
+
+    @Test
     void compositeModesRespectExtraAlphaAndCoverage() {
         var target = target(7, 1);
         Graphics g = target.createGraphics();

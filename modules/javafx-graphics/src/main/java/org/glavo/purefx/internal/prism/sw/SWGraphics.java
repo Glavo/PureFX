@@ -596,7 +596,10 @@ public final class SWGraphics implements ReadbackGraphics, GlyphMaskCache.Sink {
         if (source instanceof SWRTTexture rt)
             rt.flush();
         Object data = source.data();
-        return data == target.data() ? context.snapshot((int[]) data) : data;
+        // A different context can recycle the source before this batch is flushed.
+        if (source.factory.context != context || data == target.data())
+            return data instanceof int[] pixels ? context.snapshot(pixels) : ((byte[]) data).clone();
+        return data;
     }
 
     @Override
@@ -677,7 +680,7 @@ public final class SWGraphics implements ReadbackGraphics, GlyphMaskCache.Sink {
         var dest = destination == null ? target : (SWRTTexture) destination;
         var src = (SWRTTexture) source;
         int[] data = src.getPixels();
-        if (src == dest)
+        if (src == dest || src.factory != dest.factory)
             data = dest.factory.context.snapshot(data);
         blitBounds.setBounds(0, 0, dest.getContentWidth(), dest.getContentHeight());
         var p = dest.commands().rect(blitBounds,
