@@ -35,6 +35,7 @@ import com.sun.javafx.logging.PlatformLogger;
 import com.sun.javafx.util.DataURI;
 import com.sun.javafx.util.Logging;
 
+import java.io.BufferedInputStream;
 import java.io.ByteArrayInputStream;
 import java.io.EOFException;
 import java.io.IOException;
@@ -521,7 +522,7 @@ public class ImageStorage {
                  loaderFactoriesBySignature.entrySet()) {
             if (factoryRegistration.getKey().matches(header)) {
                 InputStream headerStream = new ByteArrayInputStream(header);
-                InputStream seqStream = new SequenceInputStream(headerStream, stream);
+                InputStream seqStream = new BufferedInputStream(new SequenceInputStream(headerStream, stream), 8192);
                 ImageLoader loader = factoryRegistration.getValue().createImageLoader(seqStream);
                 if (listener != null) {
                     loader.addListener(listener);

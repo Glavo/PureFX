@@ -65,6 +65,8 @@ public class SmoothMinifier implements PushbroomScaler {
     protected byte[][] sourceData; // array of source lines
     protected int[] leftPoints; // left interval end points in source
     protected int[] rightPoints; // right interval end points in source
+    private int interiorStart;
+    private int interiorEnd;
     protected int[] topPoints; // top interval end points in source
     protected int[] bottomPoints; // bottom interval end points in source
     protected int sourceLine;    // current scanline in the source
@@ -130,6 +132,16 @@ public class SmoothMinifier implements PushbroomScaler {
             leftPoints[dx] = sx - boxLeft;
             rightPoints[dx] = sx + boxRight;
         }
+        int start = 0;
+        while (start < destWidth && leftPoints[start] < 0) {
+            start++;
+        }
+        int end = destWidth;
+        while (end > start && rightPoints[end - 1] >= sourceWidth) {
+            end--;
+        }
+        interiorStart = start;
+        interiorEnd = end;
 
         // calculate the source positions of the points which form the top and
         // bottom closed bounds of the region contributing to all rows in the
@@ -182,58 +194,77 @@ public class SmoothMinifier implements PushbroomScaler {
         // right = max {i | leftPoints[i] >= 0 ^ rightPoints[i] < W - 1}
 
         // Horizontally average the data into the intermediate buffer.
+        byte[] dstRow = sourceData[sourceDataLine];
         if (numBands == 1) {
             int leftSample = scanline[off] & 0xff;
             int rightSample = scanline[off + sourceWidth - 1] & 0xff;
-            for (int i = 0; i < destWidth; i++) {
+            for (int i = 0; i < interiorStart; i++) {
                 int val = 0;
+                int leftBound = leftPoints[i];
                 int rightBound = rightPoints[i];
-                for (int j = leftPoints[i]; j <= rightBound; j++) {
-                    if (j < 0) {
-                        val += leftSample;
-                    } else if (j >= sourceWidth) {
-                        val += rightSample;
-                    } else {
-                        val += scanline[off + j] & 0xff;
-                    }
+                for (int j = leftBound; j <= rightBound; j++) {
+                    val += j < 0 ? leftSample : (j >= sourceWidth ? rightSample : (scanline[off + j] & 0xff));
                 }
-                val /= (rightBound - leftPoints[i] + 1);
-                sourceData[sourceDataLine][i] = (byte) val;
+                dstRow[i] = (byte) (val / (rightBound - leftBound + 1));
             }
-        } else { // numBands != 1
-            int rightOff = off + (sourceWidth - 1) * numBands;
-            for (int i = 0; i < destWidth; i++) {
+            for (int i = interiorStart; i < interiorEnd; i++) {
+                int val = 0;
+                int leftBound = leftPoints[i];
+                int rightBound = rightPoints[i];
+                for (int j = off + leftBound, end = off + rightBound; j <= end; j++) {
+                    val += scanline[j] & 0xff;
+                }
+                dstRow[i] = (byte) (val / (rightBound - leftBound + 1));
+            }
+            for (int i = interiorEnd; i < destWidth; i++) {
+                int val = 0;
+                int leftBound = leftPoints[i];
+                int rightBound = rightPoints[i];
+                for (int j = leftBound; j <= rightBound; j++) {
+                    val += j < 0 ? leftSample : (j >= sourceWidth ? rightSample : (scanline[off + j] & 0xff));
+                }
+                dstRow[i] = (byte) (val / (rightBound - leftBound + 1));
+            }
+        } else if (numBands == 3) {
+            averageBorder(scanline, off, dstRow, 0, interiorStart, 3);
+            for (int i = interiorStart; i < interiorEnd; i++) {
                 int leftBound = leftPoints[i];
                 int rightBound = rightPoints[i];
                 int numPoints = rightBound - leftBound + 1;
-                int iBands = i * numBands;
-                for (int k = 0; k < numBands; k++) {
-                    // XXX For multi-band could loop over bands with "val" becoming an
-                    // array "int val[numBands]". left/rightPoints could continue to
-                    // point to the first band only and incrementing would be used in
-                    // between or left/rightPoints could be used for all bands.
-                    int leftSample = scanline[off + k] & 0xff;
-                    int rightSample = scanline[rightOff + k] & 0xff;
-
-                    int val = 0;
-                    for (int j = leftBound; j <= rightBound; j++) {
-                        if (j < 0) {
-                            val += leftSample;
-                        } else if (j >= sourceWidth) {
-                            val += rightSample;
-                        } else {
-                            val += scanline[off + j * numBands + k] & 0xff;
-                        }
-//                        } else if (j * numBands + k >= sourceWidth * numBands) {
-//                            val += scanline[off + (sourceWidth - 1) * numBands + k] & 0xff;
-//                        } else {
-//                            val += scanline[off + j * numBands + k] & 0xff;
-//                        }
-                    }
-                    val /= numPoints;
-                    sourceData[sourceDataLine][iBands + k] = (byte) val;
+                int r = 0, g = 0, b = 0;
+                for (int j = off + leftBound * 3, end = off + rightBound * 3; j <= end; j += 3) {
+                    r += scanline[j] & 0xff;
+                    g += scanline[j + 1] & 0xff;
+                    b += scanline[j + 2] & 0xff;
                 }
+                int out = i * 3;
+                dstRow[out] = (byte) (r / numPoints);
+                dstRow[out + 1] = (byte) (g / numPoints);
+                dstRow[out + 2] = (byte) (b / numPoints);
             }
+            averageBorder(scanline, off, dstRow, interiorEnd, destWidth, 3);
+        } else if (numBands == 4) {
+            averageBorder(scanline, off, dstRow, 0, interiorStart, 4);
+            for (int i = interiorStart; i < interiorEnd; i++) {
+                int leftBound = leftPoints[i];
+                int rightBound = rightPoints[i];
+                int numPoints = rightBound - leftBound + 1;
+                int c0 = 0, c1 = 0, c2 = 0, c3 = 0;
+                for (int j = off + leftBound * 4, end = off + rightBound * 4; j <= end; j += 4) {
+                    c0 += scanline[j] & 0xff;
+                    c1 += scanline[j + 1] & 0xff;
+                    c2 += scanline[j + 2] & 0xff;
+                    c3 += scanline[j + 3] & 0xff;
+                }
+                int out = i * 4;
+                dstRow[out] = (byte) (c0 / numPoints);
+                dstRow[out + 1] = (byte) (c1 / numPoints);
+                dstRow[out + 2] = (byte) (c2 / numPoints);
+                dstRow[out + 3] = (byte) (c3 / numPoints);
+            }
+            averageBorder(scanline, off, dstRow, interiorEnd, destWidth, 4);
+        } else {
+            averageBorder(scanline, off, dstRow, 0, destWidth, numBands);
         }
 
         // Compute a destination line if the source has no more data or the
@@ -284,5 +315,30 @@ public class SmoothMinifier implements PushbroomScaler {
         }
 
         return destLine == destHeight;
+    }
+
+    private void averageBorder(byte[] scanline, int off, byte[] dstRow, int start, int end, int bands) {
+        int rightOff = off + (sourceWidth - 1) * bands;
+        for (int i = start; i < end; i++) {
+            int leftBound = leftPoints[i];
+            int rightBound = rightPoints[i];
+            int numPoints = rightBound - leftBound + 1;
+            int iBands = i * bands;
+            for (int k = 0; k < bands; k++) {
+                int leftSample = scanline[off + k] & 0xff;
+                int rightSample = scanline[rightOff + k] & 0xff;
+                int val = 0;
+                for (int j = leftBound; j <= rightBound; j++) {
+                    if (j < 0) {
+                        val += leftSample;
+                    } else if (j >= sourceWidth) {
+                        val += rightSample;
+                    } else {
+                        val += scanline[off + j * bands + k] & 0xff;
+                    }
+                }
+                dstRow[iBands + k] = (byte) (val / numPoints);
+            }
+        }
     }
 }

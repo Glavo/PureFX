@@ -21,6 +21,7 @@
 package org.glavo.purefx.internal.iio.jpeg;
 
 import java.io.DataInputStream;
+import java.io.EOFException;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.function.IntConsumer;
@@ -29,7 +30,7 @@ import static org.glavo.purefx.internal.iio.jpeg.JPEGComponent.ZIGZAG;
 
 /** One entropy-coded scan. Predictor and EOB state do not cross restart markers. */
 final class JPEGScan {
-    private final DataInputStream input;
+    private final JPEGDecoder.Reader input;
     private final JPEGComponent[] components;
     private final HuffmanTable[] dc;
     private final HuffmanTable[] ac;
@@ -41,10 +42,13 @@ final class JPEGScan {
     private final int[] predictor;
     private final short[] block = new short[64];
     private int eobRun;
-    private int buffer;
+    private long buffer;
     private int remaining;
+    private boolean hitMarker;
+    private boolean hitEof;
+    private int markerByte;
 
-    JPEGScan(DataInputStream input, DataInputStream segment, boolean progressive,
+    JPEGScan(JPEGDecoder.Reader input, DataInputStream segment, boolean progressive,
             JPEGComponent[] frame, int[][] tables, HuffmanTable[][] huffman) throws IOException {
         this.input = input;
         this.progressive = progressive;
@@ -128,11 +132,12 @@ final class JPEGScan {
         for (int y = 0; y < rows; y++) {
             for (int x = 0; x < columns; x++) {
                 if (restartInterval != 0 && sinceRestart == restartInterval) {
-                    if (eobRun != 0 || JPEGDecoder.readMarker(input) != 0xd0 + restart) {
+                    if (eobRun != 0 || nextMarker() != 0xd0 + restart) {
                         throw new IOException("Invalid JPEG restart marker");
                     }
                     restart = (restart + 1) & 7;
                     remaining = 0;
+                    buffer = 0;
                     Arrays.fill(predictor, 0);
                     sinceRestart = 0;
                 }
@@ -277,16 +282,73 @@ final class JPEGScan {
         return value < (1 << (size - 1)) ? value - (1 << size) + 1 : value;
     }
 
-    int bits(int size) throws IOException {
-        while (remaining < size) {
-            int value = input.readUnsignedByte();
-            if (value == 0xff && input.readUnsignedByte() != 0) {
-                throw new IOException("Unexpected marker in JPEG scan");
+    int nextMarker() throws IOException {
+        if (hitMarker) {
+            hitMarker = false;
+            return markerByte;
+        }
+        return JPEGDecoder.readMarker(input);
+    }
+
+    private void fill() throws IOException {
+        if (hitMarker || hitEof)
+            return;
+        while (remaining <= 56) {
+            int value;
+            try {
+                value = input.readUnsignedByte();
+            } catch (EOFException eof) {
+                hitEof = true;
+                return;
+            }
+            if (value == 0xff) {
+                int next;
+                try {
+                    do {
+                        next = input.readUnsignedByte();
+                    } while (next == 0xff);
+                } catch (EOFException eof) {
+                    hitEof = true;
+                    return;
+                }
+                if (next != 0) {
+                    hitMarker = true;
+                    markerByte = next;
+                    return;
+                }
             }
             buffer = (buffer << 8) | value;
             remaining += 8;
         }
+    }
+
+    int peek9() throws IOException {
+        if (remaining < 9 && !hitMarker && !hitEof) {
+            fill();
+        }
+        if (remaining < 9) {
+            return -1;
+        }
+        return (int) ((buffer >>> (remaining - 9)) & 0x1ff);
+    }
+
+    void dropBits(int count) {
+        remaining -= count;
+    }
+
+    int bits(int size) throws IOException {
+        if (size == 0) {
+            return 0;
+        }
+        if (remaining < size) {
+            fill();
+            if (remaining < size) {
+                throw new IOException(hitEof
+                        ? "Unexpected end of JPEG scan"
+                        : "Unexpected marker in JPEG scan");
+            }
+        }
         remaining -= size;
-        return (buffer >>> remaining) & ((1 << size) - 1);
+        return (int) ((buffer >>> remaining) & ((1L << size) - 1));
     }
 }

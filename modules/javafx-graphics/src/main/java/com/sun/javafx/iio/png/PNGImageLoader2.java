@@ -669,7 +669,7 @@ public final class PNGImageLoader2 extends ImageLoaderImpl {
 
         PNGIDATChunkInputStream iDat = new PNGIDATChunkInputStream(stream, dataSize);
         Inflater inf = new Inflater();
-        InputStream data = new BufferedInputStream(new InflaterInputStream(iDat, inf));
+        InputStream data = new BufferedInputStream(new InflaterInputStream(iDat, inf, 8192), 8192);
 
         try {
             load(bb.array(), data);

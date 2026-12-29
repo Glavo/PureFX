@@ -36,16 +36,20 @@ final class JPEGComponent {
         53, 60, 61, 54, 47, 55, 62, 63
     };
 
-    private static final double[] BASIS = new double[64];
-
-    static {
-        for (int x = 0; x < 8; x++) {
-            BASIS[x * 8] = Math.sqrt(0.125);
-            for (int u = 1; u < 8; u++) {
-                BASIS[x * 8 + u] = 0.5 * Math.cos((2 * x + 1) * u * Math.PI / 16);
-            }
-        }
-    }
+    private static final int CONST_BITS = 13;
+    private static final int PASS1_BITS = 2;
+    private static final int FIX_0_298631336 = 2446;
+    private static final int FIX_0_390180644 = 3196;
+    private static final int FIX_0_541196100 = 4433;
+    private static final int FIX_0_765366865 = 6270;
+    private static final int FIX_0_899976223 = 7373;
+    private static final int FIX_1_175875602 = 9633;
+    private static final int FIX_1_501321110 = 12299;
+    private static final int FIX_1_847759065 = 15137;
+    private static final int FIX_1_961570560 = 16069;
+    private static final int FIX_2_053119869 = 16819;
+    private static final int FIX_2_562915447 = 20995;
+    private static final int FIX_3_072711026 = 25172;
 
     final int id;
     final int horizontal;
@@ -58,8 +62,8 @@ final class JPEGComponent {
     int rows;
     int[] quantization;
     short[] coefficients;
-    private byte[] samples;
-    private final double[] scratch = new double[64];
+    byte[] samples;
+    private final int[] workspace = new int[64];
 
     JPEGComponent(int id, int sampling, int tableIndex) throws IOException {
         this.id = id;
@@ -99,33 +103,135 @@ final class JPEGComponent {
         while (last > 0 && block[offset + last] == 0) {
             last--;
         }
+        int[] q = quantization;
         if (last == 0) {
-            byte value = (byte) clamp(128 + ((block[offset] * quantization[0] + 4) >> 3));
+            byte value = (byte) clamp(128 + ((block[offset] * q[0] + 4) >> 3));
             for (int y = 0; y < 8; y++, destination += stride) {
                 Arrays.fill(samples, destination, destination + 8, value);
             }
             return;
         }
 
-        int frequencies = (last >> 3) + 1;
-        for (int v = 0; v < frequencies; v++) {
-            int row = v * 8;
-            for (int x = 0; x < 8; x++) {
-                double sum = 0;
-                for (int u = 0; u < 8; u++) {
-                    sum += BASIS[x * 8 + u] * block[offset + row + u] * quantization[row + u];
-                }
-                scratch[row + x] = sum;
+        // Separable integer IDCT (IJG jpeg_idct_islow / Loeffler-AAN butterfly).
+        int[] ws = workspace;
+        for (int col = 0; col < 8; col++) {
+            int i0 = offset + col;
+            if (block[i0 + 8] == 0 && block[i0 + 16] == 0 && block[i0 + 24] == 0
+                    && block[i0 + 32] == 0 && block[i0 + 40] == 0
+                    && block[i0 + 48] == 0 && block[i0 + 56] == 0) {
+                int dc = (block[i0] * q[col]) << PASS1_BITS;
+                ws[col] = dc;
+                ws[col + 8] = dc;
+                ws[col + 16] = dc;
+                ws[col + 24] = dc;
+                ws[col + 32] = dc;
+                ws[col + 40] = dc;
+                ws[col + 48] = dc;
+                ws[col + 56] = dc;
+                continue;
             }
+            int z2 = block[i0 + 16] * q[col + 16];
+            int z3 = block[i0 + 48] * q[col + 48];
+            int z1 = (z2 + z3) * FIX_0_541196100;
+            int tmp2 = z1 + z3 * (-FIX_1_847759065);
+            int tmp3 = z1 + z2 * FIX_0_765366865;
+            z2 = block[i0] * q[col];
+            z3 = block[i0 + 32] * q[col + 32];
+            int tmp0 = (z2 + z3) << CONST_BITS;
+            int tmp1 = (z2 - z3) << CONST_BITS;
+            int tmp10 = tmp0 + tmp3;
+            int tmp13 = tmp0 - tmp3;
+            int tmp11 = tmp1 + tmp2;
+            int tmp12 = tmp1 - tmp2;
+
+            tmp0 = block[i0 + 56] * q[col + 56];
+            tmp1 = block[i0 + 40] * q[col + 40];
+            tmp2 = block[i0 + 24] * q[col + 24];
+            tmp3 = block[i0 + 8] * q[col + 8];
+            z1 = tmp0 + tmp3;
+            z2 = tmp1 + tmp2;
+            z3 = tmp0 + tmp2;
+            int z4 = tmp1 + tmp3;
+            int z5 = (z3 + z4) * FIX_1_175875602;
+            tmp0 *= FIX_0_298631336;
+            tmp1 *= FIX_2_053119869;
+            tmp2 *= FIX_3_072711026;
+            tmp3 *= FIX_1_501321110;
+            z1 *= -FIX_0_899976223;
+            z2 *= -FIX_2_562915447;
+            z3 = z3 * (-FIX_1_961570560) + z5;
+            z4 = z4 * (-FIX_0_390180644) + z5;
+            tmp0 += z1 + z3;
+            tmp1 += z2 + z4;
+            tmp2 += z2 + z3;
+            tmp3 += z1 + z4;
+
+            int shift = CONST_BITS - PASS1_BITS;
+            int round = 1 << (shift - 1);
+            ws[col] = (tmp10 + tmp3 + round) >> shift;
+            ws[col + 56] = (tmp10 - tmp3 + round) >> shift;
+            ws[col + 8] = (tmp11 + tmp2 + round) >> shift;
+            ws[col + 48] = (tmp11 - tmp2 + round) >> shift;
+            ws[col + 16] = (tmp12 + tmp1 + round) >> shift;
+            ws[col + 40] = (tmp12 - tmp1 + round) >> shift;
+            ws[col + 24] = (tmp13 + tmp0 + round) >> shift;
+            ws[col + 32] = (tmp13 - tmp0 + round) >> shift;
         }
-        for (int y = 0; y < 8; y++, destination += stride) {
-            for (int x = 0; x < 8; x++) {
-                double sum = 0;
-                for (int v = 0; v < frequencies; v++) {
-                    sum += BASIS[y * 8 + v] * scratch[v * 8 + x];
-                }
-                samples[destination + x] = (byte) clamp(128 + (int) Math.floor(sum + 0.5));
+
+        int finalShift = CONST_BITS + PASS1_BITS + 3;
+        int finalRound = 1 << (finalShift - 1);
+        byte[] out = samples;
+        for (int row = 0; row < 8; row++, destination += stride) {
+            int r = row * 8;
+            int d0 = ws[r], d1 = ws[r + 1], d2 = ws[r + 2], d3 = ws[r + 3];
+            int d4 = ws[r + 4], d5 = ws[r + 5], d6 = ws[r + 6], d7 = ws[r + 7];
+            if ((d1 | d2 | d3 | d4 | d5 | d6 | d7) == 0) {
+                byte dc = (byte) clamp(128 + ((d0 + (1 << (PASS1_BITS + 2))) >> (PASS1_BITS + 3)));
+                Arrays.fill(out, destination, destination + 8, dc);
+                continue;
             }
+            int z2 = d2;
+            int z3 = d6;
+            int z1 = (z2 + z3) * FIX_0_541196100;
+            int tmp2 = z1 + z3 * (-FIX_1_847759065);
+            int tmp3 = z1 + z2 * FIX_0_765366865;
+            int tmp0 = (d0 + d4) << CONST_BITS;
+            int tmp1 = (d0 - d4) << CONST_BITS;
+            int tmp10 = tmp0 + tmp3;
+            int tmp13 = tmp0 - tmp3;
+            int tmp11 = tmp1 + tmp2;
+            int tmp12 = tmp1 - tmp2;
+
+            tmp0 = d7;
+            tmp1 = d5;
+            tmp2 = d3;
+            tmp3 = d1;
+            z1 = tmp0 + tmp3;
+            z2 = tmp1 + tmp2;
+            z3 = tmp0 + tmp2;
+            int z4 = tmp1 + tmp3;
+            int z5 = (z3 + z4) * FIX_1_175875602;
+            tmp0 *= FIX_0_298631336;
+            tmp1 *= FIX_2_053119869;
+            tmp2 *= FIX_3_072711026;
+            tmp3 *= FIX_1_501321110;
+            z1 *= -FIX_0_899976223;
+            z2 *= -FIX_2_562915447;
+            z3 = z3 * (-FIX_1_961570560) + z5;
+            z4 = z4 * (-FIX_0_390180644) + z5;
+            tmp0 += z1 + z3;
+            tmp1 += z2 + z4;
+            tmp2 += z2 + z3;
+            tmp3 += z1 + z4;
+
+            out[destination] = (byte) clamp(128 + ((tmp10 + tmp3 + finalRound) >> finalShift));
+            out[destination + 7] = (byte) clamp(128 + ((tmp10 - tmp3 + finalRound) >> finalShift));
+            out[destination + 1] = (byte) clamp(128 + ((tmp11 + tmp2 + finalRound) >> finalShift));
+            out[destination + 6] = (byte) clamp(128 + ((tmp11 - tmp2 + finalRound) >> finalShift));
+            out[destination + 2] = (byte) clamp(128 + ((tmp12 + tmp1 + finalRound) >> finalShift));
+            out[destination + 5] = (byte) clamp(128 + ((tmp12 - tmp1 + finalRound) >> finalShift));
+            out[destination + 3] = (byte) clamp(128 + ((tmp13 + tmp0 + finalRound) >> finalShift));
+            out[destination + 4] = (byte) clamp(128 + ((tmp13 - tmp0 + finalRound) >> finalShift));
         }
     }
 
