@@ -208,8 +208,10 @@ final class EGLPlatform implements GLPlatform {
                         "eglBindAPI failed for " + (gles ? "OpenGL ES 3.0" : "OpenGL 3.3 Core"));
             }
             config = gbmDevice != 0 ? chooseGBMConfig(local)
-                    : chooseConfig(local, display, target == null ? EGL_PBUFFER_BIT : EGL_WINDOW_BIT,
-                            target != null && target.nativeSurfaceKind() == NativeSurfaceKind.XCB_WINDOW ? 0 : 8);
+                    : chooseConfig(local, display, target == null ? EGL_PBUFFER_BIT : EGL_WINDOW_BIT, 8);
+            if (config.address() == 0 && target != null && target.nativeSurfaceKind() == NativeSurfaceKind.XCB_WINDOW) {
+                config = chooseConfig(local, display, EGL_WINDOW_BIT, 0);
+            }
             if (target == null && config.address() == 0) {
                 config = chooseConfig(local, display, 0, 8);
             }
