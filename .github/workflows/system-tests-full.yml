@@ -30,11 +30,12 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           java-version: '25'
           distribution: temurin
+          problem-matcher: true
           cache: gradle
       - name: Install Mesa and virtual displays
         if: runner.os == 'Linux'
@@ -50,7 +51,7 @@ jobs:
         run: bash .github/scripts/render.sh
       - name: Upload test reports and failure screenshots
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: system-${{ matrix.os }}-${{ matrix.display }}-${{ matrix.backend }}
           path: |
