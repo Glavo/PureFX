@@ -65,6 +65,7 @@ public class SoftwareRasterizerBenchmark {
     private static final Color BACKGROUND = new Color(.91f, .93f, .95f, 1);
     private static final Color ACCENT = new Color(.08f, .44f, .76f, 1);
     private static final Color INK = new Color(.11f, .14f, .22f, 1);
+    private static final Color OVERLAY = new Color(.11f, .14f, .22f, .55f);
 
     @State(Scope.Thread)
     public static class Frame {
@@ -263,9 +264,51 @@ public class SoftwareRasterizerBenchmark {
         }
     }
 
+    @State(Scope.Thread)
+    public static class Shadow extends Frame {
+        final Convolution blur = new Convolution();
+        final Color4f tint = new Color4f(0, 0, 0, .34f);
+        final int[] mask = new int[1920 * 1070];
+
+        public Shadow() {
+            for (int y = 0; y < 1070; y++) {
+                for (int x = 0; x < 1920; x++) {
+                    mask[y * 1920 + x] = (x % 240 < 200 && y % 180 < 140) ? 0xff000000 : 0;
+                }
+            }
+        }
+    }
+
+    @Benchmark
+    public int verticalShadow1080p(Shadow state) {
+        state.blur.box(state.mask, 1920, 1070, 1920, state.pixels, 1920, false, 11, state.tint);
+        return state.pixels[540 * 1920 + 960];
+    }
+
+    @Benchmark
+    public int translucentFill1080p(Frame state) {
+        state.graphics.setPaint(OVERLAY);
+        state.graphics.fillRect(0, 0, 1920, 1080);
+        return state.finish(540 * 1920 + 960);
+    }
+
     @Benchmark
     public int imageAligned(Images state) {
         state.graphics.drawTexture(state.source, 0, 0, 1920, 1080);
+        return state.finish(540 * 1920 + 960);
+    }
+
+    @Benchmark
+    public int imageFaded(Images state) {
+        state.graphics.setExtraAlpha(.6f);
+        state.graphics.drawTexture(state.source, 0, 0, 1920, 1080);
+        return state.finish(540 * 1920 + 960);
+    }
+
+    @Benchmark
+    public int imageFadedOffset(Images state) {
+        state.graphics.setExtraAlpha(.6f);
+        state.graphics.drawTexture(state.source, 5, 7, 1915, 1073);
         return state.finish(540 * 1920 + 960);
     }
 

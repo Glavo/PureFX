@@ -142,6 +142,72 @@ class RasterCommandsTest {
     }
 
     @Test
+    void translucentFillsMatchRoundedChannelBlending() {
+        int width = 259;
+        var output = target(width, 256);
+        var g = output.createGraphics();
+        int[] expected = new int[width * 256];
+        for (int i = 0; i < expected.length; i++) {
+            expected[i] = (i & 255) * 0x01010101;
+        }
+        System.arraycopy(expected, 0, output.getPixels(), 0, expected.length);
+        g.setPaint(Color.RED);
+        for (int a = 0; a < 256; a++) {
+            g.setExtraAlpha(a / 255f);
+            g.fillRect(1, a, 257, 1);
+            for (int x = 1; x < 258; x++) {
+                int p = a * width + x;
+                expected[p] = a * 0x01010000 + scaleChannels(expected[p], 255 - a);
+            }
+        }
+        assertArrayEquals(expected, output.getPixels());
+    }
+
+    @Test
+    void alignedImagesRespectClipOffsetsAndSeparateRoundingSteps() {
+        int width = 71;
+        int height = 37;
+        int[] data = new int[width * height];
+        for (int i = 0; i < data.length; i++) {
+            data[i] = scaleChannels(0xff28c3f7, i & 255);
+        }
+        var image = source(WrapMode.CLAMP_TO_EDGE, width, data);
+        var output = target(width, height);
+        var g = output.createGraphics();
+        g.setClipRect(new Rectangle(3, 2, 65, 34));
+        for (var mode : List.of(CompositeMode.SRC, CompositeMode.SRC_OVER)) {
+            g.setCompositeMode(mode);
+            for (int offset : new int[] { 0, 2 }) {
+                for (int alpha : new int[] { 0, 1, 128, 254, 255 }) {
+                    int[] expected = new int[data.length];
+                    Arrays.fill(expected, 0x98783121);
+                    System.arraycopy(expected, 0, output.getPixels(), 0, expected.length);
+                    g.setExtraAlpha(alpha / 255f);
+                    g.drawTexture(image, offset, 0, width - offset, height);
+                    for (int y = 2; y < 36; y++) {
+                        for (int x = 3; x < 68; x++) {
+                            int p = y * width + x;
+                            int src = scaleChannels(data[p - offset], alpha);
+                            expected[p] = mode == CompositeMode.SRC ? src
+                                    : src + scaleChannels(expected[p], 255 - (src >>> 24));
+                        }
+                    }
+                    assertArrayEquals(expected, output.getPixels(), mode + " offset=" + offset + " alpha=" + alpha);
+                }
+            }
+        }
+    }
+
+    private static int scaleChannels(int pixel, int alpha) {
+        int result = 0;
+        for (int shift = 0; shift < 32; shift += 8) {
+            int value = (pixel >>> shift) & 255;
+            result |= ((value * alpha + 127) / 255) << shift;
+        }
+        return result;
+    }
+
+    @Test
     void roundShapesHaveAntialiasedEdgesAndHollowStrokes() {
         var target = target(64, 16);
         Graphics g = target.createGraphics();
