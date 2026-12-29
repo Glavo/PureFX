@@ -27,8 +27,8 @@ package test.com.sun.javafx.font.freetype;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static test.util.Util.TIMEOUT;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import javafx.application.Application;
 import javafx.application.Platform;
@@ -89,14 +89,16 @@ public class PangoTest {
     }
 
     private void addTextToPane(Text text) throws Exception {
-        final CountDownLatch rDone = new CountDownLatch(1);
-        Platform.runLater(() -> {
-            text.layoutYProperty().addListener(inv -> {
-                rDone.countDown();
-            });
+        // Shaping can complete without a change to the node's vertical position.
+        var layout = new FutureTask<>(() -> {
             pane.getChildren().add(text);
+            pane.applyCss();
+            pane.layout();
+            return text.getLayoutBounds();
         });
-        assertTrue(rDone.await(TIMEOUT, TimeUnit.MILLISECONDS), "Timeout waiting for runLater");
+        Platform.runLater(layout);
+        var bounds = layout.get(30, TimeUnit.SECONDS);
+        assertTrue(bounds.getWidth() > 0 && bounds.getHeight() > 0, bounds::toString);
     }
 
     @Test
