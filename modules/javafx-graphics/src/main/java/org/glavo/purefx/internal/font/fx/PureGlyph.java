@@ -42,6 +42,7 @@ import java.util.function.Supplier;
 public final class PureGlyph implements Glyph {
     private static final boolean BGR = "bgr".equalsIgnoreCase(System.getProperty("prism.lcdorder"));
     private static final ThreadLocal<GlyphOutlineScratch> SCRATCH = ThreadLocal.withInitial(GlyphOutlineScratch::new);
+    private static final ThreadLocal<GlyphCoverage> COVERAGE = ThreadLocal.withInitial(GlyphCoverage::new);
     private final PureFontStrike strike;
     private final int code;
     private final boolean color;
@@ -58,10 +59,19 @@ public final class PureGlyph implements Glyph {
         this.phases = color ? 1 : phases;
     }
 
-    private static final class Outline extends Path2D implements GlyphOutlineSink {
+    private static class Outline extends Path2D implements GlyphOutlineSink {
         @Override
         public void cubicTo(float cx, float cy, float dx, float dy, float x, float y) {
             curveTo(cx, cy, dx, dy, x, y);
+        }
+    }
+
+    private static final class RasterOutline extends Outline {
+        private boolean overlap;
+
+        @Override
+        public void overlappingContours() {
+            overlap = true;
         }
     }
 
@@ -226,28 +236,17 @@ public final class PureGlyph implements Glyph {
 
     // Fit only device masks. Layout, vector outlines and advances stay in design space.
     private Path2D rasterOutline(FontFace face, float size, Affine transform) {
-        if (phases > 1 && baseOutline != null) {
-            var copy = new Path2D(baseOutline);
-            if (transform.m02() != 0)
-                copy.transform(BaseTransform.getTranslateInstance(transform.m02(), 0));
-            return copy;
-        }
         float ppem = size * transform.m11();
         boolean upright = transform.m01() == 0 && transform.m10() == 0 && ppem > 0;
         if (upright && transform.m00() == transform.m11() && ppem <= 128
                 && (face.hasTrueTypeOutlines() || face.hasCFFOutlines())) {
-            var path = new Outline();
+            var path = new RasterOutline();
             try {
                 var mode = OutlineHinting.NONE;
                 if (ppem <= 32 && face.shouldGridFit(ppem)) {
                     mode = face.hasNativeHints() ? OutlineHinting.SMOOTH : OutlineHinting.AUTO_LIGHT;
                 }
                 face.emitRasterOutline(code, ppem, mode, path, SCRATCH.get());
-                if (phases > 1)
-                    baseOutline = new Path2D(path);
-                if (transform.m02() != 0) {
-                    path.transform(BaseTransform.getTranslateInstance(transform.m02(), 0));
-                }
                 return path;
             } catch (FontException ignored) {
                 // A malformed hint table need not invalidate the design outline.
@@ -259,10 +258,6 @@ public final class PureGlyph implements Glyph {
         if (upright && ppem <= 32 && GlyphMask.fits(path.getBounds())) {
             path = VerticalAutoHinter.fit(path, face.metrics(), ppem);
         }
-        if (phases > 1)
-            baseOutline = new Path2D(path);
-        if (transform.m02() != 0)
-            path.transform(BaseTransform.getTranslateInstance(transform.m02(), 0));
         return path;
     }
 
@@ -283,13 +278,31 @@ public final class PureGlyph implements Glyph {
                 return mask;
             }
         }
-        Path2D path = rasterOutline(face, size, transform);
-        var bounds = path.getBounds();
-        if (!GlyphMask.fits(bounds))
+        Path2D path = baseOutline;
+        if (path == null) {
+            path = rasterOutline(face, size, transform);
+            if (phases > 1) {
+                baseOutline = path;
+            }
+        }
+        if (!GlyphMask.fits(path.getBounds())) {
             return GlyphMask.EMPTY;
-        if (isLCDGlyph())
-            return GlyphMask.lcd(path, BGR);
-        GlyphMask mask = GlyphMask.coverage(path, bounds);
+        }
+        boolean lcd = isLCDGlyph();
+        GlyphMask mask = null;
+        if (path instanceof RasterOutline outline) {
+            mask = COVERAGE.get().rasterize(outline, phase, outline.overlap, lcd, BGR);
+        }
+        if (mask == null) {
+            // The generic LCD rasterizer scales its input in place.
+            if (path == baseOutline && (phase != 0 || lcd)) {
+                path = new Path2D(path);
+            }
+            if (phase != 0) {
+                path.transform(BaseTransform.getTranslateInstance(phase, 0));
+            }
+            mask = lcd ? GlyphMask.lcd(path, BGR) : GlyphMask.coverage(path);
+        }
         return color ? mask.tinted(paint.getIntArgbPre()) : mask;
     }
 }

@@ -179,7 +179,39 @@ class PureGlyphTest {
     }
 
     @Test
-    void lcdUsesThreeFilteredSamplesPerPixel() {
+    void overlappingContoursUseFourByFourGrayscaleSamples() {
+        var builder = new TestFontBuilder();
+        var plain = glyph(builder);
+        // OVERLAP_SIMPLE on the first point of glyph 1.
+        builder.table(GLYF)[14] |= 0x40;
+        var overlap = glyph(builder);
+        assertArrayEquals(bytes(195, 255, 255, 255, 59), Arrays.copyOf(plain.getPixelData(), 5));
+        assertArrayEquals(bytes(196, 255, 255, 255, 60), Arrays.copyOf(overlap.getPixelData(), 5));
+        assertEquals(plain.getOriginX(), overlap.getOriginX());
+        assertEquals(plain.getOriginY(), overlap.getOriginY());
+        assertEquals(plain.getAdvance(), overlap.getAdvance());
+    }
+
+    @Test
+    void quadraticGlyphUsesDeviceGridCoverage() {
+        var strike = font(new TestFontBuilder()).getStrike(20, BaseTransform.IDENTITY_TRANSFORM,
+                FontResource.AA_GREYSCALE);
+        var curved = strike.getGlyph(3);
+        assertArrayEquals(bytes(
+                237, 197, 76, 0,
+                255, 255, 255, 76,
+                255, 255, 255, 197,
+                255, 255, 255, 237,
+                255, 255, 255, 237,
+                255, 255, 255, 197,
+                255, 255, 255, 76,
+                237, 197, 77, 0), curved.getPixelData());
+        assertEquals(0, curved.getOriginX());
+        assertEquals(-8, curved.getOriginY());
+    }
+
+    @Test
+    void lcdSamplesIndependentSubpixelApertures() {
         var font = font(alignedRectangle());
         var strike = font.getStrike(20, BaseTransform.IDENTITY_TRANSFORM, FontResource.AA_LCD);
         var glyph = strike.getGlyph(1);
@@ -195,8 +227,11 @@ class PureGlyphTest {
         assertEquals(-1, glyph.getOriginX());
         assertEquals(18 * 8, mask.length);
         boolean bgr = "bgr".equalsIgnoreCase(System.getProperty("prism.lcdorder"));
-        assertEquals(64, mask[bgr ? 0 : 2] & 255);
-        assertEquals(191, mask[bgr ? 5 : 3] & 255);
+        // The outer apertures are offset by 21/64 pixel on each side.
+        assertEquals(83, mask[bgr ? 0 : 2] & 255);
+        assertEquals(171, mask[bgr ? 5 : 3] & 255);
+        assertEquals(171, mask[bgr ? 12 : 14] & 255);
+        assertEquals(83, mask[bgr ? 17 : 15] & 255);
         assertEquals(255, mask[7] & 255);
     }
 
