@@ -95,7 +95,8 @@ final class DXBC {
         String entry = vertex ? "vertexMain" : "fragmentMain";
         String profile = vertex ? "vs_5_0" : "ps_5_0";
         int flags = optimizationFlags(System.getProperty("purefx.d3d11.shaderOptLevel"));
-        var cache = cacheFile(name, entry, profile, flags, source);
+        String probeCompiler = preferredCompilerName();
+        var cache = probeCompiler == null ? null : cacheFile(name, probeCompiler, entry, profile, flags, source);
         if (cache != null) {
             try (var input = Files.newInputStream(cache)) {
                 byte[] bytes = input.readNBytes(LIMIT + 1);
@@ -106,8 +107,12 @@ final class DXBC {
             }
         }
         byte[] bytes = compile(name, source, entry, profile, flags);
-        if (cache != null)
-            save(cache, bytes);
+        String actualCompiler = compilerName();
+        var savePath = actualCompiler.equals(probeCompiler) && cache != null
+                ? cache
+                : cacheFile(name, actualCompiler, entry, profile, flags, source);
+        if (savePath != null)
+            save(savePath, bytes);
         return bytes;
     }
 
@@ -118,14 +123,15 @@ final class DXBC {
         return data.getInt(0) == 0x43425844 && data.getInt(24) == bytes.length;
     }
 
-    private static @Nullable Path cacheFile(String name, String entry, String profile, int flags, String source) {
+    static @Nullable Path cacheFile(String name, String compiler, String entry, String profile, int flags,
+            String source) {
         if (!Boolean.parseBoolean(System.getProperty("purefx.d3d11.shaderCache", "true")))
             return null;
         try {
             var dir = System.getProperty("purefx.d3d11.shaderCacheDir");
             var root = dir == null ? Path.of(System.getProperty("user.home"), ".cache", "purefx", "dxbc")
                     : Path.of(dir);
-            var token = "v1/" + compilerName() + "/" + flags + "/" + entry + "/" + profile + "/" + source;
+            var token = "v1/" + compiler + "/" + flags + "/" + entry + "/" + profile + "/" + source;
             var sha = SHA256.get();
             sha.reset();
             var digest = sha.digest(token.getBytes(StandardCharsets.UTF_8));

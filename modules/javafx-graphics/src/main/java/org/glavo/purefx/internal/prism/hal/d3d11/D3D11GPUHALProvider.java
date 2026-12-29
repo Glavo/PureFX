@@ -37,7 +37,7 @@ public final class D3D11GPUHALProvider implements HALProvider {
             throw new UnsupportedOperationException("D3D11 requires Windows");
         }
         WindowsABI.requireSupported();
-        if (!Call.compilerAvailable() && !DXBC.hasPackagedShaders()) {
+        if (!DXBC.hasPackagedShaders() && Call.preferredCompilerName() == null) {
             throw new UnsupportedOperationException("Neither DXBC resources nor D3DCompiler are available");
         }
         if (Boolean.getBoolean("purefx.d3d11.warp"))

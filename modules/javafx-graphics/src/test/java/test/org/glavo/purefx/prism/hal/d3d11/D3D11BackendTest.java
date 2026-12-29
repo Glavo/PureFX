@@ -28,14 +28,19 @@ import org.glavo.purefx.internal.prism.hal.d3d11.D3D11GPUHALProvider;
 import org.glavo.purefx.internal.prism.hal.d3d11.D3D11Shim;
 import org.glavo.purefx.internal.prism.hal.d3d11.D3D11SwapchainDesc;
 import org.glavo.purefx.internal.prism.shader.PureShaderCatalog;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
 import java.lang.foreign.Arena;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 import static java.lang.foreign.ValueLayout.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -86,6 +91,40 @@ class D3D11BackendTest {
         assertEquals(0, D3D11Shim.optimizationFlags("1"));
         assertEquals((1 << 14) | (1 << 15), D3D11Shim.optimizationFlags("2"));
         assertEquals(1 << 15, D3D11Shim.optimizationFlags("3"));
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void shaderCacheHitServesCachedBytesWithoutCompiling(@TempDir Path cacheDir) throws IOException {
+        String previousDir = System.getProperty("purefx.d3d11.shaderCacheDir");
+        String previousCache = System.getProperty("purefx.d3d11.shaderCache");
+        String previousOptLevel = System.getProperty("purefx.d3d11.shaderOptLevel");
+        try {
+            System.setProperty("purefx.d3d11.shaderCacheDir", cacheDir.toString());
+            System.setProperty("purefx.d3d11.shaderCache", "true");
+            System.clearProperty("purefx.d3d11.shaderOptLevel");
+            Path cachePath = D3D11Shim.shaderCacheFile("PrismVertex", true, null);
+            assumeTrue(cachePath != null);
+            byte[] synthetic = new byte[36];
+            ByteBuffer.wrap(synthetic).order(ByteOrder.LITTLE_ENDIAN)
+                    .putInt(0, 0x43425844)
+                    .putInt(24, synthetic.length)
+                    .putLong(28, 0x5055524546584348L);
+            Files.createDirectories(cachePath.getParent());
+            Files.write(cachePath, synthetic);
+            assertArrayEquals(synthetic, D3D11Shim.shader("PrismVertex", true));
+        } finally {
+            restoreProperty("purefx.d3d11.shaderCacheDir", previousDir);
+            restoreProperty("purefx.d3d11.shaderCache", previousCache);
+            restoreProperty("purefx.d3d11.shaderOptLevel", previousOptLevel);
+        }
+    }
+
+    private static void restoreProperty(String key, @Nullable String value) {
+        if (value == null)
+            System.clearProperty(key);
+        else
+            System.setProperty(key, value);
     }
 
     @Test

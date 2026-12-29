@@ -21,7 +21,10 @@
 package org.glavo.purefx.internal.prism.hal.d3d11;
 
 import org.glavo.purefx.internal.prism.hal.HALDevice;
+import org.glavo.purefx.internal.prism.shader.PureShaderCatalog;
 import org.jetbrains.annotations.Nullable;
+
+import java.nio.file.Path;
 
 /// Test shim exposing package-private D3D11 lazy-holder and prewarm state.
 public final class D3D11Shim {
@@ -43,8 +46,30 @@ public final class D3D11Shim {
         return Call.isComIntPPPPResolved();
     }
 
+    public static boolean isCompilerLoaded() {
+        return Call.isCompilerLoaded();
+    }
+
+    public static @Nullable String preferredCompilerName() {
+        return Call.preferredCompilerName();
+    }
+
     public static boolean compilerAvailable() {
         return Call.compilerAvailable();
+    }
+
+    public static byte[] shader(String name, boolean vertex) {
+        return DXBC.shader(name, vertex);
+    }
+
+    public static @Nullable Path shaderCacheFile(String name, boolean vertex, @Nullable String optLevel) {
+        String compiler = Call.preferredCompilerName();
+        if (compiler == null)
+            return null;
+        String source = PureShaderCatalog.get(name).source("hlsl5");
+        String entry = vertex ? "vertexMain" : "fragmentMain";
+        String profile = vertex ? "vs_5_0" : "ps_5_0";
+        return DXBC.cacheFile(name, compiler, entry, profile, DXBC.optimizationFlags(optLevel), source);
     }
 
     public static int optimizationFlags(@Nullable String level) {

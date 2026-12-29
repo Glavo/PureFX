@@ -26,6 +26,7 @@ import org.jetbrains.annotations.Nullable;
 import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
+import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static java.lang.foreign.ValueLayout.*;
@@ -111,6 +112,22 @@ public enum Call {
         return descriptor;
     }
 
+    static boolean isCompilerLoaded() {
+        return Native.compilerLoaded;
+    }
+
+    static @Nullable String detectedCompilerName() {
+        for (String dll : Native.COMPILER_DLLS) {
+            if (Files.isRegularFile(Native.SYSTEM_DIR.resolve(dll)))
+                return dll;
+        }
+        return null;
+    }
+
+    static @Nullable String preferredCompilerName() {
+        return Native.compilerLoaded ? Native.D3DCompilerLibrary.NAME : detectedCompilerName();
+    }
+
     static boolean compilerAvailable() {
         return Native.D3DCompilerLibrary.SYMBOL != null;
     }
@@ -136,9 +153,11 @@ public enum Call {
     }
 
     private static final class Native {
+        private static final String[] COMPILER_DLLS = { "d3dcompiler_47.dll", "d3dcompiler_43.dll" };
         private static final Path SYSTEM_DIR = Path.of(
                 System.getenv().getOrDefault("SystemRoot", "C:\\Windows"), "System32");
         private static volatile boolean d3d11Loaded;
+        private static volatile boolean compilerLoaded;
         private static volatile boolean compileResolved;
         private static volatile boolean resizeBuffersResolved;
         private static volatile boolean comIntPPPPResolved;
@@ -163,7 +182,7 @@ public enum Call {
                 WindowsABI.requireSupported();
                 MemorySegment found = null;
                 String loaded = null;
-                for (String dll : new String[] { "d3dcompiler_47.dll", "d3dcompiler_43.dll" }) {
+                for (String dll : COMPILER_DLLS) {
                     try {
                         var symbol = openLibrary(dll).find("D3DCompile");
                         if (symbol.isEmpty())
@@ -177,6 +196,7 @@ public enum Call {
                 }
                 SYMBOL = found;
                 NAME = loaded;
+                compilerLoaded = found != null;
             }
         }
 
