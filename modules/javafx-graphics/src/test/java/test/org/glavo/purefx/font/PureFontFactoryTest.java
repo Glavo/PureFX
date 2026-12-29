@@ -265,6 +265,108 @@ class PureFontFactoryTest {
     }
 
     @Test
+    void unnamedOsFallbackResolvesIndexedFaceWithoutScanningUnmapped(@TempDir Path tempDir) throws IOException {
+        Path primaryFile = Files.write(tempDir.resolve("primary.ttf"), new TestFontBuilder().build().toArray(JAVA_BYTE));
+        Path fbFile = Files.write(tempDir.resolve("emoji-fallback.ttf"), new TestFontBuilder().build().toArray(JAVA_BYTE));
+        Path unmapped = Files.write(tempDir.resolve("unmapped.ttf"), new byte[] { 1, 2, 3, 4 });
+        var regular = new FontStyle(400, 5, false, false, false);
+        var entries = List.of(
+                new FontDirectoryScanner.Entry("Primary", regular, primaryFile, 0, 0, 0, 0, false, false, false,
+                        List.of("Primary"), "Primary Regular", "Primary-Regular"),
+                new FontDirectoryScanner.Entry("EmojiFace", regular, fbFile, 0, 0, 0, 0, false, false, false,
+                        List.of("EmojiFace"), "EmojiFace Regular", "EmojiFace-Regular"));
+        var fallbacksMap = new java.util.LinkedHashMap<String, Path>();
+        fallbacksMap.put(null, fbFile);
+        var synthetic = PureFontFactoryShim.create(entries, Map.of("system", "Primary"), fallbacksMap,
+                List.of(unmapped), false);
+        var primary = (PureFontFile) synthetic.getFontResource("Primary", false, false, false);
+        var fbInfo = synthetic.getFallbacks(primary);
+        assertEquals("EmojiFace Regular", fbInfo.getFontNames()[0]);
+        assertNotNull(synthetic.getFontResource(fbInfo.getFontNames()[0], fbInfo.getFontFiles()[0], false));
+        // Passing the raw filename should also hit the indexed file directly without resolving unmappedFiles.
+        assertNotNull(synthetic.getFontResource(fbFile.getFileName().toString(), fbFile.toString(), false));
+
+        // Verify unmappedFiles was NOT touched by replacing it with a valid font and discovering it now.
+        var lateFile = Files.write(tempDir.resolve("late.ttf"), new TestFontBuilder().build().toArray(JAVA_BYTE));
+        assertNotNull(FontDirectoryScanner.read(lateFile));
+        Files.write(unmapped, new TestFontBuilder().build().toArray(JAVA_BYTE));
+        assertTrue(List.of(synthetic.getFontFullNames()).contains("Full Name"));
+    }
+
+    @Test
+    void compositeGlyphMapperCachesMissingGlyphs() {
+        var calls = new java.util.concurrent.atomic.AtomicInteger();
+        var emptyMapper = new com.sun.javafx.font.CharToGlyphMapper() {
+            @Override
+            public int getGlyphCode(int charCode) {
+                calls.incrementAndGet();
+                return MISSING_GLYPH;
+            }
+        };
+        var dummy = (PureFontFile) factory.getFontResource("System", false, false, false);
+        var countingDummy = new com.sun.javafx.font.FontResource() {
+            @Override public String getFullName() { return dummy.getFullName(); }
+            @Override public String getPSName() { return dummy.getPSName(); }
+            @Override public String getFamilyName() { return dummy.getFamilyName(); }
+            @Override public String getStyleName() { return dummy.getStyleName(); }
+            @Override public String getLocaleFullName() { return dummy.getLocaleFullName(); }
+            @Override public String getLocaleFamilyName() { return dummy.getLocaleFamilyName(); }
+            @Override public String getLocaleStyleName() { return dummy.getLocaleStyleName(); }
+            @Override public String getFileName() { return dummy.getFileName(); }
+            @Override public Object getPeer() { return dummy.getPeer(); }
+            @Override public void setPeer(Object peer) { dummy.setPeer(peer); }
+            @Override public boolean isEmbeddedFont() { return false; }
+            @Override public boolean isBold() { return false; }
+            @Override public boolean isItalic() { return false; }
+            @Override public boolean isColorGlyph(int glyphCode) { return false; }
+            @Override public int getFeatures() { return 0; }
+            @Override public float getAdvance(int glyphCode, float size) { return 0; }
+            @Override public float[] getGlyphBoundingBox(int glyphCode, float size, float[] retArr) { return new float[4]; }
+            @Override public com.sun.javafx.font.FontStrike getStrike(float size, com.sun.javafx.geom.transform.BaseTransform t) { return dummy.getStrike(size, t); }
+            @Override public com.sun.javafx.font.FontStrike getStrike(float size, com.sun.javafx.geom.transform.BaseTransform t, int aa) { return dummy.getStrike(size, t, aa); }
+            @Override public java.util.Map<com.sun.javafx.font.FontStrikeDesc, java.lang.ref.WeakReference<com.sun.javafx.font.FontStrike>> getStrikeMap() { return dummy.getStrikeMap(); }
+            @Override public int getDefaultAAMode() { return FontResource.AA_GREYSCALE; }
+            @Override public com.sun.javafx.font.CharToGlyphMapper getGlyphMapper() { return emptyMapper; }
+            @Override public boolean equals(Object obj) { return obj == this; }
+            @Override public int hashCode() { return System.identityHashCode(this); }
+        };
+        var countingComposite = new com.sun.javafx.font.CompositeFontResource() {
+            @Override public int getNumSlots() { return 1; }
+            @Override public FontResource getSlotResource(int slot) { return countingDummy; }
+            @Override public int getSlotForFont(String fontName) { return -1; }
+            @Override public int addSlotFont(FontResource fr) { return -1; }
+            @Override public String getFullName() { return "EmptyComposite"; }
+            @Override public String getPSName() { return "EmptyComposite"; }
+            @Override public String getFamilyName() { return "EmptyComposite"; }
+            @Override public String getStyleName() { return "Regular"; }
+            @Override public String getLocaleFullName() { return "EmptyComposite"; }
+            @Override public String getLocaleFamilyName() { return "EmptyComposite"; }
+            @Override public String getLocaleStyleName() { return "Regular"; }
+            @Override public String getFileName() { return "memory:empty"; }
+            @Override public Object getPeer() { return null; }
+            @Override public void setPeer(Object peer) {}
+            @Override public boolean isEmbeddedFont() { return false; }
+            @Override public boolean isBold() { return false; }
+            @Override public boolean isItalic() { return false; }
+            @Override public boolean isColorGlyph(int glyphCode) { return false; }
+            @Override public int getFeatures() { return 0; }
+            @Override public float getAdvance(int glyphCode, float size) { return 0; }
+            @Override public float[] getGlyphBoundingBox(int glyphCode, float size, float[] retArr) { return retArr == null ? new float[4] : retArr; }
+            @Override public com.sun.javafx.font.FontStrike getStrike(float size, com.sun.javafx.geom.transform.BaseTransform t) { return dummy.getStrike(size, t); }
+            @Override public com.sun.javafx.font.FontStrike getStrike(float size, com.sun.javafx.geom.transform.BaseTransform t, int aa) { return dummy.getStrike(size, t, aa); }
+            @Override public java.util.Map<com.sun.javafx.font.FontStrikeDesc, java.lang.ref.WeakReference<com.sun.javafx.font.FontStrike>> getStrikeMap() { return dummy.getStrikeMap(); }
+            @Override public int getDefaultAAMode() { return FontResource.AA_GREYSCALE; }
+            @Override public com.sun.javafx.font.CharToGlyphMapper getGlyphMapper() { return new com.sun.javafx.font.CompositeGlyphMapper(this); }
+        };
+        var mapper = countingComposite.getGlyphMapper();
+        assertEquals(com.sun.javafx.font.CharToGlyphMapper.MISSING_GLYPH, mapper.charToGlyph(0x1F600));
+        int afterFirst = calls.get();
+        assertTrue(afterFirst >= 1);
+        assertEquals(com.sun.javafx.font.CharToGlyphMapper.MISSING_GLYPH, mapper.charToGlyph(0x1F600));
+        assertEquals(afterFirst, calls.get());
+    }
+
+    @Test
     void systemFamiliesAndFallbacks() {
         var system = new PureFontFactory();
         assertFalse(system.getSystemFontDir().isEmpty());

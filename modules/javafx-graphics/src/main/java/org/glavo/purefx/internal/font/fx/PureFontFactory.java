@@ -404,6 +404,17 @@ public final class PureFontFactory extends PrismFontFactory {
                     }
                 }
             }
+            if (matched == null && byFile.containsKey(pathKey)) {
+                Path path = safePath(file);
+                if (name == null || (path != null && path.getFileName() != null
+                        && path.getFileName().toString().equalsIgnoreCase(name))) {
+                    var list = byFile.get(pathKey);
+                    if (list != null && !list.isEmpty()) {
+                        var font = list.getFirst().open();
+                        return font == null ? getDefaultFontResource(composite) : wrap(font, composite);
+                    }
+                }
+            }
             if (!unmappedResolved && !system.unmappedFiles().isEmpty()) {
                 resolveUnmappedFiles();
                 matched = findByFile(pathKey, name);
@@ -467,14 +478,35 @@ public final class PureFontFactory extends PrismFontFactory {
         for (var fb : system.osFallbacks()) {
             String pathStr = fb.path().toString();
             String pathKey = fileKey(fb.path());
-            String name = fb.name() != null ? fb.name() : fb.path().getFileName().toString();
+            String name = fb.name();
+            FontResource resource = null;
+            if (name == null) {
+                var indexed = byFile.get(pathKey);
+                if (indexed != null && !indexed.isEmpty()) {
+                    Face picked = indexed.getFirst();
+                    if (primary != null) {
+                        int bestDist = picked.distance(primary.isBold(), primary.isItalic());
+                        for (Face candidate : indexed) {
+                            int dist = candidate.distance(primary.isBold(), primary.isItalic());
+                            if (dist < bestDist) {
+                                bestDist = dist;
+                                picked = candidate;
+                            }
+                        }
+                    }
+                    name = picked.name;
+                    resource = picked.resource;
+                } else {
+                    name = fb.path().getFileName().toString();
+                }
+            }
             if (primaryName != null && name.equalsIgnoreCase(primaryName))
                 continue;
             if (fb.name() == null && primaryFile != null && pathKey.equals(primaryFile))
                 continue;
             if (result.containsName(name) || (fb.name() == null && !seenFiles.add(pathKey)))
                 continue;
-            result.add(name, pathStr, null);
+            result.add(name, pathStr, resource);
             seenFiles.add(pathKey);
             if (++count == 125)
                 return result;

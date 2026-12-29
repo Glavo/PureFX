@@ -44,6 +44,7 @@ public class FallbackResource implements CompositeFontResource {
     private String[] linkedFontFiles;
     private String[] linkedFontNames;
     private FontResource[] fallbacks;
+    private boolean[] failedSlots;
     private FontResource[] nativeFallbacks;
     private boolean isBold, isItalic;
     private int aaMode;
@@ -287,6 +288,7 @@ public class FallbackResource implements CompositeFontResource {
             linkedFontNames = fallbackInfo.getFontNames();
             linkedFontFiles = fallbackInfo.getFontFiles();
             fallbacks       = fallbackInfo.getFonts();
+            failedSlots     = null;
         }
     }
 
@@ -328,11 +330,22 @@ public class FallbackResource implements CompositeFontResource {
             return nativeFallbacks[slot];
         }
         if (fallbacks[slot] == null) {
+            if (failedSlots != null && failedSlots[slot]) {
+                return null;
+            }
             String file = linkedFontFiles[slot];
             String name = linkedFontNames[slot];
-            fallbacks[slot] =
+            FontResource resolved =
                 PrismFontFactory.getFontFactory().
                 getFontResource(name, file, false);
+            if (resolved == null) {
+                if (failedSlots == null) {
+                    failedSlots = new boolean[fallbacks.length];
+                }
+                failedSlots[slot] = true;
+                return null;
+            }
+            fallbacks[slot] = resolved;
         }
         return fallbacks[slot];
     }
