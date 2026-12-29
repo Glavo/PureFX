@@ -122,6 +122,10 @@ final class DesktopView extends View {
             notifyResize(width, height);
     }
 
+    void reportSize() {
+        notifyView(ViewEvent.RESIZE);
+    }
+
     void repaint() {
         if (owner != null) {
             previous = null;

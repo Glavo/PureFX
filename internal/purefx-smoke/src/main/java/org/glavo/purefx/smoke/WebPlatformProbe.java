@@ -71,6 +71,9 @@ public final class WebPlatformProbe {
             close.setOnAction(_ -> dialog.close());
             dialog.setScene(new Scene(new javafx.scene.layout.StackPane(close), 240, 100));
             dialog.showAndWait();
+            stage.sizeToScene();
+            if (stage.getScene().getWidth() != stage.getWidth() || stage.getScene().getHeight() != stage.getHeight())
+                throw new AssertionError("The primary scene must fill the browser viewport after sizeToScene");
             stage.setTitle("Returned");
         });
         var label = new Label("PureFX   \u6d4b\u8bd5\u6587\u672c   \u65e5\u672c\u8a9e");

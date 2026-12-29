@@ -255,7 +255,14 @@ public final class PureGlassWindow extends Window implements SurfaceEventListene
                 : frame.y() - yGravity * (height - frame.height());
         if (placement != null && width > 0 && height > 0)
             placement.setScreenBounds(new Rect(px, py, width, height));
-        updateGeometry(surface.metrics());
+        var actual = surface.metrics();
+        updateGeometry(actual);
+        // sizeToScene has already applied the preferred size to the scene.
+        // A constrained window may keep its old extent and emit no resize event.
+        if (client != null && isVisible() && metrics.physicalSize().equals(actual.physicalSize())
+                && ((w <= 0 && cw > 0 && cw != client.getWidth())
+                || (h <= 0 && ch > 0 && ch != client.getHeight())))
+            client.reportSize();
     }
 
     @Override
