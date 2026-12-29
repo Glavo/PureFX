@@ -116,9 +116,10 @@ See the [verification results](phase-3-baseline.md).
 | :--- | :--- | :--- | :--- |
 | **Windows x64 / ARM64 (Vista SP2–Win11)** | `d3d11` | `gl` (OpenGL 3.3 Core) | `sw` (GDI present) |
 | **Windows x86 (WinXP–Win11, Encore JDK)** | `gl` (OpenGL 3.3 Core if driver supports) | `d3d11` (Vista SP2+ only, optional) | `sw` (GDI present) |
-| **Windows x86 (Non-Encore JDK)** | *(Requires explicit `-Dglass.platform=headless`)* | — | `sw` (offscreen) |
+| **Windows x86 (Non-Encore JDK)** | Explicit `web` or `headless` host | — | See host rows |
 | **Linux / FreeBSD (XDG Wayland / X11)** | `vk` | `gl` (GL 3.3) / `gles` (GLES 3.0) | `sw` (SHM / XCB putImage) |
 | **macOS** | `mtl` (Metal on 10.11+) | `gl` (OpenGL 3.3 Core) | `sw` (`CALayer` / `CGImage`) |
+| **Browser** (`-Dglass.platform=web`) | `webgl2` | — | `sw` (Canvas 2D) |
 | **Headless** | `sw` | — | — |
 
 Names are case-insensitive. Prism trims each comma-separated entry, expands aliases
@@ -139,6 +140,29 @@ As in OpenJFX, `-Dprism.noFallback=true` disables toolkit fallback after all
 candidates fail. It preserves every entry in `prism.order`, including an explicit `sw`.
 
 ### 3.3 Backend-Specific Implementation Notes
+
+#### Browser presentation
+
+The first compatible browser selects the pipeline for the session. With the default
+`webgl2,sw` order, a browser without WebGL 2 selects software rendering.
+Use `-Dprism.order=sw` for mixed clients. With `-Dprism.order=webgl2`,
+incompatible browsers see an error and a compatible browser can still connect.
+A later viewer cannot change the pipeline used by existing surfaces.
+
+- **WebGL 2** reuses the 355 ESSL 300 shaders. The JVM sends binary command batches
+  through `WebGL2Transport`. The browser draws into single-sample framebuffers
+  and flips the final image vertically for display. Uploads and readbacks exchange
+  red and blue channels for BGRA textures.
+- **Recovery** replays live resources and requests a repaint after a page reload
+  or WebGL context restoration. Offscreen draw history is limited to 16 MiB.
+  Older draws can be lost on replay if this limit is exceeded.
+  A GPU snapshot needs a synchronized browser. Readback fails on disconnect or
+  after five seconds without a response.
+- **Software** sends PNG updates to a Canvas 2D surface. Each viewer can have two
+  frames awaiting acknowledgement. A slow viewer gets merged dirty regions in
+  software mode or a replay in WebGL mode.
+
+See the [browser verification results](phase-5-baseline.md).
 
 #### D3D11 (`pure-gpu-d3d11`)
 - Direct FFM COM vtable invocation to `d3d11.dll` and `dxgi.dll`.

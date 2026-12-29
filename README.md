@@ -51,13 +51,23 @@ dependencies {
 
 ### Running
 
-Pass `--enable-native-access=javafx.graphics` on the module path (add `,javafx.web` and/or `,javafx.media` when using those modules, or `--enable-native-access=ALL-UNNAMED` on the classpath) so Java 25 permits FFM calls to system libraries without warnings:
+For native desktop hosts, pass `--enable-native-access=javafx.graphics` on the module path (add `,javafx.web` and/or `,javafx.media` when using those modules, or `--enable-native-access=ALL-UNNAMED` on the classpath) so Java 25 permits FFM calls to system libraries without warnings.
 
 ```sh
 java --enable-native-access=javafx.graphics --module-path sdk/lib:out -m example/example.Hello
 ```
 
 PureFX also publishes universal cross-platform `purefx-sdk` and `purefx-jmods` archives for direct CLI compilation and `jlink` custom runtimes.
+
+### Running in a Browser
+
+Launch the same application with `-Dglass.platform=web` and open the URL printed to standard error.
+
+```sh
+java -Dglass.platform=web --module-path sdk/lib:out -m example/example.Hello
+```
+
+The built-in [Web host](docs/platform-and-windowing.md#35-web-host-web) runs the application on the JVM without a display server or native access flag. It binds to loopback on a free port and generates a new access token at startup. To share on a trusted LAN, add `-Dpurefx.web.host=0.0.0.0` and open a printed `Network` URL. The URL grants access to the running application. Plain HTTP does not encrypt the connection.
 
 ### Local SDK and JMODs
 
@@ -86,10 +96,11 @@ If a third-party library pulls in `org.openjfx:javafx-*` transitively, rewrite i
 | Linux / FreeBSD (Wayland / X11) | `vk, gl, gles, sw` |
 | macOS | `mtl, gl, sw` |
 | Headless | `sw` |
+| Web browser (`-Dglass.platform=web`) | `webgl2, sw` |
 
 An explicit `-Dprism.order` replaces the defaults. Include `sw` for software fallback, as in `-Dprism.order=d3d,sw` or `-Dprism.order=es2,sw`. See [backend selection](docs/rendering-and-shaders.md#32-backend-selection--fallback-order) for aliases and diagnostics.
 
-Following upstream OpenJFX, PureFX never silently falls back to `headless` when a desktop display is unavailable (such as a Linux/FreeBSD session without `WAYLAND_DISPLAY`/`DISPLAY` or a non-Encore 32-bit Windows JVM); it fails fast with an actionable error instead. Pass `-Dglass.platform=headless` explicitly to run offscreen without a display server (which defaults `prism.order` to `sw`).
+When a desktop display is unavailable, PureFX fails at startup. Select `-Dglass.platform=headless` for offscreen rendering or `-Dglass.platform=web` for browser interaction. Both hosts require explicit selection.
 
 ## Documentation
 
@@ -100,6 +111,7 @@ Following upstream OpenJFX, PureFX never silently falls back to `headless` when 
 - [GraalVM Native Image & FXML](docs/native-image.md)
 - [System Test Baseline](docs/system-tests-baseline.md)
 - [Media Verification Baseline](docs/phase-4b-baseline.md)
+- [Web Platform Verification](docs/phase-5-baseline.md)
 - [Verification Status & Known Limits](docs/phase-3-baseline.md)
 - [Building & Releasing](docs/releasing.md)
 
