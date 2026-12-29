@@ -1,55 +1,56 @@
-# Building a release
+# Building and Releasing
 
-PureFX versions follow `<upstream>-pure.<revision>`. The initial release
-candidate is `27.0.1.1-pure.1`. Development builds append `-SNAPSHOT`.
-Change the upstream version and revision in `gradle.properties` when
-preparing another release.
+PureFX versions use `<upstream>-pure.<revision>` (for example `27.0.1.1-pure.1`, with `-SNAPSHOT` for development builds). Update `purefx.upstream.version` and `purefx.revision` in `gradle.properties` when preparing a release.
 
-Use the Gradle wrapper and JDK 25. On Windows replace `bash gradlew`
-with `.\gradlew`.
+## Local Build and Verification
+
+Use JDK 25 without bundled JavaFX and the Gradle wrapper (on Windows, replace `./gradlew` with `.\gradlew`):
 
 ```sh
-bash gradlew check --configuration-cache
-bash gradlew :purefx-arch-checks:headlessSmoke :purefx-arch-checks:classpathSmoke
-bash gradlew publishToMavenLocal assembleSDK assembleJMODs
-bash gradlew -p internal/migration-tests check
+./gradlew check --configuration-cache
+./gradlew :purefx-arch-checks:headlessSmoke :purefx-arch-checks:classpathSmoke
+./gradlew publishToMavenLocal assembleSDK assembleJMODs
+./gradlew -p internal/migration-tests check
 mvn -B -f internal/migration-tests/pom.xml verify
 ```
 
-The SDK contains `lib/` and `legal/`. The JMOD ZIP has ten entries.
-To link a custom runtime, unpack it to `purefx-jmods/` and use the target
-JDK's JMODs alongside the PureFX modules.
+### Optional Verification Suites
+
+Desktop, GPU, browser, and module smoke tasks are opt-in:
+
+```sh
+./gradlew :purefx-system-tests:test -Ppurefx.system.test=true -Ppurefx.gpu.backend=d3d11
+./gradlew :purefx-system-tests:robotTest -Ppurefx.robot.test=true
+./gradlew :purefx-smoke:gpuSmoke :purefx-smoke:desktopSmoke -Ppurefx.gpu.backend=d3d11
+./gradlew :purefx-smoke:webPlatformSmoke
+./gradlew :javafx-web:webSmoke -Ppurefx.web.backend=webview2-osr
+./gradlew :javafx-media:mediaSmoke -Ppurefx.media.backend=synthetic -Ppurefx.media.audio=null -Ppurefx.media.headless=true
+```
+
+## SDK and JMOD Archives
+
+- `purefx-sdk-<version>.zip` contains `lib/` (11 modular JARs) and `legal/`.
+- `purefx-jmods-<version>.zip` contains all 11 platform-independent `.jmod` files.
+
+To link a custom runtime for any target OS, unpack `purefx-jmods-<version>.zip` and combine it with that target's JDK JMODs:
 
 ```sh
 jlink --module-path "$TARGET_JDK/jmods:purefx-jmods" --add-modules javafx.controls,javafx.fxml --output runtime
 ```
 
-The [cross-link job](../.github/workflows/cross-jlink.yml) downloads
-checksum-verified Temurin JMODs and inspects Linux x64, Windows x64 and
-macOS ARM64 images built on Linux.
+The [cross-link workflow](../.github/workflows/cross-jlink.yml) verifies Linux x64, Windows x64, and macOS ARM64 `jlink` images built on Linux.
 
-## Central and GitHub
+## Maven Central and GitHub Releases
 
-The [release workflow](../.github/workflows/release.yml) runs manually
-from `main`. It checks the requested version against the project, runs
-the verification workflow, signs the Maven artifacts, verifies the
-archives and uploads a user-managed deployment to the Central Publisher
-Portal. It creates a GitHub draft with the two archives and SHA-256 sums.
-Review the validation result, publish the deployment in the portal, then
-publish the corresponding draft.
+The manual [release workflow](../.github/workflows/release.yml) runs on `main`: it validates the version against `gradle.properties`, runs [verify.yml](../.github/workflows/verify.yml), builds and signs the Central bundle and SDK/JMOD archives, validates them with `.github/scripts/verify-release.py`, uploads a user-managed deployment to the Central Publisher Portal, and creates a draft GitHub Release with SHA-256 checksums. Review and publish the portal deployment, then publish the draft release.
 
-Configure the `release` environment with `PUREFX_SIGNING_KEY` (ASCII-armored
-private signing key), `PUREFX_SIGNING_PASSWORD` and `CENTRAL_TOKEN` (the
-Base64-encoded portal token username and password joined with a colon).
-Keep the signing key out of project files and configuration caches.
+Configure the `release` GitHub environment with `PUREFX_SIGNING_KEY` (ASCII-armored PGP private key), `PUREFX_SIGNING_PASSWORD`, and `CENTRAL_TOKEN` (Base64-encoded `username:password`).
 
-To build the signed ZIP locally without uploading, set the two signing
-variables and use a fresh checkout.
+To build and verify a signed bundle locally without uploading:
 
 ```sh
-bash gradlew --no-configuration-cache --no-daemon -Ppurefx.release=true -Ppurefx.sign=true centralBundle assembleSDK assembleJMODs
+./gradlew --no-configuration-cache --no-daemon -Ppurefx.release=true -Ppurefx.sign=true centralBundle assembleSDK assembleJMODs
 python3 .github/scripts/verify-release.py 27.0.1.1-pure.1
 ```
 
-The bundle is under `build/distributions/`. Check the PGP signatures with
-the intended release key before distributing any locally staged build.
+Archives are written under `build/distributions/`.
