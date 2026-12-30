@@ -51,6 +51,15 @@ else
     "${gradle[@]}" :purefx-smoke:nativeHeadlessSmoke
 fi
 
+if [[ $RUNNER_OS == Linux && $HOST == x11 && $full != true ]]; then
+    # Require the requested dialect so a newer Mesa context cannot mask a compatibility regression.
+    legacy=(:javafx-graphics:test --tests test.org.glavo.purefx.prism.hal.GPUHALTest :purefx-smoke:gpuSmoke)
+    MESA_GL_VERSION_OVERRIDE=2.1 MESA_GLSL_VERSION_OVERRIDE=120 PUREFX_TEST_GL=gl PUREFX_TEST_GL_PROFILE=glsl120 \
+        "${gradle[@]}" -Ppurefx.gpu.backend=gl "${legacy[@]}"
+    MESA_GLES_VERSION_OVERRIDE=2.0 PUREFX_TEST_GL=gles PUREFX_TEST_GL_PROFILE=essl100 \
+        "${gradle[@]}" -Ppurefx.gpu.backend=gles "${legacy[@]}"
+fi
+
 for profile in "${profiles[@]}"; do
     tests=(:purefx-system-tests:coreSystemTest :purefx-system-tests:launcherSystemTest :purefx-system-tests:robotTest)
     if [[ $full == true ]]; then
