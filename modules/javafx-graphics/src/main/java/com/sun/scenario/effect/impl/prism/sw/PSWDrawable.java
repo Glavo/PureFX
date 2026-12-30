@@ -143,7 +143,9 @@ public class PSWDrawable extends PrDrawable implements HeapImage {
 
     @Override
     public int getScanlineStride() {
-        return rtt.getPhysicalWidth();
+        // GPU readback excludes the transparent border used to simulate CLAMP_TO_ZERO.
+        int width = getPhysicalWidth();
+        return width == rtt.getPhysicalWidth() || rtt.getPixels() == null ? width : rtt.getPhysicalWidth();
     }
 
     @Override
@@ -152,9 +154,9 @@ public class PSWDrawable extends PrDrawable implements HeapImage {
         if (pixels != null) {
             return pixels;
         }
-        if (image == null) {
-            int width = rtt.getContentWidth();
-            int height = rtt.getContentHeight();
+        int width = getPhysicalWidth();
+        int height = getPhysicalHeight();
+        if (image == null || image.getWidth() != width || image.getHeight() != height) {
             pixels = new int[width*height];
             image = Image.fromIntArgbPreData(pixels, width, height);
         }
