@@ -21,12 +21,13 @@ jobs:
             backend: sw
           - os: windows-latest
             backend: d3d11
-          - os: macos-latest
-            backend: sw
-          - os: macos-latest
-            backend: mtl
-          - os: macos-latest
-            backend: gl
+          # Disabled until macOS runners are available again.
+          # - os: macos-latest
+          #   backend: sw
+          # - os: macos-latest
+          #   backend: mtl
+          # - os: macos-latest
+          #   backend: gl
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     steps:

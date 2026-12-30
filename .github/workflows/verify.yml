@@ -43,8 +43,9 @@ jobs:
             display: wayland
           - os: windows-latest
             backend: d3d11
-          - os: macos-latest
-            backend: mtl
+          # Disabled until macOS runners are available again.
+          # - os: macos-latest
+          #   backend: mtl
     runs-on: ${{ matrix.os }}
     timeout-minutes: 100
     steps:
