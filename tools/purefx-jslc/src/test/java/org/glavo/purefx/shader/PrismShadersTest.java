@@ -52,6 +52,16 @@ class PrismShadersTest {
         var gl = GLSLEmitter.emit(module, entry.name(), GLSLProfile.GLSL_330);
         assertTrue(gl.contains("textureLod(imageTex"));
         assertTrue(gl.contains("discard;"));
+        for (var profile : List.of(GLSLProfile.GLSL_120, GLSLProfile.ESSL_100)) {
+            var source = GLSLEmitter.emit(module, entry.name(), profile);
+            assertTrue(source.contains("uniform vec4 p1_0_constants[2];"));
+            assertTrue(source.contains("texture2D(imageTex"));
+            assertTrue(source.contains("gl_FragColor"));
+            assertFalse(source.contains("layout("));
+        }
+        var intermediate = GLSLEmitter.emit(module, entry.name(), GLSLProfile.GLSL_140);
+        assertTrue(intermediate.contains("layout(std140)"));
+        assertFalse(intermediate.contains("layout(location"));
         var binary = SPIRVEmitter.emit(module, entry.name());
         SPIRVVerifier.verifyEntry(binary, entry.name(), ShaderStage.FRAGMENT);
         assertArrayEquals(binary, SPIRVEmitter.emit(module, entry.name()));

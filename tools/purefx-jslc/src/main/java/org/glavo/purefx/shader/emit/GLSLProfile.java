@@ -30,5 +30,18 @@ public enum GLSLProfile {
     GLSL_330,
 
     /// OpenGL ES 3.0 (`#version 300 es`) with `GL_EXT_blend_func_extended` for dual-source stages.
-    ESSL_300
+    ESSL_300,
+
+    /// OpenGL 3.1 and 3.2 with uniform blocks and link-time attribute bindings.
+    GLSL_140,
+
+    /// OpenGL 2.1 and 3.0 with individual uniforms.
+    GLSL_120,
+
+    /// OpenGL ES 2.0 with individual uniforms.
+    ESSL_100;
+
+    boolean legacy() {
+        return this == GLSL_120 || this == ESSL_100;
+    }
 }

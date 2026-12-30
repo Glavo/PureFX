@@ -28,10 +28,7 @@ import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
 
-/// Deterministic GLSL 330 Core and ESSL 300 emitter using top-left FBO coordinates.
-///
-/// Both profiles share identical uniform block, sampler, varying, and expression lowering so a
-/// single OpenGL backend can run unchanged across desktop OpenGL 3.3 Core and OpenGL ES 3.0.
+/// Emits desktop and ES shaders from the same stage interfaces and parameter layout.
 @NotNullByDefault
 @SuppressWarnings("exports")
 public final class GLSLEmitter {
@@ -39,7 +36,8 @@ public final class GLSLEmitter {
     private final StringBuilder source = new StringBuilder();
 
     /// Target GLSL dialect.
-    private final GLSLProfile profile;
+    private final boolean legacy;
+    private final boolean explicitLocations;
 
     /// Active shader stage being emitted.
     private @Nullable ShaderStage stage;
@@ -66,10 +64,24 @@ public final class GLSLEmitter {
     /// Emits header, uniform block, combined samplers, stage interface, helpers, and `main()`.
     private GLSLEmitter(ShaderModule module, List<ShaderFunction> functions, ShaderFunction entry,
             GLSLProfile profile) {
-        this.profile = profile;
+        legacy = profile.legacy();
+        explicitLocations = !legacy && profile != GLSLProfile.GLSL_140;
         this.dualSource = entry.stage() == ShaderStage.FRAGMENT
                 && entry.outputs().stream().anyMatch(output -> output.blendIndex() != 0);
-        if (profile == GLSLProfile.GLSL_330) {
+        if (dualSource && !explicitLocations)
+            throw new IllegalArgumentException("Dual-source outputs require a modern shader profile");
+        if (profile == GLSLProfile.ESSL_100) {
+            line("#version 100");
+            line("#ifdef GL_FRAGMENT_PRECISION_HIGH");
+            line("precision highp float;");
+            line("#else");
+            line("precision mediump float;");
+            line("#endif");
+        } else if (profile == GLSLProfile.GLSL_120) {
+            line("#version 120");
+        } else if (profile == GLSLProfile.GLSL_140) {
+            line("#version 140");
+        } else if (profile == GLSLProfile.GLSL_330) {
             line("#version 330 core");
         } else {
             line("#version 300 es");
@@ -82,6 +94,12 @@ public final class GLSLEmitter {
         line("");
 
         for (var block : module.uniforms()) {
+            if (legacy) {
+                for (var field : block.fields()) {
+                    line("uniform " + type(field.type()) + " " + parameter(block, field) + field.suffix() + ";");
+                }
+                continue;
+            }
             line("layout(std140) uniform " + block.name() + " {");
             for (var field : block.fields()) {
                 var t = field.type();
@@ -109,23 +127,26 @@ public final class GLSLEmitter {
         if (entry.stage() == ShaderStage.VERTEX) {
             for (var input : entry.inputs()) {
                 if (input.builtIn() == null) {
-                    line("layout(location = " + input.location() + ") in " + type(input.type())
-                            + " a_" + input.name() + ";");
+                    String qualifier = explicitLocations ? "layout(location = " + input.location() + ") in "
+                            : legacy ? "attribute " : "in ";
+                    line(qualifier + type(input.type()) + " " + attribute(input) + ";");
                 }
             }
             for (var output : entry.outputs()) {
                 if (output.builtIn() == null) {
-                    line((output.flat() ? "flat " : "") + "out " + type(output.type())
+                    line((legacy ? "varying " : output.flat() ? "flat out " : "out ") + type(output.type())
                             + " v_loc" + output.location() + ";");
                 }
             }
         } else if (entry.stage() == ShaderStage.FRAGMENT) {
             for (var input : entry.inputs()) {
                 if (input.builtIn() == null) {
-                    line((input.flat() ? "flat " : "") + "in " + type(input.type())
+                    line((legacy ? "varying " : input.flat() ? "flat in " : "in ") + type(input.type())
                             + " v_loc" + input.location() + ";");
                 }
             }
+            if (legacy)
+                return;
             if (dualSource) {
                 for (var output : entry.outputs()) {
                     if (output.builtIn() == ShaderBuiltIn.FRAG_COLOR) {
@@ -136,7 +157,8 @@ public final class GLSLEmitter {
             } else {
                 for (var output : entry.outputs()) {
                     if (output.builtIn() == ShaderBuiltIn.FRAG_COLOR) {
-                        line("layout(location = 0) out " + type(output.type()) + " fragColor;");
+                        line((explicitLocations ? "layout(location = 0) " : "")
+                                + "out " + type(output.type()) + " fragColor;");
                     } else if (output.builtIn() == null) {
                         line("layout(location = " + output.location() + ") out " + type(output.type())
                                 + " fragOut" + output.location() + ";");
@@ -151,6 +173,15 @@ public final class GLSLEmitter {
         if (!text.isEmpty())
             source.append("    ".repeat(depth)).append(text);
         source.append('\n');
+    }
+
+    private String attribute(StageInput input) {
+        return explicitLocations ? "a_" + input.name() : "a" + input.location();
+    }
+
+    /// Legacy GL reflects active uniforms by block binding and byte offset in the shared buffer.
+    private static String parameter(UniformBlock block, UniformField field) {
+        return "p" + block.binding() + "_" + block.offsetBytes(block.fields().indexOf(field)) + "_" + field.name();
     }
 
     /// Scoped instance name for a uniform block.
@@ -257,7 +288,7 @@ public final class GLSLEmitter {
                 case ForRange loop -> {
                     String name = "v_" + loop.loopVar();
                     line("for (int " + name + " = " + TextEmitterSupport.integer(loop.startInclusive()) + "; " + name
-                            + " < " + TextEmitterSupport.integer(loop.endExclusive()) + "; ++" + name + ") {");
+                            + " < " + TextEmitterSupport.integer(loop.endExclusive()) + "; " + name + "++) {");
                     depth++;
                     body(loop.body());
                     depth--;
@@ -286,7 +317,7 @@ public final class GLSLEmitter {
         if (out.builtIn() == ShaderBuiltIn.POSITION) {
             line("gl_Position = " + expr(w.value()) + ";");
         } else if (out.builtIn() == ShaderBuiltIn.FRAG_COLOR) {
-            String target = dualSource ? "fragColor" + out.blendIndex() : "fragColor";
+            String target = legacy ? "gl_FragColor" : dualSource ? "fragColor" + out.blendIndex() : "fragColor";
             line(target + " = " + expr(w.value()) + ";");
         } else if (stage == ShaderStage.FRAGMENT) {
             line("fragOut" + out.location() + " = " + expr(w.value()) + ";");
@@ -309,7 +340,9 @@ public final class GLSLEmitter {
     }
 
     /// Reads a uniform member, unpacking std140 booleans stored as unsigned ints.
-    private static String uniform(UniformFieldRef ref) {
+    private String uniform(UniformFieldRef ref) {
+        if (legacy)
+            return parameter(ref.block(), ref.field());
         String member = instance(ref.block()) + "." + ref.field().name();
         if (ref.type().isBool()) {
             var zero = zeroValue(ShaderType.vector(ShaderType.UINT, ref.type().componentCount()));
@@ -411,10 +444,10 @@ public final class GLSLEmitter {
             return "uint(gl_VertexID)";
         if (input.builtIn() == ShaderBuiltIn.FRAG_COORD)
             return "gl_FragCoord";
-        return stage == ShaderStage.VERTEX ? "a_" + input.name() : "v_loc" + input.location();
+        return stage == ShaderStage.VERTEX ? attribute(input) : "v_loc" + input.location();
     }
 
-    /// Translates an IR expression strictly within GLSL 330 Core and ESSL 300 syntax.
+    /// Translates an IR expression. Prism samples only level zero of non-mipmapped textures.
     private String expr(Expr e) {
         return switch (e) {
             case IntLit v -> TextEmitterSupport.integer(v.value());
@@ -439,8 +472,13 @@ public final class GLSLEmitter {
             case IntrinsicCall i -> intrinsic(i);
             case TexLoad t -> "texelFetch(" + t.texture().name() + ", " + expr(t.coord()) + ", 0)";
             case TexDimensions t -> "uvec2(textureSize(" + t.texture().name() + ", 0))";
-            case TexSampleLOD t ->
-                "textureLod(" + t.texture().name() + ", " + expr(t.uv()) + ", " + expr(t.lod()) + ")";
+            case TexSampleLOD t -> {
+                if (!legacy)
+                    yield "textureLod(" + t.texture().name() + ", " + expr(t.uv()) + ", " + expr(t.lod()) + ")";
+                if (!(t.lod() instanceof FloatLit level && level.value() == 0))
+                    throw new IllegalArgumentException("Legacy textures require level zero");
+                yield "texture2D(" + t.texture().name() + ", " + expr(t.uv()) + ")";
+            }
             case Call c -> c.functionName() + "(" + args(c.args(), 1) + ")";
         };
     }

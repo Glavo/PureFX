@@ -101,6 +101,9 @@ public final class ShaderCompiler {
         Files.writeString(resources.resolve(name + ".hlsl5"), HLSLEmitter.emit(module, fn));
         Files.writeString(resources.resolve(name + ".msl"), MSLEmitter.emit(module, fn));
         Files.writeString(resources.resolve(name + ".glsl330"), GLSLEmitter.emit(module, fn, GLSLProfile.GLSL_330));
+        Files.writeString(resources.resolve(name + ".glsl140"), GLSLEmitter.emit(module, fn, GLSLProfile.GLSL_140));
+        Files.writeString(resources.resolve(name + ".glsl120"), GLSLEmitter.emit(module, fn, GLSLProfile.GLSL_120));
+        Files.writeString(resources.resolve(name + ".essl100"), GLSLEmitter.emit(module, fn, GLSLProfile.ESSL_100));
         Files.writeString(resources.resolve(name + ".essl300"), GLSLEmitter.emit(module, fn, GLSLProfile.ESSL_300));
     }
 
