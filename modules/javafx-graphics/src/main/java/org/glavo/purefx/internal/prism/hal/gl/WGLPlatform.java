@@ -31,7 +31,7 @@ import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
 import static java.lang.foreign.ValueLayout.*;
 
-/// Windows WGL OpenGL 3.3 Core context and swapchain platform glue using pure-Java FFM.
+/// Windows WGL OpenGL context and swapchain platform glue using pure-Java FFM.
 @NotNullByDefault
 final class WGLPlatform implements GLPlatform {
     // Win32 / WGL constants.
@@ -97,7 +97,7 @@ final class WGLPlatform implements GLPlatform {
     /// Persistent device HDC paired with `hglrc`.
     private MemorySegment dummyHDC;
 
-    /// OpenGL 3.3 Core context handle shared across the device and its window swapchains.
+    /// OpenGL context handle shared across the device and its window swapchains.
     private MemorySegment hglrc;
 
     /// Currently bound HDC to skip redundant `wglMakeCurrent` calls.
@@ -106,13 +106,13 @@ final class WGLPlatform implements GLPlatform {
     /// Whether this platform instance has been disposed.
     private boolean closed;
 
-    /// Bootstraps a WGL OpenGL 3.3 Core context on a hidden dummy window.
+    /// Bootstraps a WGL OpenGL context on a hidden dummy window.
     static WGLPlatform open() {
         WindowsABI.requireSupported();
         return new WGLPlatform();
     }
 
-    /// Initializes system libraries, resolves WGL extension entry points, and creates the 3.3 Core context.
+    /// Initializes system libraries, resolves WGL extension entry points, and creates the rendering context.
     private WGLPlatform() {
         var arena = Arena.global();
         opengl32 = SymbolLookup.libraryLookup(systemDLL("opengl32.dll"), arena);
@@ -177,13 +177,10 @@ final class WGLPlatform implements GLPlatform {
                 invokeReleaseDC(tempHWND, tempHDC);
             invokeDestroyWindow(tempHWND);
         }
-        if (createAttribsARB == null) {
-            throw new UnsupportedOperationException("WGL_ARB_create_context is unavailable");
-        }
         wglChoosePixelFormatARB = chooseARB;
         wglSwapIntervalEXT = swapExt;
 
-        // Step 2: Create the persistent hidden window and real OpenGL 3.3 Core context.
+        // Step 2: Create the persistent hidden window and real OpenGL context.
         dummyHWND = createHelperWindow(hInstance);
         dummyHDC = MemorySegment.NULL;
         hglrc = MemorySegment.NULL;
@@ -192,19 +189,23 @@ final class WGLPlatform implements GLPlatform {
             if (dummyHDC.address() == 0)
                 throw new IllegalStateException("GetDC failed for WGL device window");
             applyBestPixelFormat(dummyHDC);
-            try (var local = Arena.ofConfined()) {
-                var attribs = local.allocateFrom(JAVA_INT,
-                        WGL_CONTEXT_MAJOR_VERSION_ARB, 3,
-                        WGL_CONTEXT_MINOR_VERSION_ARB, 3,
-                        WGL_CONTEXT_PROFILE_MASK_ARB, WGL_CONTEXT_CORE_PROFILE_BIT_ARB,
-                        0);
-                hglrc = invokeCreateContextAttribs(createAttribsARB, dummyHDC, MemorySegment.NULL, attribs);
+            if (createAttribsARB != null) {
+                try (var local = Arena.ofConfined()) {
+                    var attribs = local.allocateFrom(JAVA_INT,
+                            WGL_CONTEXT_MAJOR_VERSION_ARB, 3,
+                            WGL_CONTEXT_MINOR_VERSION_ARB, 3,
+                            WGL_CONTEXT_PROFILE_MASK_ARB, WGL_CONTEXT_CORE_PROFILE_BIT_ARB,
+                            0);
+                    hglrc = invokeCreateContextAttribs(createAttribsARB, dummyHDC, MemorySegment.NULL, attribs);
+                }
             }
+            if (hglrc.address() == 0)
+                hglrc = invokeWGLCreateContext(dummyHDC);
             if (hglrc.address() == 0) {
-                throw new UnsupportedOperationException("OpenGL 3.3 Core context creation failed");
+                throw new UnsupportedOperationException("OpenGL context creation failed");
             }
             if (!invokeWGLMakeCurrent(dummyHDC, hglrc)) {
-                throw new IllegalStateException("wglMakeCurrent failed for OpenGL 3.3 Core context");
+                throw new IllegalStateException("wglMakeCurrent failed for OpenGL context");
             }
             currentHDC = dummyHDC.address();
         } catch (RuntimeException | Error failure) {
@@ -361,7 +362,7 @@ final class WGLPlatform implements GLPlatform {
         return addr.address() == 0 ? null : LINKER.downcallHandle(addr, descriptor, WindowsABI.options());
     }
 
-    /// Rebinds the OpenGL 3.3 Core context to the device's persistent hidden HDC when needed.
+    /// Rebinds the OpenGL context to the device's persistent hidden HDC when needed.
     @Override
     public void makeDeviceContextCurrent() {
         if (closed)
@@ -428,7 +429,7 @@ final class WGLPlatform implements GLPlatform {
         }
     }
 
-    /// Releases the OpenGL 3.3 Core context and persistent hidden helper window.
+    /// Releases the OpenGL context and persistent hidden helper window.
     @Override
     public void close() {
         if (closed)
@@ -450,7 +451,7 @@ final class WGLPlatform implements GLPlatform {
         }
     }
 
-    /// Borrowed Win32 window surface sharing the device's OpenGL 3.3 Core context.
+    /// Borrowed Win32 window surface sharing the device's OpenGL context.
     @NotNullByDefault
     private final class Win32Surface implements NativeSurface {
         private final MemorySegment hwnd;

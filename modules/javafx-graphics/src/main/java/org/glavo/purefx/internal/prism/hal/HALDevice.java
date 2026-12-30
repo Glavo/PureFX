@@ -43,11 +43,25 @@ public interface HALDevice extends AutoCloseable {
 
     HALBuffer createBuffer(HALBuffer.Kind kind, int capacity);
 
+    default String shaderProfile() {
+        return info().gles() ? "essl300" : "glsl330";
+    }
+
+    default boolean supportsGradientShaders() { return true; }
+
+    default boolean supportsShaderEffects() { return true; }
+
+    default boolean supports3D() { return info().supports3D(); }
+
+    default int maskBytesPerPixel() { return 1; }
+
+    default boolean supportsFloatTextures() { return true; }
+
     default HALPipelineState createPipeline(String vertexName, String fragmentName,
             HALPipelineState.Layout layout) {
         var vertex = PureShaderCatalog.get(vertexName);
         var fragment = PureShaderCatalog.get(fragmentName);
-        var profile = info().gles() ? "essl300" : "glsl330";
+        var profile = shaderProfile();
         return createPipeline(vertex.source(profile), fragment.source(profile), layout, fragment.samplers());
     }
 

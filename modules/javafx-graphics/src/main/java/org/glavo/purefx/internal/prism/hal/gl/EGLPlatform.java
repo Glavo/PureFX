@@ -33,7 +33,7 @@ import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
 import static java.lang.foreign.ValueLayout.*;
 
-/// XDG EGL platform glue supporting OpenGL ES 3.0 and Desktop OpenGL 3.3 Core across
+/// XDG EGL platform glue supporting OpenGL ES 2.0+ and Desktop OpenGL 2.1+ across
 /// Wayland, X11/XCB, and headless Mesa Surfaceless/PBuffer sessions.
 @NotNullByDefault
 final class EGLPlatform implements GLPlatform {
@@ -46,6 +46,7 @@ final class EGLPlatform implements GLPlatform {
     private static final int EGL_BLUE_SIZE = 0x3022;
     private static final int EGL_ALPHA_SIZE = 0x3021;
     private static final int EGL_RENDERABLE_TYPE = 0x3040;
+    private static final int EGL_OPENGL_ES2_BIT = 0x0004;
     private static final int EGL_OPENGL_ES3_BIT = 0x0040;
     private static final int EGL_OPENGL_BIT = 0x0008;
     private static final int EGL_NONE = 0x3038;
@@ -70,6 +71,7 @@ final class EGLPlatform implements GLPlatform {
     private static final Linker LINKER = Linker.nativeLinker();
 
     private final boolean gles;
+    private int renderable;
     private final @Nullable XDGConnection lease;
 
     /// Borrowed GBM device or zero for other platforms.
@@ -198,25 +200,26 @@ final class EGLPlatform implements GLPlatform {
             int eglAPI = gles ? EGL_OPENGL_ES_API : EGL_OPENGL_API;
             if (!callBindAPI(eglAPI)) {
                 throw new UnsupportedOperationException(
-                        "eglBindAPI failed for " + (gles ? "OpenGL ES 3.0" : "OpenGL 3.3 Core"));
+                        "eglBindAPI failed for " + (gles ? "OpenGL ES 2.0+" : "OpenGL 2.1+"));
             }
-            config = gbmDevice != 0 ? chooseGBMConfig(local)
-                    : chooseConfig(local, display, target == null ? EGL_PBUFFER_BIT : EGL_WINDOW_BIT, 8);
-            if (config.address() == 0 && target != null && target.nativeSurfaceKind() == NativeSurfaceKind.XCB_WINDOW) {
-                config = chooseConfig(local, display, EGL_WINDOW_BIT, 0);
+            for (boolean modern : new boolean[] { true, false }) {
+                renderable = !gles ? EGL_OPENGL_BIT : modern ? EGL_OPENGL_ES3_BIT : EGL_OPENGL_ES2_BIT;
+                config = gbmDevice != 0 ? chooseGBMConfig(local)
+                        : chooseConfig(local, display, target == null ? EGL_PBUFFER_BIT : EGL_WINDOW_BIT, 8);
+                if (config.address() == 0 && target != null
+                        && target.nativeSurfaceKind() == NativeSurfaceKind.XCB_WINDOW) {
+                    config = chooseConfig(local, display, EGL_WINDOW_BIT, 0);
+                }
+                if (target == null && config.address() == 0)
+                    config = chooseConfig(local, display, 0, 8);
+                if (config.address() != 0) {
+                    context = createContext(local, display, config, modern);
+                    if (context.address() != 0)
+                        break;
+                }
             }
-            if (target == null && config.address() == 0) {
-                config = chooseConfig(local, display, 0, 8);
-            }
-            if (config.address() == 0) {
-                throw new UnsupportedOperationException(
-                        "No matching EGLConfig for " + (gles ? "OpenGL ES 3.0" : "OpenGL 3.3 Core"));
-            }
-            context = createContext(local, display, config);
-            if (context.address() == 0) {
-                throw new UnsupportedOperationException(
-                        "eglCreateContext failed for " + (gles ? "OpenGL ES 3.0" : "OpenGL 3.3 Core"));
-            }
+            if (context.address() == 0)
+                throw new UnsupportedOperationException("No EGL context for " + (gles ? "OpenGL ES 2.0+" : "OpenGL 2.1+"));
             // Try surfaceless first; fall back to a 1x1 PBuffer surface if required.
             if (!callMakeCurrent(display, MemorySegment.NULL, MemorySegment.NULL, context)) {
                 var pbufAttribs = local.allocateFrom(JAVA_INT, EGL_WIDTH, 1, EGL_HEIGHT, 1, EGL_NONE);
@@ -246,7 +249,7 @@ final class EGLPlatform implements GLPlatform {
     private MemorySegment chooseGBMConfig(Arena local) {
         var attrs = local.allocateFrom(JAVA_INT, EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
                 EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8,
-                EGL_RENDERABLE_TYPE, gles ? EGL_OPENGL_ES3_BIT : EGL_OPENGL_BIT, EGL_NONE);
+                EGL_RENDERABLE_TYPE, renderable, EGL_NONE);
         var count = local.allocate(JAVA_INT);
         var value = local.allocate(JAVA_INT);
         try {
@@ -283,7 +286,6 @@ final class EGLPlatform implements GLPlatform {
     }
 
     private MemorySegment chooseConfig(Arena local, MemorySegment dpy, int surfaceBits, int alpha) {
-        int renderable = gles ? EGL_OPENGL_ES3_BIT : EGL_OPENGL_BIT;
         var attribs = surfaceBits != 0
                 ? local.allocateFrom(JAVA_INT,
                         EGL_SURFACE_TYPE, surfaceBits,
@@ -310,18 +312,18 @@ final class EGLPlatform implements GLPlatform {
         }
     }
 
-    /// Creates an OpenGL ES 3.0 or Desktop OpenGL 3.3 Core context on the given display.
-    private MemorySegment createContext(Arena local, MemorySegment dpy, MemorySegment cfg) {
-        var attribs = gles
-                ? local.allocateFrom(JAVA_INT,
-                        EGL_CONTEXT_MAJOR_VERSION, 3,
-                        EGL_CONTEXT_MINOR_VERSION, 0,
-                        EGL_NONE)
-                : local.allocateFrom(JAVA_INT,
-                        EGL_CONTEXT_MAJOR_VERSION, 3,
-                        EGL_CONTEXT_MINOR_VERSION, 3,
-                        EGL_CONTEXT_OPENGL_PROFILE_MASK, EGL_CONTEXT_OPENGL_CORE_PROFILE_BIT,
-                        EGL_NONE);
+    private MemorySegment createContext(Arena local, MemorySegment dpy, MemorySegment cfg, boolean modern) {
+        MemorySegment attribs;
+        if (!modern) {
+            // EGL 1.4 accepts only EGL_CONTEXT_CLIENT_VERSION for ES and no version attributes for GL.
+            attribs = gles ? local.allocateFrom(JAVA_INT, EGL_CONTEXT_MAJOR_VERSION, 2, EGL_NONE)
+                    : local.allocateFrom(JAVA_INT, EGL_NONE);
+        } else if (gles) {
+            attribs = local.allocateFrom(JAVA_INT, EGL_CONTEXT_MAJOR_VERSION, 3, EGL_NONE);
+        } else {
+            attribs = local.allocateFrom(JAVA_INT, EGL_CONTEXT_MAJOR_VERSION, 3, EGL_CONTEXT_MINOR_VERSION, 3,
+                    EGL_CONTEXT_OPENGL_PROFILE_MASK, EGL_CONTEXT_OPENGL_CORE_PROFILE_BIT, EGL_NONE);
+        }
         try {
             return (MemorySegment) eglCreateContext.invokeExact(dpy, cfg, MemorySegment.NULL, attribs);
         } catch (Throwable t) {
@@ -415,7 +417,7 @@ final class EGLPlatform implements GLPlatform {
             var winCfg = config;
             if (winCfg.address() == 0)
                 throw new IllegalStateException(
-                        "No window EGLConfig for " + (gles ? "OpenGL ES 3.0" : "OpenGL 3.3 Core"));
+                        "No window EGLConfig for " + (gles ? "OpenGL ES 2.0+" : "OpenGL 2.1+"));
             if (kind == NativeSurfaceKind.WAYLAND_SURFACE) {
                 var wl = WaylandEGL.load();
                 int top = handles.nativeTopInset();

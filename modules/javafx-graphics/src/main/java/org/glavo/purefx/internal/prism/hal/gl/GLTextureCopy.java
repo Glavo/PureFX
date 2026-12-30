@@ -30,9 +30,8 @@ import java.util.Collections;
 import static org.glavo.purefx.internal.prism.hal.HALBuffer.Kind.*;
 import static org.glavo.purefx.internal.prism.hal.gl.GLBindings.*;
 
-/// GLES 3.0 only permits single-sample blit destinations. A textured quad
-/// replicates a resolved pixel to all covered samples in the destination.
-final class GLESMultisampleCopy {
+/// Draws a textured quad when framebuffer blits are unavailable or cannot target multisample storage.
+final class GLTextureCopy {
     private static final String VERTEX_SOURCE = """
             #version 300 es
             layout(location=0) in vec3 position;
@@ -54,18 +53,42 @@ final class GLESMultisampleCopy {
             }
             """;
 
+    private static final String LEGACY_VERTEX = """
+            attribute vec3 a0;
+            attribute vec2 a2;
+            varying vec2 coord;
+            void main() {
+                gl_Position = vec4(a0, 1.0);
+                coord = a2;
+            }
+            """;
+    private static final String LEGACY_FRAGMENT = """
+            varying vec2 coord;
+            uniform sampler2D sourceImage;
+            void main() {
+                gl_FragColor = texture2D(sourceImage, coord);
+            }
+            """;
+
     private final GLDevice device;
     private final GLPipelineState program;
     private final GLBuffer vertices;
     private final GLBuffer indices;
     private final ByteBuffer data = ByteBuffer.allocateDirect(4 * 32).order(ByteOrder.nativeOrder());
 
-    GLESMultisampleCopy(GLDevice device) {
+    GLTextureCopy(GLDevice device) {
         this.device = device;
-        var names = new ArrayList<>(Collections.nCopies(GLTexture.TRANSFER_UNIT, ""));
+        var names = new ArrayList<>(Collections.nCopies(device.transferUnit, ""));
         names.add("sourceImage");
-        program = (GLPipelineState) device.createPipeline(VERTEX_SOURCE, FRAGMENT, HALPipelineState.Layout.QUAD,
-                names);
+        String vertex = VERTEX_SOURCE;
+        String fragment = FRAGMENT;
+        if (!device.gl.profile.hasGL3()) {
+            String header = device.info.gles() ? "#version 100\n#ifdef GL_FRAGMENT_PRECISION_HIGH\n"
+                    + "precision highp float;\n#else\nprecision mediump float;\n#endif\n" : "#version 120\n";
+            vertex = header + LEGACY_VERTEX;
+            fragment = header + LEGACY_FRAGMENT;
+        }
+        program = (GLPipelineState) device.createPipeline(vertex, fragment, HALPipelineState.Layout.QUAD, names);
         vertices = (GLBuffer) device.createBuffer(VERTEX, data.capacity());
         indices = (GLBuffer) device.createBuffer(INDEX, 12);
         for (int index : new int[] { 0, 1, 2, 1, 3, 2 })
@@ -73,14 +96,14 @@ final class GLESMultisampleCopy {
         indices.upload(data.flip());
     }
 
-    void copy(GLTexture src, GLTexture dst, int sx0, int sy0, int sx1, int sy1,
+    void copy(GLTexture src, int framebuffer, int width, int height, int sx0, int sy0, int sx1, int sy1,
             int dx0, int dy0, int dx1, int dy1) {
         data.clear();
         for (int i = 0; i < 4; i++) {
             boolean left = (i & 1) == 0;
             boolean top = (i & 2) == 0;
-            data.putFloat((left ? dx0 : dx1) * 2f / dst.width() - 1f);
-            data.putFloat((top ? dy0 : dy1) * 2f / dst.height() - 1f);
+            data.putFloat((left ? dx0 : dx1) * 2f / width - 1f);
+            data.putFloat((top ? dy0 : dy1) * 2f / height - 1f);
             data.putFloat(0).putInt(-1);
             data.putFloat((left ? sx0 : sx1) / (float) src.width());
             data.putFloat((top ? sy0 : sy1) / (float) src.height());
@@ -88,15 +111,21 @@ final class GLESMultisampleCopy {
         }
         vertices.upload(data.flip());
         var gl = device.gl;
-        gl.bindFramebuffer(GL_FRAMEBUFFER, dst.drawFramebuffer());
-        gl.viewport(0, 0, dst.width(), dst.height());
+        gl.bindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+        gl.viewport(0, 0, width, height);
         gl.disable(GL_BLEND);
         gl.disable(GL_DEPTH_TEST);
         gl.disable(GL_CULL_FACE);
         gl.useProgram(program.program);
-        gl.activeTexture(GL_TEXTURE0 + GLTexture.TRANSFER_UNIT);
+        gl.activeTexture(GL_TEXTURE0 + device.transferUnit);
         gl.bindTexture(GL_TEXTURE_2D, src.name);
-        gl.bindSampler(GLTexture.TRANSFER_UNIT, device.samplers[0]);
+        if (gl.profile.modern) {
+            gl.bindSampler(device.transferUnit, device.samplers[0]);
+        } else {
+            src.sampling(false, false);
+            if (!device.info.gles())
+                gl.polygonMode(GL_FRONT_AND_BACK, GL_FILL);
+        }
         device.encoder.bindGeometry(program.layout(), vertices.handle(device, VERTEX), indices.handle(device, INDEX));
         gl.drawElements(GL_TRIANGLES, 6, GL_UNSIGNED_SHORT, 0);
         gl.bindTexture(GL_TEXTURE_2D, 0);

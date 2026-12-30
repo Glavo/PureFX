@@ -41,7 +41,12 @@ final class GLDevice implements HALDevice {
     final GLCommandEncoder encoder;
     final ProgramBinaryCache cache;
     final MemorySegment scratch;
-    final int[] samplers = new int[4];
+    final int[] samplers;
+    final int transferUnit;
+    final boolean floatTextures;
+    final boolean repeatNPOT;
+    final boolean index32;
+    private final int fragmentVectors;
     final int[] vaos = new int[2];
     private final HashMap<String, Integer> vertexShaders = new HashMap<>();
     @Nullable GLSurface currentSurface;
@@ -57,9 +62,24 @@ final class GLDevice implements HALDevice {
         arena = Arena.ofConfined();
         try {
             scratch = arena.allocate(JAVA_INT);
+            var extensions = gl.legacyExtensions;
+            boolean es2 = gl.profile == GLProfile.ES2;
+            fragmentVectors = gl.profile.uniformBlocks ? Integer.MAX_VALUE
+                    : es2 ? integer(GL_MAX_FRAGMENT_UNIFORM_VECTORS) : integer(GL_MAX_FRAGMENT_UNIFORM_COMPONENTS) / 4;
+            repeatNPOT = !es2 || extensions.contains("GL_OES_texture_npot");
+            if (!repeatNPOT)
+                checkNPOT();
+            index32 = !es2 || extensions.contains("GL_OES_element_index_uint");
+            floatTextures = gl.profile.hasGL3() || (es2
+                    ? extensions.contains("GL_OES_texture_float") && extensions.contains("GL_OES_texture_float_linear")
+                    : extensions.contains("GL_ARB_texture_float"));
+            transferUnit = gl.profile.modern ? GLTexture.TRANSFER_UNIT
+                    : Math.min(GLTexture.TRANSFER_UNIT, integer(GL_MAX_TEXTURE_IMAGE_UNITS) - 1);
+            samplers = new int[gl.profile.modern ? 4 : 0];
             info = new GPUAdapterInfo(string(GL_VENDOR), string(GL_RENDERER), string(GL_VERSION),
-                    integer(GL_MAX_TEXTURE_SIZE), integer(GL_MAX_SAMPLES), platform.isGLES());
-            boolean binary = gl.hasProgramBinarySymbols() && (platform.isGLES()
+                    integer(GL_MAX_TEXTURE_SIZE), gl.profile.hasGL3() ? integer(GL_MAX_SAMPLES) : 1,
+                    platform.isGLES());
+            boolean binary = gl.profile.uniformBlocks && gl.hasProgramBinarySymbols() && (platform.isGLES()
                     || integer(0x821B) > 4 || integer(0x821B) == 4 && integer(0x821C) >= 1
                     || extension("GL_ARB_get_program_binary")) && integer(GL_NUM_PROGRAM_BINARY_FORMATS) > 0;
             cache = new ProgramBinaryCache(info.gles() ? "gles" : "gl",
@@ -80,7 +100,7 @@ final class GLDevice implements HALDevice {
                 gl.samplerParameteri(sampler, GL_TEXTURE_WRAP_S, wrap);
                 gl.samplerParameteri(sampler, GL_TEXTURE_WRAP_T, wrap);
             }
-            for (int i = 0; i < vaos.length; i++) {
+            for (int i = 0; gl.profile.hasGL3() && i < vaos.length; i++) {
                 gl.genVertexArrays(1, scratch);
                 vaos[i] = scratch.get(JAVA_INT, 0);
                 gl.bindVertexArray(vaos[i]);
@@ -99,6 +119,23 @@ final class GLDevice implements HALDevice {
     int integer(int key) {
         gl.getIntegerv(key, scratch);
         return scratch.get(JAVA_INT, 0);
+    }
+
+    /// ES 2.0 guarantees non-mipmapped NPOT textures with clamp sampling even without OES_texture_npot.
+    private void checkNPOT() {
+        gl.genTextures(1, scratch);
+        int name = scratch.get(JAVA_INT, 0);
+        try {
+            gl.bindTexture(GL_TEXTURE_2D, name);
+            gl.texParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+            gl.texParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            gl.texParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+            gl.texImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 3, 3, 0, GL_RGBA, GL_UNSIGNED_BYTE, MemorySegment.NULL);
+            if (gl.getError() != GL_NO_ERROR)
+                throw new UnsupportedOperationException("OpenGL ES requires clamp-to-edge NPOT textures");
+        } finally {
+            gl.deleteTextures(1, id(name));
+        }
     }
 
     private String string(int key) {
@@ -173,6 +210,39 @@ final class GLDevice implements HALDevice {
     }
 
     @Override
+    public String shaderProfile() {
+        return gl.profile.shader;
+    }
+
+    @Override
+    public boolean supportsGradientShaders() {
+        // Radial gradients combine twelve stops with shape and transform parameters.
+        return fragmentVectors >= 20;
+    }
+
+    @Override
+    public boolean supportsShaderEffects() {
+        // The largest box blur has 129 offsets, a count and a scale.
+        return fragmentVectors >= 131;
+    }
+
+    @Override
+    public boolean supports3D() {
+        // The three-light Phong shader has 19 vec4 parameters and up to four maps.
+        return index32 && repeatNPOT && fragmentVectors >= 23;
+    }
+
+    @Override
+    public int maskBytesPerPixel() {
+        return gl.profile.modern ? 1 : 4;
+    }
+
+    @Override
+    public boolean supportsFloatTextures() {
+        return floatTextures;
+    }
+
+    @Override
     public HALCommandEncoder encoder() {
         return encoder;
     }
@@ -216,14 +286,16 @@ final class GLDevice implements HALDevice {
         try {
             gl.finish();
             gl.useProgram(0);
-            gl.bindVertexArray(0);
+            if (gl.profile.hasGL3())
+                gl.bindVertexArray(0);
             gl.bindFramebuffer(GL_FRAMEBUFFER, 0);
             resources.close();
             for (int shader : vertexShaders.values())
                 gl.deleteShader(shader);
             vertexShaders.clear();
             for (int vao : vaos)
-                gl.deleteVertexArrays(1, id(vao));
+                if (vao != 0)
+                    gl.deleteVertexArrays(1, id(vao));
             for (int sampler : samplers)
                 gl.deleteSamplers(1, id(sampler));
         } finally {

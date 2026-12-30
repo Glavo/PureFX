@@ -91,6 +91,10 @@ public abstract class BaseShaderGraphics
         return context;
     }
 
+    protected boolean supportsGradientShaders() {
+        return true;
+    }
+
     boolean isComplexPaint() {
         return isComplexPaint;
     }
@@ -114,7 +118,7 @@ public abstract class BaseShaderGraphics
     public void setPaint(Paint paint) {
         if (paint.getType().isGradient()) {
             Gradient grad = (Gradient)paint;
-            isComplexPaint = grad.getNumStops() > PaintHelper.MULTI_MAX_FRACTIONS;
+            isComplexPaint = !supportsGradientShaders() || grad.getNumStops() > PaintHelper.MULTI_MAX_FRACTIONS;
         } else {
             isComplexPaint = false;
         }

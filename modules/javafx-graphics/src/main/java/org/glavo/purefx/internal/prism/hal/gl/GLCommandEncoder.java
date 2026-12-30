@@ -40,7 +40,7 @@ final class GLCommandEncoder implements HALCommandEncoder {
     private boolean clipped;
     private int viewportX, viewportY, viewportWidth, viewportHeight;
     private boolean blendEnabled, depthEnabled, cullEnabled, outline;
-    private GLESMultisampleCopy multisampleCopy;
+    private GLTextureCopy textureCopy;
 
     private int boundProgram = -1;
     private int boundBlendMode = -1;
@@ -293,7 +293,7 @@ final class GLCommandEncoder implements HALCommandEncoder {
     @Override
     public void bindTexture(int unit, HALTexture texture, boolean linear, boolean repeat) {
         device.resources.checkOpen();
-        Objects.checkIndex(unit, GLTexture.TRANSFER_UNIT);
+        Objects.checkIndex(unit, device.transferUnit);
         var image = (GLTexture) texture;
         if (image != null) {
             image.require(device);
@@ -308,17 +308,22 @@ final class GLCommandEncoder implements HALCommandEncoder {
         }
         int name = image == null ? 0 : image.name;
         int sampler = (linear ? 1 : 0) | (repeat ? 2 : 0);
-        if (boundTex[unit] == name && boundSampler[unit] == sampler)
+        if (boundTex[unit] == name && boundSampler[unit] == sampler && gl.profile.modern)
             return;
-        if (boundTex[unit] != name) {
+        if (boundTex[unit] != name || !gl.profile.modern) {
             if (activeUnit != unit) {
                 gl.activeTexture(GL_TEXTURE0 + unit);
                 activeUnit = unit;
             }
-            gl.bindTexture(GL_TEXTURE_2D, name);
-            boundTex[unit] = name;
+            if (boundTex[unit] != name) {
+                gl.bindTexture(GL_TEXTURE_2D, name);
+                boundTex[unit] = name;
+            }
         }
-        if (boundSampler[unit] != sampler) {
+        if (!gl.profile.modern) {
+            if (image != null)
+                image.sampling(linear, repeat);
+        } else if (boundSampler[unit] != sampler) {
             gl.bindSampler(unit, device.samplers[sampler]);
             boundSampler[unit] = sampler;
         }
@@ -328,6 +333,11 @@ final class GLCommandEncoder implements HALCommandEncoder {
     public void bindUniform(int slot, HALBuffer buffer) {
         device.resources.checkOpen();
         Objects.checkIndex(slot, 2);
+        if (!gl.profile.uniformBlocks) {
+            if (buffer != null)
+                pipeline.uniforms.bind(device, slot, (GLBuffer) buffer);
+            return;
+        }
         int name = buffer == null ? 0 : ((GLBuffer) buffer).handle(device, UNIFORM);
         if (boundUbo[slot] == name)
             return;
@@ -343,6 +353,8 @@ final class GLCommandEncoder implements HALCommandEncoder {
             throw new IllegalStateException("Missing pipeline");
         int vbo = ((GLBuffer) vertices).handle(device, VERTEX);
         int ibo = ((GLBuffer) indices).handle(device, INDEX);
+        if (index32 && !device.index32)
+            throw new UnsupportedOperationException("32-bit indices require GL_OES_element_index_uint");
         int itemSize = index32 ? 4 : 2;
         Objects.checkFromIndexSize(offset, Math.multiplyExact(count, itemSize), ((GLBuffer) indices).size);
         if (offset % itemSize != 0)
@@ -364,10 +376,20 @@ final class GLCommandEncoder implements HALCommandEncoder {
 
     void bindGeometry(Layout layout, int vbo, int ibo) {
         int slot = layout.ordinal();
-        int vao = device.vaos[slot];
-        if (boundVao != vao) {
-            gl.bindVertexArray(vao);
-            boundVao = vao;
+        if (!gl.profile.hasGL3()) {
+            if (boundVao != slot) {
+                for (int i = 0; i < 3; i++)
+                    gl.enableVertexAttribArray(i);
+                if (layout == Layout.QUAD)
+                    gl.enableVertexAttribArray(3);
+                else
+                    gl.disableVertexAttribArray(3);
+                vaoVbo[slot] = vaoIbo[slot] = -1;
+                boundVao = slot;
+            }
+        } else if (boundVao != device.vaos[slot]) {
+            gl.bindVertexArray(device.vaos[slot]);
+            boundVao = device.vaos[slot];
         }
         if (vaoVbo[slot] != vbo) {
             gl.bindBuffer(GL_ARRAY_BUFFER, vbo);
@@ -399,24 +421,10 @@ final class GLCommandEncoder implements HALCommandEncoder {
         try {
             gl.disable(GL_SCISSOR_TEST);
             boundScissorMode = -1;
-            gl.bindFramebuffer(GL_READ_FRAMEBUFFER, src.readFramebuffer());
-            if (dst.samples() > 1 && device.info.gles()) {
-                if (multisampleCopy == null)
-                    multisampleCopy = new GLESMultisampleCopy(device);
-                try {
-                    multisampleCopy.copy(src, dst, sx0, sy0, sx1, sy1, dx0, dy0, dx1, dy1);
-                } finally {
-                    invalidateState();
-                    if (blendEnabled)
-                        gl.enable(GL_BLEND);
-                    if (depthEnabled)
-                        gl.enable(GL_DEPTH_TEST);
-                    if (cullEnabled)
-                        gl.enable(GL_CULL_FACE);
-                    gl.viewport(viewportX, viewportY, viewportWidth, viewportHeight);
-                    restoreProgram();
-                }
+            if (!gl.profile.hasGL3() || dst.samples() > 1 && device.info.gles()) {
+                copy(src, dst.drawFramebuffer(), dst.width(), dst.height(), sx0, sy0, sx1, sy1, dx0, dy0, dx1, dy1);
             } else {
+                gl.bindFramebuffer(GL_READ_FRAMEBUFFER, src.readFramebuffer());
                 gl.bindFramebuffer(GL_DRAW_FRAMEBUFFER, dst.drawFramebuffer());
                 gl.blitFramebuffer(sx0, sy0, sx1, sy1, dx0, dy0, dx1, dy1, GL_COLOR_BUFFER_BIT, GL_NEAREST);
             }
@@ -425,6 +433,27 @@ final class GLCommandEncoder implements HALCommandEncoder {
                 device.checkError("Framebuffer blit");
         } finally {
             restoreTarget();
+        }
+    }
+
+    void copy(GLTexture source, int framebuffer, int width, int height,
+            int sx0, int sy0, int sx1, int sy1, int dx0, int dy0, int dx1, int dy1) {
+        if (source.samples() > 1)
+            source.readFramebuffer();
+        if (textureCopy == null)
+            textureCopy = new GLTextureCopy(device);
+        try {
+            textureCopy.copy(source, framebuffer, width, height, sx0, sy0, sx1, sy1, dx0, dy0, dx1, dy1);
+        } finally {
+            invalidateState();
+            if (blendEnabled)
+                gl.enable(GL_BLEND);
+            if (depthEnabled)
+                gl.enable(GL_DEPTH_TEST);
+            if (cullEnabled)
+                gl.enable(GL_CULL_FACE);
+            gl.viewport(viewportX, viewportY, viewportWidth, viewportHeight);
+            restoreProgram();
         }
     }
 
@@ -445,7 +474,8 @@ final class GLCommandEncoder implements HALCommandEncoder {
         try (var transientArena = !direct ? device.transientStagingArena(stagedBytes) : null) {
             var pixels = direct ? destination : device.stage(stagedBytes, transientArena);
             try {
-                gl.bindFramebuffer(GL_READ_FRAMEBUFFER, image.readFramebuffer());
+                gl.bindFramebuffer(gl.profile.hasGL3() ? GL_READ_FRAMEBUFFER : GL_FRAMEBUFFER,
+                        image.readFramebuffer());
                 gl.readPixels(x, y, w, h, swap ? GL_RGBA : GL_BGRA, GL_UNSIGNED_BYTE, pixels);
                 device.checkError("Read pixels");
                 if (!direct)

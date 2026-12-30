@@ -76,26 +76,24 @@ final class GLXPlatform implements GLPlatform {
                 throw new UnsupportedOperationException("GLX 1.3 required");
             var extensions = glx.p("glXQueryExtensionsString", display, screen);
             String names = extensions.address() == 0 ? "" : extensions.reinterpret(65536).getString(0);
-            if (!names.contains("GLX_ARB_create_context_profile"))
-                throw new UnsupportedOperationException("GLX_ARB_create_context_profile unavailable");
-            var create = extension("glXCreateContextAttribsARB", "ppppip");
-            if (create == null)
-                throw new UnsupportedOperationException("glXCreateContextAttribsARB unavailable");
+            var create = names.contains("GLX_ARB_create_context_profile")
+                    ? extension("glXCreateContextAttribsARB", "ppppip") : null;
             interval = names.contains("GLX_EXT_swap_control") ? extension("glXSwapIntervalEXT", "vpli") : null;
             var config = selectConfig(arena, screen);
             pbuffer = glx.l("glXCreatePbuffer", display, config,
                     arena.allocateFrom(JAVA_INT, GLX_PBUFFER_WIDTH, 1, GLX_PBUFFER_HEIGHT, 1, 0));
             if (pbuffer == 0)
                 throw new UnsupportedOperationException("GLX pbuffer unavailable");
-            // Reject legacy drivers before requesting an unsupported profile via an asynchronous X request.
+            // Probe before making a profile request that could cause an asynchronous X error.
             context = glx.p("glXCreateNewContext", display, config, 0x8014, NULL, 1);
             bind(pbuffer);
             var getString = extension("glGetString", "pi");
             if (getString == null)
                 throw new UnsupportedOperationException("glGetString unavailable");
             var version = (MemorySegment) getString.invokeExact(0x1f02);
-            if (version.address() == 0 || !version.reinterpret(512).getString(0).matches("(3\\.[3-9]|[4-9]\\.[0-9]).*"))
-                throw new UnsupportedOperationException("OpenGL 3.3 required");
+            if (create == null || version.address() == 0
+                    || GLProfile.select(version.reinterpret(512).getString(0), false) != GLProfile.GL33)
+                return;
             destroyContext();
 
             var attributes = arena.allocateFrom(JAVA_INT, GLX_CONTEXT_MAJOR_VERSION_ARB, 3,

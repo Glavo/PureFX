@@ -59,6 +59,10 @@ public final class GLBindingsShim {
         return new GLBindings(stub, false);
     }
 
+    public static String shaderProfile(String version, boolean gles) {
+        return GLProfile.select(version, gles).shader;
+    }
+
     public static boolean hasProgramBinarySymbols(GLBindings bindings) {
         return bindings.hasProgramBinarySymbols();
     }

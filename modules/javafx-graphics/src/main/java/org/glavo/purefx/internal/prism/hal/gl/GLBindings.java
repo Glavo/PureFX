@@ -26,12 +26,13 @@ import java.lang.foreign.Linker;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 import java.lang.invoke.MethodHandle;
+import java.util.List;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
 
 import static java.lang.foreign.ValueLayout.*;
 
-/// Strictly typed `invokeExact` FFM bindings for shared OpenGL 3.3 Core and OpenGL ES 3.0 commands.
+/// Strictly typed `invokeExact` FFM bindings for OpenGL and OpenGL ES commands.
 ///
 /// Required symbol addresses are verified eagerly during device creation, while unbound downcall
 /// handles live in lazy per-signature `static final` holders so HotSpot C2 constant-folds `invokeExact`.
@@ -132,6 +133,7 @@ public final class GLBindings {
     static final int GL_RGBA8 = 0x8058;
     static final int GL_SRGB8_ALPHA8 = 0x8C43;
     static final int GL_RGBA16F = 0x881A;
+    static final int GL_DEPTH_COMPONENT16 = 0x81A5;
     static final int GL_DEPTH_COMPONENT32F = 0x8CAC;
 
     static final int GL_ARRAY_BUFFER = 0x8892;
@@ -153,6 +155,10 @@ public final class GLBindings {
     static final int GL_FRAGMENT_SHADER = 0x8B30;
     static final int GL_VERTEX_SHADER = 0x8B31;
     static final int GL_COMPILE_STATUS = 0x8B81;
+    static final int GL_MAX_FRAGMENT_UNIFORM_COMPONENTS = 0x8B49;
+    static final int GL_MAX_FRAGMENT_UNIFORM_VECTORS = 0x8DFD;
+    static final int GL_MAX_TEXTURE_IMAGE_UNITS = 0x8872;
+    static final int GL_ACTIVE_UNIFORMS = 0x8B86;
     static final int GL_LINK_STATUS = 0x8B82;
     static final int GL_INFO_LOG_LENGTH = 0x8B84;
     static final int GL_INVALID_INDEX = -1;
@@ -164,6 +170,8 @@ public final class GLBindings {
     /// Downcall linker shared by all handles.
     private static final Linker LINKER = Linker.nativeLinker();
 
+    private static final FunctionDescriptor DESC_ACTIVE_UNIFORM = FunctionDescriptor.ofVoid(
+            JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS, ADDRESS, ADDRESS, ADDRESS);
     private static final FunctionDescriptor DESC_VOID = FunctionDescriptor.ofVoid();
     private static final FunctionDescriptor DESC_VOID_I = FunctionDescriptor.ofVoid(JAVA_INT);
     private static final FunctionDescriptor DESC_VOID_B = FunctionDescriptor.ofVoid(JAVA_BYTE);
@@ -206,6 +214,10 @@ public final class GLBindings {
 
     /// Default-ABI lazy `static final` downcall holders (used on all 64-bit platforms and non-WGL 32-bit).
     private static final class Sig {
+        static final class ActiveUniform {
+            static final MethodHandle MH = bind(DESC_ACTIVE_UNIFORM, false);
+        }
+
         static final class Void {
             static final MethodHandle MH = bind(DESC_VOID, false);
         }
@@ -309,6 +321,10 @@ public final class GLBindings {
 
     /// 32-bit Windows WGL `stdcall` lazy `static final` downcall holders (never loaded on 64-bit JVMs).
     private static final class WglSig {
+        static final class ActiveUniform {
+            static final MethodHandle MH = bind(DESC_ACTIVE_UNIFORM, true);
+        }
+
         static final class Void {
             static final MethodHandle MH = bind(DESC_VOID, true);
         }
@@ -410,7 +426,14 @@ public final class GLBindings {
         }
     }
 
+    final GLProfile profile;
+    final List<String> legacyExtensions;
     private final boolean wglStdcall;
+    private final MemorySegment glRenderbufferStorage;
+    private final MemorySegment glBindAttribLocation;
+    private final MemorySegment glDisableVertexAttribArray;
+    private final MemorySegment glGetActiveUniform;
+    private final MemorySegment[] uniformFloats;
 
     private final MemorySegment glBindBufferBase;
     private final MemorySegment glGenRenderbuffers;
@@ -502,19 +525,46 @@ public final class GLBindings {
     GLBindings(GLPlatform platform, boolean verifyContext) {
         wglStdcall = !PTR_64 && platform instanceof WGLPlatform;
 
-        glBindBufferBase = req(platform, "glBindBufferBase");
-        glGenRenderbuffers = req(platform, "glGenRenderbuffers");
-        glDeleteRenderbuffers = req(platform, "glDeleteRenderbuffers");
-        glBindRenderbuffer = req(platform, "glBindRenderbuffer");
-        glRenderbufferStorageMultisample = req(platform, "glRenderbufferStorageMultisample");
-        glFramebufferRenderbuffer = req(platform, "glFramebufferRenderbuffer");
-        glPolygonMode = platform.isGLES() ? null : req(platform, "glPolygonMode");
         glGetError = req(platform, "glGetError");
         glGetString = req(platform, "glGetString");
-        glGetStringi = req(platform, "glGetStringi");
         glGetIntegerv = req(platform, "glGetIntegerv");
-        if (verifyContext)
-            requireContext(platform.isGLES());
+        if (verifyContext) {
+            // GL_MAJOR_VERSION and glGetStringi are not available on 2.x.
+            var address = getString(GL_VERSION);
+            if (address.address() == 0)
+                throw new UnsupportedOperationException("No current GL context");
+            profile = GLProfile.select(address.reinterpret(4096).getString(0), platform.isGLES());
+        } else {
+            profile = platform.isGLES() ? GLProfile.ES3 : GLProfile.GL33;
+        }
+        boolean blocks = profile.uniformBlocks;
+        boolean modern = profile.modern;
+        legacyExtensions = profile.hasGL3() ? List.of() : extensions();
+        boolean extFBO = false;
+        if (profile == GLProfile.GL21) {
+            if (!legacyExtensions.contains("GL_ARB_framebuffer_object")) {
+                if (!legacyExtensions.contains("GL_EXT_framebuffer_object"))
+                    throw new UnsupportedOperationException("OpenGL 2.1 requires framebuffer objects");
+                extFBO = true;
+            }
+        }
+        String suffix = extFBO ? "EXT" : "";
+        glBindBufferBase = blocks ? req(platform, "glBindBufferBase") : MemorySegment.NULL;
+        glGenRenderbuffers = req(platform, "glGenRenderbuffers" + suffix);
+        glDeleteRenderbuffers = req(platform, "glDeleteRenderbuffers" + suffix);
+        glBindRenderbuffer = req(platform, "glBindRenderbuffer" + suffix);
+        glRenderbufferStorage = req(platform, "glRenderbufferStorage" + suffix);
+        glRenderbufferStorageMultisample = profile.hasGL3() ? req(platform, "glRenderbufferStorageMultisample")
+                : MemorySegment.NULL;
+        glFramebufferRenderbuffer = req(platform, "glFramebufferRenderbuffer" + suffix);
+        glPolygonMode = platform.isGLES() ? null : req(platform, "glPolygonMode");
+        glGetStringi = profile.hasGL3() ? req(platform, "glGetStringi") : MemorySegment.NULL;
+        glBindAttribLocation = modern ? MemorySegment.NULL : req(platform, "glBindAttribLocation");
+        glDisableVertexAttribArray = req(platform, "glDisableVertexAttribArray");
+        glGetActiveUniform = blocks ? MemorySegment.NULL : req(platform, "glGetActiveUniform");
+        uniformFloats = blocks ? new MemorySegment[0] : new MemorySegment[] {
+                req(platform, "glUniform1fv"), req(platform, "glUniform2fv"),
+                req(platform, "glUniform3fv"), req(platform, "glUniform4fv") };
         glEnable = req(platform, "glEnable");
         glDisable = req(platform, "glDisable");
         glViewport = req(platform, "glViewport");
@@ -532,9 +582,9 @@ public final class GLBindings {
         glBufferData = req(platform, "glBufferData");
         glBufferSubData = req(platform, "glBufferSubData");
 
-        glGenVertexArrays = req(platform, "glGenVertexArrays");
-        glDeleteVertexArrays = req(platform, "glDeleteVertexArrays");
-        glBindVertexArray = req(platform, "glBindVertexArray");
+        glGenVertexArrays = profile.hasGL3() ? req(platform, "glGenVertexArrays") : MemorySegment.NULL;
+        glDeleteVertexArrays = profile.hasGL3() ? req(platform, "glDeleteVertexArrays") : MemorySegment.NULL;
+        glBindVertexArray = profile.hasGL3() ? req(platform, "glBindVertexArray") : MemorySegment.NULL;
         glEnableVertexAttribArray = req(platform, "glEnableVertexAttribArray");
         glVertexAttribPointer = req(platform, "glVertexAttribPointer");
 
@@ -545,17 +595,17 @@ public final class GLBindings {
         glTexParameteri = req(platform, "glTexParameteri");
         glTexImage2D = req(platform, "glTexImage2D");
         glTexSubImage2D = req(platform, "glTexSubImage2D");
-        glGenSamplers = req(platform, "glGenSamplers");
-        glDeleteSamplers = req(platform, "glDeleteSamplers");
-        glBindSampler = req(platform, "glBindSampler");
-        glSamplerParameteri = req(platform, "glSamplerParameteri");
+        glGenSamplers = modern ? req(platform, "glGenSamplers") : MemorySegment.NULL;
+        glDeleteSamplers = modern ? req(platform, "glDeleteSamplers") : MemorySegment.NULL;
+        glBindSampler = modern ? req(platform, "glBindSampler") : MemorySegment.NULL;
+        glSamplerParameteri = modern ? req(platform, "glSamplerParameteri") : MemorySegment.NULL;
 
-        glGenFramebuffers = req(platform, "glGenFramebuffers");
-        glDeleteFramebuffers = req(platform, "glDeleteFramebuffers");
-        glBindFramebuffer = req(platform, "glBindFramebuffer");
-        glFramebufferTexture2D = req(platform, "glFramebufferTexture2D");
-        glCheckFramebufferStatus = req(platform, "glCheckFramebufferStatus");
-        glBlitFramebuffer = req(platform, "glBlitFramebuffer");
+        glGenFramebuffers = req(platform, "glGenFramebuffers" + suffix);
+        glDeleteFramebuffers = req(platform, "glDeleteFramebuffers" + suffix);
+        glBindFramebuffer = req(platform, "glBindFramebuffer" + suffix);
+        glFramebufferTexture2D = req(platform, "glFramebufferTexture2D" + suffix);
+        glCheckFramebufferStatus = req(platform, "glCheckFramebufferStatus" + suffix);
+        glBlitFramebuffer = profile.hasGL3() ? req(platform, "glBlitFramebuffer") : MemorySegment.NULL;
         glReadPixels = req(platform, "glReadPixels");
 
         glCreateShader = req(platform, "glCreateShader");
@@ -571,8 +621,8 @@ public final class GLBindings {
         glUseProgram = req(platform, "glUseProgram");
         glGetProgramiv = req(platform, "glGetProgramiv");
         glGetProgramInfoLog = req(platform, "glGetProgramInfoLog");
-        glGetUniformBlockIndex = req(platform, "glGetUniformBlockIndex");
-        glUniformBlockBinding = req(platform, "glUniformBlockBinding");
+        glGetUniformBlockIndex = blocks ? req(platform, "glGetUniformBlockIndex") : MemorySegment.NULL;
+        glUniformBlockBinding = blocks ? req(platform, "glUniformBlockBinding") : MemorySegment.NULL;
         glGetUniformLocation = req(platform, "glGetUniformLocation");
         glUniform1i = req(platform, "glUniform1i");
         glDrawElements = req(platform, "glDrawElements");
@@ -586,26 +636,10 @@ public final class GLBindings {
         glProgramParameteri = opt(platform, "glProgramParameteri");
     }
 
-    /// Rejects drivers that return an older or compatibility context despite the platform request.
-    private void requireContext(boolean es) {
-        try (var arena = java.lang.foreign.Arena.ofConfined()) {
-            var info = arena.allocate(JAVA_INT, 3);
-            getIntegerv(0x821B, info); // GL_MAJOR_VERSION
-            getIntegerv(0x821C, info.asSlice(4)); // GL_MINOR_VERSION
-            if (es) {
-                if (info.get(JAVA_INT, 0) < 3)
-                    throw new UnsupportedOperationException("Requires OpenGL ES 3.0");
-                return;
-            }
-            getIntegerv(0x9126, info.asSlice(8)); // GL_CONTEXT_PROFILE_MASK
-            if (!supportsCore(info.get(JAVA_INT, 0), info.get(JAVA_INT, 4), info.get(JAVA_INT, 8)))
-                throw new UnsupportedOperationException("Requires OpenGL 3.3 Core");
-        }
-    }
-
-    /// Requires at least OpenGL 3.3 and the core profile bit.
-    public static boolean supportsCore(int major, int minor, int profileMask) {
-        return (major > 3 || (major == 3 && minor >= 3)) && (profileMask & 1) != 0;
+    private List<String> extensions() {
+        var value = getString(GL_EXTENSIONS);
+        return value.address() == 0 ? List.of()
+                : List.of(value.reinterpret(1 << 20).getString(0).split(" "));
     }
 
     /// WGL commands on 32-bit Windows require `stdcall` options.
@@ -632,6 +666,63 @@ public final class GLBindings {
     /// Whether program binary save/load entry points are all present.
     boolean hasProgramBinarySymbols() {
         return glGetProgramBinary != null && glProgramBinary != null && glProgramParameteri != null;
+    }
+
+    void renderbufferStorage(int target, int format, int width, int height) {
+        try {
+            if (wglStdcall)
+                WglSig.VoidIIII.MH.invokeExact(glRenderbufferStorage, target, format, width, height);
+            else
+                Sig.VoidIIII.MH.invokeExact(glRenderbufferStorage, target, format, width, height);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    void bindAttribLocation(int program, int index, MemorySegment name) {
+        try {
+            if (wglStdcall)
+                WglSig.VoidIIP.MH.invokeExact(glBindAttribLocation, program, index, name);
+            else
+                Sig.VoidIIP.MH.invokeExact(glBindAttribLocation, program, index, name);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    void disableVertexAttribArray(int index) {
+        try {
+            if (wglStdcall)
+                WglSig.VoidI.MH.invokeExact(glDisableVertexAttribArray, index);
+            else
+                Sig.VoidI.MH.invokeExact(glDisableVertexAttribArray, index);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    void getActiveUniform(int program, int index, MemorySegment size, MemorySegment type, MemorySegment name) {
+        try {
+            if (wglStdcall)
+                WglSig.ActiveUniform.MH.invokeExact(glGetActiveUniform, program, index, (int) name.byteSize(),
+                        MemorySegment.NULL, size, type, name);
+            else
+                Sig.ActiveUniform.MH.invokeExact(glGetActiveUniform, program, index, (int) name.byteSize(),
+                        MemorySegment.NULL, size, type, name);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    void uniformFloats(int components, int location, int count, MemorySegment values) {
+        try {
+            if (wglStdcall)
+                WglSig.VoidIIP.MH.invokeExact(uniformFloats[components - 1], location, count, values);
+            else
+                Sig.VoidIIP.MH.invokeExact(uniformFloats[components - 1], location, count, values);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
     }
 
     void bindBufferBase(int target, int slot, int buffer) {

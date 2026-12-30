@@ -32,6 +32,7 @@ import static org.glavo.purefx.internal.prism.hal.gl.GLBindings.*;
 final class GLPipelineState extends GLResource implements HALPipelineState {
     private final Layout layout;
     final int program;
+    final GLUniforms uniforms;
 
     GLPipelineState(GLDevice device, String vertex, String fragment, Layout layout, List<String> samplers) {
         super(device);
@@ -51,12 +52,17 @@ final class GLPipelineState extends GLResource implements HALPipelineState {
                 link(vertex, fragment);
             }
             try (var local = Arena.ofConfined()) {
-                int vertexIndex = gl.getUniformBlockIndex(program, local.allocateFrom("VertexParams"));
-                if (vertexIndex != GL_INVALID_INDEX)
-                    gl.uniformBlockBinding(program, vertexIndex, 0);
-                int fragmentIndex = gl.getUniformBlockIndex(program, local.allocateFrom("FragmentParams"));
-                if (fragmentIndex != GL_INVALID_INDEX)
-                    gl.uniformBlockBinding(program, fragmentIndex, 1);
+                if (gl.profile.uniformBlocks) {
+                    uniforms = null;
+                    int vertexIndex = gl.getUniformBlockIndex(program, local.allocateFrom("VertexParams"));
+                    if (vertexIndex != GL_INVALID_INDEX)
+                        gl.uniformBlockBinding(program, vertexIndex, 0);
+                    int fragmentIndex = gl.getUniformBlockIndex(program, local.allocateFrom("FragmentParams"));
+                    if (fragmentIndex != GL_INVALID_INDEX)
+                        gl.uniformBlockBinding(program, fragmentIndex, 1);
+                } else {
+                    uniforms = new GLUniforms(gl, program, parameter(GL_ACTIVE_UNIFORMS), local);
+                }
                 gl.useProgram(program);
                 try {
                     for (int i = 0; i < samplers.size(); i++) {
@@ -123,6 +129,12 @@ final class GLPipelineState extends GLResource implements HALPipelineState {
             gl.attachShader(program, fs);
         } finally {
             gl.deleteShader(fs);
+        }
+        if (!gl.profile.modern) {
+            try (var local = Arena.ofConfined()) {
+                for (int i = 0; i < (layout == Layout.QUAD ? 4 : 3); i++)
+                    gl.bindAttribLocation(program, i, local.allocateFrom("a" + i));
+            }
         }
         gl.linkProgram(program);
         if (parameter(GL_LINK_STATUS) == 0) {

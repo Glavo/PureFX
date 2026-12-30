@@ -35,6 +35,7 @@ import static org.glavo.purefx.internal.glass.macos.internal.MacOSObjC.*;
 final class MacOSGLPlatform implements GLPlatform {
     private static final int NS_OPENGL_PFA_OPENGL_PROFILE = 99;
     private static final int NS_OPENGL_PROFILE_4_1_CORE = 0x4100;
+    private static final int NS_OPENGL_PROFILE_LEGACY = 0x1000;
     private static final int NS_OPENGL_PROFILE_3_2_CORE = 0x3200;
     private static final int NS_OPENGL_CP_SWAP_INTERVAL = 222;
     private static final SymbolLookup OPEN_GL = SymbolLookup.libraryLookup(
@@ -51,7 +52,9 @@ final class MacOSGLPlatform implements GLPlatform {
             if (format.address() == 0)
                 format = format(arena, NS_OPENGL_PROFILE_3_2_CORE);
             if (format.address() == 0)
-                throw new UnsupportedOperationException("No core NSOpenGLPixelFormat");
+                format = format(arena, NS_OPENGL_PROFILE_LEGACY);
+            if (format.address() == 0)
+                throw new UnsupportedOperationException("No NSOpenGLPixelFormat");
             try {
                 context = ptr(ptr(cls("NSOpenGLContext"), "alloc"), "initWithFormat:shareContext:", format, NULL);
             } finally {

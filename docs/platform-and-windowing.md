@@ -6,10 +6,10 @@ This document covers PureFX's Glass windowing hosts, browser host, and pure-Java
 
 | Platform | Windowing Host | Rendering |
 | --- | --- | --- |
-| Windows x64 / ARM64 | `win32` (FFM) | D3D11, OpenGL 3.3, Vulkan (opt-in), SW |
-| Windows x86 (Encore JDK) | `win32` (FFM + `stdcall`) | OpenGL 3.3, D3D11 (Vista SP2+), SW |
-| Linux / FreeBSD (Wayland & X11) | `xdg` (FFM, zero GTK) | Vulkan, OpenGL 3.3, GLES 3.0, SW |
-| macOS (ARM64 & x64) | `macos` (FFM ObjC/AppKit) | Metal (10.11+), OpenGL 3.3, SW |
+| Windows x64 / ARM64 | `win32` (FFM) | D3D11, OpenGL 2.1+, Vulkan (opt-in), SW |
+| Windows x86 (Encore JDK) | `win32` (FFM + `stdcall`) | OpenGL 2.1+, D3D11 (Vista SP2+), SW |
+| Linux / FreeBSD (Wayland & X11) | `xdg` (FFM, zero GTK) | Vulkan, OpenGL 2.1+, GLES 2.0+, SW |
+| macOS (ARM64 & x64) | `macos` (FFM ObjC/AppKit) | Metal (10.11+), OpenGL 2.1+, SW |
 | Haiku and other 64-bit desktops with SDL 3.2+ | `sdl` (FFM, experimental) | SW |
 | Any OS (offscreen) | `headless` | SW |
 | Any OS (browser) | `web` | WebGL 2, SW (Canvas 2D) |

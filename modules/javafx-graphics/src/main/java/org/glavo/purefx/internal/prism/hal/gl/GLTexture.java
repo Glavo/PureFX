@@ -43,6 +43,8 @@ final class GLTexture extends GLResource implements HALTexture {
     private int colorBuffer;
     private int depthBuffer;
     boolean dirty;
+    private final boolean expandMask;
+    private int sampling = -1;
 
     GLTexture(GLDevice device, Format format, int width, int height, boolean renderTarget, int samples) {
         super(device);
@@ -53,14 +55,20 @@ final class GLTexture extends GLResource implements HALTexture {
         this.renderTarget = renderTarget;
         if (format == Format.DEPTH24_STENCIL8 && renderTarget)
             throw new IllegalArgumentException("Color render targets own their depth attachments");
+        if (format == Format.RGBA32F && !device.floatTextures)
+            throw new UnsupportedOperationException("Floating point textures unavailable");
+        if (format == Format.DEPTH24_STENCIL8 && !gl.profile.hasGL3())
+            throw new UnsupportedOperationException("Packed depth textures unavailable");
+        // Keep both red and alpha coverage without relying on texture swizzles.
+        expandMask = !gl.profile.modern && format == Format.R8;
         int internalFormat = switch (format) {
             case BGRA8, RGBA8 -> GL_RGBA8;
-            case R8 -> GL_R8;
+            case R8 -> expandMask ? GL_RGBA8 : GL_R8;
             case RGBA32F -> GL_RGBA32F;
             case DEPTH24_STENCIL8 -> GL_DEPTH24_STENCIL8;
         };
         externalFormat = switch (format) {
-            case R8 -> GL_RED;
+            case R8 -> expandMask ? GL_RGBA : GL_RED;
             case DEPTH24_STENCIL8 -> GL_DEPTH_STENCIL;
             default -> GL_RGBA;
         };
@@ -79,10 +87,13 @@ final class GLTexture extends GLResource implements HALTexture {
         name = device.scratch.get(JAVA_INT, 0);
         try {
             bindForUpload();
-            gl.texParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
+            if (gl.profile == GLProfile.ES2)
+                internalFormat = externalFormat;
+            else
+                gl.texParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
             gl.texParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
             gl.texParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-            if (format == Format.R8)
+            if (format == Format.R8 && !expandMask)
                 gl.texParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_A, GL_RED);
             gl.texImage2D(GL_TEXTURE_2D, 0, internalFormat, width, height, 0, externalFormat, type, MemorySegment.NULL);
             device.checkError("Create " + format + " texture");
@@ -99,7 +110,7 @@ final class GLTexture extends GLResource implements HALTexture {
                 dirty = samples > 1;
             } else {
                 // Simulated clamp-to-zero and partial initial uploads both read untouched texels.
-                int stride = Math.multiplyExact(width, bytesPerPixel);
+                int stride = Math.multiplyExact(width, expandMask ? 4 : bytesPerPixel);
                 int rows = Math.min(height, Math.max(1, GLDevice.MAX_STAGING_BYTES / stride));
                 long emptyBytes = (long) stride * rows;
                 try (var transientArena = device.transientStagingArena(emptyBytes)) {
@@ -142,10 +153,25 @@ final class GLTexture extends GLResource implements HALTexture {
     }
 
     private void bindForUpload() {
-        // Unit 15 is reserved for resource creation and uploads.
-        gl.activeTexture(GL_TEXTURE0 + TRANSFER_UNIT);
+        gl.activeTexture(GL_TEXTURE0 + device.transferUnit);
         device.encoder.invalidateActiveUnit();
         gl.bindTexture(GL_TEXTURE_2D, name);
+    }
+
+    /// GL 2.x stores filtering and wrapping on the texture, not the texture unit.
+    void sampling(boolean linear, boolean repeat) {
+        if (!device.repeatNPOT && (Integer.bitCount(width) != 1 || Integer.bitCount(height) != 1))
+            repeat = false;
+        int next = (linear ? 1 : 0) | (repeat ? 2 : 0);
+        if (sampling == next)
+            return;
+        int filter = linear ? GL_LINEAR : GL_NEAREST;
+        int wrap = repeat ? GL_REPEAT : GL_CLAMP_TO_EDGE;
+        gl.texParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
+        gl.texParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
+        gl.texParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrap);
+        gl.texParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrap);
+        sampling = next;
     }
 
     private int framebuffer() {
@@ -159,7 +185,10 @@ final class GLTexture extends GLResource implements HALTexture {
         gl.genRenderbuffers(1, device.scratch);
         int id = device.scratch.get(JAVA_INT, 0);
         gl.bindRenderbuffer(GL_RENDERBUFFER, id);
-        gl.renderbufferStorageMultisample(GL_RENDERBUFFER, samples == 1 ? 0 : samples, internalFormat, width, height);
+        if (samples > 1)
+            gl.renderbufferStorageMultisample(GL_RENDERBUFFER, samples, internalFormat, width, height);
+        else
+            gl.renderbufferStorage(GL_RENDERBUFFER, internalFormat, width, height);
         gl.framebufferRenderbuffer(GL_FRAMEBUFFER, attachment, GL_RENDERBUFFER, id);
         return id;
     }
@@ -191,7 +220,9 @@ final class GLTexture extends GLResource implements HALTexture {
         if (depthBuffer != 0)
             return;
         gl.bindFramebuffer(GL_FRAMEBUFFER, drawFramebuffer());
-        depthBuffer = attachBuffer(GL_DEPTH24_STENCIL8, GL_DEPTH_STENCIL_ATTACHMENT);
+        depthBuffer = gl.profile.hasGL3()
+                ? attachBuffer(GL_DEPTH24_STENCIL8, GL_DEPTH_STENCIL_ATTACHMENT)
+                : attachBuffer(GL_DEPTH_COMPONENT16, GL_DEPTH_ATTACHMENT);
         try {
             checkComplete();
             gl.disable(GL_SCISSOR_TEST);
@@ -257,7 +288,24 @@ final class GLTexture extends GLResource implements HALTexture {
         var source = MemorySegment.ofBuffer(data);
         boolean bgra = format == Format.BGRA8;
         boolean swap = bgra && device.info.gles();
-        boolean useRowLength = !swap && source.isNative() && stride != bytes && (stride % bytesPerPixel == 0);
+        if (expandMask) {
+            long size = (long) w * h * 4;
+            try (var temporary = device.transientStagingArena(size)) {
+                var pixels = device.stage(size, temporary);
+                for (int row = 0; row < h; row++) {
+                    for (int col = 0; col < w; col++) {
+                        int alpha = source.get(java.lang.foreign.ValueLayout.JAVA_BYTE, (long) row * stride + col) & 255;
+                        pixels.set(JAVA_INT_UNALIGNED, ((long) row * w + col) * 4, alpha * 0x01000001);
+                    }
+                }
+                bindForUpload();
+                gl.texSubImage2D(GL_TEXTURE_2D, 0, x, y, w, h, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+                gl.bindTexture(GL_TEXTURE_2D, 0);
+            }
+            return;
+        }
+        boolean useRowLength = gl.profile != GLProfile.ES2 && !swap && source.isNative()
+                && stride != bytes && stride % bytesPerPixel == 0;
         boolean needsStaging = !useRowLength && (swap || !source.isNative() || stride != bytes);
         long stagedBytes = (long) bytes * h;
         try (var transientArena = needsStaging ? device.transientStagingArena(stagedBytes) : null) {

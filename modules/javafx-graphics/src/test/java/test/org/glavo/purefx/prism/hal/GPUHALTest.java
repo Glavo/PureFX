@@ -44,11 +44,23 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class GPUHALTest {
     @Test
-    void rejectsCompatibilityContextsAndOldCoreVersions() {
-        assertFalse(GLBindings.supportsCore(4, 6, 2));
-        assertFalse(GLBindings.supportsCore(3, 2, 1));
-        assertTrue(GLBindings.supportsCore(3, 3, 1));
-        assertTrue(GLBindings.supportsCore(4, 1, 1));
+    void selectsShaderProfilesFromTheActualDriverVersion() {
+        assertEquals("glsl120", GLBindingsShim.shaderProfile("2.1 Mesa", false));
+        assertEquals("glsl120", GLBindingsShim.shaderProfile("3.0", false));
+        assertEquals("glsl140", GLBindingsShim.shaderProfile("3.1", false));
+        assertEquals("glsl140", GLBindingsShim.shaderProfile("3.2 Core Profile", false));
+        assertEquals("glsl330", GLBindingsShim.shaderProfile("3.3 (Core Profile) Mesa", false));
+        assertEquals("glsl330", GLBindingsShim.shaderProfile("4.6 NVIDIA", false));
+        assertEquals("essl100", GLBindingsShim.shaderProfile("OpenGL ES 2.0 Mesa", true));
+        assertEquals("essl300", GLBindingsShim.shaderProfile("OpenGL ES 3.2", true));
+        for (var version : List.of("1.5", "2.0", "OpenGL ES 2.0", "unknown"))
+            assertThrows(UnsupportedOperationException.class, () -> GLBindingsShim.shaderProfile(version, false));
+        for (var version : List.of("OpenGL ES 1.1", "OpenGL ES-CM 1.1", "3.3"))
+            assertThrows(UnsupportedOperationException.class, () -> GLBindingsShim.shaderProfile(version, true));
+    }
+
+    @Test
+    void validatesProvidersAndBufferLayout() {
         assertEquals(ValueLayout.ADDRESS.byteSize(), GLBindings.bufferLayout().byteSize());
         assertThrows(UnsupportedOperationException.class, () -> HALProvider.open("missing", null));
         var prevFirst = System.getProperty("purefx.hal.serviceProvidersFirst");
@@ -126,17 +138,15 @@ class GPUHALTest {
     @EnabledIfEnvironmentVariable(named = "PUREFX_TEST_GL", matches = "gl|gles")
     void linksEveryPackagedProgram() {
         try (var device = HALProvider.open(System.getenv("PUREFX_TEST_GL"), null)) {
-            var profile = device.info().gles() ? "essl300" : "glsl330";
-            String quad = PureShaderCatalog.get("PrismVertex").source(profile);
-            String mesh = PureShaderCatalog.get("PhongVertex").source(profile);
+            String expected = System.getenv("PUREFX_TEST_GL_PROFILE");
+            if (expected != null)
+                assertEquals(expected, device.shaderProfile(), device.info().version());
             for (String name : PureShaderCatalog.names()) {
                 if (name.endsWith("Vertex"))
                     continue;
-                var fragment = PureShaderCatalog.get(name);
                 boolean phong = name.matches("Phong[0-3]_[0-9]+");
                 var layout = phong ? Layout.MESH : Layout.QUAD;
-                try (var pipeline = device.createPipeline(phong ? mesh : quad, fragment.source(profile),
-                        layout, fragment.samplers())) {
+                try (var pipeline = device.createPipeline(phong ? "PhongVertex" : "PrismVertex", name, layout)) {
                     assertEquals(layout, pipeline.layout(), name);
                 } catch (RuntimeException failure) {
                     throw new AssertionError("Failed to link " + name, failure);
@@ -164,8 +174,8 @@ class GPUHALTest {
         encoder.scissor(0, 0, 4, 8);
         var vertices = device.createBuffer(HALBuffer.Kind.VERTEX, 128);
         var indices = device.createBuffer(HALBuffer.Kind.INDEX, 12);
-        var transform = device.createBuffer(HALBuffer.Kind.UNIFORM, 16);
-        var tint = device.createBuffer(HALBuffer.Kind.UNIFORM, 16);
+        var transform = device.createBuffer(HALBuffer.Kind.UNIFORM, 64);
+        var content = device.createBuffer(HALBuffer.Kind.UNIFORM, 16);
         var texture = device.createTexture(HALTexture.Format.BGRA8, 1, 2, false, 1);
         texture.upload(0, 0, 1, 2, ByteBuffer.wrap(new byte[] { 0, 0, -1, -1, 0, 0, 0, 0, 0, 0, -1, -1 }), 8);
 
@@ -179,34 +189,18 @@ class GPUHALTest {
         for (int index : new int[] { 0, 1, 2, 1, 3, 2 })
             indexData.putShort((short) index);
         indices.upload(indexData.flip());
-        var uniform = ByteBuffer.allocate(16).order(ByteOrder.nativeOrder());
-        uniform.putFloat(1).putFloat(1).putFloat(1).putFloat(1).flip();
-        transform.upload(uniform);
-        tint.upload(uniform);
+        var uniform = ByteBuffer.allocate(64).order(ByteOrder.nativeOrder());
+        for (int i = 0; i < 16; i++)
+            uniform.putFloat(i % 5 == 0 ? 1 : 0);
+        transform.upload(uniform.flip());
+        uniform.clear().putFloat(0.5f).putFloat(0.5f).putFloat(0).putFloat(0);
+        content.upload(uniform.flip());
 
-        String prefix = device.info().gles() ? "#version 300 es\nprecision highp float;\n" : "#version 330 core\n";
-        String vertex = prefix + """
-                layout(location=0) in vec3 pos;
-                layout(location=1) in vec4 color;
-                layout(location=2) in vec2 uv;
-                layout(std140) uniform VertexParams { vec4 transform; };
-                out vec4 c;
-                out vec2 v;
-                void main() { c = color * transform; v = uv; gl_Position = vec4(pos, 1.0); }
-                """;
-        String fragment = prefix + """
-                in vec4 c;
-                in vec2 v;
-                uniform sampler2D tex;
-                layout(std140) uniform FragmentParams { vec4 tint; };
-                out vec4 result;
-                void main() { result = tint * c * texture(tex, v); }
-                """;
-        try (var state = device.createPipeline(vertex, fragment, Layout.QUAD, List.of("", "tex"))) {
+        try (var state = device.createPipeline("PrismVertex", "AlphaOne_ImagePattern", Layout.QUAD)) {
             encoder.bindPipeline(state, Blend.SRC_OVER, true, Cull.NONE, false);
-            encoder.bindTexture(1, texture, true, false);
+            encoder.bindTexture(0, texture, true, false);
             encoder.bindUniform(0, transform);
-            encoder.bindUniform(1, tint);
+            encoder.bindUniform(1, content);
             encoder.drawIndexed(vertices, indices, 0, 6, false);
         }
         encoder.endRenderPass();

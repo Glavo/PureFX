@@ -34,6 +34,11 @@ final class GPUGraphics extends BaseShaderGraphics {
     }
 
     @Override
+    protected boolean supportsGradientShaders() {
+        return context.device.supportsGradientShaders();
+    }
+
+    @Override
     public void clear(Color color) {
         context.validateClearOp(this);
         context.clear(color, isDepthBuffer());

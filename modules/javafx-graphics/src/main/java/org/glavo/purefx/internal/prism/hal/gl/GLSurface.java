@@ -93,13 +93,21 @@ final class GLSurface extends GLResource implements HALSurface {
             // A swap may discard the entire default buffer, even for partial scene repaints.
             gl.disable(GL_SCISSOR_TEST);
             device.encoder.invalidateScissor();
-            gl.bindFramebuffer(GL_READ_FRAMEBUFFER, image.readFramebuffer());
-            gl.bindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
-            gl.blitFramebuffer(0, image.height(), image.width(), 0, 0, 0, width, height, GL_COLOR_BUFFER_BIT,
-                    GL_NEAREST);
-            if (caption != null) {
-                gl.bindFramebuffer(GL_READ_FRAMEBUFFER, caption.readFramebuffer());
-                gl.blitFramebuffer(0, top, width, 0, 0, height, width, height + top, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+            if (gl.profile.hasGL3()) {
+                gl.bindFramebuffer(GL_READ_FRAMEBUFFER, image.readFramebuffer());
+                gl.bindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+                gl.blitFramebuffer(0, image.height(), image.width(), 0, 0, 0, width, height, GL_COLOR_BUFFER_BIT,
+                        GL_NEAREST);
+                if (caption != null) {
+                    gl.bindFramebuffer(GL_READ_FRAMEBUFFER, caption.readFramebuffer());
+                    gl.blitFramebuffer(0, top, width, 0, 0, height, width, height + top, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+                }
+            } else {
+                device.encoder.copy(image, 0, width, height + top, 0, image.height(), image.width(), 0,
+                        0, 0, width, height);
+                if (caption != null)
+                    device.encoder.copy(caption, 0, width, height + top, 0, top, width, 0,
+                            0, height, width, height + top);
             }
             if (GLCommandEncoder.DEBUG)
                 device.checkError("Present");

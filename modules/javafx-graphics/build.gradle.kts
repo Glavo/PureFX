@@ -74,6 +74,7 @@ tasks.test {
     inputs.property("metalProfile", providers.environmentVariable("PUREFX_TEST_METAL").orElse(""))
     inputs.property("vkProfile", providers.environmentVariable("PUREFX_TEST_VK").orElse(""))
     inputs.property("dxProfile", providers.environmentVariable("PUREFX_TEST_D3D11").orElse(""))
+    inputs.property("glShaderProfile", providers.environmentVariable("PUREFX_TEST_GL_PROFILE").orElse(""))
     inputs.property("gpuProfile", providers.environmentVariable("PUREFX_TEST_GL").orElse(""))
     inputs.property("sdlProfile", providers.environmentVariable("PUREFX_TEST_SDL").orElse(""))
     if (providers.environmentVariable("PUREFX_TEST_SDL").orNull == "1") {

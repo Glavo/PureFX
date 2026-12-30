@@ -7,7 +7,7 @@ PureFX replaces upstream OpenJFX's per-platform native Prism pipelines with a un
 ```text
 JavaFX SceneGraph (NGNode, QuantumToolkit, Canvas, Decora Effects, 3D)
   ├── GPUPipeline (BaseShaderContext / Graphics + 3D Phong)
-  │     └── GPU HAL (D3D11 | Vulkan | Metal | OpenGL 3.3 / GLES 3.0 | WebGL 2)
+  │     └── GPU HAL (D3D11 | Vulkan | Metal | OpenGL 2.1+ / GLES 2.0+ | WebGL 2)
   └── SWPipeline (Tiled Pure-Java 2D + Decora JSW + Software 3D)
 ```
 
@@ -21,10 +21,10 @@ When `prism.order` is unset, PureFX chooses a default order from the Glass host 
 
 | Host | Primary | Secondary | Fallback |
 | --- | --- | --- | --- |
-| Windows x64 / ARM64 | `d3d11` | `gl` (OpenGL 3.3 Core) | `sw` (GDI) |
+| Windows x64 / ARM64 | `d3d11` | `gl` (OpenGL 2.1+) | `sw` (GDI) |
 | Windows x86 (Encore JDK) | `gl` | `d3d11` (Vista SP2+) | `sw` (GDI) |
 | Linux / FreeBSD (Wayland / X11) | `vk` | `gl` / `gles` | `sw` (SHM / XCB) |
-| macOS | `mtl` (10.11+) | `gl` (OpenGL 3.3 Core) | `sw` (`CALayer`) |
+| macOS | `mtl` (10.11+) | `gl` (OpenGL 2.1+) | `sw` (`CALayer`) |
 | Web browser (`-Dglass.platform=web`) | `webgl2` | — | `sw` (Canvas 2D) |
 | Headless (`-Dglass.platform=headless`) | `sw` | — | — |
 
@@ -45,10 +45,16 @@ Unknown entries are skipped, and the retired `j2d` pipeline logs a warning. Use 
 - **D3D11 (`d3d11`)**: Primary Windows x64/ARM64 backend over `d3d11.dll` and `dxgi.dll`, with flip-model swapchains on modern Windows, legacy swapchain and WARP fallback, and runtime HLSL SM 5.0 compilation via `d3dcompiler_47.dll` / `d3dcompiler_43.dll` cached on disk (`-Dpurefx.d3d11.shaderCache=false` disables caching).
 - **Vulkan (`vk`)**: Primary Linux/FreeBSD backend (opt-in on Windows). Consumes build-time binary SPIR-V directly with a persistent `VkPipelineCache` (`-Dpurefx.vulkan.pipelineCache=false` disables caching).
 - **Metal (`mtl`)**: Primary macOS 10.11+ backend over `Metal.framework` and `CAMetalLayer`. Compiles bundled MSL source at runtime with in-memory pipeline state caching.
-- **OpenGL 3.3 Core / OpenGL ES 3.0 (`gl`, `gles`)**: Shared driver over WGL (Windows), EGL with GLX fallback (Linux/FreeBSD), and `NSOpenGLContext` (macOS). Supports driver program binary caching (`-Dpurefx.gl.pipelineCache=false`, `-Dpurefx.gl.pipelineCacheDir=...`).
+- **OpenGL 2.1+ / OpenGL ES 2.0+ (`gl`, `gles`)**: Shared driver over WGL (Windows), EGL with GLX fallback (Linux/FreeBSD), and `NSOpenGLContext` (macOS). Supports driver program binary caching (`-Dpurefx.gl.pipelineCache=false`, `-Dpurefx.gl.pipelineCacheDir=...`).
 - **WebGL 2 (`webgl2`)**: Used by the [Web host](platform-and-windowing.md#web-host). Streams binary GPU commands over WebSocket using the bundled ESSL 300 shaders, replays live resources on reload or context loss (offscreen history capped at 16 MiB), and falls back to Canvas 2D PNG frames (`sw`) when a browser lacks WebGL 2. The first compatible browser fixes the session's pipeline.
 
 Disk caches are stored under `~/.openjfx/purefx/cache`.
+
+### OpenGL compatibility
+
+`gl` requests OpenGL 3.3 Core first and accepts older contexts down to 2.1. OpenGL 2.1 requires `GL_ARB_framebuffer_object` or `GL_EXT_framebuffer_object`. On EGL hosts, `gles` tries ES 3.0 before ES 2.0. Use `-Dprism.verbose=true` to check the actual context version.
+
+OpenGL 3.3+ and ES 3.0+ retain sampler objects, texture swizzles and uniform buffers. OpenGL 3.1 and 3.2 retain uniform buffers. OpenGL 2.1 and ES 2.0 use single-sample targets and textured copies. On devices with limited fragment uniforms, Prism can use software effects and rasterized gradients. ES 2.0 requires support for repeating non-power-of-two textures and 32-bit indices to enable 3D.
 
 ## Build-Time Shader Compilation (`tools/purefx-jslc`)
 
@@ -59,7 +65,10 @@ All Prism, Decora, and 3D Phong shaders are normalized to shared std140 uniform 
 - **SPIR-V 1.3** (`.spv`) for Vulkan
 - **HLSL SM 5.0** (`.hlsl5`) for D3D11
 - **MSL** (`.msl`) for Metal
+- **GLSL 120** (`.glsl120`) for OpenGL 2.1 and 3.0
+- **GLSL 140** (`.glsl140`) for OpenGL 3.1 and 3.2
 - **GLSL 330 Core** (`.glsl330`) for OpenGL 3.3 Core
+- **ESSL 100** (`.essl100`) for OpenGL ES 2.0
 - **ESSL 300** (`.essl300`) for OpenGL ES 3.0 and WebGL 2
 - **JSW Java peers** for Decora software fallback
 

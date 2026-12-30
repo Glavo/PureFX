@@ -74,7 +74,7 @@ public abstract sealed class GPUPipeline extends GraphicsPipeline
 
     @Override
     public boolean is3DSupported() {
-        return device.info().supports3D();
+        return device.supports3D();
     }
 
     @Override
@@ -108,7 +108,7 @@ public abstract sealed class GPUPipeline extends GraphicsPipeline
 
     @Override
     public boolean supportsShaderModel(ShaderModel model) {
-        return model == ShaderModel.SM3;
+        return model == ShaderModel.SM3 && device.supportsShaderEffects();
     }
 
     @Override

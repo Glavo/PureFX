@@ -30,8 +30,11 @@ final class GPUTexturePool extends BaseResourcePool<GPUTexturePool.Allocation>
         implements TextureResourcePool<GPUTexturePool.Allocation> {
     record Allocation(HALTexture texture, long bytes) {}
 
-    GPUTexturePool() {
+    private final int maskBytesPerPixel;
+
+    GPUTexturePool(int maskBytesPerPixel) {
         super(PrismSettings.targetVram, PrismSettings.maxVram);
+        this.maskBytesPerPixel = maskBytesPerPixel;
     }
 
     @Override
@@ -42,7 +45,7 @@ final class GPUTexturePool extends BaseResourcePool<GPUTexturePool.Allocation>
     @Override
     public long estimateTextureSize(int w, int h, PixelFormat format) {
         return (long) w * h * switch (format) {
-            case BYTE_ALPHA -> 1;
+            case BYTE_ALPHA -> maskBytesPerPixel;
             case FLOAT_XYZW -> 16;
             default -> 4;
         };

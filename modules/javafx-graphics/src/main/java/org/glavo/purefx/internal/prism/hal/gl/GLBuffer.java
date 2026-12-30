@@ -33,7 +33,10 @@ final class GLBuffer extends GLResource implements HALBuffer {
     private final int[] names;
     private final int capacity;
     private int slot;
+    private final int uploadTarget;
+    private final ByteBuffer parameters;
     int size;
+    long revision;
 
     GLBuffer(GLDevice device, Kind kind, int capacity) {
         super(device);
@@ -41,13 +44,20 @@ final class GLBuffer extends GLResource implements HALBuffer {
             throw new IllegalArgumentException("Empty GL buffer");
         this.capacity = capacity;
         this.kind = kind;
+        uploadTarget = gl.profile.uniformBlocks ? GL_COPY_WRITE_BUFFER : GL_ARRAY_BUFFER;
+        if (!gl.profile.uniformBlocks && kind == Kind.UNIFORM) {
+            parameters = ByteBuffer.allocateDirect(capacity);
+            names = new int[0];
+            return;
+        }
+        parameters = null;
         names = new int[kind == Kind.UNIFORM ? 3 : 1];
         try {
             for (int i = 0; i < names.length; i++) {
                 gl.genBuffers(1, device.scratch);
                 int id = names[i] = device.scratch.get(JAVA_INT, 0);
-                gl.bindBuffer(GL_COPY_WRITE_BUFFER, id);
-                gl.bufferData(GL_COPY_WRITE_BUFFER, capacity, MemorySegment.NULL, GL_STREAM_DRAW);
+                gl.bindBuffer(uploadTarget, id);
+                gl.bufferData(uploadTarget, capacity, MemorySegment.NULL, GL_STREAM_DRAW);
             }
             device.checkError("Create GL buffer");
         } catch (RuntimeException | Error failure) {
@@ -73,12 +83,24 @@ final class GLBuffer extends GLResource implements HALBuffer {
         return names[slot];
     }
 
+    MemorySegment parameters(GLDevice owner) {
+        require(owner);
+        if (parameters == null)
+            throw new IllegalArgumentException("Expected a uniform buffer");
+        return MemorySegment.ofBuffer(parameters);
+    }
+
     @Override
     public void upload(ByteBuffer data) {
         require(device);
         int bytes = data.remaining();
         if (bytes > capacity)
             throw new IllegalArgumentException("GL buffer upload exceeds capacity");
+        if (parameters != null) {
+            parameters.clear().put(data.duplicate()).flip();
+            revision++;
+            return;
+        }
         var source = MemorySegment.ofBuffer(data);
         boolean needsStaging = !source.isNative();
         try (var transientArena = needsStaging ? device.transientStagingArena(bytes) : null) {
@@ -88,14 +110,14 @@ final class GLBuffer extends GLResource implements HALBuffer {
                 source = staging;
             }
             slot = (slot + 1) % names.length;
-            gl.bindBuffer(GL_COPY_WRITE_BUFFER, names[slot]);
+            gl.bindBuffer(uploadTarget, names[slot]);
             if (kind != Kind.INDEX) {
                 if (bytes != 0)
-                    gl.bufferData(GL_COPY_WRITE_BUFFER, bytes, source, GL_STREAM_DRAW);
+                    gl.bufferData(uploadTarget, bytes, source, GL_STREAM_DRAW);
             } else if (bytes == capacity) {
-                gl.bufferData(GL_COPY_WRITE_BUFFER, bytes, source, GL_STREAM_DRAW);
+                gl.bufferData(uploadTarget, bytes, source, GL_STREAM_DRAW);
             } else if (bytes != 0) {
-                gl.bufferSubData(GL_COPY_WRITE_BUFFER, 0, bytes, source);
+                gl.bufferSubData(uploadTarget, 0, bytes, source);
             }
             size = bytes;
         }

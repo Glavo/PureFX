@@ -33,12 +33,13 @@ import org.glavo.purefx.internal.prism.hal.HALTexture;
 import org.glavo.purefx.internal.prism.shader.PureShaderCatalog;
 
 public final class GPUResourceFactory extends BaseShaderFactory {
-    private final GPUTexturePool pool = new GPUTexturePool();
+    private final GPUTexturePool pool;
     private final HALDevice device;
     private final GPUContext context;
 
     GPUResourceFactory(Screen screen, HALDevice device) {
         this.device = device;
+        pool = new GPUTexturePool(device.maskBytesPerPixel());
         context = new GPUContext(screen, this, device);
     }
 
@@ -75,7 +76,8 @@ public final class GPUResourceFactory extends BaseShaderFactory {
 
     @Override
     public boolean isFormatSupported(PixelFormat format) {
-        return format != PixelFormat.MULTI_YCbCr_420 && format != PixelFormat.BYTE_APPLE_422;
+        return format != PixelFormat.MULTI_YCbCr_420 && format != PixelFormat.BYTE_APPLE_422
+                && (format != PixelFormat.FLOAT_XYZW || device.supportsFloatTextures());
     }
 
     @Override
