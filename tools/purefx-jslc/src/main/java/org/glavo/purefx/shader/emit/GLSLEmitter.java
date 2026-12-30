@@ -35,9 +35,13 @@ public final class GLSLEmitter {
     /// Output source buffer for one entry point.
     private final StringBuilder source = new StringBuilder();
 
-    /// Target GLSL dialect.
+    /// ESSL 1.00 requires uniform array subscripts to use the loop counter directly.
+    private @Nullable Assign loopAlias;
+
+    /// Target language features.
     private final boolean legacy;
     private final boolean explicitLocations;
+    private final boolean namedBlocks;
 
     /// Active shader stage being emitted.
     private @Nullable ShaderStage stage;
@@ -65,6 +69,7 @@ public final class GLSLEmitter {
     private GLSLEmitter(ShaderModule module, List<ShaderFunction> functions, ShaderFunction entry,
             GLSLProfile profile) {
         legacy = profile.legacy();
+        namedBlocks = profile != GLSLProfile.GLSL_140;
         explicitLocations = !legacy && profile != GLSLProfile.GLSL_140;
         this.dualSource = entry.stage() == ShaderStage.FRAGMENT
                 && entry.outputs().stream().anyMatch(output -> output.blendIndex() != 0);
@@ -105,9 +110,10 @@ public final class GLSLEmitter {
                 var t = field.type();
                 // std140 booleans are encoded as 32-bit unsigned ints matching WGSL/MSL packing.
                 var storage = t.isBool() ? ShaderType.vector(ShaderType.UINT, t.componentCount()) : t;
-                line("    " + type(storage) + " " + field.name() + field.suffix() + ";");
+                String name = namedBlocks ? field.name() : parameter(block, field);
+                line("    " + type(storage) + " " + name + field.suffix() + ";");
             }
-            line("} " + instance(block) + ";");
+            line(namedBlocks ? "} " + instance(block) + ";" : "};");
         }
         for (var tex : module.textures()) {
             line("uniform " + samplerType(tex.componentType()) + " " + tex.name() + ";");
@@ -266,8 +272,12 @@ public final class GLSLEmitter {
             switch (stmt) {
                 case VarDecl d -> line(type(d.type()) + " v_" + d.name() + " = "
                         + (d.init() == null ? zeroValue(d.type()) : expr(d.init())) + ";");
-                case Assign a -> line("v_" + a.targetName() + (a.swizzle() == null ? "" : "." + a.swizzle())
-                        + " = " + expr(a.value()) + ";");
+                case Assign a -> {
+                    line("v_" + a.targetName() + (a.swizzle() == null ? "" : "." + a.swizzle())
+                            + " = " + expr(a.value()) + ";");
+                    if (loopAlias != null && a != loopAlias && a.targetName().equals(loopAlias.targetName()))
+                        loopAlias = null;
+                }
                 case StageOutputWrite w -> writeOutput(w);
                 case If i -> {
                     line("if (" + expr(i.condition()) + ") {");
@@ -290,7 +300,11 @@ public final class GLSLEmitter {
                     line("for (int " + name + " = " + TextEmitterSupport.integer(loop.startInclusive()) + "; " + name
                             + " < " + TextEmitterSupport.integer(loop.endExclusive()) + "; " + name + "++) {");
                     depth++;
+                    Assign previous = loopAlias;
+                    loopAlias = legacy && !loop.body().isEmpty() && loop.body().getFirst() instanceof Assign alias
+                            && alias.value() instanceof VarRef ref && ref.name().equals(loop.loopVar()) ? alias : null;
                     body(loop.body());
+                    loopAlias = previous;
                     depth--;
                     line("}");
                 }
@@ -343,7 +357,8 @@ public final class GLSLEmitter {
     private String uniform(UniformFieldRef ref) {
         if (legacy)
             return parameter(ref.block(), ref.field());
-        String member = instance(ref.block()) + "." + ref.field().name();
+        String member = namedBlocks ? instance(ref.block()) + "." + ref.field().name()
+                : parameter(ref.block(), ref.field());
         if (ref.type().isBool()) {
             var zero = zeroValue(ShaderType.vector(ShaderType.UINT, ref.type().componentCount()));
             return ref.type().isScalar() ? "(" + member + " != 0u)" : "notEqual(" + member + ", " + zero + ")";
@@ -456,7 +471,12 @@ public final class GLSLEmitter {
             case FloatLit v -> formatFloat(v.value());
             case VarRef v -> "v_" + v.name();
             case UniformFieldRef v -> uniform(v);
-            case ArrayElement v -> uniform(v.array()) + "[" + expr(v.index()) + "]";
+            case ArrayElement v -> {
+                Expr index = v.index();
+                if (loopAlias != null && index instanceof VarRef ref && ref.name().equals(loopAlias.targetName()))
+                    index = loopAlias.value();
+                yield uniform(v.array()) + "[" + expr(index) + "]";
+            }
             case StageInputRef v -> stageInput(v.input());
             case Construct c -> type(c.type()) + "(" + args(c.args(), 1) + ")";
             case Swizzle s -> "(" + expr(s.value()) + ")." + s.mask();

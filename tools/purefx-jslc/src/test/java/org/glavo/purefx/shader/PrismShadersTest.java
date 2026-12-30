@@ -62,6 +62,8 @@ class PrismShadersTest {
         var intermediate = GLSLEmitter.emit(module, entry.name(), GLSLProfile.GLSL_140);
         assertTrue(intermediate.contains("layout(std140)"));
         assertFalse(intermediate.contains("layout(location"));
+        assertFalse(intermediate.contains("} uniform_"));
+        assertTrue(intermediate.contains("p1_0_constants[2]"));
         var binary = SPIRVEmitter.emit(module, entry.name());
         SPIRVVerifier.verifyEntry(binary, entry.name(), ShaderStage.FRAGMENT);
         assertArrayEquals(binary, SPIRVEmitter.emit(module, entry.name()));

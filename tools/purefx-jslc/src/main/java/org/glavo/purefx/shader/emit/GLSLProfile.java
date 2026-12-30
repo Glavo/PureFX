@@ -22,7 +22,7 @@ package org.glavo.purefx.shader.emit;
 
 import org.jetbrains.annotations.NotNullByDefault;
 
-/// Target GLSL dialect for desktop OpenGL 3.3 Core or OpenGL ES 3.0.
+/// Target GLSL dialect for desktop OpenGL or OpenGL ES.
 @NotNullByDefault
 @SuppressWarnings("exports")
 public enum GLSLProfile {

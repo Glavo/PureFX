@@ -40,6 +40,12 @@ class PureShaderCatalogTest {
             var shader = PureShaderCatalog.get(name);
             assertEquals(name, shader.name());
             assertEquals(0, shader.byteSize() % 16, name);
+            assertTrue(shader.source("glsl120").startsWith("#version 120"), name);
+            assertTrue(shader.source("glsl140").startsWith("#version 140"), name);
+            var es2 = shader.source("essl100");
+            assertTrue(es2.startsWith("#version 100"), name);
+            assertFalse(es2.contains("layout("), name);
+            assertFalse(es2.contains("[v_i]"), name);
             assertTrue(shader.source("glsl330").startsWith("#version 330 core"), name);
             assertTrue(shader.source("essl300").startsWith("#version 300 es"), name);
             String entry = name.endsWith("Vertex") ? "vertexMain" : "fragmentMain";
