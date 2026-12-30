@@ -25,6 +25,8 @@ import com.sun.javafx.geom.transform.BaseTransform;
 import com.sun.javafx.geom.transform.NoninvertibleTransformException;
 import com.sun.prism.paint.*;
 
+import java.util.Arrays;
+
 /// Captured device-to-paint mapping. Mutable only on the submitting thread.
 final class RasterPaint {
     private static final int SOLID = 0, LINEAR = 1, RADIAL = 2, IMAGE = 3, MAPPED = 4;
@@ -33,6 +35,7 @@ final class RasterPaint {
     private int type, spread, alpha;
     int color;
     private int[] ramp;
+    private boolean opaqueGradient;
     private double ux, uy, u0, vx, vy, v0;
     private double fx, fy, denominator;
     private double ax, ay, bx, by, cx, cy, dx, dy;
@@ -85,6 +88,7 @@ final class RasterPaint {
         this.alpha = alpha;
         spread = gradient.getSpreadMethod();
         ramp = cache.get(gradient);
+        opaqueGradient = alpha == 255 && gradient.isOpaque();
         if (!gradient.isProportional()) {
             x = y = 0;
             w = h = 1;
@@ -179,6 +183,73 @@ final class RasterPaint {
                 Math.hypot(by * ux + cy * vx, by * uy + cy * vy));
     }
 
+    boolean opaqueGradient() {
+        return (type == LINEAR || type == RADIAL) && opaqueGradient;
+    }
+
+    void fillGradient(int[] pixels, int stride, int l, int t, int r, int b) {
+        if (type == LINEAR) {
+            for (int y = t; y < b; y++) {
+                int pos = y * stride + l;
+                double row = uy * (y + .5);
+                if (ux == 0) {
+                    Arrays.fill(pixels, pos, pos + r - l, ramp[index(row + u0, spread)]);
+                } else if (uy == 0 && y != t) {
+                    System.arraycopy(pixels, t * stride + l, pixels, pos, r - l);
+                } else {
+                    // Preserve the sample order at ramp boundaries, even across tiles.
+                    for (int x = l; x < r; x++) {
+                        pixels[pos++] = ramp[index(ux * (x + .5) + row + u0, spread)];
+                    }
+                }
+            }
+        } else if (spread == Gradient.PAD && uy == 0 && vx == 0 && Double.isFinite(fx)) {
+            fillRadial(pixels, stride, l, t, r, b);
+        } else {
+            for (int y = t; y < b; y++) {
+                int pos = y * stride + l;
+                for (int x = l; x < r; x++)
+                    pixels[pos++] = sample(x + .5, y + .5);
+            }
+        }
+    }
+
+    private static double distanceToZero(double a, double b) {
+        return Math.max(0, Math.max(Math.min(a, b), -Math.max(a, b)));
+    }
+
+    private void fillRadial(int[] pixels, int stride, int l, int t, int r, int b) {
+        // All foci share the same outer circle in gradient coordinates.
+        double nearest = distanceToZero(ux * (l + .5) + u0, ux * (r - .5) + u0);
+        for (int y = t; y < b; y++) {
+            int pos = y * stride + l;
+            double v = vy * (y + .5) + v0;
+            double distanceSquared = nearest * nearest + v * v;
+            if (distanceSquared >= 1 && Double.isFinite(distanceSquared)) {
+                Arrays.fill(pixels, pos, pos + r - l, ramp[1024]);
+                continue;
+            }
+            double q = v - fy;
+            for (int x = l; x < r; x++) {
+                double p = ux * (x + .5) + u0 - fx;
+                pixels[pos++] = ramp[index(radius(p, q), Gradient.PAD)];
+            }
+        }
+    }
+
+    private double radius(double a, double b) {
+        double dot = fx * a + fy * b;
+        return (dot + Math.sqrt(dot * dot + denominator * (a * a + b * b))) / denominator;
+    }
+
+    private static int index(double t, int spread) {
+        if (spread == Gradient.REPEAT)
+            t -= Math.floor(t);
+        else if (spread == Gradient.REFLECT)
+            t = 1 - Math.abs(1 - (t - 2 * Math.floor(t / 2)));
+        return Math.clamp((int) (t * 1024 + .5), 0, 1024);
+    }
+
     int sample(double x, double y) {
         if (type == SOLID)
             return color;
@@ -192,15 +263,7 @@ final class RasterPaint {
             return ARGB.scale(texture.sample(ax + bx * u + cx * v + dx * u * v, ay + by * u + cy * v + dy * u * v),
                     alpha);
         }
-        double t = u;
-        if (type == RADIAL) {
-            double a = u - fx, b = v - fy, dot = fx * a + fy * b;
-            t = (dot + Math.sqrt(dot * dot + denominator * (a * a + b * b))) / denominator;
-        }
-        if (spread == Gradient.REPEAT)
-            t -= Math.floor(t);
-        else if (spread == Gradient.REFLECT)
-            t = 1 - Math.abs(1 - (t - 2 * Math.floor(t / 2)));
-        return ARGB.scale(ramp[Math.clamp((int) (t * 1024 + .5), 0, 1024)], alpha);
+        double t = type == RADIAL ? radius(u - fx, v - fy) : u;
+        return ARGB.scale(ramp[index(t, spread)], alpha);
     }
 }

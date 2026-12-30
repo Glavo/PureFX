@@ -20,7 +20,10 @@
 
 package org.glavo.purefx.internal.prism.sw;
 
+import com.sun.javafx.geom.Path2D;
 import com.sun.javafx.geom.Rectangle;
+import com.sun.javafx.geom.transform.BaseTransform;
+import com.sun.prism.BasicStroke;
 import com.sun.prism.CompositeMode;
 import java.util.Arrays;
 
@@ -29,8 +32,6 @@ import static org.glavo.purefx.internal.prism.sw.TileBins.CAPACITY;
 /// A render target owns its commands. A batch never retains unlocked texture wrappers.
 final class RasterCommands implements SWContext.Batch, PureRasterWorkers.Task {
     private static final int RECT = 0, ROUND = 1, PATH = 2, GLYPH = 3;
-    private static final ThreadLocal<byte[]> STRIP = ThreadLocal
-            .withInitial(() -> new byte[TileBins.SIZE * TileBins.SIZE]);
 
     private final SWRTTexture target;
     private final SWContext context;
@@ -47,6 +48,9 @@ final class RasterCommands implements SWContext.Batch, PureRasterWorkers.Task {
     private final CompositeMode[] modes = new CompositeMode[CAPACITY];
     private final RasterPaint[] paints = new RasterPaint[CAPACITY];
     private final PathCoverageCache.Coverage[] paths = new PathCoverageCache.Coverage[CAPACITY];
+    private PathCoverageCache.Job[] pending;
+    private int pendingCount;
+    private final PureRasterWorkers.Task rasterizePath = this::rasterizePath;
     private final byte[][] glyphs = new byte[CAPACITY][];
 
     RasterCommands(SWRTTexture target) {
@@ -68,7 +72,8 @@ final class RasterCommands implements SWContext.Batch, PureRasterWorkers.Task {
         if (size == 0)
             pixels = (int[]) target.data();
         int i = size++;
-        target.damage.add(l, t, r, b);
+        if (type != PATH)
+            target.damage.add(l, t, r, b);
         left[i] = l;
         top[i] = t;
         right[i] = r;
@@ -102,13 +107,74 @@ final class RasterCommands implements SWContext.Batch, PureRasterWorkers.Task {
     }
 
     RasterPaint path(Rectangle clip, CompositeMode mode, PathCoverageCache.Coverage coverage) {
+        return path(clip, mode, coverage, 0, 0);
+    }
+
+    private RasterPaint path(Rectangle clip, CompositeMode mode, PathCoverageCache.Coverage coverage, int dx, int dy) {
         if (coverage == null)
             return null;
-        int i = add(PATH, clip, coverage.left, coverage.top, coverage.right, coverage.bottom, mode, true);
+        int i = add(PATH, clip, coverage.left + dx, coverage.top + dy, coverage.right + dx, coverage.bottom + dy,
+                mode, true);
         if (i < 0)
             return null;
+        x0[i] = dx;
+        y0[i] = dy;
         paths[i] = coverage;
+        target.damage.add(left[i], top[i], right[i], bottom[i]);
         return paints[i];
+    }
+
+    RasterPaint path(Rectangle clip, CompositeMode mode, Path2D shape, BasicStroke stroke, BaseTransform tx, boolean aa) {
+        int height = target.getPhysicalHeight();
+        var job = context.paths.prepare(shape, stroke, tx, stride, height, aa);
+        if (job == null)
+            return null;
+        if (job.coverage != null)
+            return path(clip, mode, job.coverage, job.dx, job.dy);
+        int i = add(PATH, clip, 0, 0, stride, height, mode, true);
+        if (i < 0)
+            return null;
+        if (pending == null)
+            pending = new PathCoverageCache.Job[CAPACITY];
+        job.command = i;
+        for (int n = pendingCount - 1; n >= 0; n--) {
+            if (pending[n].share(job))
+                return paints[i];
+        }
+        pending[pendingCount++] = job;
+        return paints[i];
+    }
+
+    private void rasterizePath(int index) {
+        context.paths.rasterize(pending[index]);
+    }
+
+    private void preparePaths() {
+        PureRasterWorkers.run(pendingCount, rasterizePath);
+        for (int n = 0; n < pendingCount; n++) {
+            var job = pending[n];
+            var coverage = job.coverage;
+            context.paths.publish(job);
+            for (; job != null; job = job.next)
+                setCoverage(job.command, coverage, job.dx, job.dy);
+        }
+    }
+
+    private void setCoverage(int i, PathCoverageCache.Coverage coverage, int dx, int dy) {
+        if (coverage != null) {
+            left[i] = Math.max(left[i], coverage.left + dx);
+            top[i] = Math.max(top[i], coverage.top + dy);
+            right[i] = Math.min(right[i], coverage.right + dx);
+            bottom[i] = Math.min(bottom[i], coverage.bottom + dy);
+            if (left[i] < right[i] && top[i] < bottom[i]) {
+                x0[i] = dx;
+                y0[i] = dy;
+                paths[i] = coverage;
+                target.damage.add(left[i], top[i], right[i], bottom[i]);
+                return;
+            }
+        }
+        right[i] = left[i];
     }
 
     RasterPaint glyph(Rectangle clip, CompositeMode mode, int x, int y, int w, int h, byte[] mask, int count,
@@ -130,6 +196,8 @@ final class RasterCommands implements SWContext.Batch, PureRasterWorkers.Task {
         if (size == 0)
             return;
         try {
+            if (pendingCount != 0)
+                preparePaths();
             // Clear a contiguous strip without binning it or waking the tile workers.
             if (size == 1 && left[0] == 0 && right[0] == stride && paints[0].solid() && replaces(0)) {
                 Arrays.fill(pixels, top[0] * stride, bottom[0] * stride,
@@ -147,6 +215,10 @@ final class RasterCommands implements SWContext.Batch, PureRasterWorkers.Task {
                 context.bins.render(this, stride, target.getPhysicalHeight());
             }
         } finally {
+            if (pendingCount != 0) {
+                Arrays.fill(pending, 0, pendingCount, null);
+                pendingCount = 0;
+            }
             for (int i = 0; i < size; i++) {
                 paints[i].release();
                 paths[i] = null;
@@ -201,6 +273,10 @@ final class RasterCommands implements SWContext.Batch, PureRasterWorkers.Task {
                 }
                 return;
             }
+            if (paint.opaqueGradient() && (mode == CompositeMode.SRC_OVER || mode == CompositeMode.SRC)) {
+                paint.fillGradient(pixels, stride, l, t, r, b);
+                return;
+            }
             int opacity = paint.copyAlpha();
             if (opacity >= 0 && (mode == CompositeMode.SRC || mode == CompositeMode.SRC_OVER)) {
                 if (opacity == 0 && mode == CompositeMode.SRC_OVER)
@@ -217,19 +293,15 @@ final class RasterCommands implements SWContext.Batch, PureRasterWorkers.Task {
                 }
             }
         }
-        byte[] strip = null;
         if (kind[i] == PATH) {
-            strip = STRIP.get();
-            paths[i].copy(l, t, r - l, b - t, strip);
+            paths[i].render(pixels, stride, l, t, r, b, (int) x0[i], (int) y0[i], paint, mode);
+            return;
         }
-        int index = 0;
         for (int y = t; y < b; y++) {
             int pos = y * stride + l;
             for (int x = l; x < r; x++, pos++) {
                 int coverage = 255;
-                if (kind[i] == PATH) {
-                    coverage = strip[index++] & 255;
-                } else if (kind[i] == GLYPH) {
+                if (kind[i] == GLYPH) {
                     int count = channels[i];
                     int off = ((y - (int) y0[i]) * (int) (x1[i] - x0[i]) + x - (int) x0[i]) * count;
                     byte[] mask = glyphs[i];

@@ -50,6 +50,8 @@ final class TileBins implements PureRasterWorkers.Task {
         count = 0;
         for (int i = 0; i < batch.size; i++) {
             int x0 = batch.left[i], y0 = batch.top[i], x1 = batch.right[i], y1 = batch.bottom[i];
+            if (x0 >= x1)
+                continue;
             boolean replaces = batch.replaces(i);
             for (int y = y0 / SIZE; y <= (y1 - 1) / SIZE; y++) {
                 for (int x = x0 / SIZE; x <= (x1 - 1) / SIZE; x++) {

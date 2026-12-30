@@ -201,6 +201,7 @@ public class SoftwareRasterizerBenchmark {
         final Path2D[] traces = new Path2D[12];
         final BasicStroke stroke = new BasicStroke(2, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND,
                 10, new float[] { 12, 6, 3, 4 }, 0);
+        int index;
 
         public Paths() {
             for (int row = 0; row < traces.length; row++) {
@@ -223,6 +224,18 @@ public class SoftwareRasterizerBenchmark {
         for (var trace : state.traces)
             g.draw(trace);
         return state.finish(45 * 1920 + 12);
+    }
+
+    @Benchmark
+    public int dashedPathsFractionalTranslation1080p(Paths state) {
+        state.graphics.setTransform(1, 0, 0, 1, (state.index++ & 255) / 32.0, 0);
+        return dashedPaths1080p(state);
+    }
+
+    @Benchmark
+    public int dashedPathsIntegerTranslation1080p(Paths state) {
+        state.graphics.setTransform(1, 0, 0, 1, state.index++ & 255, 0);
+        return dashedPaths1080p(state);
     }
 
     @State(Scope.Thread)

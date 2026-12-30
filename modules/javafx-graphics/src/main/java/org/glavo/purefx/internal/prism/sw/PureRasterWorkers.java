@@ -53,6 +53,10 @@ public final class PureRasterWorkers {
         return LANES;
     }
 
+    static int currentLane() {
+        return Thread.currentThread() instanceof Worker worker ? worker.lane : 0;
+    }
+
     public static void run(int count, Task task) {
         Thread current = Thread.currentThread();
         if (LANES == 1 || count <= 1 || current instanceof Worker || current == INSTANCE.caller) {
@@ -105,10 +109,12 @@ public final class PureRasterWorkers {
     }
 
     private final class Worker extends Thread {
+        final int lane;
         volatile boolean ready;
 
         Worker(int lane) {
             super(null, null, "PureFX raster " + lane, 0, false);
+            this.lane = lane;
             setDaemon(true);
             setContextClassLoader(null);
         }

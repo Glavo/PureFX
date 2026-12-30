@@ -73,7 +73,8 @@ final class StripBinner {
         }
         if (l >= edges.right)
             return;
-        if (l == r) {
+        // Most flattened segments fit in a single microtile.
+        if (l >= left && r <= edges.right && r <= ((int) l & ~3) + 4) {
             add(row, l, r, dy);
             return;
         }

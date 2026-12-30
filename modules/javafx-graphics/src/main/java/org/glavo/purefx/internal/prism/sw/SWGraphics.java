@@ -435,11 +435,17 @@ public final class SWGraphics implements ReadbackGraphics, GlyphMaskCache.Sink {
         var tx = planeTransform();
         if (tx == null)
             return;
-        var coverage = coverage(tx, shape, outline);
-        if (coverage == null)
-            return;
-        preparePaint();
-        var p = batch.path(clip, mode, coverage);
+        RasterPaint p;
+        if (shape instanceof Path2D path && PathCoverageCache.canBatch(path, outline)) {
+            preparePaint();
+            p = batch.path(clip, mode, path, outline, tx, aa);
+        } else {
+            var coverage = coverage(tx, shape, outline);
+            if (coverage == null)
+                return;
+            preparePaint();
+            p = batch.path(clip, mode, coverage);
+        }
         if (paint.isProportional() && nodeBounds == null) {
             var b = shape.getBounds();
             apply(tx, p, b.getMinX(), b.getMinY(), b.getWidth(), b.getHeight());

@@ -37,6 +37,7 @@ import com.sun.prism.paint.LinearGradient;
 import com.sun.prism.paint.RadialGradient;
 import com.sun.prism.paint.Stop;
 import org.glavo.purefx.internal.prism.sw.IntDamageRegion;
+import org.glavo.purefx.internal.prism.sw.PathCoverageCache;
 import org.glavo.purefx.internal.prism.sw.SWRTTexture;
 import org.glavo.purefx.internal.prism.sw.SWResourceFactory;
 import org.junit.jupiter.api.AfterEach;
@@ -517,6 +518,104 @@ class RasterCommandsTest {
         reference.setPaint(Color.TRANSPARENT);
         reference.fillRect(5, 5, 1, 1);
         assertArrayEquals(tiled.getPixels(), whole.getPixels());
+    }
+
+    @Test
+    void translatedStrokesRecoverClippedEdgesAndKeepSubpixelCoverage() {
+        var trace = new Path2D();
+        trace.moveTo(3, 10);
+        for (int x = 3; x < 123; x += 6)
+            trace.curveTo(x + 1, 2, x + 5, 18, x + 6, 10);
+        var stroke = new BasicStroke(2, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND,
+                10, new float[] { 7, 3 }, 0);
+        var output = target(85, 19);
+        var g = output.createGraphics();
+        g.setPaint(Color.WHITE);
+        g.setStroke(stroke);
+        var cache = new PathCoverageCache();
+        for (double phase : new double[] { 0, .25, .875 }) {
+            var mask = cache.get(trace, stroke, BaseTransform.getTranslateInstance(phase, .5), 130, 24, true);
+            for (int shift : new int[] { 0, -42, 5, -3, 130, -17 }) {
+                int dy = shift % 4;
+                g.clear();
+                g.setTransform(1, 0, 0, 1, shift + phase, dy + .5);
+                g.draw(trace);
+                int[] pixels = output.getPixels();
+                for (int y = 0; y < 19; y++) {
+                    for (int x = 0; x < 85; x++)
+                        assertEquals(mask.alpha(x - shift, y - dy), pixels[y * 85 + x] >>> 24);
+                }
+            }
+        }
+    }
+
+    @Test
+    void repeatedMasksInOneBatchKeepDeviceSpacePaintAndDrawOrder() {
+        var output = target(92, 65);
+        var g = output.createGraphics();
+        var path = new Path2D();
+        path.moveTo(0, 0);
+        for (int x = 1; x <= 40; x++)
+            path.lineTo(x, 0);
+        path.lineTo(40, 34);
+        path.lineTo(0, 34);
+        path.closePath();
+        g.setPaint(Color.RED);
+        g.fill(path);
+        g.setTransform(1, 0, 0, 1, 13, 3);
+        g.setPaint(Color.BLUE);
+        g.fill(path);
+        g.setTransform(1, 0, 0, 1, 35, 27);
+        g.setPaint(new LinearGradient(0, 0, 40, 0, null, false, Gradient.PAD, STOPS));
+        g.fill(path);
+        int[] actual = output.getPixels();
+        var reference = target(92, 65);
+        var r = reference.createGraphics();
+        r.setPaint(Color.RED);
+        r.fillRect(0, 0, 40, 34);
+        r.setPaint(Color.BLUE);
+        r.fillRect(13, 3, 40, 34);
+        r.setPaint(new LinearGradient(35, 27, 75, 27, null, false, Gradient.PAD, STOPS));
+        r.fillRect(35, 27, 40, 34);
+        assertArrayEquals(reference.getPixels(), actual);
+    }
+
+    @Test
+    void batchedPathsSnapshotGeometryStrokeTransformAndClip() {
+        var batched = target(97, 65);
+        var immediate = target(97, 65);
+        drawPaths(batched.createGraphics(), false);
+        factory.trimScratchMemory();
+        drawPaths(immediate.createGraphics(), true);
+        assertTrue(Arrays.stream(immediate.getPixels()).anyMatch(pixel -> pixel != 0));
+        assertArrayEquals(immediate.getPixels(), batched.getPixels());
+    }
+
+    private static void drawPaths(Graphics g, boolean sync) {
+        var path = new Path2D();
+        float[] dash = { 3, 2 };
+        var stroke = new BasicStroke(2, BasicStroke.CAP_BUTT, BasicStroke.JOIN_BEVEL, 10, dash, 0);
+        g.setStroke(stroke);
+        for (int i = 0; i < 20; i++) {
+            path.reset();
+            path.moveTo(-2, 0);
+            for (int j = 1; j <= 24; j++)
+                path.lineTo(4 * j, (j + i) % 7 + (j & 1) * 6);
+            dash[0] = 1 + i % 5;
+            g.setTransform(1, 0, .125, 1, i % 3, i * 2.5);
+            g.setClipRect(new Rectangle(i, i, 72, 38));
+            g.setPaint((i & 1) == 0 ? Color.RED : Color.BLUE);
+            if ((i & 2) == 0)
+                g.draw(path);
+            else
+                g.fill(path);
+            if (sync)
+                g.sync();
+        }
+        path.reset();
+        dash[0] = 20;
+        g.setTransform(BaseTransform.IDENTITY_TRANSFORM);
+        g.setClipRect(null);
     }
 
     @Test
