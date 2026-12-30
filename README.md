@@ -79,7 +79,7 @@ Run `./gradlew assembleLocal` to build unpacked local distributions (`assembleSD
 
 Switch the Maven group from `org.openjfx` to `org.glavo.purefx` and remove OS classifiers (`win`, `linux`, `mac`, etc.).
 
-If a transitive dependency pulls in `org.openjfx:javafx-*`, replace it via Gradle `dependencySubstitution` or Maven `<exclusion>` to avoid duplicate modules—see the [migration examples](internal/migration-tests/README.md) ([Gradle](internal/migration-tests/build.gradle.kts) / [Maven](internal/migration-tests/pom.xml)).
+If a transitive dependency pulls in `org.openjfx:javafx-*`, replace it via Gradle `dependencySubstitution` or Maven `<exclusion>` to avoid duplicate modules.
 
 ## Rendering Backends
 

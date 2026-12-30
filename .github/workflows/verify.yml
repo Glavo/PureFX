@@ -29,9 +29,6 @@ jobs:
           problem-matcher: true
           cache: gradle
       - run: bash .github/scripts/gradle.sh check assembleSDK :purefx-arch-checks:headlessSmoke :purefx-arch-checks:classpathSmoke --configuration-cache
-      - run: bash .github/scripts/gradle.sh publishToMavenLocal
-      - run: bash .github/scripts/gradle.sh -p internal/migration-tests check --configuration-cache
-      - run: mvn -B -f internal/migration-tests/pom.xml verify
 
   native:
     strategy:

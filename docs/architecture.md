@@ -37,7 +37,6 @@ PureFX/
 ├── tools/
 │   └── purefx-jslc/              # Build-time pure-Java JSL -> Shader IR -> GPU/JSW compiler
 └── internal/
-    ├── migration-tests/          # Gradle & Maven OpenJFX migration tests
     ├── purefx-arch-checks/       # Static bytecode, FFM boundary, AOT metadata & smoke checks
     ├── purefx-benchmarks/        # JMH software rasterizer benchmarks
     ├── purefx-manual-tests/      # Interactive test apps (MonkeyTester, DnD, clipboard)

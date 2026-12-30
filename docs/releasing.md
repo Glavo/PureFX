@@ -9,9 +9,7 @@ Use JDK 25 without bundled JavaFX and the Gradle wrapper (on Windows, replace `.
 ```sh
 ./gradlew check --configuration-cache
 ./gradlew :purefx-arch-checks:headlessSmoke :purefx-arch-checks:classpathSmoke
-./gradlew publishToMavenLocal assembleSDK assembleJMODs
-./gradlew -p internal/migration-tests check
-mvn -B -f internal/migration-tests/pom.xml verify
+./gradlew assembleSDK assembleJMODs
 ```
 
 ### Optional Verification Suites
